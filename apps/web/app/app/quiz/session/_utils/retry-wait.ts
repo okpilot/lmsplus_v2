@@ -1,5 +1,8 @@
 export const BACKOFF_MS = [2000, 4000, 8000, 10000]
 
+/** So many failures in a row count as a network fault without a probe of the connection. */
+export const TRUSTED_NETWORK_FAILS = 3
+
 // Jobs sleeping in backoff; resumeQueue wakes them.
 const wakers = new Set<() => void>()
 

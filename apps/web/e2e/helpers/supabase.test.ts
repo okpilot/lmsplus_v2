@@ -12,6 +12,8 @@ import {
   cleanupStudentActiveSessions,
   E2E_ADMIN_Q_MARKER,
   ensureConsentRecords,
+  ensureInternalExamStudentUser,
+  ensureLoginTestUser,
   ensureTestUser,
   getAdminClient,
   restoreSeededQuestionsState,
@@ -1123,5 +1125,37 @@ describe('cleanupStudentActiveSessions', () => {
       expect.stringContaining('soft-deleted 2 active session(s) for e2e@lmsplus.local'),
     )
     logSpy.mockRestore()
+  })
+})
+
+describe('seeded students skip the identity step', () => {
+  it.each([
+    ['the test student', ensureTestUser],
+    ['the login test student', ensureLoginTestUser],
+    ['the internal-exam student', ensureInternalExamStudentUser],
+  ])('confirms the date of birth of %s', async (_who, ensure) => {
+    const updates: unknown[] = []
+    const client = buildMockClient({})
+    const from = client.from
+    client.from = (table: string) => {
+      const builder = from(table)
+      if (table !== 'users') return builder
+      const users = builder as { update: (row: unknown) => unknown }
+      return {
+        ...users,
+        update: (row: unknown) => {
+          updates.push(row)
+          return users.update(row)
+        },
+      } as typeof builder
+    }
+    mockCreateClient.mockReturnValue(client)
+
+    await ensure()
+
+    expect(updates).toContainEqual({
+      date_of_birth: '1990-01-01',
+      date_of_birth_confirmed_at: '2026-01-01T00:00:00.000Z',
+    })
   })
 })

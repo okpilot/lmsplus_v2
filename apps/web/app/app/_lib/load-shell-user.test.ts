@@ -5,6 +5,7 @@ const { mockGetCallerProfile } = vi.hoisted(() => ({
   mockGetCallerProfile: vi.fn(),
 }))
 
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('@/lib/auth/get-caller-profile', () => ({
   getCallerProfile: (...args: unknown[]) => mockGetCallerProfile(...args),
 }))
@@ -35,7 +36,7 @@ describe('loadShellUser', () => {
   it('falls back to the profile email when full_name is null', async () => {
     const user = { id: 'u1', email: 'session@example.com' }
     mockGetCallerProfile.mockResolvedValue({
-      data: { full_name: null, email: 'ada@example.com', role: 'student' },
+      data: { full_name: null, email: 'ada@example.com', role: 'instructor' },
       error: null,
     })
 

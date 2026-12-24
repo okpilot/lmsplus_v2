@@ -14,7 +14,7 @@ import type {
 export const PAGE_SIZE = 25
 
 const USER_COLUMNS =
-  'id, email, full_name, role, organization_id, last_active_at, created_at, deleted_at, login_instructions_sent_at, temp_password_expires_at'
+  'id, email, full_name, date_of_birth, date_of_birth_confirmed_at, role, organization_id, last_active_at, created_at, deleted_at, login_instructions_sent_at, temp_password_expires_at'
 const COURSE_EMBED = 'course_enrolments!course_enrolments_user_id_fkey(course_id)'
 // Badges embed: every active membership of the row.
 const GROUP_EMBED = 'student_group_members!student_group_members_user_id_fkey(group_id)'

@@ -88,7 +88,7 @@ Why: Stops self-promotion and a move to another organisation.
 Check: new check: a pin of the `users` columns that a client can update, and a catalogue test that no policy and no function body reads `user_metadata` or `raw_user_meta_data` (#2303). Tests: `packages/db/src/__integration__/trigger-protect-users-columns.integration.test.ts`, `apps/web/e2e/redteam/users-role-forge.spec.ts`. CHK-DB-11 covers the table grants only.
 Derive: `SELECT column_name FROM information_schema.column_privileges WHERE table_schema = 'public' AND table_name = 'users' AND grantee = 'authenticated' AND privilege_type = 'UPDATE'`
 Sources: https://supabase.com/docs/guides/database/postgres/row-level-security (on `user_metadata`: "this information can be modified by authenticated end users")
-- The allow-list is the UPDATE column grant on `users`: `full_name`.
+- The allow-list is the UPDATE column grant on `users`: `full_name`, `date_of_birth`.
 - Policy: `users_update_own`. Trigger: `trg_protect_users_sensitive_columns`.
 - Review: the locked fields are the columns `role`, `organization_id` and `deleted_at`. `raw_user_meta_data` is user-editable data too.
 

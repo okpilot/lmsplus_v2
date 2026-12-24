@@ -21,6 +21,7 @@ const SITTING = 'sit-1'
 function row(over: Partial<RosterRow> = {}): RosterRow {
   return {
     entryId: 'e-1',
+    userId: 'u-1',
     name: 'Run Candidate',
     subjectShort: 'MET',
     status: 'running',
@@ -55,6 +56,7 @@ const tableEl = (rows: RosterRow[]) => (
   <RosterTable
     rows={rows}
     totalCount={rows.length}
+    birthDates={null}
     admit={OPEN}
     viewer={{ userId: 'u-1', role: 'instructor' }}
     sittingId={SITTING}

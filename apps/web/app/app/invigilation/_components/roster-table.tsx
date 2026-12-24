@@ -12,6 +12,7 @@ import {
 import { useAdmitError } from '../_hooks/use-admit-error'
 import { type AdmitContext, actionsColumn } from '../_utils/admit'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
+import type { BirthDates } from '../birth-dates-query'
 import type { RosterRow } from '../queries'
 import { RosterRowView } from './roster-row'
 
@@ -56,11 +57,22 @@ type TableProps = {
   rows: RosterRow[]
   totalCount: number
   admit: AdmitContext | null
+  /** null = the dates did not load. */
+  birthDates: BirthDates | null
   viewer?: Viewer | null
   sittingId?: string
 }
 
-function RosterBody({ rows, admit, viewer = null, sittingId = '' }: Readonly<TableProps>) {
+const NO_DATE = 'Date of birth not available'
+
+function birthDateLine(birthDates: BirthDates | null, userId: string): string | null {
+  if (birthDates === null) return null
+  const text = birthDates.get(userId)
+  return text === undefined ? NO_DATE : text
+}
+
+function RosterBody(props: Readonly<TableProps>) {
+  const { rows, admit, birthDates, viewer = null, sittingId = '' } = props
   const [error, report] = useAdmitError(rows, admit)
   return (
     <TableBody>
@@ -68,6 +80,7 @@ function RosterBody({ rows, admit, viewer = null, sittingId = '' }: Readonly<Tab
         <RosterRowView
           key={r.entryId}
           row={r}
+          birthDate={birthDateLine(birthDates, r.userId)}
           admit={admit}
           viewer={viewer}
           sittingId={sittingId}

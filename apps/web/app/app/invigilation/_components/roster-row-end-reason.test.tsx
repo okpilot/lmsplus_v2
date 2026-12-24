@@ -42,6 +42,7 @@ const renderRow = (over: Record<string, unknown>) =>
     <RosterTable
       rows={[row(over)]}
       totalCount={1}
+      birthDates={null}
       admit={{ status: 'open', mode: 'in_person' }}
       viewer={{ userId: 'u-1', role: 'instructor' }}
       sittingId="sit-1"

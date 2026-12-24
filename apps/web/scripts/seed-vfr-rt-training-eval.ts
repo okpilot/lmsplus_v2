@@ -25,6 +25,7 @@
 
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { RWY_2709_IMAGE_REF } from '../app/app/quiz/session/_components/diagrams/rwy-2709-layout'
@@ -310,6 +311,7 @@ async function ensureUser(
       email,
       full_name: role === 'admin' ? 'Admin User' : 'Student User',
       role,
+      ...(role === 'student' ? TEST_IDENTITY : {}),
     },
     { onConflict: 'id' },
   )

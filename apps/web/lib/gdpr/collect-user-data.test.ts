@@ -758,6 +758,54 @@ describe('collectUserData', () => {
     })
   })
 
+  describe('identity_changes', () => {
+    const CHANGES = [
+      {
+        created_at: '2026-12-23T09:05:00Z',
+        field: 'date_of_birth',
+        old_value: '1990-05-04',
+        new_value: '1991-06-07',
+        changed_by: 'admin-1',
+      },
+    ]
+
+    function clientWithChanges(rows: unknown[] | null, error: { message: string } | null) {
+      const base = buildSupabaseClient()
+      return {
+        from: (table: string) =>
+          table === 'user_identity_changes' ? makeChain(rows, error) : base.from(table as never),
+      } as unknown as SupabaseClient<Database>
+    }
+
+    it('includes the changes of name and date of birth in the payload', async () => {
+      const result = await collectUserData(clientWithChanges(CHANGES, null), USER_ID)
+      expect(result.identity_changes).toEqual(CHANGES)
+    })
+
+    it('names the section in the warnings when the read fails', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const result = await collectUserData(clientWithChanges(null, { message: 'db down' }), USER_ID)
+      expect(result.warnings.map((w) => w.section)).toContain('identity_changes')
+      consoleSpy.mockRestore()
+    })
+
+    it('names the section in the warnings when a page fails after a good count', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const base = buildSupabaseClient()
+      const client = {
+        from: (table: string) =>
+          table === 'user_identity_changes'
+            ? makePageErrorChain(1, { message: 'page down' })
+            : base.from(table as never),
+      } as unknown as SupabaseClient<Database>
+
+      const result = await collectUserData(client, USER_ID)
+
+      expect(result.identity_changes).toEqual([])
+      expect(result.warnings.map((w) => w.section)).toContain('identity_changes')
+    })
+  })
+
   describe('student_group_memberships', () => {
     const MEMBERSHIPS = [
       {

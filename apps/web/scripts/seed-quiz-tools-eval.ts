@@ -22,6 +22,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { cleanupVfrRtPool, seedVfrRtPool } from '../e2e/redteam/helpers/seed-vfr-rt-pool'
@@ -90,6 +91,7 @@ async function ensureUser(id: string, orgId: string, email: string, role: 'admin
       email,
       full_name: role === 'admin' ? 'Admin User' : 'Student User',
       role,
+      ...(role === 'student' ? TEST_IDENTITY : {}),
     },
     { onConflict: 'id' },
   )

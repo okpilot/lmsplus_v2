@@ -18,7 +18,7 @@ export async function createStudent(input: unknown): Promise<CreateStudentResult
   }
 
   const { organizationId, supabase } = await requireAdmin()
-  const { email, full_name, role, course_ids } = parsed.data
+  const { email, full_name, role, course_ids, date_of_birth } = parsed.data
 
   const { data: authData, error: authErr } = await adminClient.auth.admin.createUser({
     email,
@@ -37,6 +37,7 @@ export async function createStudent(input: unknown): Promise<CreateStudentResult
     userId: authData.user.id,
     email,
     fullName: full_name,
+    dateOfBirth: date_of_birth,
     role,
     organizationId,
   })

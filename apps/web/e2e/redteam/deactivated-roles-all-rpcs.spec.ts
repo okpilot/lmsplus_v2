@@ -41,6 +41,7 @@ const NO_REFUSAL = [
   'dialog_fill_blanks_delimiter_free',
   'get_discovery_counts',
   'get_filtered_question_counts',
+  'get_identity_step',
   'get_question_counts',
   'get_random_question_ids',
   'get_student_last_practiced',

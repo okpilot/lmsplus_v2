@@ -17,13 +17,9 @@
 import { type APIResponse, type Browser, type BrowserContext, expect, test } from '@playwright/test'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
-import {
-  CONSENT_COOKIE,
-  CURRENT_PRIVACY_VERSION,
-  CURRENT_TOS_VERSION,
-} from '../../lib/consent/versions'
+import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
-import { seedConsentRecords } from './helpers/seed-consent'
+import { seedConsentIfAbsent } from './helpers/seed-consent'
 import { getEgmontOrgId, getOrCreateOtherOrg, upsertUser } from './helpers/seed-core'
 import { pickSubjectWithQuestions } from './helpers/seed-quiz'
 
@@ -40,17 +36,6 @@ const mk = (n: string): Creds => ({
 })
 const STUDENT = mk('student')
 const OUTSIDER = mk('outsider')
-
-async function seedConsentIfAbsent(admin: Admin, userId: string): Promise<void> {
-  const { data, error } = await admin
-    .from('user_consents')
-    .select('document_type')
-    .eq('user_id', userId)
-    .in('document_version', [CURRENT_TOS_VERSION, CURRENT_PRIVACY_VERSION])
-  if (error) throw new Error(`user_consents: ${error.message}`)
-  if ((data ?? []).length >= 2) return
-  await seedConsentRecords(userId)
-}
 
 async function login(browser: Browser, c: Creds): Promise<BrowserContext> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })

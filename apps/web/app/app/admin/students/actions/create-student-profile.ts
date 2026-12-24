@@ -10,6 +10,7 @@ export async function insertStudentProfile(opts: {
   userId: string
   email: string
   fullName: string
+  dateOfBirth: string | undefined
   role: string
   organizationId: string
 }): Promise<boolean> {
@@ -18,6 +19,7 @@ export async function insertStudentProfile(opts: {
       id: opts.userId,
       email: opts.email,
       full_name: opts.fullName,
+      date_of_birth: opts.dateOfBirth,
       role: opts.role,
       organization_id: opts.organizationId,
     },

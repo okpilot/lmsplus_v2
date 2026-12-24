@@ -26,7 +26,7 @@ import {
 } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
-import { seedConsentRecords } from './helpers/seed-consent'
+import { seedConsentIfAbsent } from './helpers/seed-consent'
 import { upsertUser } from './helpers/seed-core'
 import { E2E_REDTEAM_SESSION_ANSWER_MARKER as MARKER } from './helpers/seed-markers'
 import { ADMIN_EMAIL, ADMIN_PASSWORD, seedRedTeamAdmin } from './helpers/seed-users'
@@ -47,17 +47,6 @@ const PEER = mk('peer')
 const LIVE = mk('live')
 const LEAVER = mk('leaver')
 const ADMIN: Creds = { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, id: '' }
-
-async function seedConsentIfAbsent(admin: Admin, userId: string): Promise<void> {
-  const { data, error } = await admin
-    .from('user_consents')
-    .select('document_type')
-    .eq('user_id', userId)
-    .in('document_version', [CURRENT_TOS_VERSION, CURRENT_PRIVACY_VERSION])
-  if (error) throw new Error(`user_consents: ${error.message}`)
-  if ((data ?? []).length >= 2) return
-  await seedConsentRecords(userId)
-}
 
 async function login(browser: Browser, c: Creds): Promise<BrowserContext> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })

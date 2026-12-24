@@ -34,12 +34,15 @@ const BASE_PROPS = {
   email: 'alice@example.com',
   fullName: 'Alice',
   role: 'student',
+  dateOfBirth: null as string | null,
+  dateOfBirthRequired: true,
   courses: [],
   courseIds: [] as string[],
   onCourseIdsChange: vi.fn(),
   onEmailChange: vi.fn(),
   onFullNameChange: vi.fn(),
   onRoleChange: vi.fn(),
+  onDateOfBirthChange: vi.fn(),
 }
 
 describe('StudentFormFields', () => {
@@ -115,4 +118,18 @@ describe('StudentFormFields', () => {
       expect(screen.getByRole('checkbox', { name: 'PPL(A)' })).toBeInTheDocument()
     },
   )
+
+  it('shows no date field when there is no date to give', () => {
+    render(<StudentFormFields {...BASE_PROPS} />)
+    expect(screen.queryByLabelText('Date of birth')).not.toBeInTheDocument()
+  })
+
+  it.each([true, false])('marks the date of birth as required: %s', (required) => {
+    render(
+      <StudentFormFields {...BASE_PROPS} dateOfBirth="1990-05-04" dateOfBirthRequired={required} />,
+    )
+    const field = screen.getByLabelText('Date of birth')
+    expect(field).toHaveValue('1990-05-04')
+    expect((field as HTMLInputElement).required).toBe(required)
+  })
 })

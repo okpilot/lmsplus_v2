@@ -25,3 +25,8 @@ export function safeNextPath(raw: unknown): string | null {
 
   return result
 }
+
+/** `path` with the checked page to open after it, or `path` alone. */
+export function pathWithNext(path: string, next: string | null): string {
+  return next ? `${path}?next=${encodeURIComponent(next)}` : path
+}

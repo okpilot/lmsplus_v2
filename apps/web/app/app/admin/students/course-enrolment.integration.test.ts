@@ -174,6 +174,7 @@ describe('course enrolment admin surface (integration)', () => {
       email: `int-ce-new-${suffix}@test.local`,
       full_name: 'Int New',
       role: 'student',
+      date_of_birth: '1990-05-04',
       course_ids: [RT],
     })
     expect(result.success).toBe(true)

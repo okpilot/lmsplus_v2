@@ -8,7 +8,7 @@ import { roleLabel } from '@/lib/constants/roles'
 import type { CourseOption, GroupOption, StudentRow } from '../types'
 import { selectionSummary } from './is-selectable-student'
 import { LoginInstructionsCell } from './login-instructions-cell'
-import { ActivityCells, MembershipCells, SelectCell } from './student-row-cells'
+import { ActivityCells, MembershipCells, NameCell, SelectCell } from './student-row-cells'
 import { StudentTableHeader } from './student-table-header'
 
 type RowActions = {
@@ -90,7 +90,7 @@ function StudentRowView({
   return (
     <TableRow data-state={selected ? 'selected' : undefined}>
       <SelectCell student={s} selected={selected} onToggle={onToggle} />
-      <TableCell className="font-medium">{s.full_name ?? '—'}</TableCell>
+      <NameCell student={s} />
       <TableCell className="text-caption text-muted-foreground">{s.email}</TableCell>
       <TableCell>{roleLabel(s.role)}</TableCell>
       <MembershipCells student={s} courses={courses} groups={groups} />

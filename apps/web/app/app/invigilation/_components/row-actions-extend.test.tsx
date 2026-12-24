@@ -18,6 +18,7 @@ import { RosterTable } from './roster-table'
 function row(over: Partial<RosterRow> = {}): RosterRow {
   return {
     entryId: 'e-1',
+    userId: 'u-1',
     name: 'Run Candidate',
     subjectShort: 'MET',
     status: 'running',
@@ -53,6 +54,7 @@ function renderTable(rows: RosterRow[], admit: Admit = OPEN) {
     <RosterTable
       rows={rows}
       totalCount={rows.length}
+      birthDates={null}
       admit={admit}
       viewer={{ userId: 'u-1', role: 'instructor' }}
       sittingId="sit-1"

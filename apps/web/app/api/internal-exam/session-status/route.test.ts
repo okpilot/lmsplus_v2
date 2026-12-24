@@ -224,3 +224,15 @@ describe('GET /api/internal-exam/session-status', () => {
     expect(m.adminTouched).not.toHaveBeenCalled()
   })
 })
+
+describe('consent to the version before', () => {
+  it('is answered, and an unknown version is refused', async () => {
+    m.cookies = { [CONSENT_COOKIE]: `v1.0:v1.0:${USER_ID}` }
+    expect((await GET(request())).status).toBe(200)
+
+    m.cookies = { [CONSENT_COOKIE]: `v0.9:v0.9:${USER_ID}` }
+    const res = await GET(request())
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'consent_required' })
+  })
+})

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { getAdminOrganizationId } from './helpers/admin-supabase'
+import { cleanupE2eStudents, E2E_STUDENT_EMAIL_PREFIX } from './helpers/managed-student-cleanup'
 import { getAdminClient, TEST_EMAIL, TEST_PASSWORD } from './helpers/supabase'
 
 // Use admin auth state from admin-auth.setup.ts
@@ -7,22 +9,7 @@ test.use({ storageState: 'e2e/.auth/admin.json' })
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const E2E_STUDENT_EMAIL_PREFIX = 'e2e-student-mgmt-'
 const E2E_STUDENT_DOMAIN = '@lmsplus.local'
-
-/** Delete E2E-created students by email prefix to keep the DB clean. */
-async function cleanupE2eStudents() {
-  const admin = getAdminClient()
-  const { data: rows, error: rowsErr } = await admin
-    .from('users')
-    .select('id, email')
-    .like('email', `${E2E_STUDENT_EMAIL_PREFIX}%`)
-  if (rowsErr) throw new Error(`cleanupE2eStudents: ${rowsErr.message}`)
-  if (!rows?.length) return
-  for (const row of rows) {
-    await admin.auth.admin.deleteUser(row.id)
-  }
-}
 
 function uniqueEmail() {
   return `${E2E_STUDENT_EMAIL_PREFIX}${Date.now()}${E2E_STUDENT_DOMAIN}`
@@ -92,6 +79,7 @@ test.describe('Admin Student Management — Create', () => {
     // Fill form fields
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Full name').fill(fullName)
+    await page.getByLabel('Date of birth').fill('1990-05-04')
 
     // Submit
     await page.getByRole('button', { name: 'Create Student' }).click()
@@ -121,6 +109,9 @@ test.describe('Admin Student Management — Create', () => {
     await expect(submit).toBeDisabled()
 
     await page.getByLabel('Full name').fill('E2E Gate Student')
+    await expect(submit).toBeDisabled()
+
+    await page.getByLabel('Date of birth').fill('1990-05-04')
     await expect(submit).toBeEnabled()
     await expect(page).toHaveURL(/\/app\/admin\/students/)
   })
@@ -145,6 +136,7 @@ test.describe('Admin Student Management — Edit', () => {
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Full name').fill(originalName)
+    await page.getByLabel('Date of birth').fill('1990-05-04')
     await page.getByRole('button', { name: 'Create Student' }).click()
     await expect(page.getByText('Student created.')).toBeVisible({ timeout: 10_000 })
     await page.getByRole('button', { name: 'Close' }).click()
@@ -174,6 +166,61 @@ test.describe('Admin Student Management — Edit', () => {
   })
 })
 
+// ── Section 4b: Incomplete date of birth ──────────────────────────────────────
+
+test.describe('Admin Student Management — Incomplete date of birth', () => {
+  test.afterEach(async () => {
+    await cleanupE2eStudents()
+  })
+
+  test('keeps the dialog open and says that a partly typed date is not complete', async ({
+    page,
+  }) => {
+    // An existing student without a date of birth.
+    const email = uniqueEmail()
+    const fullName = `E2E Incomplete ${Date.now()}`
+    const admin = getAdminClient()
+    const orgId = await getAdminOrganizationId()
+    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+      email,
+      password: 'TempPass123!',
+      email_confirm: true,
+    })
+    if (authError) throw new Error(`incomplete date setup auth: ${authError.message}`)
+    const { error: insertError } = await admin.from('users').insert({
+      id: authData.user.id,
+      organization_id: orgId,
+      email,
+      full_name: fullName,
+      role: 'student',
+    })
+    if (insertError) throw new Error(`incomplete date setup insert: ${insertError.message}`)
+
+    await page.goto('/app/admin/students')
+    await expect(page).toHaveURL(/\/app\/admin\/students$/)
+    const studentRow = page
+      .getByTestId('tabpanel-students')
+      .locator('tbody tr')
+      .filter({ hasText: fullName })
+    await studentRow.getByRole('button', { name: 'Edit student' }).click()
+    const dialog = page.getByRole('dialog')
+    const field = dialog.getByLabel('Date of birth')
+    await field.focus()
+    await field.pressSequentially('12')
+    // The browser holds a part of a date: no value, bad input.
+    expect(await field.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true)
+    await expect(field).toHaveValue('')
+
+    await dialog.getByRole('button', { name: 'Save Changes' }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'The date of birth is not complete. Fill in day, month and year, or clear the field.',
+    )
+    await expect(field).toBeFocused()
+    await expect(dialog).toBeVisible()
+  })
+})
+
 // ── Section 5: Deactivate student ────────────────────────────────────────────
 
 test.describe('Admin Student Management — Deactivate / Reactivate', () => {
@@ -193,6 +240,7 @@ test.describe('Admin Student Management — Deactivate / Reactivate', () => {
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Full name').fill(fullName)
+    await page.getByLabel('Date of birth').fill('1990-05-04')
     await page.getByRole('button', { name: 'Create Student' }).click()
     await expect(page.getByText('Student created.')).toBeVisible({ timeout: 10_000 })
     await page.getByRole('button', { name: 'Close' }).click()
@@ -251,6 +299,7 @@ test.describe('Admin Student Management — Deactivate / Reactivate', () => {
       email,
       full_name: fullName,
       role: 'student',
+      ...TEST_IDENTITY,
       deleted_at: new Date().toISOString(),
     })
     if (insertError) throw new Error(`reactivate test setup insert: ${insertError.message}`)
@@ -335,6 +384,7 @@ test.describe('Admin Student Management — Login Instructions', () => {
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Full name').fill(fullName)
+    await page.getByLabel('Date of birth').fill('1990-05-04')
     await page.getByRole('button', { name: 'Create Student' }).click()
     await expect(page.getByText('Student created.')).toBeVisible({ timeout: 10_000 })
     await page.getByRole('button', { name: 'Close' }).click()
@@ -372,6 +422,7 @@ test.describe('Admin Student Management — Login Instructions', () => {
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Full name').fill(fullName)
+    await page.getByLabel('Date of birth').fill('1990-05-04')
     await page.getByRole('button', { name: 'Create Student' }).click()
     await expect(page.getByText('Student created.')).toBeVisible({ timeout: 10_000 })
 
@@ -561,6 +612,7 @@ test.describe('Admin Student Management — Courses', () => {
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5_000 })
     await page.getByLabel('Email').fill(email)
     await page.getByLabel('Full name').fill(fullName)
+    await page.getByLabel('Date of birth').fill('1990-05-04')
     await page.getByRole('checkbox', { name: 'VFR RT' }).click()
     await page.getByRole('button', { name: 'Create Student' }).click()
     await expect(page.getByText('Student created.')).toBeVisible({ timeout: 10_000 })

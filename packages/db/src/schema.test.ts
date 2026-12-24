@@ -350,7 +350,12 @@ describe('ToggleExamConfigSchema', () => {
 })
 
 describe('CreateStudentSchema course_ids', () => {
-  const base = { email: 'a@example.com', full_name: 'Jane', role: 'student' as const }
+  const base = {
+    email: 'a@example.com',
+    full_name: 'Jane',
+    role: 'student' as const,
+    date_of_birth: '1990-05-04',
+  }
 
   it('defaults course_ids to an empty array when omitted', () => {
     const r = CreateStudentSchema.safeParse(base)
@@ -398,5 +403,30 @@ describe('UpdateStudentSchema course_ids', () => {
   it('rejects more than 20 course ids', () => {
     const ids = Array.from({ length: 21 }, () => VALID_UUID)
     expect(UpdateStudentSchema.safeParse({ ...base, course_ids: ids }).success).toBe(false)
+  })
+})
+
+describe('the name in a student form', () => {
+  const update = { id: VALID_UUID, role: 'student' as const }
+
+  it('accepts an update without a name', () => {
+    expect(UpdateStudentSchema.safeParse(update).success).toBe(true)
+  })
+
+  it.each([
+    ['a blank name', '   '],
+    ['a name of 201 characters', 'a'.repeat(201)],
+  ])('refuses an update with %s', (_what, fullName) => {
+    const permitted = UpdateStudentSchema.safeParse({ ...update, full_name: 'a'.repeat(200) })
+    expect(permitted.success).toBe(true)
+
+    expect(UpdateStudentSchema.safeParse({ ...update, full_name: fullName }).success).toBe(false)
+  })
+
+  it('refuses a new student without a name', () => {
+    const create = { email: 'a@example.com', role: 'student', date_of_birth: '1990-05-04' }
+    expect(CreateStudentSchema.safeParse({ ...create, full_name: 'Jane' }).success).toBe(true)
+
+    expect(CreateStudentSchema.safeParse(create).success).toBe(false)
   })
 })

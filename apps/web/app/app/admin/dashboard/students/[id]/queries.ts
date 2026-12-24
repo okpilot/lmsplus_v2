@@ -13,7 +13,7 @@ export async function getStudentDetail(studentId: string): Promise<StudentDetail
   const { data, error } = await adminClient
     .from('users')
     .select(
-      'id, full_name, email, role, last_active_at, created_at, deleted_at, course_enrolments!course_enrolments_user_id_fkey(courses(short, sort_order))',
+      'id, full_name, email, role, last_active_at, created_at, deleted_at, date_of_birth, date_of_birth_confirmed_at, course_enrolments!course_enrolments_user_id_fkey(courses(short, sort_order))',
     )
     .is('course_enrolments.deleted_at', null)
     .eq('id', studentId)
@@ -36,12 +36,41 @@ export async function getStudentDetail(studentId: string): Promise<StudentDetail
     lastActiveAt: data.last_active_at,
     createdAt: data.created_at,
     deletedAt: data.deleted_at,
+    dateOfBirth: data.date_of_birth,
+    dateOfBirthConfirmedAt: data.date_of_birth_confirmed_at,
     courses: data.course_enrolments
       .map((e) => e.courses)
       .filter((c) => c !== null)
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((c) => c.short),
   }
+}
+
+export type PersonName = { name: string; deactivated: boolean }
+
+/**
+ * Names of people of the caller's organisation, also of deactivated people (docs/security.md §15 (k)).
+ * An id that is not in the result does not belong to this organisation.
+ */
+export async function getPeopleNames(ids: readonly string[]): Promise<Map<string, PersonName>> {
+  const { organizationId } = await requireAdmin()
+  if (ids.length === 0) return new Map()
+  const { data, error } = await adminClient
+    .from('users')
+    .select('id, full_name, email, deleted_at')
+    .eq('organization_id', organizationId)
+    .in('id', [...ids])
+
+  if (error) {
+    console.error('[getPeopleNames] Query error:', error.message)
+    throw new Error('Failed to fetch people')
+  }
+  return new Map(
+    data.map((u) => [
+      u.id,
+      { name: u.full_name?.trim() || u.email, deactivated: u.deleted_at !== null },
+    ]),
+  )
 }
 
 const SESSION_SORT_MAP: Record<SessionSort, string> = {

@@ -4,10 +4,11 @@
  * SL (answer-oracle): past its deadline, an unsettled internal exam still closes the report
  *     readers and the direct history reads.
  * SM (mass-assignment): the student cannot change an input of private.live_exam_mode()
- *     (session deleted_at, ended_at, organization_id, student_id, extra_seconds; own users.role,
- *     users.organization_id, users.deleted_at) to make the overdue exam "not live".
+ *     (session deleted_at, ended_at, organization_id, student_id, extra_seconds; own users.full_name,
+ *     users.role, users.organization_id, users.deleted_at) to make the overdue exam "not live".
  * CONTROL: an overdue mock exam leaves the reads open; the student's own settlement reopens them;
- *     the deleted_at PATCH lands on an open practice row; the users.full_name PATCH lands.
+ *     the deleted_at PATCH lands on an open practice row; the users.full_name PATCH lands
+ *     while no exam is live.
  */
 
 import { expect, test } from '@playwright/test'
@@ -113,51 +114,69 @@ test.describe('Red Team: an overdue internal exam keeps the old answers closed (
     if (meErr || !me) throw new Error(`read users: ${meErr?.message}`)
     const { otherOrgId } = await seedRedTeamUsers()
 
-    // CONTROL: the deleted_at PATCH lands on the student's open practice row.
-    const practiceId = await insertOpenSession(ctx, 'quick_quiz')
-    const ctl = await ctx.student
-      .from('quiz_sessions')
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('id', practiceId)
-      .select('id')
-    expect(ctl.data).toEqual([{ id: practiceId }])
-
-    const liveId = await insertOverdue('internal_exam')
-    const readRow = async () => {
+    /** The service role writes the old name back. */
+    const restoreName = async () => {
       const { data, error } = await ctx.admin
-        .from('quiz_sessions')
-        .select('ended_at, deleted_at, organization_id, student_id, extra_seconds')
-        .eq('id', liveId)
-        .single()
-      if (error) throw new Error(`readRow: ${error.message}`)
-      return data
-    }
-    const before = await readRow()
-    for (const values of [
-      { deleted_at: new Date().toISOString() },
-      { ended_at: new Date().toISOString() },
-      { organization_id: otherOrgId },
-      { student_id: '00000000-0000-4000-a000-000000000000' },
-      { extra_seconds: -7200 },
-    ]) {
-      const { data } = await ctx.student
-        .from('quiz_sessions')
-        .update(values)
-        .eq('id', liveId)
-        .select('id')
-      expect(data ?? [], JSON.stringify(values)).toEqual([])
-    }
-    expect(await readRow()).toEqual(before)
-
-    const marker = `${me.full_name ?? ''} SM`
-    try {
-      // CONTROL: the student's own users.full_name PATCH lands.
-      const name = await ctx.student
         .from('users')
-        .update({ full_name: marker })
+        .update({ full_name: me.full_name })
         .eq('id', ctx.studentId)
         .select('full_name')
-      expect(name.data).toEqual([{ full_name: marker }])
+      if (error || !data?.length)
+        throw new Error(`restore full_name: ${error?.message ?? 'no row'}`)
+    }
+    const patchName = (full_name: string) =>
+      ctx.student.from('users').update({ full_name }).eq('id', ctx.studentId).select('full_name')
+
+    try {
+      // CONTROL: without a live exam the student's own users.full_name PATCH lands.
+      const name = await patchName(`${me.full_name ?? ''} SM`)
+      expect(name.data).toEqual([{ full_name: `${me.full_name ?? ''} SM` }])
+      await restoreName()
+
+      // CONTROL: the deleted_at PATCH lands on the student's open practice row.
+      const practiceId = await insertOpenSession(ctx, 'quick_quiz')
+      const ctl = await ctx.student
+        .from('quiz_sessions')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', practiceId)
+        .select('id')
+      expect(ctl.data).toEqual([{ id: practiceId }])
+
+      const liveId = await insertOverdue('internal_exam')
+      const readRow = async () => {
+        const { data, error } = await ctx.admin
+          .from('quiz_sessions')
+          .select('ended_at, deleted_at, organization_id, student_id, extra_seconds')
+          .eq('id', liveId)
+          .single()
+        if (error) throw new Error(`readRow: ${error.message}`)
+        return data
+      }
+      const before = await readRow()
+      for (const values of [
+        { deleted_at: new Date().toISOString() },
+        { ended_at: new Date().toISOString() },
+        { organization_id: otherOrgId },
+        { student_id: '00000000-0000-4000-a000-000000000000' },
+        { extra_seconds: -7200 },
+      ]) {
+        const { data } = await ctx.student
+          .from('quiz_sessions')
+          .update(values)
+          .eq('id', liveId)
+          .select('id')
+        expect(data ?? [], JSON.stringify(values)).toEqual([])
+      }
+      expect(await readRow()).toEqual(before)
+
+      const liveName = await patchName(`${me.full_name ?? ''} SM live`)
+      expect(liveName.error?.message).toMatch(LIVE)
+      const { data: stored } = await ctx.admin
+        .from('users')
+        .select('full_name')
+        .eq('id', ctx.studentId)
+        .single()
+      expect(stored).toEqual({ full_name: me.full_name })
       for (const values of [
         { role: 'instructor' },
         { organization_id: otherOrgId },
@@ -167,13 +186,7 @@ test.describe('Red Team: an overdue internal exam keeps the old answers closed (
         expect(error, JSON.stringify(values)).not.toBeNull()
       }
     } finally {
-      const { data, error } = await ctx.admin
-        .from('users')
-        .update({ full_name: me.full_name })
-        .eq('id', ctx.studentId)
-        .select('id')
-      if (error || !data?.length)
-        console.error(`[${TAG}] restore full_name: ${error?.message ?? 'no row'}`)
+      await restoreName()
     }
     const { data: after } = await ctx.admin
       .from('users')

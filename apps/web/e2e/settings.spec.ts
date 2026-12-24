@@ -26,12 +26,13 @@ test.describe('Settings — Page & Profile', () => {
   })
 })
 
-// ── Section 2: Display Name ──────────────────────────────────────────────────
+// ── Section 2: Name and date of birth ────────────────────────────────────────
 
-test.describe('Settings — Display Name', () => {
-  test('shows the display name form with current name', async ({ page }) => {
+test.describe('Settings — Name and date of birth', () => {
+  test('shows the name and date of birth of a student', async ({ page }) => {
     await gotoSettings(page)
-    await expect(page.getByText('Display Name')).toBeVisible()
+    await expect(page.getByText('Name and date of birth')).toBeVisible()
+    await expect(page.getByLabel('Date of birth')).toHaveValue('1990-01-01')
     await expect(page.getByLabel('Full name')).toBeVisible()
   })
 

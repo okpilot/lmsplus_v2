@@ -9,6 +9,7 @@ import {
   fetchCourseEnrolments,
   fetchExamSittingCandidacies,
   fetchExamSittingEntries,
+  fetchIdentityChanges,
   fetchStudentGroupMemberships,
   fetchUserAuditEvents,
   fetchUserComments,
@@ -49,10 +50,12 @@ function collectSectionWarnings(
 type QueryError = { message: string } | null
 
 async function fetchAccountSections(supabase: SupabaseClient<Database>, userId: string) {
-  const [user, sessions, responses, fsrs, flags, comments, consents] = await Promise.all([
+  const [user, sessions, responses, fsrs, flags, comments, consents, identity] = await Promise.all([
     supabase
       .from('users')
-      .select('id, email, full_name, role, created_at, last_active_at')
+      .select(
+        'id, email, full_name, role, created_at, last_active_at, date_of_birth, date_of_birth_confirmed_at',
+      )
       .eq('id', userId)
       .single(),
     fetchUserSessions(supabase, userId),
@@ -61,8 +64,9 @@ async function fetchAccountSections(supabase: SupabaseClient<Database>, userId: 
     fetchUserFlaggedQuestions(supabase, userId),
     fetchUserComments(supabase, userId),
     fetchUserConsents(supabase, userId),
+    fetchIdentityChanges(supabase, userId),
   ])
-  return { user, sessions, responses, fsrs, flags, comments, consents }
+  return { user, sessions, responses, fsrs, flags, comments, consents, identity }
 }
 
 async function fetchMembershipSections(supabase: SupabaseClient<Database>, userId: string) {
@@ -151,6 +155,7 @@ type Scoped = Awaited<ReturnType<typeof fetchSessionScopedSections>>
 // subject access. Each failure is logged AND recorded in `warnings` (#668).
 function buildWarnings(r: Primary, scoped: Scoped, staff: StaffSections | null) {
   const warnings = collectSectionWarnings([
+    ['identity_changes', r.identity],
     ['quiz_sessions', r.sessions],
     ['student_responses', r.responses],
     ['fsrs_cards', r.fsrs],
@@ -196,6 +201,7 @@ function buildPayload(
     exported_at: new Date().toISOString(),
     warnings: buildWarnings(r, scoped, staff),
     user,
+    identity_changes: r.identity.data,
     quiz_sessions: r.sessions.data,
     quiz_answers: scoped.answers.data,
     quiz_progress: r.progress.data,

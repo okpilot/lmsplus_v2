@@ -7,6 +7,9 @@ export type ProfileData = {
   email: string
   organizationName: string | null
   memberSince: string
+  role: string
+  /** Null also for a stored date that the person has not confirmed: it must not reach the page. */
+  dateOfBirth: string | null
 }
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
@@ -45,6 +48,8 @@ async function getProfile(supabase: SupabaseClient, userId: string) {
     fullName: data.full_name,
     email: data.email,
     memberSince: data.created_at,
+    role: data.role,
+    dateOfBirth: data.date_of_birth_confirmed_at ? data.date_of_birth : null,
     organizationName: org?.name ?? null,
   }
 }

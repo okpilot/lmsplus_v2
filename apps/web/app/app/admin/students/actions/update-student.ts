@@ -6,6 +6,21 @@ import { revalidatePath } from 'next/cache'
 import type { ActionResult } from '@/lib/action-result'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { setUserCourses } from './set-user-courses'
+import { setUserIdentity } from './set-user-identity'
+
+const ROLE_NOT_SAVED = 'The role was not saved. Save again.'
+
+async function saveRole(opts: { id: string; role: string; organizationId: string }) {
+  const { data, error } = await adminClient
+    .from('users')
+    .update({ role: opts.role })
+    .eq('id', opts.id)
+    .eq('organization_id', opts.organizationId)
+    .is('deleted_at', null)
+    .select('id')
+  if (error) console.error('[updateStudent] Role update error:', error.message)
+  return !error && !!data?.length
+}
 
 export async function updateStudent(input: unknown): Promise<ActionResult> {
   const parsed = UpdateStudentSchema.safeParse(input)
@@ -14,23 +29,19 @@ export async function updateStudent(input: unknown): Promise<ActionResult> {
   }
 
   const { organizationId, supabase } = await requireAdmin()
-  const { id, full_name, role, course_ids } = parsed.data
+  const { id, full_name, role, course_ids, date_of_birth } = parsed.data
 
-  const { data, error } = await adminClient
-    .from('users')
-    .update({ full_name, role })
-    .eq('id', id)
-    .eq('organization_id', organizationId)
-    .is('deleted_at', null)
-    .select('id')
+  // With the client of the admin: the change history names the person who changed the data.
+  const identity = await setUserIdentity(supabase, {
+    userId: id,
+    fullName: full_name,
+    dateOfBirth: date_of_birth,
+  })
+  if (!identity.success) return identity
 
-  if (error) {
-    console.error('[updateStudent] Update error:', error.message)
-    return { success: false, error: 'Failed to update student' }
-  }
-
-  if (!data?.length) {
-    return { success: false, error: 'Student not found' }
+  if (!(await saveRole({ id, role, organizationId }))) {
+    revalidatePath('/app/admin/students')
+    return { success: false, error: ROLE_NOT_SAVED }
   }
 
   if (course_ids !== undefined || role === 'student') {

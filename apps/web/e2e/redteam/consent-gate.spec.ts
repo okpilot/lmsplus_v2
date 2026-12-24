@@ -1,9 +1,9 @@
 /**
  * Red Team Spec: GDPR Consent Gate — Vectors V + Z (#384)
  *
- * Vector V (MEDIUM): Forged __consent cookie bypass — SELF ONLY.
+ * Vector V (MEDIUM): Forged __consent_u cookie bypass — SELF ONLY.
  *   Attack: an authenticated user without a DB consent record crafts a
- *   `__consent` cookie manually to skip the consent page.
+ *   `__consent_u` cookie manually to skip the consent page.
  *   Actual proxy behavior (proxy.ts consent gate, via
  *   lib/consent/consent-gate.ts): the gate compares the cookie value against
  *   `buildConsentCookieValue(user.id)` — the expected value is bound to the
@@ -43,6 +43,7 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import {
   CONSENT_COOKIE,
@@ -55,10 +56,10 @@ import { seedConsentRecords } from './helpers/seed-consent'
 import { ATTACKER_EMAIL, ATTACKER_PASSWORD, seedRedTeamUsers } from './helpers/seed-users'
 
 // ---------------------------------------------------------------------------
-// Vector V — Forged __consent cookie bypass
+// Vector V — Forged __consent_u cookie bypass
 // ---------------------------------------------------------------------------
 
-test.describe('Red Team: Forged __consent cookie bypasses the proxy gate (Vector V, #384)', () => {
+test.describe('Red Team: Forged __consent_u cookie bypasses the proxy gate (Vector V, #384)', () => {
   let attackerUserId: string
 
   test.beforeAll(async () => {
@@ -120,7 +121,7 @@ test.describe('Red Team: Forged __consent cookie bypasses the proxy gate (Vector
       // consent). Wait for that redirect to settle before injecting the cookie.
       await page.waitForURL(/\/(consent|app\/)/, { timeout: 15_000 })
 
-      // Inject the forged __consent cookie directly into the browser context,
+      // Inject the forged __consent_u cookie directly into the browser context,
       // bound to the ATTACKER's OWN user id — #1377 means a forged cookie only
       // ever works for the forger's own id, never a copied/guessed value that
       // doesn't carry it (that would be Vector FU, closed below).
@@ -143,7 +144,7 @@ test.describe('Red Team: Forged __consent cookie bypasses the proxy gate (Vector
 
       // Navigate directly to a protected /app/* route. The proxy will see:
       //   - A valid Supabase session (user != null)
-      //   - The forged __consent cookie matching buildConsentCookieValue(user.id)
+      //   - The forged __consent_u cookie matching buildConsentCookieValue(user.id)
       // checkConsentGate: `cookieValue === expected` → no redirect. The request
       // passes through without DB verification.
       await page.goto('/app/dashboard')
@@ -266,9 +267,8 @@ test.describe('Red Team: login-complete routes based on DB consent status (Vecto
   /**
    * Case A — User without DB consent rows is redirected to /consent.
    *
-   * Defense path (route.ts):
-   *   const consentStatus = await checkConsentStatus(supabase)  // DB query
-   *   if (consentStatus === 'required') return redirect('/consent')
+   * Defense path (route.ts): `acceptedVersions()` queries the DB; without an accepted
+   * pair the route redirects to /consent.
    *
    * Non-vacuity: beforeAll asserts no_consent user has no consent rows; the
    * redirect is therefore meaningful (not a vacuous pass on an empty table).
@@ -310,7 +310,7 @@ test.describe('Red Team: login-complete routes based on DB consent status (Vecto
       // Negative: did not reach /app/dashboard
       expect(url.pathname).not.toBe('/app/dashboard')
 
-      // Verify no __consent cookie was set (the cookie is only set on the
+      // Verify no __consent_u cookie was set (the cookie is only set on the
       // satisfied path in route.ts).
       const cookies = await context.cookies()
       const consentCookie = cookies.find((c) => c.name === CONSENT_COOKIE)
@@ -322,13 +322,10 @@ test.describe('Red Team: login-complete routes based on DB consent status (Vecto
 
   /**
    * Case B — User WITH DB consent rows is routed to /app/dashboard with the
-   * __consent cookie set.
+   * __consent_u cookie set.
    *
-   * Defense path (route.ts):
-   *   const dashboardUrl = new URL('/app/dashboard', request.url)
-   *   const redirectResponse = NextResponse.redirect(dashboardUrl)
-   *   setConsentCookie(redirectResponse.cookies, user.id)
-   *   return redirectResponse
+   * Defense path (route.ts): `acceptedVersions()` returns the accepted pair;
+   * `setConsentCookie()` sets the cookie on the redirect to /app/dashboard.
    *
    * Non-vacuity: beforeAll seeds two DB consent rows for this user via
    * seedConsentRecords(). The positive assertion (reached /app/dashboard) is
@@ -376,7 +373,7 @@ test.describe('Red Team: login-complete routes based on DB consent status (Vecto
       const consentCookie = cookies.find((c) => c.name === CONSENT_COOKIE)
       expect(
         consentCookie,
-        '__consent cookie must be set after successful login-complete with DB consent',
+        '__consent_u cookie must be set after successful login-complete with DB consent',
       ).toBeDefined()
       // Playwright's context.cookies() returns the raw stored value, which Next.js
       // percent-encodes on Set-Cookie (the ':' separator becomes %3A). The app reads
@@ -421,6 +418,7 @@ async function upsertConsentGateUser(
         email,
         full_name: `Red Team ${email.split('@')[0]}`,
         role: 'student',
+        ...TEST_IDENTITY,
       })
       if (insertErr) throw new Error(`upsertConsentGateUser insert row: ${insertErr.message}`)
     } else if (row.organization_id !== orgId) {
@@ -448,6 +446,7 @@ async function upsertConsentGateUser(
     email,
     full_name: `Red Team ${email.split('@')[0]}`,
     role: 'student',
+    ...TEST_IDENTITY,
   })
   if (insertErr) throw new Error(`upsertConsentGateUser insert row ${email}: ${insertErr.message}`)
 

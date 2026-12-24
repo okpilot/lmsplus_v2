@@ -3,9 +3,11 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { safeNextPath } from '@/lib/auth/safe-next-path'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
+import { isPreviousConsentValue } from '@/lib/consent/check-consent'
 import { checkConsentGate } from '@/lib/consent/consent-gate'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
 import { checkExamBlockGate } from '@/lib/exam/exam-block-gate'
+import { REQUEST_PATH_HEADER } from '@/lib/live-session-path'
 
 /** Sets `next` on a redirect target when a validated path is present, otherwise leaves the URL bare. */
 function withNext(url: URL, next: string | null): URL {
@@ -89,6 +91,7 @@ function consentGate({ request, user, redirectWithCookies }: GateInput): Respons
   return checkConsentGate({
     userId: user.id,
     cookieValue: request.cookies.get(CONSENT_COOKIE)?.value,
+    pathname,
     nextPath: safeNextPath(pathname + search),
     requestUrl: request.url,
     redirectWithCookies,
@@ -113,6 +116,18 @@ async function examGate({
 }
 
 /**
+ * With the consent to the version before, the exam gate runs first: a student with an open
+ * internal exam goes to the exam, not to the new notice.
+ */
+async function consentAndExamGate(input: GateInput): Promise<Response | null> {
+  const cookieValue = input.request.cookies.get(CONSENT_COOKIE)?.value
+  if (input.user && isPreviousConsentValue(cookieValue, input.user.id)) {
+    return (await examGate(input)) ?? consentGate(input)
+  }
+  return consentGate(input) ?? (await examGate(input))
+}
+
+/**
  * Redirect authenticated users away from the login page to the dashboard, or to the path they
  * originally requested (e.g. from an emailed /app/... link). Error messages (e.g. expired
  * recovery links) are preserved.
@@ -124,11 +139,20 @@ function loginPageGate({ request, user, redirectWithCookies }: GateInput): Respo
   return redirectWithCookies(new URL(next ?? '/app/dashboard', request.url))
 }
 
-export async function proxy(request: NextRequest): Promise<Response> {
+/**
+ * Sets the path header, then creates the client. In this order: the client copies the request
+ * headers when it builds the response. A value from the browser is replaced.
+ */
+function createProxyClient(request: NextRequest) {
+  request.headers.set(REQUEST_PATH_HEADER, request.nextUrl.pathname)
   // Cast needed: @playwright/test causes a duplicate next.js install with incompatible internal types
-  const { supabase, response } = createMiddlewareSupabaseClient(
+  return createMiddlewareSupabaseClient(
     request as unknown as Parameters<typeof createMiddlewareSupabaseClient>[0],
   )
+}
+
+export async function proxy(request: NextRequest): Promise<Response> {
+  const { supabase, response } = createProxyClient(request)
 
   // Verified identity — getClaims (via the helper) calls getSession, which refreshes an expiring token. Must be the
   // first call after client creation; a null user is unauthenticated, the proxy must not crash.
@@ -148,8 +172,7 @@ export async function proxy(request: NextRequest): Promise<Response> {
   return (
     recoveryGate(input) ??
     authGate(input) ??
-    consentGate(input) ??
-    (await examGate(input)) ??
+    (await consentAndExamGate(input)) ??
     loginPageGate(input) ??
     response
   )
@@ -163,5 +186,6 @@ export const config = {
     '/auth/set-password',
     '/auth/consent-refresh',
     '/consent',
+    '/identity',
   ],
 }

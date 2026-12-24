@@ -4,6 +4,8 @@ const mockGetSitting = vi.hoisted(() => vi.fn())
 const mockGetRoster = vi.hoisted(() => vi.fn())
 const mockStaff = vi.hoisted(() => vi.fn())
 const mockGetIncidents = vi.hoisted(() => vi.fn())
+const mockGetBirthDates = vi.hoisted(() => vi.fn())
+vi.mock('../birth-dates-query', () => ({ getSittingBirthDates: mockGetBirthDates }))
 vi.mock('../queries', () => ({ getSitting: mockGetSitting, getRoster: mockGetRoster }))
 vi.mock('../incidents-query', () => ({ getIncidents: mockGetIncidents }))
 vi.mock('../staff-or-load-failure', () => ({ staffOrLoadFailure: mockStaff }))
@@ -23,6 +25,7 @@ const CLOSED = { ...SITTING, status: 'closed', running: 0 }
 const ROSTER = { rows: [], totalCount: 0 }
 const INCIDENTS = { rows: [], totalCount: 0 }
 const VIEWER = { userId: 'u-1', role: 'instructor' as const }
+const DATES = new Map([['u-9', 'Date of birth: 04 May 1990']])
 const fail = () => new LoadFailure('Failed to load roster')
 
 beforeEach(() => {
@@ -31,6 +34,7 @@ beforeEach(() => {
   mockGetSitting.mockResolvedValue(SITTING)
   mockGetRoster.mockResolvedValue(ROSTER)
   mockGetIncidents.mockResolvedValue(INCIDENTS)
+  mockGetBirthDates.mockResolvedValue(DATES)
   mockStaff.mockResolvedValue({ ...VIEWER, supabase: {}, organizationId: 'o' })
 })
 
@@ -43,6 +47,7 @@ describe('loadSittingView', () => {
       poll: true,
       viewer: VIEWER,
       incidents: INCIDENTS,
+      birthDates: DATES,
     })
     mockGetSitting.mockResolvedValue(CLOSED)
     expect(await loadSittingView(SID)).toMatchObject({ degraded: false, poll: false })
@@ -58,6 +63,7 @@ describe('loadSittingView', () => {
       poll: true,
       viewer: VIEWER,
       incidents: INCIDENTS,
+      birthDates: DATES,
     })
   })
 
@@ -70,6 +76,7 @@ describe('loadSittingView', () => {
       poll: true,
       viewer: VIEWER,
       incidents: INCIDENTS,
+      birthDates: DATES,
     })
   })
 
@@ -83,6 +90,7 @@ describe('loadSittingView', () => {
       poll: true,
       viewer: VIEWER,
       incidents: INCIDENTS,
+      birthDates: DATES,
     })
   })
 
@@ -173,6 +181,40 @@ describe('loadSittingView incidents (B7)', () => {
   it('rethrows a non-LoadFailure from the incidents read unchanged', async () => {
     const err = new Error('Unknown incident category: x')
     mockGetIncidents.mockRejectedValue(err)
+    await expect(loadSittingView(SID)).rejects.toBe(err)
+  })
+})
+
+describe('loadSittingView dates of birth', () => {
+  it('reads the dates of birth of the sitting', async () => {
+    const view = await loadSittingView(SID)
+    expect(mockGetBirthDates).toHaveBeenCalledWith(SID)
+    expect(view.birthDates).toEqual(DATES)
+  })
+
+  it('keeps the list and a healthy view when the dates of birth fail to load', async () => {
+    mockGetBirthDates.mockRejectedValue(new LoadFailure('Failed to load dates of birth'))
+    const view = await loadSittingView(SID)
+    expect(view).toEqual({
+      degraded: false,
+      sitting: SITTING,
+      roster: ROSTER,
+      poll: true,
+      viewer: VIEWER,
+      incidents: INCIDENTS,
+      birthDates: null,
+    })
+  })
+
+  it('keeps the dates of birth when another read degrades the view', async () => {
+    mockGetRoster.mockRejectedValue(fail())
+    const view = await loadSittingView(SID)
+    expect(view).toMatchObject({ degraded: true, birthDates: DATES })
+  })
+
+  it('passes on a not-found or a redirect from the read of the dates', async () => {
+    const err = new Error('NEXT_NOT_FOUND')
+    mockGetBirthDates.mockRejectedValue(err)
     await expect(loadSittingView(SID)).rejects.toBe(err)
   })
 })

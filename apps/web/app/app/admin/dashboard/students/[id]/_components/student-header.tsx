@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { PageHeader } from '@/components/ui/heading'
 import { roleLabel } from '@/lib/constants/roles'
+import { dateOfBirthText } from '@/lib/identity/date-of-birth-label'
 import { formatRelativeTime } from '../../../_components/student-table-helpers'
 import type { StudentDetail } from '../../../types'
 
@@ -14,6 +15,7 @@ export function StudentHeader({ student }: Readonly<Props>) {
   ]
     .filter(Boolean)
     .join(' · ')
+  const birthDate = dateOfBirthText({ ...student, confirmedAt: student.dateOfBirthConfirmedAt })
 
   return (
     <div className="space-y-stack">
@@ -35,6 +37,7 @@ export function StudentHeader({ student }: Readonly<Props>) {
         }
       />
 
+      {birthDate !== null && <p className="text-caption text-muted-foreground">{birthDate}</p>}
       <p className="text-caption text-muted-foreground">
         Last active: {formatRelativeTime(student.lastActiveAt)}
       </p>

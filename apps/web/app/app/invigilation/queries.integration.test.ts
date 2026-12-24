@@ -236,8 +236,15 @@ describe('invigilation staff reads (app-layer integration)', () => {
         `Alice Candidate ${suffix}`,
         `Bob Candidate ${suffix}`,
       ])
+      expect(new Map(result.rows.map((r) => [r.name, r.userId]))).toEqual(
+        new Map([
+          [`Alice Candidate ${suffix}`, candidateAId],
+          [`Bob Candidate ${suffix}`, candidateBId],
+        ]),
+      )
       expect(result.rows[0]).toEqual({
         entryId: expect.any(String),
+        userId: expect.any(String),
         name: expect.any(String),
         subjectShort: subjectCode,
         status: 'no_code',

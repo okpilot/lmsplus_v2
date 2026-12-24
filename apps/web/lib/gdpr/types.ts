@@ -22,7 +22,16 @@ export type GdprExportPayload = {
     role: string
     created_at: string
     last_active_at: string | null
+    date_of_birth: string | null
+    date_of_birth_confirmed_at: string | null
   }
+  identity_changes: Array<{
+    created_at: string
+    field: string
+    old_value: string | null
+    new_value: string
+    changed_by: string
+  }>
   quiz_sessions: Array<{
     id: string
     mode: string

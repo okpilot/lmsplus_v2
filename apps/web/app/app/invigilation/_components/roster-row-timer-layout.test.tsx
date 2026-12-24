@@ -13,6 +13,7 @@ import { RosterTable } from './roster-table'
 
 const row: RosterRow = {
   entryId: 'e-1',
+  userId: 'u-1',
   name: 'Run Candidate',
   subjectShort: 'MET',
   status: 'running',
@@ -44,6 +45,7 @@ describe('roster time-left cell (F1)', () => {
       <RosterTable
         rows={[row]}
         totalCount={1}
+        birthDates={null}
         admit={{ status: 'open', mode: 'in_person' }}
         viewer={{ userId: 'u-1', role: 'instructor' }}
         sittingId="sit-1"

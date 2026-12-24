@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { z } from 'zod'
 import { insertPassedSession } from '../../lib/integration-support/passed-session'
 import { ADMIN_TEST_EMAIL } from './admin-supabase'
@@ -63,7 +64,14 @@ export async function createStudent(
   const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true })
   if (error || !data.user) fail('auth user', error, prefix)
   const id = data.user.id
-  const row = { id, organization_id: orgId, email, full_name: name, role: 'student' }
+  const row = {
+    id,
+    organization_id: orgId,
+    email,
+    full_name: name,
+    role: 'student',
+    ...TEST_IDENTITY,
+  }
   const res = await admin.from('users').insert(row)
   if (res.error) {
     // Roll the auth user back: cleanup finds seed students through their `users` row, so an

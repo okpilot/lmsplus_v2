@@ -1,9 +1,3 @@
-const LIVE_SESSION_PREFIX = '/app/quiz/session'
-
-export function isLiveSessionPath(pathname: string): boolean {
-  return pathname.startsWith(LIVE_SESSION_PREFIX)
-}
-
 export async function fetchDeploymentVersion(): Promise<string | null> {
   try {
     const res = await fetch('/api/version', { cache: 'no-store' })

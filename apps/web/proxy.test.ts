@@ -1,8 +1,9 @@
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildConsentCookieValue } from '@/lib/consent/check-consent'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
-import { proxy } from './proxy'
+import { config, proxy } from './proxy'
 
 const { mockVerifySessionUser } = vi.hoisted(() => ({ mockVerifySessionUser: vi.fn() }))
 
@@ -37,14 +38,20 @@ const MOCK_SESSION_RESPONSE = {
   _isMockSessionResponse: true,
 }
 
+// The request headers at the time the client is created: the client copies them then.
+const { forwardedHeaders } = vi.hoisted(() => ({ forwardedHeaders: [] as Headers[] }))
+
 vi.mock('@repo/db/middleware', () => ({
-  createMiddlewareSupabaseClient: () => ({
-    supabase: {
-      auth: {},
-      from: mockFrom,
-    },
-    response: MOCK_SESSION_RESPONSE,
-  }),
+  createMiddlewareSupabaseClient: (request: { headers: Headers }) => {
+    forwardedHeaders.push(new Headers(request.headers))
+    return {
+      supabase: {
+        auth: {},
+        from: mockFrom,
+      },
+      response: MOCK_SESSION_RESPONSE,
+    }
+  },
 }))
 
 function makeRequest(pathname: string, base = 'http://localhost:3000') {
@@ -113,6 +120,17 @@ describe('proxy', () => {
     expect(response.status).toBe(307)
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
     expect(mockFrom).not.toHaveBeenCalled()
+  })
+
+  it('sends a recovery session that opens the identity step to reset-password', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+    const request = makeConsentedRequest('/identity')
+    request.cookies.set('__recovery_pending', '1')
+
+    expect(unstable_doesMiddlewareMatch({ config, url: '/identity' })).toBe(true)
+    const response = await proxy(request)
+
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
   })
 
   it('redirects authenticated users without consent cookie to the silent consent-refresh route', async () => {
@@ -422,5 +440,75 @@ describe('proxy exam block gate', () => {
 
     expect(response).toBe(MOCK_SESSION_RESPONSE)
     expect(mockExamBlockGate).not.toHaveBeenCalled()
+  })
+})
+
+describe('proxy with the consent to the version before', () => {
+  function previousRequest(pathname: string, method = 'GET') {
+    const request = new NextRequest(new URL(pathname, 'http://localhost:3000'), { method })
+    request.cookies.set(CONSENT_COOKIE, 'v1.0:v1.0:user-1')
+    return request
+  }
+
+  const toExamRunning = () =>
+    new Response(null, {
+      status: 307,
+      headers: { location: 'http://localhost:3000/app/exam-running' },
+    })
+
+  const pathOf = (response: Response) =>
+    new URL(response.headers.get('location') ?? 'http://localhost:3000/none').pathname
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    MOCK_SESSION_RESPONSE.headers = new Headers()
+    mockExamBlockGate.mockResolvedValue(null)
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+  })
+
+  it.each(['/app/quiz/session/abc', '/app/exam-running', '/app/invigilation/abc'])(
+    'passes a page load and a Server Action on %s',
+    async (pathname) => {
+      expect(await proxy(previousRequest(pathname))).toBe(MOCK_SESSION_RESPONSE)
+      expect(await proxy(previousRequest(pathname, 'POST'))).toBe(MOCK_SESSION_RESPONSE)
+    },
+  )
+
+  it('sends a student with an open internal exam to the exam, not to the notice', async () => {
+    mockExamBlockGate.mockResolvedValue(toExamRunning())
+
+    const response = await proxy(previousRequest('/app/dashboard'))
+
+    expect(pathOf(response)).toBe('/app/exam-running')
+  })
+
+  it('shows the notice to a student without an open exam, after the exam lookup', async () => {
+    const response = await proxy(previousRequest('/app/dashboard'))
+
+    expect(mockExamBlockGate).toHaveBeenCalledOnce()
+    expect(pathOf(response)).toBe('/auth/consent-refresh')
+  })
+})
+
+describe('proxy path of the page', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    forwardedHeaders.length = 0
+    mockExamBlockGate.mockResolvedValue(null)
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+  })
+
+  it.each([
+    ['without a value from the browser', undefined],
+    ['with a value that the browser made up', '/app/quiz/session'],
+  ])('gives the app the real path of a request %s', async (_label, sent) => {
+    const request = makeConsentedRequest('/app/settings')
+    if (sent) request.headers.set('x-request-path', sent)
+
+    await proxy(request)
+
+    expect(forwardedHeaders.map((headers) => headers.get('x-request-path'))).toEqual([
+      '/app/settings',
+    ])
   })
 })

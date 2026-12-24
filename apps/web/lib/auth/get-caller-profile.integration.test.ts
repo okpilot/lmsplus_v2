@@ -90,6 +90,8 @@ describe('getCallerProfile (app-layer integration)', () => {
       role: 'instructor',
       organization_id: orgId,
       created_at: expect.any(String),
+      date_of_birth: null,
+      date_of_birth_confirmed_at: null,
     })
   })
 
