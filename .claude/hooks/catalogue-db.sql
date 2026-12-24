@@ -101,7 +101,8 @@ select pg_catalog.json_build_object(
           'name', a.attname,
           'type', format_type(a.atttypid, a.atttypmod),
           'nullable', not a.attnotnull,
-          'default', pg_get_expr(ad.adbin, ad.adrelid)
+          'default', case when a.attgenerated = '' then pg_get_expr(ad.adbin, ad.adrelid) end,
+          'generated', case when a.attgenerated <> '' then pg_get_expr(ad.adbin, ad.adrelid) end
         ) order by a.attnum)
         from pg_attribute a
         left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
@@ -212,6 +213,17 @@ select pg_catalog.json_build_object(
     join pg_language l on l.oid = p.prolang
     where i.classid = 'pg_proc'::regclass
   ),
-  'checked', (select json_agg(json_build_object('from', k."from", 'to', k."to")) from pg_temp.checked k)
+  'checked', (select json_agg(json_build_object('from', k."from", 'to', k."to")) from pg_temp.checked k),
+  -- Triggers that run a listed function on a table whose triggers are not in an item.
+  'outsideTriggers', (
+    select coalesce(json_agg(json_build_object(
+      'table', n.nspname || '.' || c.relname, 'name', t.tgname, 'function', i.id
+    ) order by n.nspname, c.relname, t.tgname), '[]')
+    from pg_trigger t
+    join pg_temp.item i on i.classid = 'pg_proc'::regclass and i.oid = t.tgfoid
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where not t.tgisinternal and n.nspname not in ('public', 'private')
+  )
 );
 rollback;

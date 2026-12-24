@@ -21,13 +21,17 @@ const CREATE_RE = new RegExp(
   'gi',
 )
 const BODY_RE = /\$(\w*)\$([\s\S]*?)\$\1\$/g
-const MENTION_RE = new RegExp(`(?:\\b(from|join|into|update|only)\\s+)?${NAME}(\\s*\\()?`, 'gi')
+const MENTION_RE = new RegExp(
+  `(?:\\b(from|join|into|update|only)\\s+(?:only\\s+)?)?${NAME}(\\s*\\()?`,
+  'gi',
+)
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const byId = (a, b) => compare(a.id, b.id)
 const nameOf = (id) => id.replace(/\(.*$/, '')
+const EXTEND = 'extend the reader in catalogue-db.mjs'
 /** A rename or a move to another schema is not read, except a move of a function. */
-const MOVED = 'renamed or moved? extend the reader in catalogue-db.mjs'
+const MOVED = `renamed or moved? ${EXTEND}`
 
 /** SQL without its comments, and without the text of its strings unless `keepStrings`. */
 function stripSql(sql, keepStrings) {
@@ -131,7 +135,10 @@ function functionFile(fn, made, errors) {
   const holding = (schema) =>
     made.get(`${schema}.${fn.name}`.toLowerCase())?.findLast((c) => c.body === fn.body)
   const match = holding(fn.schema) ?? holding(other)
-  if (!match) errors.push(`${fn.id}: no migration of that name holds the live body (${MOVED})`)
+  if (!match) {
+    const unread = 'a BEGIN ATOMIC body and a body in single quotes are not read'
+    errors.push(`${fn.id}: no migration of that name holds the live body; ${unread} (${MOVED})`)
+  }
   return match?.file
 }
 
@@ -153,9 +160,13 @@ function unknownLinks(rows, tables) {
   return [...linked].filter((id) => !ids.has(id)).map((id) => `${id}: a link names it, but no item`)
 }
 
+/** One problem for each trigger that no item shows. */
+const outsideTriggerErrors = (triggers) =>
+  triggers.map((t) => `${t.table}: trigger ${t.name} runs ${t.function}; ${EXTEND}`)
+
 /** The items of tables.json and functions.json, and every problem found. */
 export function buildDatabase(rows, migrations) {
-  const errors = []
+  const errors = outsideTriggerErrors(rows.outsideTriggers)
   if (rows.tables.length === 0) errors.push('the query returned no table')
   if (rows.functions.length === 0) errors.push('the query returned no function')
   const made = creations(migrations)

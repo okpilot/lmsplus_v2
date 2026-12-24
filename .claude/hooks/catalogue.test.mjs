@@ -317,7 +317,7 @@ test('q <item> --all <unknown group> exits 1 and names the groups of the item', 
     assert.equal(res.status, 1, res.out)
     assert.deepEqual(lines(res.err), [
       'no match for "public.wide --all colums"',
-      'groups of public.wide: columns, row-rules, triggers, direct, indirect, trigger, other-row-rules, tables, uses',
+      'groups of public.wide: columns, row-rules, triggers, rights, constraints, indexes, direct, indirect, trigger, other-row-rules, tables, uses',
     ])
   }, wide))
 

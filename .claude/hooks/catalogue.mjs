@@ -135,7 +135,7 @@ function load() {
 }
 
 /** Ids of the rules and checks that hold the bare name of one of the items. */
-function ruleIdsFor(cat, items) {
+export function ruleIdsFor(cat, items) {
   const names = items.map((i) => bareName(i.id).toLowerCase())
   return itemsOf(cat)
     .filter((i) => names.some((name) => searchText(i).includes(name)))

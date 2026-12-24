@@ -7,7 +7,10 @@
       "id": "answer-limit-dropped",
       "find": "return fit(build, NAMES_PER_GROUP, ANSWER_LIMIT)",
       "replace": "return build(NAMES_PER_GROUP)+\" \".repeat(ANSWER_LIMIT)",
-      "expectRed": ["a large answer stays within 6,000 characters and counts what it leaves out"]
+      "expectRed": [
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "the default answer of every committed item ends with its rules line and the whole limits text"
+      ]
     },
     {
       "id": "group-cap-raised",
@@ -56,7 +59,7 @@
         "q <name> answers for the item with or without its schema, direct users apart from indirect",
         "q <item> --all gives every group up to 20,000 characters and every rule id",
         "functions that reach an item only through a trigger stand in a group of their own",
-        "a function reaches nothing through a disabled trigger"
+        "a function reaches nothing through a trigger that does not fire in a normal session"
       ]
     },
     {
@@ -79,11 +82,11 @@
     },
     {
       "id": "empty-group-reads-zero",
-      "find": "none found by the script`\n  const lines",
-      "replace": "0`\n  const lines",
+      "find": "none found by the script`\n  if (cap",
+      "replace": "0`\n  if (cap",
       "expectRed": [
         "a group with no member reads \"none found by the script\"",
-        "a function reaches nothing through a disabled trigger"
+        "a function reaches nothing through a trigger that does not fire in a normal session"
       ]
     },
     {
@@ -160,7 +163,7 @@
       "replace": "if (false) for",
       "expectRed": [
         "functions that reach an item only through a trigger stand in a group of their own",
-        "a function reaches nothing through a disabled trigger"
+        "a function reaches nothing through a trigger that does not fire in a normal session"
       ]
     },
     {
@@ -169,7 +172,7 @@
       "replace": "all.has(f.id)",
       "expectRed": [
         "functions that reach an item only through a trigger stand in a group of their own",
-        "a function reaches nothing through a disabled trigger"
+        "a function reaches nothing through a trigger that does not fire in a normal session"
       ]
     },
     {
@@ -209,7 +212,7 @@
       "find": "if (item.kind === 'function') {",
       "replace": "if (false) {",
       "expectRed": [
-        "q <function> shows its file, description, arguments, result, language, rights and grants"
+        "q <function> shows its file, description, arguments, result, language, rights, grants and settings"
       ]
     },
     {
@@ -231,7 +234,8 @@
       "find": "  if (c.default) parts.push(`default ${c.default}`)\n",
       "replace": "",
       "expectRed": [
-        "q <table> shows the column limits, a restrictive row rule and a cut description"
+        "q <table> shows the column limits, a restrictive row rule and a cut description",
+        "q <table> shows each column on one line, and a generated column with its expression"
       ]
     },
     {
@@ -297,9 +301,93 @@
     },
     {
       "id": "disabled-trigger-followed",
-      "find": " && g.state !== 'disabled'",
+      "find": "['disabled', 'replica']",
+      "replace": "['replica']",
+      "expectRed": [
+        "a function reaches nothing through a trigger that does not fire in a normal session"
+      ]
+    },
+    {
+      "id": "replica-trigger-followed",
+      "find": "['disabled', 'replica']",
+      "replace": "['disabled']",
+      "expectRed": [
+        "a function reaches nothing through a trigger that does not fire in a normal session"
+      ]
+    },
+    {
+      "id": "generated-dropped",
+      "find": "  if (c.generated) parts.push(`generated always as (${oneLine(c.generated)})`)\n",
       "replace": "",
-      "expectRed": ["a function reaches nothing through a disabled trigger"]
+      "expectRed": [
+        "q <table> shows each column on one line, and a generated column with its expression"
+      ]
+    },
+    {
+      "id": "column-lines-kept",
+      "find": "return oneLine(parts.join(' '))",
+      "replace": "return parts.join(' ')",
+      "expectRed": [
+        "q <table> shows each column on one line, and a generated column with its expression"
+      ]
+    },
+    {
+      "id": "rights-group-dropped",
+      "find": "  rights && ['rights', 'rights', rights],\n",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "constraints-group-dropped",
+      "find": "  constraints && [\n",
+      "replace": "  false && [\n",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "indexes-group-dropped",
+      "find": "  indexes && [",
+      "replace": "  false && [",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "count-group-in-full",
+      "find": "(isCount && !all ? 0 : cap)",
+      "replace": "cap",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "storage-group-reads-empty",
+      "find": "({ rights, constraints, indexes })",
+      "replace": "({ rights = [], constraints = [], indexes = [] })",
+      "expectRed": ["q storage.objects leaves out the groups that its short entry does not have"]
+    },
+    {
+      "id": "function-settings-not-shown",
+      "find": "; settings: ${item.settings.join('; ') || '-'}",
+      "replace": "",
+      "expectRed": [
+        "q <function> shows its file, description, arguments, result, language, rights, grants and settings"
+      ]
+    },
+    {
+      "id": "answer-limit-too-small",
+      "find": "ANSWER_LIMIT = 6000",
+      "replace": "ANSWER_LIMIT = 1100",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
+        "q is_admin shows its functions, its row rules and the rule that names it",
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "q <table> shows the column limits, a restrictive row rule and a cut description",
+        "the default answer of every committed item ends with its rules line and the whole limits text"
+      ]
     }
   ]
 }

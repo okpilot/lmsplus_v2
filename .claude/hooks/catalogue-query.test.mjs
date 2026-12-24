@@ -11,6 +11,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { ruleIdsFor } from './catalogue.mjs'
 import {
   CLI,
   FUNCTIONS_FILE,
@@ -22,6 +23,7 @@ import {
   tableItem,
   withRepo,
 } from './catalogue.testkit.mjs'
+import { itemAnswer, loadDatabase } from './catalogue-query.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -46,7 +48,7 @@ const section = (out, name) => {
   assert.ok(at >= 0, `no group "${name}" in:\n${out}`)
   const rest = all.slice(at + 1)
   const end = rest.findIndex((l) =>
-    /^\W*(columns|row rules|triggers|direct functions|indirect functions|possible, through a trigger)\b/i.test(
+    /^\W*(columns|row rules|triggers|rights|constraints|indexes|direct functions|indirect functions|possible, through a trigger)\b/i.test(
       l,
     ),
   )
@@ -456,9 +458,9 @@ test('q <item> --all <group> gives what it uses, its tables and views, and the r
     },
   ))
 
-// MUTATION: the head of a function holds only its first line
-// GROUP: function-head-dropped
-test('q <function> shows its file, description, arguments, result, language, rights and grants', () =>
+// MUTATION: the head of a function holds only its first line, or its settings are left out
+// GROUP: function-head-dropped, function-settings-not-shown
+test('q <function> shows its file, description, arguments, result, language, rights, grants and settings', () =>
   withBuilt(
     (r) => {
       const res = q(r.dir, 'public.add_order')
@@ -473,7 +475,7 @@ test('q <function> shows its file, description, arguments, result, language, rig
           'Adds one order',
           'arguments: p_id uuid',
           'result: boolean',
-          'plpgsql, security definer, may run: authenticated, service_role',
+          'plpgsql, security definer, may run: authenticated, service_role; settings: search_path=""; role=anon',
         ],
       )
     },
@@ -485,6 +487,7 @@ test('q <function> shows its file, description, arguments, result, language, rig
           result: 'boolean',
           securityDefiner: true,
           grants: ['authenticated', 'service_role'],
+          settings: ['search_path=""', 'role=anon'],
         }),
       ],
     },
@@ -610,15 +613,126 @@ test('a trigger that is not in its normal state shows its state at the table and
   }
 })
 
-// MUTATION: a disabled trigger is followed
-// GROUP: disabled-trigger-followed, trigger-not-followed
-test('a function reaches nothing through a disabled trigger', () => {
-  const possible = { disabled: 'none found by the script', always: '1' }
+// MUTATION: a trigger in the state disabled or replica is followed
+// GROUP: disabled-trigger-followed, replica-trigger-followed, trigger-not-followed
+test('a function reaches nothing through a trigger that does not fire in a normal session', () => {
+  const none = 'none found by the script'
+  const possible = { disabled: none, replica: none, always: '1' }
   for (const [state, expected] of Object.entries(possible)) {
     withBuilt((r) => {
       const res = q(r.dir, 'public.log')
       assert.equal(res.status, 0, res.err)
       assert.match(res.out, new RegExp(`^possible, through a trigger: ${expected}$`, 'm'))
     }, withState(state))
+  }
+})
+
+// MUTATION: a generated column reads as a plain column, or its text keeps its line ends
+// GROUP: generated-dropped, column-lines-kept
+test('q <table> shows each column on one line, and a generated column with its expression', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.orders', '--all', 'columns')
+      assert.equal(res.status, 0, res.err)
+      assert.deepEqual(res.out.trimEnd().split('\n').slice(1), [
+        'columns: 2',
+        "    state text generated always as (CASE WHEN (id IS NULL) THEN 'a'::text END)",
+        "    note text default CASE WHEN true THEN 'b'::text END",
+      ])
+    },
+    {
+      tables: [
+        tableItem('public.orders', {
+          columns: [
+            {
+              name: 'state',
+              type: 'text',
+              nullable: true,
+              generated: "\nCASE\n    WHEN (id IS NULL) THEN 'a'::text\nEND",
+            },
+            {
+              name: 'note',
+              type: 'text',
+              nullable: true,
+              default: "\nCASE\n    WHEN true THEN 'b'::text\nEND",
+            },
+          ],
+        }),
+      ],
+    },
+  ))
+
+const {
+  columns: _c,
+  constraints: _k,
+  indexes: _i,
+  rights: _r,
+  triggers: _t,
+  ...short
+} = tableItem('storage.objects')
+const limited = {
+  tables: [
+    tableItem('public.orders', {
+      rights: ['anon: SELECT', 'authenticated: UPDATE (id)'],
+      constraints: [{ name: 'orders_pkey', definition: 'PRIMARY KEY\n (id)' }],
+      indexes: [
+        { name: 'orders_idx', definition: 'CREATE INDEX orders_idx ON public.orders (id)' },
+      ],
+    }),
+    short,
+  ],
+}
+
+// MUTATION: the rights, the constraints or the indexes are left out, or a count is given in full
+// GROUP: rights-group-dropped, constraints-group-dropped, indexes-group-dropped,
+// count-group-in-full
+test('q <table> shows its rights, and counts its constraints and indexes with the way to read them', () =>
+  withBuilt((r) => {
+    const res = q(r.dir, 'public.orders')
+    assert.equal(res.status, 0, res.err)
+    const text = [
+      'rights: 2',
+      '    anon: SELECT',
+      '    authenticated: UPDATE (id)',
+      'constraints: 1 (--all constraints)',
+      'indexes: 1 (--all indexes)',
+    ].join('\n')
+    assert.ok(res.out.includes(`\n${text}\n`), res.out)
+    const full = {
+      constraints: 'orders_pkey: PRIMARY KEY (id)',
+      indexes: 'CREATE INDEX orders_idx ON public.orders (id)',
+    }
+    for (const [name, member] of Object.entries(full)) {
+      const one = q(r.dir, 'public.orders', '--all', name)
+      assert.equal(one.status, 0, one.err)
+      assert.equal(one.out, `public.orders\n${name}: 1\n    ${member}\n`)
+      assert.ok(q(r.dir, 'public.orders', '--all').out.includes(`\n${name}: 1\n    ${member}\n`))
+    }
+  }, limited))
+
+// MUTATION: a group that the storage table does not have reads as empty
+// GROUP: storage-group-reads-empty
+test('q storage.objects leaves out the groups that its short entry does not have', () =>
+  withBuilt((r) => {
+    const res = q(r.dir, 'storage.objects')
+    assert.equal(res.status, 0, res.err)
+    assert.match(res.out, /^row rules:/m)
+    assert.doesNotMatch(res.out, /^(columns|triggers|rights|constraints|indexes)\b/m)
+  }, limited))
+
+// Real repo.
+// MUTATION: the limit of the default answer is too small for its last lines
+// GROUP: answer-limit-too-small
+test('the default answer of every committed item ends with its rules line and the whole limits text', () => {
+  const db = loadDatabase(ROOT)
+  const cat = JSON.parse(readFileSync(join(ROOT, '.claude/catalogue/catalogue.json'), 'utf8'))
+  const items = [...db.tables, ...db.functions]
+  assert.ok(items.length > 0, 'no item')
+  const end =
+    '\n(by name): found in the text of the function; a name in SQL text built at run time can be missing'
+  for (const item of items) {
+    const text = itemAnswer(db, [item], ruleIdsFor(cat, [item]))
+    assert.match(text, /^rules and checks: \S/m, item.id)
+    assert.ok(text.endsWith(end), `${item.id}: ${text.slice(-200)}`)
   }
 })

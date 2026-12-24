@@ -761,3 +761,137 @@ test('a name in quotation marks is a link, with and without its schema', async (
     named('public.orders'),
   ])
 })
+
+const FILE = 'supabase/migrations/1_a.sql'
+
+// Every value differs from the default of the test kit.
+const fullTable = {
+  rowSecurity: 'on',
+  description: 'All orders',
+  columns: [{ name: 'total', type: 'integer', nullable: true, default: null, generated: '1 + 1' }],
+  constraints: [{ name: 'orders_pkey', definition: 'PRIMARY KEY (id)' }],
+  indexes: [{ name: 'orders_idx', definition: 'CREATE INDEX orders_idx ON public.orders (id)' }],
+  triggers: [{ name: 'trg', function: 'public.stamp', definition: 'x', state: 'always' }],
+  rights: ['anon: SELECT', 'authenticated: UPDATE (total)'],
+}
+const fullRule = {
+  description: 'Own orders',
+  restrictive: true,
+  command: 'UPDATE',
+  roles: ['anon', 'service_role'],
+  using: '(id = 1)',
+  check: '(id = 2)',
+}
+const fullFunction = {
+  description: 'Stamps an order',
+  arguments: 'p_id uuid',
+  result: 'integer',
+  language: 'sql',
+  securityDefiner: true,
+  settings: ['search_path=""'],
+  grants: ['authenticated', 'public'],
+}
+
+// MUTATION: a table loses its rights, constraints, indexes or row security
+// GROUP: table-limits-dropped, table-security-dropped
+test('a table item holds every value that the database gives for it', async () => {
+  const { tables } = await build({
+    tables: [table('orders', { ...fullTable, uses: ['public.orders'] })],
+    functions: [fn('stamp', 'BEGIN END')],
+  })
+  assert.deepEqual(tables, [
+    {
+      id: 'public.orders',
+      kind: 'table',
+      securityInvoker: undefined,
+      file: FILE,
+      tags: ['database'],
+      uses: [{ id: 'public.orders' }],
+      rowRules: [],
+      ...fullTable,
+    },
+  ])
+})
+
+// MUTATION: a row rule loses its restrictive mark, command, roles or conditions
+// GROUP: row-rule-limits-dropped, row-rule-conditions-dropped
+test('a row rule holds every value that the database gives for it', async () => {
+  const { tables } = await build({
+    ...clean(),
+    rowRules: [rule('orders', 'own_orders', { ...fullRule, uses: ['public.read_orders'] })],
+  })
+  assert.deepEqual(tables[0].rowRules, [
+    {
+      name: 'own_orders',
+      file: FILE,
+      tags: ['database'],
+      uses: [{ id: 'public.read_orders' }],
+      ...fullRule,
+    },
+  ])
+})
+
+// MUTATION: a function loses its security mode, settings, grants or stored links
+// GROUP: function-limits-dropped, stored-function-link-dropped
+test('a function item holds every value that the database gives for it', async () => {
+  const { functions } = await build({
+    tables: [table('orders')],
+    functions: [fn('stamp', 'SELECT 1', { ...fullFunction, uses: ['public.orders'] })],
+  })
+  assert.deepEqual(functions, [
+    {
+      id: 'public.stamp',
+      file: FILE,
+      tags: ['database'],
+      uses: [{ id: 'public.orders' }],
+      ...fullFunction,
+    },
+  ])
+})
+
+// MUTATION: ONLY after a keyword is read as the name of a table, or a name without schema is not in
+// public
+// GROUP: only-read-as-a-name, default-schema-dropped
+test('a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link', async () => {
+  const out = await build({
+    tables: [table('orders'), table('items'), table('log')],
+    functions: [
+      sqlFn('reader', 'SELECT 1 FROM ONLY orders JOIN ONLY items ON true'),
+      sqlFn('writer', 'UPDATE ONLY log SET id = id'),
+    ],
+  })
+  assert.deepEqual(usesOf(out, 'public.reader'), [named('public.items'), named('public.orders')])
+  assert.deepEqual(usesOf(out, 'public.writer'), [named('public.log')])
+})
+
+// MUTATION: the build reports no problem, or a problem on every input, or the trigger is not
+// reported
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, outside-trigger-accepted
+test('the build fails when a trigger on a table of another schema runs a listed function', async () => {
+  const parts = clean()
+  parts.outsideTriggers = [{ table: 'auth.users', name: 'trg', function: 'public.read_orders' }]
+  assert.deepEqual((await build(parts)).errors, [
+    'auth.users: trigger trg runs public.read_orders; extend the reader in catalogue-db.mjs',
+  ])
+})
+
+// MUTATION: the build reports no problem, or a problem on every input, or any body passes, or the
+// forms that are not read or the reader are not named
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, stale-body-accepted,
+// unread-body-not-named, rename-not-named
+test('the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture(clean())
+  rows.functions.push(sqlFn('atomic', ''), sqlFn('quoted', 'SELECT 1'))
+  const sql = [
+    'CREATE FUNCTION public.atomic() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END;',
+    "CREATE FUNCTION public.quoted() RETURNS int LANGUAGE sql AS 'SELECT 1';",
+  ].join('\n')
+  migrations.push({ file: 'supabase/migrations/2_b.sql', sql })
+  const reason =
+    'no migration of that name holds the live body; a BEGIN ATOMIC body and a body in single quotes are not read (renamed or moved? extend the reader in catalogue-db.mjs)'
+  assert.deepEqual(buildDatabase(rows, migrations).errors, [
+    `public.atomic: ${reason}`,
+    `public.quoted: ${reason}`,
+  ])
+})

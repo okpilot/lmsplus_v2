@@ -38,6 +38,14 @@
       "find": "checked: checked ?? []",
       "replace": "checked: checked",
       "expectRed": ["build asks the container when psql fails, and names an empty database"]
+    },
+    {
+      "id": "outside-triggers-not-read",
+      "find": "        outsideTriggers,\n",
+      "replace": "        outsideTriggers: [],\n",
+      "expectRed": [
+        "build exits 1 and names a trigger of another schema that runs a listed function"
+      ]
     }
   ]
 }

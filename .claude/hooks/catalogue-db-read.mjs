@@ -32,12 +32,13 @@ export function readRows() {
       timeout: TIMEOUT_MS,
     })
     if (!r.error && r.status === 0) {
-      const { tables, rowRules, functions, checked } = JSON.parse(r.stdout)
+      const { tables, rowRules, functions, checked, outsideTriggers } = JSON.parse(r.stdout)
       return {
         tables: tables ?? [],
         rowRules: rowRules ?? [],
         functions: functions ?? [],
         checked: checked ?? [],
+        outsideTriggers,
       }
     }
     errors.push(`${cmd}: ${r.error ? r.error.message : (r.stderr || `exit ${r.status}`).trim()}`)

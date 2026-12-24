@@ -1316,7 +1316,7 @@
           "name": "status",
           "type": "text",
           "nullable": true,
-          "default": "\nCASE\n    WHEN (deleted_at IS NOT NULL) THEN 'cancelled'::text\n    WHEN (closed_at IS NOT NULL) THEN 'closed'::text\n    WHEN (started_at IS NOT NULL) THEN 'open'::text\n    ELSE 'scheduled'::text\nEND"
+          "generated": "\nCASE\n    WHEN (deleted_at IS NOT NULL) THEN 'cancelled'::text\n    WHEN (closed_at IS NOT NULL) THEN 'closed'::text\n    WHEN (started_at IS NOT NULL) THEN 'open'::text\n    ELSE 'scheduled'::text\nEND"
         }
       ],
       "constraints": [

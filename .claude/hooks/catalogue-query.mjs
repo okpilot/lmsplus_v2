@@ -89,9 +89,12 @@ const usesOf = (i) => i.uses ?? []
 const linkTo = (i, id) => usesOf(i).find((u) => u.id === id)
 const withMark = (id, link) => (link?.by ? `${id} (by ${link.by})` : id)
 
-/** Functions that use a table on which `functionId` is a trigger that is not disabled. */
+/** States of a trigger that does not fire in a normal session (`session_replication_role` = `origin`). */
+const SILENT_STATES = ['disabled', 'replica']
+
+/** Functions that use a table on which `functionId` is a trigger that fires in a normal session. */
 function firingFunctions(db, functionId) {
-  const fires = (g) => g.function === functionId && g.state !== 'disabled'
+  const fires = (g) => g.function === functionId && !SILENT_STATES.includes(g.state)
   const tables = db.tables.filter((t) => t.triggers?.some(fires))
   return db.functions.filter((f) => tables.some((t) => linkTo(f, t.id)))
 }
@@ -120,11 +123,14 @@ function functionsReaching(db, id) {
   }
 }
 
+const oneLine = (text) => text.replace(/\s+/g, ' ').trim()
+
 function columnText(c) {
   const parts = [c.name, c.type]
   if (!c.nullable) parts.push('not null')
   if (c.default) parts.push(`default ${c.default}`)
-  return parts.join(' ')
+  if (c.generated) parts.push(`generated always as (${oneLine(c.generated)})`)
+  return oneLine(parts.join(' '))
 }
 
 const ruleText = (rule) =>
@@ -135,6 +141,18 @@ const otherRules = (db, item) =>
     .map(({ table, rule }) => `${table} ${ruleText(rule)}`)
 
 const stateMark = (trigger) => (trigger.state ? ` (${trigger.state})` : '')
+
+/** Groups that only a table of `public` or `private` has. `true` marks a count in the default answer. */
+const limitGroups = ({ rights, constraints, indexes }) => [
+  rights && ['rights', 'rights', rights],
+  constraints && [
+    'constraints',
+    'constraints',
+    constraints.map((c) => oneLine(`${c.name}: ${c.definition}`)),
+    true,
+  ],
+  indexes && ['indexes', 'indexes', indexes.map((i) => oneLine(i.definition)), true],
+]
 
 function tableGroups(db, item) {
   const columns = item.columns && ['columns', 'columns', item.columns.map(columnText)]
@@ -149,7 +167,7 @@ function tableGroups(db, item) {
     'other tables with a row rule that uses it',
     otherRules(db, item),
   ]
-  return { first: [columns, rules, triggers].filter(Boolean), last: [others] }
+  return { first: [columns, rules, triggers, ...limitGroups(item)].filter(Boolean), last: [others] }
 }
 
 function functionGroups(db, item) {
@@ -162,7 +180,7 @@ function functionGroups(db, item) {
   return { first: [rules, ['triggers', 'triggers', triggers]], last: [] }
 }
 
-/** Groups of an item as `[key, title, members]`. */
+/** Groups of an item as `[key, title, members, isCount]`. */
 function groupsOf(db, item) {
   const { first, last } =
     item.kind === 'function' ? functionGroups(db, item) : tableGroups(db, item)
@@ -193,7 +211,7 @@ function headOf(item) {
     lines.push(
       shorten(`arguments: ${item.arguments || '-'}`),
       shorten(`result: ${item.result}`),
-      `${item.language}, security ${item.securityDefiner ? 'definer' : 'invoker'}, may run: ${item.grants.join(', ') || '-'}`,
+      `${item.language}, security ${item.securityDefiner ? 'definer' : 'invoker'}, may run: ${item.grants.join(', ') || '-'}; settings: ${item.settings.join('; ') || '-'}`,
     )
   }
   return lines.join('\n    ')
@@ -201,6 +219,7 @@ function headOf(item) {
 
 function groupText([key, title, members], cap) {
   if (members.length === 0) return `${title}: none found by the script`
+  if (cap === 0) return `${title}: ${members.length} (--all ${key})`
   const lines = members.slice(0, cap).map((m) => `    ${m}`)
   const rest = members.length - lines.length
   if (rest > 0) lines.push(`    … ${rest} more (--all ${key})`)
@@ -219,12 +238,13 @@ function fit(build, cap, limit) {
  */
 export function itemAnswer(db, items, ruleIds, all = false) {
   const parts = items.map((item) => ({ head: headOf(item), groups: groupsOf(db, item) }))
+  const capOf = ([, , , isCount], cap) => (isCount && !all ? 0 : cap)
   const build = (cap) => {
     const shown = all ? [...ruleIds] : ruleIds.slice(0, cap)
     const rest = ruleIds.length - shown.length
     if (rest > 0) shown.push(`… ${rest} more (--all)`)
     return [
-      ...parts.flatMap((p) => [p.head, ...p.groups.map((g) => groupText(g, cap))]),
+      ...parts.flatMap((p) => [p.head, ...p.groups.map((g) => groupText(g, capOf(g, cap)))]),
       `rules and checks: ${shown.join(', ') || 'none found by the script'}`,
       LIMITS,
     ].join('\n')

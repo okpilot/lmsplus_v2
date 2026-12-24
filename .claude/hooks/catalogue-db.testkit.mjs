@@ -2,11 +2,12 @@
 //
 // The contract the suite expects from catalogue-db.mjs:
 //   buildDatabase(rows, migrations) -> { tables, functions, errors: string[] }
-//   rows       = { tables, rowRules, functions, checked }, as below; the `uses` of a row holds the
+//   rows       = { tables, rowRules, functions, checked, outsideTriggers }, as below; the `uses` of a row holds the
 //                ids of the links that PostgreSQL stores
 //   migrations = [{ file, sql }], oldest first
 //   checked    = plpgsql_check links [{ from, to }]; a trigger function has the rows of every
 //                (function, trigger table) pair, so a link can appear more than one time
+//   outsideTriggers = [{ table, name, function }], the triggers that no item shows
 //   tables[]   = items of tables.json; functions[] = items of functions.json
 //   uses       = [{ id }] or [{ id, by: 'name' }]
 
@@ -52,6 +53,7 @@ export const rule = (tableName, name, over = {}) => ({
   schema: 'public',
   table: tableName,
   name,
+  restrictive: false,
   command: 'SELECT',
   roles: ['authenticated'],
   using: 'true',
@@ -72,14 +74,20 @@ export const createSql = {
 }
 
 /** Rows plus one migration that creates each of them. */
-export function fixture({ tables = [], functions = [], rowRules = [], checked = [] }) {
+export function fixture({
+  tables = [],
+  functions = [],
+  rowRules = [],
+  checked = [],
+  outsideTriggers = [],
+}) {
   const sql = [
     ...tables.map(createSql.table),
     ...functions.map(createSql.fn),
     ...rowRules.map(createSql.rule),
   ].join('\n')
   return {
-    rows: { tables, functions, rowRules, checked },
+    rows: { tables, functions, rowRules, checked, outsideTriggers },
     migrations: [{ file: 'supabase/migrations/1_a.sql', sql }],
   }
 }

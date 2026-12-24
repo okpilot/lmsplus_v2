@@ -92,13 +92,35 @@ create trigger cat2251_always before insert on public.cat2251_open
 alter table public.cat2251_open disable trigger cat2251_disabled;
 alter table public.cat2251_open enable replica trigger cat2251_replica;
 alter table public.cat2251_open enable always trigger cat2251_always;
+
+create table public.cat2251_limits (
+  id uuid, amount int default 1, twice int generated always as (amount * 2) stored
+);
+revoke all on public.cat2251_limits from public, anon, authenticated, service_role;
+grant select on public.cat2251_limits to anon;
+grant update (amount, id) on public.cat2251_limits to authenticated;
+alter table public.cat2251_limits enable row level security;
+create policy cat2251_own on public.cat2251_limits as restrictive for update
+  to authenticated, anon using (id is not null) with check (amount > 0);
+
+create function public.cat2251_one_role() returns int
+  language plpgsql as $$begin return 1; end$$;
+revoke all on function public.cat2251_one_role() from public, anon, authenticated, service_role;
+grant execute on function public.cat2251_one_role() to authenticated;
+create function public.cat2251_everyone() returns int
+  language plpgsql as $$begin return 1; end$$;
+revoke all on function public.cat2251_everyone() from anon, authenticated, service_role;
+grant execute on function public.cat2251_everyone() to public;
+create function public.cat2251_definer() returns int
+  language plpgsql security definer set search_path = 'pg_catalog'
+  as $$begin return 1; end$$;
 `
 
-/** The build from the database with the planted objects in it. */
-function plantedBuild() {
+/** The build from the database with the objects of `planted` in it. */
+function plantedBuild(planted = PLANTED) {
   const query = readFileSync(join(HOOKS, 'catalogue-db.sql'), 'utf8')
-  const rows = JSON.parse(psql(`begin;\n${PLANTED}\n${query}\nrollback;`))
-  return buildDatabase(rows, [...readMigrations(), { file: 'planted.sql', sql: PLANTED }])
+  const rows = JSON.parse(psql(`begin;\n${planted}\n${query}\nrollback;`))
+  return buildDatabase(rows, [...readMigrations(), { file: 'planted.sql', sql: planted }])
 }
 
 const leftovers = () =>
@@ -256,6 +278,173 @@ test('the row security of a table, the mode of a view and the state of a trigger
       ['cat2251_normal', null],
       ['cat2251_replica', 'replica'],
     ],
+  )
+})
+
+test('the planted rights, generated column, row rule and function limits are read as planted', () => {
+  const { tables, functions, errors } = plantedBuild()
+  assert.deepEqual(errors, [])
+  const limits = tables.find((t) => t.id === 'public.cat2251_limits')
+  assert.deepEqual(limits.rights, ['anon: SELECT', 'authenticated: UPDATE (amount, id)'])
+  assert.deepEqual(
+    limits.columns.map((c) => [c.name, c.default, c.generated]),
+    [
+      ['id', null, null],
+      ['amount', '1', null],
+      ['twice', null, '(amount * 2)'],
+    ],
+  )
+  const [{ restrictive, command, roles, using, check }] = limits.rowRules
+  assert.deepEqual(
+    { restrictive, command, roles, using, check },
+    {
+      restrictive: true,
+      command: 'UPDATE',
+      roles: ['anon', 'authenticated'],
+      using: '(id IS NOT NULL)',
+      check: '(amount > 0)',
+    },
+  )
+  const modes = (name) => {
+    const f = functions.find((x) => x.id === `public.cat2251_${name}`)
+    return [f.grants, f.securityDefiner, f.settings]
+  }
+  assert.deepEqual(modes('one_role'), [['authenticated'], false, []])
+  assert.deepEqual(modes('everyone'), [['public'], false, []])
+  assert.deepEqual(modes('definer').slice(1), [true, ['search_path=pg_catalog']])
+})
+
+// What PostgreSQL itself says about the rights and limits, without catalogue-db.sql.
+const LIMITS_SQL = `
+begin;
+${PLANTED}
+set local search_path = '';
+with roles as (
+  select unnest(array['anon', 'authenticated', 'service_role']) as role
+), rels as (
+  select c.oid, n.nspname || '.' || c.relname as id
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname in ('public', 'private') and c.relkind in ('r', 'p', 'v', 'm')
+), whole as (
+  select r.role, t.oid, t.id, p.what, has_table_privilege(r.role, t.oid, p.what) as held
+  from roles r cross join rels t
+  cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES',
+    'TRIGGER', 'MAINTAIN']) as p(what)
+), rights as (
+  select id || ' ' || role || ' ' || what as line from whole where held
+  union all
+  select w.id || ' ' || w.role || ' ' || w.what || ' ' || a.attname
+  from whole w join pg_attribute a on a.attrelid = w.oid and a.attnum > 0 and not a.attisdropped
+  where not w.held and w.what in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+    and has_column_privilege(w.role, w.oid, a.attnum, w.what)
+)
+select json_build_object(
+  'rights', (select json_agg(line) from rights),
+  'functions', (
+    select json_agg(json_build_object(
+      'name', n.nspname || '.' || p.proname,
+      'arguments', pg_get_function_identity_arguments(p.oid),
+      'roles', (select coalesce(json_agg(r.role order by r.role), '[]') from roles r
+        where has_function_privilege(r.role, p.oid, 'EXECUTE')),
+      'securityDefiner', p.prosecdef,
+      'settings', coalesce(p.proconfig, '{}')
+    ))
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private')
+  ),
+  'rowRules', (
+    select json_agg(json_build_object(
+      'id', schemaname || '.' || tablename || '.' || policyname,
+      'restrictive', permissive = 'RESTRICTIVE',
+      'command', cmd, 'roles', roles, 'using', qual, 'check', with_check
+    ))
+    from pg_policies
+    where schemaname in ('public', 'private') or (schemaname = 'storage' and tablename = 'objects')
+  )
+);
+rollback;
+`
+
+const ROLES = ['anon', 'authenticated', 'service_role']
+
+/** `<table> <role> <right> [<column>]` for each right of a role, its own or through PUBLIC. */
+function rightLines({ id, rights }) {
+  const parsed = rights.flatMap((line) => {
+    const [, grantee, list] = /^(\w+): (.*)$/.exec(line)
+    return [...list.matchAll(/([A-Z]+)(?: \(([^)]*)\))?/g)].map(([, what, columns]) => ({
+      grantee,
+      what,
+      columns: columns?.split(', '),
+    }))
+  })
+  return ROLES.flatMap((role) => {
+    const held = parsed.filter((p) => p.grantee === role || p.grantee === 'public')
+    const whole = new Set(held.filter((p) => !p.columns).map((p) => p.what))
+    const single = held
+      .filter((p) => p.columns && !whole.has(p.what))
+      .flatMap((p) => p.columns.map((c) => `${p.what} ${c}`))
+    return [...new Set([...whole, ...single])].map((r) => `${id} ${role} ${r}`)
+  })
+}
+
+const byId = (a, b) => (a.id < b.id ? -1 : 1)
+
+test('the rights and limits of every item equal those that PostgreSQL reports', () => {
+  const live = JSON.parse(psql(LIMITS_SQL))
+  const { tables, functions } = plantedBuild()
+
+  const lines = tables.filter((t) => t.id !== 'storage.objects').flatMap(rightLines)
+  assert.deepEqual(lines.sort(), live.rights.sort())
+
+  const versions = Map.groupBy(live.functions, (f) => f.name)
+  const liveFunctions = live.functions.map(({ name, arguments: args, ...rest }) => ({
+    id: versions.get(name).length > 1 ? `${name}(${args})` : name,
+    ...rest,
+  }))
+  const builtFunctions = functions.map((f) => ({
+    id: f.id,
+    roles: ROLES.filter((r) => f.grants.includes(r) || f.grants.includes('public')),
+    securityDefiner: f.securityDefiner,
+    settings: f.settings,
+  }))
+  assert.deepEqual(builtFunctions.sort(byId), liveFunctions.sort(byId))
+
+  const builtRules = tables.flatMap((t) =>
+    t.rowRules.map(({ name, restrictive, command, roles, using, check }) => ({
+      id: `${t.id}.${name}`,
+      restrictive,
+      command,
+      roles,
+      using,
+      check,
+    })),
+  )
+  assert.deepEqual(builtRules.sort(byId), live.rowRules.sort(byId))
+  assert.ok(
+    builtRules.some((r) => r.id.startsWith('storage.objects.')),
+    'no row rule of storage.objects',
+  )
+})
+
+const PLANTED_OUTSIDE = `
+set local lock_timeout = '3s';
+create function public.cat2251_outside() returns trigger
+  language plpgsql as $$begin return new; end$$;
+create schema cat2251;
+create table cat2251.accounts (id uuid);
+create trigger cat2251_new before insert on cat2251.accounts
+  for each row execute function public.cat2251_outside();
+create trigger cat2251_new before insert on storage.objects
+  for each row execute function public.cat2251_outside();
+`
+
+test('the build stops at a trigger of another schema that runs a listed function', () => {
+  assert.deepEqual(
+    plantedBuild(PLANTED_OUTSIDE).errors,
+    ['cat2251.accounts', 'storage.objects'].map(
+      (id) =>
+        `${id}: trigger cat2251_new runs public.cat2251_outside; extend the reader in catalogue-db.mjs`,
+    ),
   )
 })
 

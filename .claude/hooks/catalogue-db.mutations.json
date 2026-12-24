@@ -15,7 +15,9 @@
         "the build fails when no migration creates a table or a row rule",
         "the build fails and names the reader when a table, row rule or function is renamed",
         "build exits 1, names the problem and writes nothing when the database has a problem",
-        "the build fails when a link names an id that is not an item"
+        "the build fails when a link names an id that is not an item",
+        "the build fails when a trigger on a table of another schema runs a listed function",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
       ]
     },
     {
@@ -43,7 +45,9 @@
         "build exits 1, names the problem and writes nothing when the database has a problem",
         "a table in the signature of a function is a link without a mark",
         "the build fails when a link names an id that is not an item",
-        "a trigger that runs a function of another schema does not fail the build"
+        "a trigger that runs a function of another schema does not fail the build",
+        "the build fails when a trigger on a table of another schema runs a listed function",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
       ]
     },
     {
@@ -73,7 +77,8 @@
       "replace": "() => true",
       "expectRed": [
         "the build fails when the migration of a function does not hold its live body",
-        "a function keeps its file when a later version of it is dropped"
+        "a function keeps its file when a later version of it is dropped",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
       ]
     },
     {
@@ -223,10 +228,11 @@
     },
     {
       "id": "rename-not-named",
-      "find": "'renamed or moved? extend the reader in catalogue-db.mjs'",
+      "find": "`renamed or moved? ${EXTEND}`",
       "replace": "'unknown'",
       "expectRed": [
-        "the build fails and names the reader when a table, row rule or function is renamed"
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
       ]
     },
     {
@@ -272,7 +278,8 @@
       "replace": "known.get(`${schema}.${name}`",
       "expectRed": [
         "a name without schema is a link after FROM or in a call, and not as a bare word",
-        "a name in quotation marks is a link, with and without its schema"
+        "a name in quotation marks is a link, with and without its schema",
+        "a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link"
       ]
     },
     {
@@ -297,8 +304,8 @@
     },
     {
       "id": "quoted-mention-not-read",
-      "find": "\\\\s+)?${NAME}(\\\\s*\\\\()?`",
-      "replace": "\\\\s+)?(?:\\\\b(\\\\w+)\\\\.)?\\\\b(\\\\w+)\\\\b(\\\\s*\\\\()?`",
+      "find": "\\\\s+)?)?${NAME}(\\\\s*\\\\()?`",
+      "replace": "\\\\s+)?)?(?:\\\\b(\\\\w+)\\\\.)?\\\\b(\\\\w+)\\\\b(\\\\s*\\\\()?`",
       "expectRed": ["a name in quotation marks is a link, with and without its schema"]
     },
     {
@@ -307,7 +314,8 @@
       "replace": "[...(checked",
       "expectRed": [
         "two versions of one function are two items, and each keeps its own links",
-        "a table in the signature of a function is a link without a mark"
+        "a table in the signature of a function is a link without a mark",
+        "a function item holds every value that the database gives for it"
       ]
     },
     {
@@ -345,7 +353,8 @@
       "find": "const head = { id, kind, rowSecurity, securityInvoker,",
       "replace": "const head = { id, kind,",
       "expectRed": [
-        "a table says if row security is on, and a view says with whose rights it reads"
+        "a table says if row security is on, and a view says with whose rights it reads",
+        "a table item holds every value that the database gives for it"
       ]
     },
     {
@@ -354,6 +363,52 @@
       "replace": "return { id, kind, tags",
       "expectRed": [
         "a table says if row security is on, and a view says with whose rights it reads"
+      ]
+    },
+    {
+      "id": "table-limits-dropped",
+      "find": "      constraints,\n      indexes,\n      triggers,\n      rights,\n",
+      "replace": "      triggers,\n",
+      "expectRed": ["a table item holds every value that the database gives for it"]
+    },
+    {
+      "id": "row-rule-limits-dropped",
+      "find": "tags: ['database'], restrictive, command, roles }",
+      "replace": "tags: ['database'] }",
+      "expectRed": ["a row rule holds every value that the database gives for it"]
+    },
+    {
+      "id": "row-rule-conditions-dropped",
+      "find": "{ ...item, using, check, uses:",
+      "replace": "{ ...item, uses:",
+      "expectRed": ["a row rule holds every value that the database gives for it"]
+    },
+    {
+      "id": "function-limits-dropped",
+      "find": "language, securityDefiner, settings, grants, uses }",
+      "replace": "language, uses }",
+      "expectRed": ["a function item holds every value that the database gives for it"]
+    },
+    {
+      "id": "only-read-as-a-name",
+      "find": "(?:only\\\\s+)?",
+      "replace": "",
+      "expectRed": ["a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link"]
+    },
+    {
+      "id": "outside-trigger-accepted",
+      "find": "outsideTriggerErrors(rows.outsideTriggers)",
+      "replace": "[]",
+      "expectRed": [
+        "the build fails when a trigger on a table of another schema runs a listed function"
+      ]
+    },
+    {
+      "id": "unread-body-not-named",
+      "find": "live body; ${unread} (",
+      "replace": "live body (",
+      "expectRed": [
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
       ]
     }
   ]
