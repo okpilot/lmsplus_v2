@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { linesOfEach, listMismatches } from './catalog-lines'
+import { linesOfEach, listMismatches, quoted } from './catalog-lines'
 import { psql } from './psql'
 
 vi.mock('./psql', () => ({ psql: vi.fn() }))
@@ -47,5 +47,11 @@ describe('differences from a list', () => {
 
   it('are none when the lines and the list are the same', () => {
     expect(listMismatches(['a', 'b'], ['b', 'a'])).toEqual([])
+  })
+})
+
+describe('a text in a query', () => {
+  it('has each quote mark doubled', () => {
+    expect(quoted("mode = 'exam'")).toBe("'mode = ''exam'''")
   })
 })

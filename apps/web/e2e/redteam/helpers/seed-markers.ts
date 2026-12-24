@@ -233,3 +233,5 @@ export const E2E_REDTEAM_SESSION_ANSWER_MARKER = 'redteam-session-answer'
 export const E2E_REDTEAM_SJ_MARKER = '[E2E_REDTEAM_SJ]'
 // admin direct row rule writes spec (Vectors TJ, TK, U): question_comments.body.
 export const E2E_REDTEAM_ADMIN_WRITES_MARKER = '[E2E_REDTEAM] admin-writes fixture'
+// admin direct exam configuration and stored file writes spec (Vectors TL, TM, TN): object file-name prefix.
+export const E2E_REDTEAM_TL_MARKER = 'e2e-redteam-tl-'

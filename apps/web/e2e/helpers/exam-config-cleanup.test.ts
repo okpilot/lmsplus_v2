@@ -11,6 +11,7 @@ vi.mock('./supabase', () => ({
 import {
   cleanupCreatedExamConfigs,
   countActiveSubjectExamConfigs,
+  deleteExamConfigDistributions,
   ensureExamConfigs,
   insertExamConfig,
   softDeleteSubjectExamConfigs,
@@ -284,5 +285,38 @@ describe('cleanupCreatedExamConfigs', () => {
     await expect(cleanupCreatedExamConfigs()).rejects.toThrow('cleanupCreatedExamConfigs: fk block')
     fakeConfigAdmin({ subjects: [], configs: [] })
     await cleanupCreatedExamConfigs()
+  })
+})
+
+describe('deleteExamConfigDistributions', () => {
+  it('sends no request without ids', async () => {
+    await deleteExamConfigDistributions([])
+    expect(mockGetAdminClient).not.toHaveBeenCalled()
+  })
+
+  it('deletes only the distributions of the given configs', async () => {
+    const calls = mockTables({ exam_config_distributions: { data: [{ id: 'd-1' }], error: null } })
+    await deleteExamConfigDistributions(['cfg-1', 'cfg-2'])
+    expect(calls).toEqual([
+      { table: 'exam_config_distributions', method: 'delete', args: [] },
+      {
+        table: 'exam_config_distributions',
+        method: 'in',
+        args: ['exam_config_id', ['cfg-1', 'cfg-2']],
+      },
+      { table: 'exam_config_distributions', method: 'select', args: ['id'] },
+    ])
+  })
+
+  it('accepts that no row matches', async () => {
+    mockTables({ exam_config_distributions: { data: [], error: null } })
+    await expect(deleteExamConfigDistributions(['cfg-1'])).resolves.toBeUndefined()
+  })
+
+  it('throws with the table name when the delete fails', async () => {
+    mockTables({ exam_config_distributions: { data: null, error: { message: 'boom' } } })
+    await expect(deleteExamConfigDistributions(['cfg-1'])).rejects.toThrow(
+      'exam_config_distributions: boom',
+    )
   })
 })

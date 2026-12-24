@@ -26,3 +26,22 @@ export const listMismatches = (found: string[] = [], listed: string[] = []) => [
   ...found.filter((line) => !listed.includes(line)).map((line) => `not on the list: ${line}`),
   ...listed.filter((line) => !found.includes(line)).map((line) => `on the list, but gone: ${line}`),
 ]
+
+export const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
+
+/** The stored text of a rule, with each run of white space as one space. */
+export const stored = (expression: string) =>
+  `btrim(regexp_replace(${expression}, '\\s+', ' ', 'g'))`
+
+/** The expression that decides which rows a rule covers. It is empty when the rule has none. */
+export const DECIDING = `coalesce(CASE cmd WHEN 'INSERT' THEN with_check ELSE qual END, '')`
+
+/**
+ * For a row of `pg_policies`: a permitting write rule that is not always false. PostgreSQL combines
+ * the WITH CHECK expressions of permitting rules with OR, apart from USING.
+ */
+export const IS_WRITE_RULE = `permissive = 'PERMISSIVE' AND cmd IN ('INSERT', 'UPDATE', 'DELETE')
+  AND NOT (${DECIDING} = 'false' AND coalesce(with_check, 'false') = 'false')`
+
+/** The expressions of a rule. A part is NULL when the rule has no WITH CHECK. */
+export const PARTS = `unnest(ARRAY[${DECIDING}, with_check])`

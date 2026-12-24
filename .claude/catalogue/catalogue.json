@@ -50,6 +50,11 @@
         "R-ASSESS-06",
         "R-FN-02",
         "R-FN-09",
+        "R-MODEL-01",
+        "R-MODEL-02",
+        "R-ORG-03",
+        "R-ORG-04",
+        "R-ORG-07",
         "R-PRIV-02",
         "R-REC-02",
         "R-REC-04",
@@ -1236,8 +1241,8 @@
       "rule": "Every table states its keys, links, required fields and value checks in the database. Every table has a primary key. A column that must always have a value is NOT NULL. Never rely on app checks alone.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 177,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {
@@ -1246,8 +1251,8 @@
       "rule": "A new table has an id primary key of type `uuid` and a creation time `created_at`, NOT NULL, default `now()`. A link table with a natural key can omit the id, and can name the time `added_at`. The migration says so.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 184,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {
@@ -1356,8 +1361,8 @@
       "rule": "A stored file of an organisation is readable only by signed-in users of that organisation. No user can list all files of a store. A file path starts with the organisation id and a storage policy checks it. A name or prefix alone is no protection.",
       "file": ".claude/skills/security/organisation-rules.md",
       "line": 32,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
@@ -1366,8 +1371,8 @@
       "rule": "A row rule that opens all rows of the caller's organisation permits reads only. It never permits writes and is never on person-owned records.",
       "file": ".claude/skills/security/organisation-rules.md",
       "line": 45,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
@@ -1396,8 +1401,8 @@
       "rule": "A write that links to a row by an id from the caller checks that this row belongs to the caller's organisation. A new link between two organisation tables uses a composite key `(id, organization_id)` or a trigger.",
       "file": ".claude/skills/security/organisation-rules.md",
       "line": 81,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
