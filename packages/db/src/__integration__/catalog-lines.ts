@@ -1,0 +1,28 @@
+import { psql } from './psql'
+
+const SEPARATOR = '=== next ==='
+
+/**
+ * Runs the SQL texts in one transaction, takes it back, and gives the sorted lines of each text.
+ * Notices are off, because each text on stderr is an error here.
+ */
+export function linesOfEach(...sqlTexts: string[]): string[][] {
+  const { out, err } = psql(`
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+SET LOCAL search_path = public, extensions;
+SET LOCAL client_min_messages = warning;
+${sqlTexts.join(`\nSELECT '${SEPARATOR}';\n`)}
+ROLLBACK;`)
+  if (err) throw new Error(`catalog query failed: ${err}`)
+  return out.split(SEPARATOR).map((part) => part.split('\n').filter(Boolean).sort())
+}
+
+export const linesOf = (sql: string) => linesOfEach(sql)[0]
+
+/** A new line is a fault. A listed line that the database no longer has is a fault too. */
+export const listMismatches = (found: string[] = [], listed: string[] = []) => [
+  ...found.filter((line) => !listed.includes(line)).map((line) => `not on the list: ${line}`),
+  ...listed.filter((line) => !found.includes(line)).map((line) => `on the list, but gone: ${line}`),
+]

@@ -140,6 +140,8 @@ test.describe('Red Team: identity step and previous consent cookie (TD, TE, TF)'
   }) => {
     await signIn(page)
     const context = page.context()
+    // An open app page loads links in the background; with the planted cookie that sets a current one.
+    await page.close()
     const get = (path: string) => context.request.get(path, { maxRedirects: 0 })
     const status = `/api/internal-exam/session-status?sessionId=${crypto.randomUUID()}`
     const topics = `/api/quiz/topics?subjectId=${crypto.randomUUID()}`
