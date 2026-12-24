@@ -122,6 +122,39 @@ describe('getProfileData', () => {
     })
   })
 
+  describe('date of birth', () => {
+    const row = {
+      full_name: 'Alice Pilot',
+      email: 'alice@example.com',
+      role: 'student',
+      created_at: '2026-01-01T00:00:00Z',
+      organization_id: ORG_ID,
+      date_of_birth: '1990-05-04',
+    }
+
+    it('returns the role and the date that the person confirmed', async () => {
+      mockAuthenticatedUser()
+      setupMocks({
+        profileData: { ...row, date_of_birth_confirmed_at: '2026-01-02T00:00:00Z' },
+      })
+
+      const result = await getProfileData()
+
+      expect(result.role).toBe('student')
+      expect(result.dateOfBirth).toBe('1990-05-04')
+    })
+
+    it('keeps back a stored date that the person has not confirmed', async () => {
+      mockAuthenticatedUser()
+      setupMocks({ profileData: { ...row, date_of_birth_confirmed_at: null } })
+
+      const result = await getProfileData()
+
+      expect(result.fullName).toBe('Alice Pilot')
+      expect(result.dateOfBirth).toBeNull()
+    })
+  })
+
   describe('organization lookup', () => {
     it('returns organizationName as null when the org row is missing', async () => {
       mockAuthenticatedUser()

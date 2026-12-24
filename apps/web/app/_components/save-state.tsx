@@ -21,6 +21,12 @@ function lineOf({ state, unsaved, unsavedText = 'Changes not saved' }: Readonly<
       text: 'Not saved yet. Check your connection. The app tries again on its own.',
     }
   }
+  if (state.kind === 'slow') {
+    return {
+      Icon: CircleAlert,
+      text: 'Not saved yet. This takes longer than usual. Check your connection.',
+    }
+  }
   if (unsaved) return { Icon: CircleAlert, text: unsavedText }
   if (state.kind === 'saved') {
     const time = formatUtc(state.at, { hour: '2-digit', minute: '2-digit' })

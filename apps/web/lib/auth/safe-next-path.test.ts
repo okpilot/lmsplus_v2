@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeNextPath } from './safe-next-path'
+import { pathWithNext, safeNextPath } from './safe-next-path'
 
 describe('safeNextPath', () => {
   it('accepts a plain /app path', () => {
@@ -82,5 +82,17 @@ describe('safeNextPath', () => {
 
   it('returns null for the bare /app/dashboard path', () => {
     expect(safeNextPath('/app/dashboard')).toBeNull()
+  })
+})
+
+describe('pathWithNext', () => {
+  it('leaves the path as it is when there is no next page', () => {
+    expect(pathWithNext('/identity', null)).toBe('/identity')
+  })
+
+  it('adds the next page, with its query, as one encoded value', () => {
+    expect(pathWithNext('/consent', '/app/quiz?x=1&y=2')).toBe(
+      '/consent?next=%2Fapp%2Fquiz%3Fx%3D1%26y%3D2',
+    )
   })
 })

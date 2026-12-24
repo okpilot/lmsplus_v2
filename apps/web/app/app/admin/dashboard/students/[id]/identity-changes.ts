@@ -21,7 +21,7 @@ function personLabel(person: PersonName | undefined): string {
 async function fetchPage(studentId: string, page: number) {
   const { supabase, organizationId } = await requireAdmin()
   const from = (page - 1) * IDENTITY_CHANGES_PAGE_SIZE
-  const result = await supabase
+  return supabase
     .from('user_identity_changes')
     .select('id, user_id, created_at, field, old_value, new_value, changed_by', { count: 'exact' })
     .eq('user_id', studentId)
@@ -30,7 +30,6 @@ async function fetchPage(studentId: string, page: number) {
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(from, from + IDENTITY_CHANGES_PAGE_SIZE - 1)
-  return { result, organizationId }
 }
 
 /** One page of the changes of name and date of birth, newest first. Past the end: the first page. */
@@ -38,7 +37,7 @@ export async function getIdentityChanges(
   studentId: string,
   page: number,
 ): Promise<IdentityChangesResult> {
-  const { result, organizationId } = await fetchPage(studentId, page)
+  const result = await fetchPage(studentId, page)
   if (page > 1 && isPastEndPage(result)) return getIdentityChanges(studentId, 1)
   if (result.error) {
     console.error('[getIdentityChanges] Query error:', result.error.message)
@@ -46,9 +45,7 @@ export async function getIdentityChanges(
   }
 
   const rows = result.data
-  const people = await getPeopleNames(organizationId, [
-    ...new Set(rows.map((row) => row.changed_by)),
-  ])
+  const people = await getPeopleNames([...new Set(rows.map((row) => row.changed_by))])
   const changes = rows.map((row) => ({
     id: row.id,
     changedAt: row.created_at,

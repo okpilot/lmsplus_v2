@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useCallback, useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import {
+  baselineAfterSend,
+  baselineOf,
   buildStudentPayload,
   canSubmitStudent,
   type StudentFormValues,
@@ -13,6 +15,10 @@ import type { StudentRow } from '../types'
 import { useCompleteDate } from './use-complete-date'
 
 type CreatedStudent = { id: string; email: string; fullName: string }
+
+type Payload = ReturnType<typeof buildStudentPayload>
+
+type OnOpen = { onOpen: () => void }
 
 type Options = {
   student: StudentRow | undefined
@@ -31,7 +37,7 @@ function initialValues(student: StudentRow | undefined): StudentFormValues {
   }
 }
 
-async function saveEdit(payload: ReturnType<typeof buildStudentPayload>, onClose: () => void) {
+async function saveEdit(payload: Payload, onClose: () => void) {
   const result = await updateStudent(payload)
   if (!result.success) {
     toast.error(result.error)
@@ -41,58 +47,85 @@ async function saveEdit(payload: ReturnType<typeof buildStudentPayload>, onClose
   onClose()
 }
 
-/** Values and submit of the staff form for a person. Opening the dialog resets both. */
-export function useStudentForm({ student, open, onClose }: Options) {
-  const [isPending, startTransition] = useTransition()
-  const [values, setValues] = useState(() => initialValues(student))
-  const [createdStudent, setCreatedStudent] = useState<CreatedStudent | null>(null)
+async function saveNew(payload: Payload): Promise<string | null> {
+  const result = await createStudent(payload)
+  if (!result.success) {
+    toast.error(result.error)
+    return null
+  }
+  if (result.coursesSaved === false) {
+    toast.error('Student created, but courses were not saved. Edit the student to set them.')
+  }
+  return result.id
+}
 
-  const { input: dateOfBirthInput, check, clear } = useCompleteDate()
+/** The values of the form and their baseline. Opening the dialog resets both. */
+function useFormValues({ student, open, onOpen }: Omit<Options, 'onClose'> & OnOpen) {
+  const [values, setValues] = useState(() => initialValues(student))
+  const [baseline, setBaseline] = useState(() => baselineOf(student))
 
   useEffect(() => {
     if (!open) return
-    clear()
+    onOpen()
     setValues(initialValues(student))
-    setCreatedStudent(null)
-  }, [open, student, clear])
+    setBaseline(baselineOf(student))
+  }, [open, student, onOpen])
 
-  const payload = buildStudentPayload({ ...values, student })
-
-  async function saveNew() {
-    const result = await createStudent(payload)
-    if (!result.success) {
-      toast.error(result.error)
-      return
-    }
-    if (result.coursesSaved === false) {
-      toast.error('Student created, but courses were not saved. Edit the student to set them.')
-    }
-    setCreatedStudent({ id: result.id, email: values.email, fullName: values.fullName })
+  const payload = buildStudentPayload({ ...values, student, baseline })
+  return {
+    values,
+    setValues,
+    payload,
+    markSent: () => setBaseline((known) => baselineAfterSend(known, payload)),
+    /** False only when the database is known to hold no date. */
+    mayHoldDate: baseline.dateOfBirth !== '',
   }
+}
+
+/** Values and submit of the staff form for a person. */
+export function useStudentForm({ student, open, onClose }: Options) {
+  const [isPending, startTransition] = useTransition()
+  const [createdStudent, setCreatedStudent] = useState<CreatedStudent | null>(null)
+  const { input: dateOfBirthInput, check, clear } = useCompleteDate()
+  const onOpen = useCallback(() => {
+    clear()
+    setCreatedStudent(null)
+  }, [clear])
+  const form = useFormValues({ student, open, onOpen })
+  const { values, setValues, payload, markSent, mayHoldDate } = form
 
   function change(part: Partial<StudentFormValues>) {
     if ('dateOfBirth' in part || 'role' in part) clear()
     setValues((v) => ({ ...v, ...part }))
   }
 
+  async function save() {
+    if (student) return saveEdit(payload, onClose)
+    const id = await saveNew(payload)
+    if (id) setCreatedStudent({ id, email: values.email, fullName: values.fullName })
+  }
+
   function submit() {
     if (!check()) return
+    markSent()
     startTransition(async () => {
       try {
-        await (student ? saveEdit(payload, onClose) : saveNew())
+        await save()
       } catch {
         toast.error('Service error. Please try again.')
       }
     })
   }
 
+  const canSubmit = canSubmitStudent(payload, !!student)
   return {
     values,
     change,
     dateOfBirthInput,
+    mayHoldDate,
     isPending,
     createdStudent,
-    canSubmit: canSubmitStudent(payload, !!student),
+    canSubmit,
     submit,
   }
 }

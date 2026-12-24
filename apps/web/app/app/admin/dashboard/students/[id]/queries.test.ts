@@ -17,7 +17,7 @@ vi.mock('@repo/db/admin', () => ({
 
 // ---- Subject under test -----------------------------------------------------
 
-import { getStudentDetail, getStudentSessions } from './queries'
+import { getPeopleNames, getStudentDetail, getStudentSessions } from './queries'
 
 // ---- Helpers ----------------------------------------------------------------
 
@@ -668,5 +668,57 @@ describe('getStudentSessions — voided attempts', () => {
     expect(String(select.mock.calls[0]![0])).toMatch(/\bvoided_at\b/)
     expect(sessions[0]!.voidedAt).toBe('2026-04-01T10:45:00Z')
     expect(sessions[1]!.voidedAt).toBeNull()
+  })
+})
+
+// ---- getPeopleNames ---------------------------------------------------------
+
+/** A `users` table that applies the organisation and id filters, like the database. */
+function peopleChain() {
+  let rows = [
+    { id: 'p1', organization_id: 'org-7', full_name: 'Ann Admin' },
+    { id: 'p2', organization_id: 'org-1', full_name: 'Eve Other' },
+  ].map((row) => ({ ...row, email: `${row.id}@example.com`, deleted_at: null }))
+  const chain = {
+    select: () => chain,
+    eq: (column: 'organization_id', value: string) => {
+      rows = rows.filter((row) => row[column] === value)
+      return chain
+    },
+    in: (column: 'id', values: string[]) => {
+      rows = rows.filter((row) => values.includes(row[column]))
+      return chain
+    },
+    // biome-ignore lint/suspicious/noThenProperty: intentional thenable for Supabase chain mock
+    then: (resolve: (value: unknown) => unknown) => resolve({ data: rows, error: null }),
+  }
+  return chain
+}
+
+describe('getPeopleNames', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    mockRequireAdmin.mockResolvedValue(makeAdminContext({ organizationId: 'org-7' }))
+    mockFrom.mockImplementation(() => peopleChain())
+  })
+
+  it('names only the people of the organisation of the caller', async () => {
+    await expect(getPeopleNames(['p1', 'p2'])).resolves.toEqual(
+      new Map([['p1', { name: 'Ann Admin', deactivated: false }]]),
+    )
+  })
+
+  it.each([
+    ['for a list of people', ['p1']],
+    ['for an empty list', []],
+  ])('refuses a caller who is not an administrator, %s', async (_what, ids) => {
+    await expect(getPeopleNames(['p1'])).resolves.toHaveProperty('size', 1)
+    mockFrom.mockClear()
+    const refusal = new Error('NEXT_REDIRECT')
+    mockRequireAdmin.mockRejectedValue(refusal)
+
+    await expect(getPeopleNames(ids)).rejects.toBe(refusal)
+
+    expect(mockFrom).not.toHaveBeenCalled()
   })
 })

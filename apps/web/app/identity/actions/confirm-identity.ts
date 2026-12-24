@@ -2,7 +2,6 @@
 
 import { DateOfBirthSchema } from '@repo/db/schema'
 import { createServerSupabaseClient } from '@repo/db/server'
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
 import type { ActionResult } from '@/lib/action-result'
@@ -22,20 +21,23 @@ const CONSENT_FIRST =
 
 type NameUpdate = { ok: true; update: { full_name?: string } } | { ok: false; error: string }
 
-/** The typed name is used only when no name is stored: a stored name changes in Settings. */
+/** A typed name is always written. Without one, a stored name is needed. */
 async function nameUpdate(userId: string, typed: string | undefined): Promise<NameUpdate> {
+  if (typed) return { ok: true, update: { full_name: typed } }
   const { data, error } = await getCallerProfile(userId)
   if (error || !data) {
     console.error('[confirmIdentity] Profile error:', error?.message ?? 'no live profile')
     return { ok: false, error: SAVE_FAULT }
   }
-  if (data.full_name?.trim()) return { ok: true, update: {} }
-  return typed
-    ? { ok: true, update: { full_name: typed } }
+  return data.full_name?.trim()
+    ? { ok: true, update: {} }
     : { ok: false, error: 'Name is required' }
 }
 
-/** Stores the date of birth that the student typed; the database stamps the confirmation. */
+/**
+ * Stores the date of birth that the student typed; the database stamps the confirmation.
+ * No `revalidatePath`: it renders `/identity` again, which redirects before the form can compare.
+ */
 export async function confirmIdentity(raw: unknown): Promise<ActionResult> {
   const parsed = ConfirmIdentitySchema.safeParse(raw)
   if (!parsed.success)
@@ -67,6 +69,5 @@ export async function confirmIdentity(raw: unknown): Promise<ActionResult> {
     return { success: false, error: SAVE_FAULT }
   }
 
-  revalidatePath('/app')
   return { success: true }
 }

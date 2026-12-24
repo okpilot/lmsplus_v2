@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -240,5 +240,43 @@ describe('name and date of birth in the settings', () => {
         { full_name: 'Ada King', date_of_birth: '1991-06-07' },
       ]),
     )
+  })
+
+  it('says that a save is slow and still takes a newer name, which it saves once', async () => {
+    const real = (await vi.importActual<typeof import('../actions')>('../actions'))
+      .updateOwnIdentity
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    vi.mocked(updateOwnIdentity).mockImplementationOnce(async (input) => {
+      await held
+      return real(input)
+    })
+    await renderSettings('student')
+    vi.useFakeTimers()
+    try {
+      const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+      const button = () => screen.getByRole('button', { name: /^sav/i })
+      const typeName = (value: string) => fireEvent.change(nameField(), { target: { value } })
+      typeName('Ada King')
+      fireEvent.click(button())
+
+      await pass(15_000)
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Not saved yet. This takes longer than usual. Check your connection.',
+      )
+      expect(button()).toBeEnabled()
+
+      typeName('Ada Byron')
+      fireEvent.click(button())
+      release()
+      await pass(0)
+      await pass(60_000)
+
+      expect(db.updates).toEqual([{ full_name: 'Ada King' }, { full_name: 'Ada Byron' }])
+      expect(screen.getByRole('status')).toHaveTextContent(/^Saved \d{2}:\d{2} UTC$/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

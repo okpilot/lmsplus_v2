@@ -33,10 +33,15 @@ beforeEach(() => {
 })
 
 describe('confirmIdentity', () => {
-  it('stores the typed date only, when a name is stored', async () => {
+  it('stores the typed name in place of a stored one', async () => {
     expect(await confirmIdentity({ dateOfBirth: DATE, fullName: 'Other' })).toEqual({
       success: true,
     })
+    expect(mockUpdate).toHaveBeenCalledWith({ full_name: 'Other', date_of_birth: DATE })
+  })
+
+  it('stores the date only, when no name is typed and one is stored', async () => {
+    expect(await confirmIdentity({ dateOfBirth: DATE })).toEqual({ success: true })
     expect(mockUpdate).toHaveBeenCalledWith({ date_of_birth: DATE })
   })
 

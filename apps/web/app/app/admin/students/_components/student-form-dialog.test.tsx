@@ -310,6 +310,24 @@ describe('StudentFormDialog — date of birth', () => {
     expect(updateStudent).not.toHaveBeenCalled()
   })
 
+  it('requires the date again when a date that was sent without an answer is emptied', async () => {
+    vi.mocked(updateStudent).mockRejectedValue(new Error('answer lost'))
+    const student = { ...STUDENT, date_of_birth: null, date_of_birth_confirmed_at: null }
+    render(<StudentFormDialog student={student} open onOpenChange={vi.fn()} />)
+    const field = () => screen.getByLabelText('Date of birth')
+    const save = screen.getByRole('button', { name: 'Save Changes' })
+
+    fireEvent.change(field(), { target: { value: '1991-06-07' } })
+    await userEvent.click(save)
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(save).toHaveTextContent('Save Changes'))
+    fireEvent.change(field(), { target: { value: '' } })
+
+    expect(save).toBeDisabled()
+    expect(save).toHaveAccessibleDescription(/date of birth from 1 January 1900 to today/)
+    expect(field()).toBeRequired()
+  })
+
   it('shows no date field for an instructor', () => {
     render(
       <StudentFormDialog

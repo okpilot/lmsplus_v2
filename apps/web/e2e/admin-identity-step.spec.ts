@@ -30,6 +30,19 @@ async function createStudentAsStaff(page: Page, email: string, name: string) {
   return data.id as string
 }
 
+/** A new student signs in and accepts the documents. The identity step is then open. */
+async function openStepAsStudent(student: Page, email: string) {
+  await student.goto('/')
+  await student.getByLabel('Email address').fill(email)
+  await student.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await student.getByRole('button', { name: 'Sign in' }).click()
+  await student.waitForURL('**/consent', { timeout: 15_000 })
+  await student.getByRole('checkbox', { name: /terms of service/i }).check()
+  await student.getByRole('checkbox', { name: /privacy policy/i }).check()
+  await student.getByRole('button', { name: 'Continue' }).click()
+  await student.waitForURL('**/identity', { timeout: 15_000 })
+}
+
 test.describe('Identity of a student', () => {
   test.afterEach(async () => {
     await cleanupIdentityUsers()
@@ -113,6 +126,70 @@ test.describe('Identity of a student', () => {
     }
   })
 
+  test('a date that the student corrects during the save stays, and Continue saves it', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(90_000)
+    const stamp = Date.now()
+    const email = `${E2E_IDENTITY_EMAIL_PREFIX}held-${stamp}@lmsplus.local`
+    const studentId = await createStudentAsStaff(page, email, `E2E Held Save ${stamp}`)
+    const storedDate = async () => {
+      const { data, error } = await getAdminClient()
+        .from('users')
+        .select('date_of_birth')
+        .eq('id', studentId)
+        .single()
+      if (error) throw new Error(error.message)
+      return data.date_of_birth
+    }
+
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    try {
+      const student = await context.newPage()
+      await student.goto('/')
+      await student.getByLabel('Email address').fill(email)
+      await student.getByLabel('Password', { exact: true }).fill(PASSWORD)
+      await student.getByRole('button', { name: 'Sign in' }).click()
+      await student.waitForURL('**/consent', { timeout: 15_000 })
+      await student.getByRole('checkbox', { name: /terms of service/i }).check()
+      await student.getByRole('checkbox', { name: /privacy policy/i }).check()
+      await student.getByRole('button', { name: 'Continue' }).click()
+      await student.waitForURL('**/identity', { timeout: 15_000 })
+
+      let release = () => {}
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await student.route('**/identity', async (route) => {
+        if (route.request().method() === 'POST') await held
+        await route.continue()
+      })
+
+      const field = student.getByLabel(/^date of birth/i)
+      await field.fill('1991-06-07')
+      const saveRequest = student.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith('/identity'),
+      )
+      await student.getByRole('button', { name: 'Continue' }).click()
+      const request = await saveRequest
+      await field.fill('1992-07-08')
+      release()
+      await (await request.response())?.finished()
+
+      await expect(student.getByRole('status').filter({ hasText: 'Not saved yet' })).toBeVisible()
+      await expect(student).toHaveURL(/\/identity$/)
+      await expect(field).toHaveValue('1992-07-08')
+      expect(await storedDate()).toBe('1991-06-07')
+
+      await student.getByRole('button', { name: 'Continue' }).click()
+      await student.waitForURL('**/app/dashboard', { timeout: 15_000 })
+      expect(await storedDate()).toBe('1992-07-08')
+    } finally {
+      await context.close()
+    }
+  })
+
   test('a new student confirms and corrects the data, and staff see both changes', async ({
     page,
     browser,
@@ -139,16 +216,16 @@ test.describe('Identity of a student', () => {
       await student.waitForURL('**/identity', { timeout: 15_000 })
       // The step holds: the app is closed to the student, also after a new load.
       await student.goto('/app/settings')
-      await expect(student).toHaveURL(/\/identity$/)
+      await expect(student).toHaveURL(/\/identity\?next=%2Fapp%2Fsettings$/)
       await student.reload()
-      await expect(student).toHaveURL(/\/identity$/)
+      await expect(student).toHaveURL(/\/identity\?next=%2Fapp%2Fsettings$/)
       await expect(student.getByText(name)).toBeVisible()
       // The date that staff entered never reaches the page, also not in the page data.
       expect(await student.content()).not.toContain('1990-05-04')
       await expect(student.getByLabel(/^date of birth/i)).toHaveValue('')
       await student.getByLabel(/^date of birth/i).fill('1991-06-07')
       await student.getByRole('button', { name: 'Continue' }).click()
-      await student.waitForURL('**/app/dashboard', { timeout: 15_000 })
+      await student.waitForURL('**/app/settings', { timeout: 15_000 })
 
       await student.goto('/app/settings')
       await expect(student).toHaveURL(/\/app\/settings$/)
@@ -189,5 +266,55 @@ test.describe('Identity of a student', () => {
     // Both dates in the forms of the shared UTC formatter (R-UI).
     await expect(page.getByText('07 Jun 1991', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('08 Jul 1992', { exact: true }).first()).toBeVisible()
+  })
+
+  test('a student who asked for the internal exam page lands on it after the step', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(90_000)
+    const email = `${E2E_IDENTITY_EMAIL_PREFIX}next-${Date.now()}@lmsplus.local`
+    await createStudentAsStaff(page, email, 'E2E Asked Page')
+
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    try {
+      const student = await context.newPage()
+      await openStepAsStudent(student, email)
+      await student.goto('/app/internal-exam')
+      await expect(student).toHaveURL(/\/identity(\?|$)/)
+
+      // React clears a date that is typed before it runs on the page.
+      await expect(async () => {
+        await student.getByLabel(/^date of birth/i).fill('1991-06-07', { timeout: 2_000 })
+        await student.getByRole('button', { name: 'Continue' }).click({ timeout: 2_000 })
+        await expect(student).toHaveURL(/\/app\/internal-exam$/, { timeout: 10_000 })
+      }).toPass({ timeout: 40_000 })
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('a sign out on the step closes the app to the next person', async ({ page, browser }) => {
+    test.setTimeout(90_000)
+    const email = `${E2E_IDENTITY_EMAIL_PREFIX}out-${Date.now()}@lmsplus.local`
+    await createStudentAsStaff(page, email, 'E2E Shared Computer')
+
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    try {
+      const student = await context.newPage()
+      await openStepAsStudent(student, email)
+      const signOut = student.getByRole('button', { name: 'Sign out' })
+      await expect(signOut).toBeVisible()
+
+      await signOut.click()
+      await expect(student.getByLabel('Email address')).toBeVisible({ timeout: 15_000 })
+      expect(new URL(student.url()).pathname).toBe('/')
+
+      await student.goto('/app/dashboard')
+      await expect(student.getByLabel('Email address')).toBeVisible()
+      expect(new URL(student.url()).pathname).toBe('/')
+    } finally {
+      await context.close()
+    }
   })
 })

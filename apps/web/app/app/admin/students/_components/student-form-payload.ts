@@ -12,7 +12,43 @@ export type StudentFormValues = {
   dateOfBirthEdited?: boolean
 }
 
-type PayloadInput = StudentFormValues & { student: StudentRow | undefined }
+/**
+ * The last known values in the database. A sent value is not known until a success answer: a failed
+ * save can have stored it. Each later save then sends it again.
+ */
+export type StudentBaseline = {
+  fullName: string | undefined
+  dateOfBirth: string | undefined
+  courseIds: readonly string[] | undefined
+}
+
+type PayloadInput = StudentFormValues & {
+  student: StudentRow | undefined
+  /** Default: the values of the row. */
+  baseline?: StudentBaseline
+}
+
+type ResolvedInput = PayloadInput & { baseline: StudentBaseline }
+
+export function baselineOf(student: StudentRow | undefined): StudentBaseline {
+  return {
+    fullName: student?.full_name?.trim() || undefined,
+    dateOfBirth: student?.date_of_birth ?? '',
+    courseIds: student?.course_ids,
+  }
+}
+
+/** The baseline after a send: the values in the payload are not known any more. */
+export function baselineAfterSend(
+  known: StudentBaseline,
+  payload: ReturnType<typeof buildStudentPayload>,
+): StudentBaseline {
+  return {
+    fullName: payload.full_name === undefined ? known.fullName : undefined,
+    dateOfBirth: payload.date_of_birth === undefined ? known.dateOfBirth : undefined,
+    courseIds: payload.course_ids === undefined ? known.courseIds : undefined,
+  }
+}
 
 /**
  * The date is entered for a student only. A person who becomes a student in this edit types it at the
@@ -23,33 +59,30 @@ export function hasDateOfBirthField(student: StudentRow | undefined, role: strin
 }
 
 /** An empty date is left out only where none is needed; elsewhere it stays and blocks the submit. */
-function dateOfBirthPayload(input: PayloadInput): string | undefined {
-  const { student, role, dateOfBirth, dateOfBirthEdited } = input
+function dateOfBirthPayload(input: ResolvedInput): string | undefined {
+  const { student, role, dateOfBirth, dateOfBirthEdited, baseline } = input
   if (!hasDateOfBirthField(student, role)) return undefined
   if (student && !dateOfBirthEdited) return undefined
-  if (student && dateOfBirth === (student.date_of_birth ?? '')) return undefined
+  if (student && dateOfBirth === baseline.dateOfBirth) return undefined
   return dateOfBirth
 }
 
 /** An edit without a change of the name sends none, so that a newer name in the database stays. */
-function fullNamePayload({ student, fullName }: PayloadInput): string | undefined {
-  const stored = student?.full_name?.trim()
-  return stored && fullName.trim() === stored ? undefined : fullName
+function fullNamePayload({ fullName, baseline }: ResolvedInput): string | undefined {
+  return fullName.trim() === baseline.fullName ? undefined : fullName
 }
 
 export function buildStudentPayload(input: PayloadInput) {
-  const { student, email, role, courseIds } = input
+  const { student, email, role, courseIds, baseline = baselineOf(student) } = input
+  const resolved = { ...input, baseline }
   const shared = {
-    full_name: fullNamePayload(input),
+    full_name: fullNamePayload(resolved),
     role,
-    date_of_birth: dateOfBirthPayload(input),
+    date_of_birth: dateOfBirthPayload(resolved),
   }
   if (student) {
-    return {
-      ...shared,
-      id: student.id,
-      course_ids: sameIdSet(courseIds, student.course_ids) ? undefined : courseIds,
-    }
+    const sameCourses = baseline.courseIds && sameIdSet(courseIds, baseline.courseIds)
+    return { ...shared, id: student.id, course_ids: sameCourses ? undefined : courseIds }
   }
   return { ...shared, email, course_ids: courseIds }
 }

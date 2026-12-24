@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Link } from '@/components/ui/link'
 import { LoadingButton } from '@/components/ui/loading-button'
+import { pathWithNext } from '@/lib/auth/safe-next-path'
 
 const LoginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -64,9 +65,7 @@ export function LoginForm({ initialError, nextPath }: Readonly<LoginFormProps>) 
     }
 
     // Keep loading state active — the page is navigating away
-    window.location.href = nextPath
-      ? `/auth/login-complete?next=${encodeURIComponent(nextPath)}`
-      : '/auth/login-complete'
+    window.location.href = pathWithNext('/auth/login-complete', nextPath ?? null)
   }
 
   return (

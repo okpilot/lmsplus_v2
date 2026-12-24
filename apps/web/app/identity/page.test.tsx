@@ -1,12 +1,19 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Children, cloneElement, isValidElement, type ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // #2319: the identity step at /identity. Only the Supabase client and Next navigation are fakes.
 
-const { db, mockNavigate } = vi.hoisted(() => ({
+const { db, net, mockNavigate } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
+  // The way from the browser to the server: it can be down, or hold a request back.
+  net: {
+    down: false,
+    held: null as Promise<void> | null,
+    loseAnswer: false,
+    cutAfterStore: false,
+  },
   db: {
     signedIn: true,
     consent: true,
@@ -36,6 +43,21 @@ vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
   linkIsDown: async () => false,
 }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+// The real action runs; only the network in front of it is faked.
+vi.mock('./actions/confirm-identity', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./actions/confirm-identity')>()
+  return {
+    ...real,
+    confirmIdentity: async (...args: Parameters<typeof real.confirmIdentity>) => {
+      if (net.down) throw new TypeError('Failed to fetch')
+      await net.held
+      const answer = await real.confirmIdentity(...args)
+      if (net.loseAnswer) throw new Error('answer lost')
+      if (net.cutAfterStore) throw new TypeError('Failed to fetch')
+      return answer
+    },
+  }
+})
 
 vi.mock('@repo/db/server', () => {
   const STORED_DATE = '1987-03-14'
@@ -63,6 +85,7 @@ vi.mock('@repo/db/server', () => {
       update: (values: Record<string, unknown>) => {
         isUpdate = true
         db.updates.push(values)
+        if (!db.updateError && typeof values.full_name === 'string') db.name = values.full_name
         return builder
       },
       single: async () => result(true),
@@ -116,9 +139,11 @@ async function resolveServer(node: ReactNode): Promise<ReactNode> {
   return cloneElement(node, undefined, ...children)
 }
 
-async function renderPage() {
+type Search = Record<string, string | string[]>
+
+async function renderPage(search: Search = {}) {
   const Page = IdentityPage as unknown as Component
-  const tree = await resolveServer(await Page({ searchParams: Promise.resolve({}) }))
+  const tree = await resolveServer(await Page({ searchParams: Promise.resolve(search) }))
   return render(tree as React.ReactElement)
 }
 
@@ -127,6 +152,7 @@ const submit = () => userEvent.click(screen.getByRole('button', { name: 'Continu
 
 beforeEach(() => {
   mockNavigate.mockClear()
+  Object.assign(net, { down: false, held: null, loseAnswer: false, cutAfterStore: false })
   Object.assign(db, {
     signedIn: true,
     consent: true,
@@ -202,6 +228,7 @@ describe('identity step page', () => {
     await submit()
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard'))
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
     expect(db.updates).toEqual([{ full_name: 'Grace Hopper', date_of_birth: '1991-06-07' }])
   })
 
@@ -267,5 +294,225 @@ describe('identity step page', () => {
 
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('a correction that is typed while the app saves', () => {
+  const nameField = () => screen.queryByRole('textbox', { name: /name/i })
+  const line = () => screen.getByRole('status')
+  const typeDate = (value: string) => fireEvent.change(dateField(), { target: { value } })
+  /** Lets the pending answers and the given time pass on the fake clock. */
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+  const pressContinue = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await pass(0)
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('keeps a date changed while the app tries again, and saves it on Continue', async () => {
+    await renderPage()
+    vi.useFakeTimers()
+    net.down = true
+    typeDate('1991-06-07')
+    await pressContinue()
+    expect(line()).toHaveTextContent('The app tries again on its own.')
+
+    typeDate('1992-07-08')
+    net.down = false
+    await pass(10_000)
+
+    expect(db.updates).toEqual([expect.objectContaining({ date_of_birth: '1991-06-07' })])
+    expect(line()).toHaveTextContent('Not saved yet')
+    expect(line()).not.toHaveTextContent('tries again')
+    expect(dateField()).toHaveValue('1992-07-08')
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    await pressContinue()
+
+    expect(db.updates.at(-1)).toEqual(expect.objectContaining({ date_of_birth: '1992-07-08' }))
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('does not call an earlier saved date saved after a later save failed', async () => {
+    await renderPage()
+    vi.useFakeTimers()
+    let release = () => {}
+    net.held = new Promise<void>((resolve) => (release = resolve))
+    typeDate('1991-06-07')
+    await pressContinue()
+    typeDate('1992-07-08')
+    release()
+    await pass(0)
+
+    // The second date is stored, but its answer does not arrive.
+    net.loseAnswer = true
+    await pressContinue()
+    expect(screen.getByRole('alert')).toHaveTextContent('Your changes were not saved.')
+    expect(db.updates.at(-1)).toEqual(expect.objectContaining({ date_of_birth: '1992-07-08' }))
+    typeDate('1991-06-07')
+
+    expect(line()).toHaveTextContent('Not saved yet')
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('keeps the field for a name changed during the save, and saves it on Continue', async () => {
+    db.name = null
+    await renderPage()
+    vi.useFakeTimers()
+    let release = () => {}
+    net.held = new Promise<void>((resolve) => (release = resolve))
+    typeDate('1991-06-07')
+    fireEvent.change(screen.getByRole('textbox', { name: /name/i }), {
+      target: { value: 'Grace Hopper' },
+    })
+    await pressContinue()
+
+    fireEvent.change(screen.getByRole('textbox', { name: /name/i }), {
+      target: { value: 'Grace Brewster Hopper' },
+    })
+    release()
+    await pass(0)
+    expect(db.updates).toEqual([{ full_name: 'Grace Hopper', date_of_birth: '1991-06-07' }])
+
+    expect(screen.queryAllByRole('textbox', { name: /name/i })).toHaveLength(1)
+    expect(nameField()).toHaveValue('Grace Brewster Hopper')
+    expect(screen.queryByText(/correct it in Settings/)).not.toBeInTheDocument()
+    expect(line()).toHaveTextContent('Not saved yet')
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    await pressContinue()
+
+    expect(db.updates.at(-1)).toEqual({
+      full_name: 'Grace Brewster Hopper',
+      date_of_birth: '1991-06-07',
+    })
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('saves a name corrected while the app tries again, after a save whose answer was lost', async () => {
+    db.name = null
+    await renderPage()
+    vi.useFakeTimers()
+    net.cutAfterStore = true
+    typeDate('1991-06-07')
+    fireEvent.change(screen.getByRole('textbox', { name: /name/i }), {
+      target: { value: 'Grace Hopper' },
+    })
+    await pressContinue()
+    expect(db.updates).toEqual([{ full_name: 'Grace Hopper', date_of_birth: '1991-06-07' }])
+    expect(line()).toHaveTextContent('The app tries again on its own.')
+
+    fireEvent.change(screen.getByRole('textbox', { name: /name/i }), {
+      target: { value: 'Grace Brewster Hopper' },
+    })
+    net.cutAfterStore = false
+    await pass(10_000)
+    expect(mockNavigate).not.toHaveBeenCalled()
+    await pressContinue()
+
+    expect(db.updates.at(-1)).toEqual({
+      full_name: 'Grace Brewster Hopper',
+      date_of_birth: '1991-06-07',
+    })
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('says after 15 seconds that the save is slow, and takes a newer date', async () => {
+    await renderPage()
+    vi.useFakeTimers()
+    let release = () => {}
+    net.held = new Promise<void>((resolve) => (release = resolve))
+    typeDate('1991-06-07')
+    await pressContinue()
+
+    await pass(15_000)
+
+    expect(line()).toHaveTextContent(
+      'Not saved yet. This takes longer than usual. Check your connection.',
+    )
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+
+    typeDate('1992-07-08')
+    await pressContinue()
+    release()
+    await pass(0)
+    await pass(0)
+
+    expect(db.updates.map((update) => update.date_of_birth)).toEqual(['1991-06-07', '1992-07-08'])
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+})
+
+describe('leaving the identity step', () => {
+  it('offers a sign out, also while a save runs', async () => {
+    await renderPage()
+    const signOut = screen.queryByRole('button', { name: 'Sign out' })
+    expect(signOut).toBeInTheDocument()
+    let release = () => {}
+    net.held = new Promise<void>((resolve) => (release = resolve))
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+
+    // The save is still on its way.
+    expect(db.updates).toEqual([])
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(signOut).toBeEnabled()
+
+    release()
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard'))
+  })
+})
+
+describe('the page that the student asked for', () => {
+  const asked = { next: '/app/internal-exam' }
+
+  async function saveFrom(search: Search) {
+    const view = await renderPage(search)
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled())
+    return view
+  }
+
+  it('opens after the save', async () => {
+    await saveFrom(asked)
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/internal-exam')
+  })
+
+  it.each([
+    ['an address of another site', 'https://evil.example/app/internal-exam'],
+    ['a path outside the app', '/auth/reset-password'],
+    ['a list of two values', ['/app/internal-exam', '/app/settings']],
+  ])('gives way to the dashboard for %s', async (_label, next) => {
+    await saveFrom({ next })
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('opens at once when the step is not open', async () => {
+    db.step = 'done'
+
+    await expect(renderPage(asked)).rejects.toThrow('NEXT_REDIRECT')
+
+    expect(mockNavigate).toHaveBeenCalledWith('/app/internal-exam')
+  })
+
+  it('is kept on the way to the consent page', async () => {
+    db.consent = false
+
+    await expect(renderPage(asked)).rejects.toThrow('NEXT_REDIRECT')
+
+    expect(mockNavigate).toHaveBeenCalledWith('/consent?next=%2Fapp%2Finternal-exam')
   })
 })
