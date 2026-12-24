@@ -85,7 +85,8 @@ FROM known k WHERE k.name NOT IN (SELECT name FROM unguarded);`
 
 /**
  * The permitting read rules on a table with `deleted_at` that do not filter it. Each is a history
- * read, or its direct readers filter. The check does not see a filter under an `OR`.
+ * read, or its direct readers filter. The check does not see a filter under an `OR` or a negated
+ * filter.
  */
 const UNFILTERED_READS = [
   // docs/security.md §15 (l) and (n).

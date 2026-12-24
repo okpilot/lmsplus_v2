@@ -515,7 +515,7 @@
       "title": "Row security is on for every table",
       "rule": "Every table turns row security on, and forced, in the migration that creates it.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 8,
+      "line": 9,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["security"]
@@ -525,7 +525,7 @@
       "title": "A row rule for each permitted command",
       "rule": "Each table has at least one permitting row rule for each command it must permit, never `FOR ALL`. An UPDATE or DELETE rule needs a permitting SELECT rule beside it. A rule names its roles with `TO` and matches only the caller's own rows or the caller's organisation's rows; shared reference data with no owner and no organisation may be open to every signed-in user. A command is denied by having no permitting rule or by a restrictive rule, never by an always-false permitting rule.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 17,
+      "line": 18,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["security"]
@@ -535,7 +535,7 @@
       "title": "Wrap caller checks in row rules",
       "rule": "A row rule wraps every call that depends on the caller in a sub-select. The calls are `auth.uid()`, `auth.jwt()`, `is_admin()`, `private.is_active_user()`, `private.live_exam_mode()` and `private.accessible_subject_ids()`.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 33,
+      "line": 34,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["security"]
@@ -545,7 +545,7 @@
       "title": "Views run with the caller's rights",
       "rule": "Every view in an exposed schema is created `WITH (security_invoker = true)`. It grants `SELECT` to `authenticated` and to no other client role. It permits no writes. Redefine a view after a column is added to its base table.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 44,
+      "line": 45,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["security"]
@@ -555,7 +555,7 @@
       "title": "Least privilege for client roles",
       "rule": "Anonymous visitors hold no right on any table or function in the `public` and `private` schemas. Signed-in users hold only what a row rule needs. A new write path grants it explicitly, and a helper that clients must not call revokes execute. Internal objects live in the `private` schema, which the API never exposes and only signed-in users may use.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 54,
+      "line": 55,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["security"]
@@ -565,7 +565,7 @@
       "title": "A deactivated user gets nothing",
       "rule": "A deactivated user reads no person-owned record and passes no role check. Every client read path to a person-owned record tests for a live caller, and every client write path refuses a deactivated caller. The read test is a restrictive row rule, a live-caller test in each permitting read rule, or the caller check of the reading definer function. Every client-runnable definer function refuses a deactivated caller.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 69,
+      "line": 70,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["security"]
@@ -575,7 +575,7 @@
       "title": "Users change only their own safe profile fields",
       "rule": "A user edits only the own user record, and only fields on the user-editable allow-list. No client connection can change role, organisation or deleted state; a wider edit goes through a function that accepts only allow-listed fields. No row rule and no function reads role or organisation from data that the user can edit, such as `user_metadata`.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 85,
+      "line": 86,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["security"]
@@ -585,7 +585,7 @@
       "title": "Enrolment decides what a student sees and starts",
       "rule": "A student sees and starts only content of courses the student is enrolled in. Before any scoped read, a start refuses an item id that is not a live item of the caller's organisation and enrolment. A change of enrolment ends the student's open attempts and saved work outside the new set. Staff reach content by role, not by enrolment.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 95,
+      "line": 96,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]
@@ -595,7 +595,7 @@
       "title": "A deleted record is hidden by default",
       "rule": "A soft-deleted record is hidden by default. Every read filters it out through the table's read rule, its live view or an explicit filter on a column the table has. A read may return it only when its purpose needs the history. The Check lists those purposes.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 110,
+      "line": 111,
       "checkStatus": "existing",
       "checks": ["CHK-DB-01", "CHK-DB-03"],
       "tags": ["security"]
@@ -605,7 +605,7 @@
       "title": "Expose only listed fields",
       "rule": "A table with a column that some of its readers must not see grants its columns by name, and a new column of that table gets no grant until a migration adds one. A response returns only the fields the caller may see. A bulk update accepts only listed fields.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 121,
+      "line": 122,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["security"]
