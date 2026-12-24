@@ -319,6 +319,15 @@ export const CALLER_RIGHTS_GUARDS: Record<string, string[]> = {
   'private.sitting_staff_guard': [],
 }
 
+/**
+ * The trigger functions with caller rights that call a guard, each with the guards that its body
+ * calls. A definer trigger function has its line in `GUARD_GROUPS`.
+ */
+export const TRIGGER_FUNCTIONS_WITH_GUARD: Record<string, string[]> = {
+  'private.guard_user_identity': ['private.live_exam_mode'],
+  'public.quiz_sessions_enforce_enrolment': ['private.accessible_subject_ids'],
+}
+
 /** Definer functions and guards in `sql`. The test cannot read their calls: the reviewer does. */
 export const READ_BY_HAND = [
   'private.accessible_subject_ids',
@@ -327,7 +336,10 @@ export const READ_BY_HAND = [
   'public.is_admin',
 ]
 
-/** Helpers that a definer function reaches. They are not a guard, and they call no guard. */
+/**
+ * Helpers that a definer function or a trigger function reaches. They are not a guard, and they call
+ * no guard.
+ */
 export const NOT_A_GUARD = [
   'private.add_sitting_entries_core',
   'private.check_declaration_version',
