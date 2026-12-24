@@ -135,6 +135,7 @@ ${permit('zz_live_second', 'zz_read', 'id > 0')}
 ${permit('zz_live_second', 'zz_more', 'true')}
 ${readable('zz_live_changed')}
 ${permit('zz_live_changed', 'zz_read', 'id >= 0')}
+${readable('zz_live_unruled')}
 ${readable('zz_live_permit_only')}
 ${permit('zz_live_permit_only', 'zz_read', '(select private.is_active_user())')}
 ${readable('zz_live_update_gate')}
@@ -157,6 +158,7 @@ ${liveCallerSql(
     { table: 'zz_live_second', expression: '(id > 0)' },
     { table: 'zz_live_changed', expression: '(id > 0)' },
     { table: 'zz_live_removed', expression: '(id > 0)' },
+    { table: 'zz_live_unruled', expression: '(id > 0)' },
   ],
   [...NAMED_TABLES, 'zz_live_named'],
 )}`)
@@ -172,6 +174,7 @@ ${liveCallerSql(
       'zz_live_permit_only: a client can read it without a live-caller test',
       'zz_live_removed: on the list, but needs no place there',
       'zz_live_second: its read rule is not the listed one',
+      'zz_live_unruled: its read rule is not the listed one',
       'zz_live_update_gate: a client can read it without a live-caller test',
       'zz_live_visitor: a client can read it without a live-caller test',
     ])

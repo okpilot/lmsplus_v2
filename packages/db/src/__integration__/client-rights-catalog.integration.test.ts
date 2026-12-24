@@ -78,6 +78,17 @@ WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
   AND has_any_column_privilege('authenticated', c.oid, 'SELECT')
   AND NOT has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT');`
 
+/** Both functions also count a grant to PUBLIC. The column function also counts a grant on the whole relation. */
+const PRIVATE_RIGHTS_SQL = `
+SELECT format('%s holds %s on %s', r.role, p.privilege, c.relname)
+FROM pg_class c CROSS JOIN unnest(ARRAY['anon', 'authenticated']) r(role)
+CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'REFERENCES',
+                        'DELETE', 'TRUNCATE', 'TRIGGER', 'MAINTAIN']) p(privilege)
+WHERE c.relnamespace = 'private'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+  AND CASE WHEN p.privilege IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+        THEN has_any_column_privilege(r.role, c.oid, p.privilege)
+        ELSE has_table_privilege(r.role, c.oid, p.privilege) END;`
+
 describe('views in public', () => {
   it("run with the caller's rights, and none is materialized", () => {
     expect(linesOf(VIEWS_SQL)).toEqual([])
@@ -126,9 +137,62 @@ describe('schemas that the API exposes', () => {
       [],
     ],
     ['a commented line only', '[api]\n# schemas = ["public", "graphql_public"]', []],
+    ['no api section', 'schemas = ["public", "graphql_public"]', []],
   ])('are reported with %s', (_case, toml, found) => {
     expect(apiSchemaLines(toml)).toEqual(found)
     expect(found).not.toEqual(EXPOSED_SCHEMAS)
+  })
+})
+
+describe('rights of client roles on tables and views in private', () => {
+  it('do not exist', () => {
+    expect(linesOf(PRIVATE_RIGHTS_SQL)).toEqual([])
+  })
+
+  it('are reported for each kind of grant and each kind of relation', () => {
+    const lines = linesOf(`
+CREATE TABLE private.zz_closed (id int);
+CREATE TABLE private.zz_column (id int, secret text);
+GRANT SELECT (id) ON private.zz_column TO authenticated;
+CREATE TABLE private.zz_delete (id int);
+GRANT DELETE ON private.zz_delete TO authenticated;
+CREATE TABLE private.zz_maintain (id int);
+GRANT MAINTAIN ON private.zz_maintain TO authenticated;
+CREATE TABLE private.zz_public (id int);
+GRANT SELECT ON private.zz_public TO PUBLIC;
+CREATE TABLE private.zz_anon (id int);
+GRANT SELECT ON private.zz_anon TO anon;
+CREATE VIEW private.zz_view AS SELECT 1 AS id;
+GRANT SELECT ON private.zz_view TO authenticated;
+CREATE MATERIALIZED VIEW private.zz_stored AS SELECT 1 AS id;
+GRANT SELECT ON private.zz_stored TO authenticated;
+CREATE TABLE private.zz_parted (id int) PARTITION BY LIST (id);
+GRANT ALL ON private.zz_parted TO authenticated;
+CREATE EXTENSION IF NOT EXISTS postgres_fdw SCHEMA extensions;
+CREATE SERVER zz_server FOREIGN DATA WRAPPER postgres_fdw;
+CREATE FOREIGN TABLE private.zz_foreign (id int) SERVER zz_server;
+GRANT SELECT ON private.zz_foreign TO authenticated;
+${PRIVATE_RIGHTS_SQL}`)
+
+    expect(lines).toEqual([
+      'anon holds SELECT on zz_anon',
+      'anon holds SELECT on zz_public',
+      'authenticated holds DELETE on zz_delete',
+      'authenticated holds DELETE on zz_parted',
+      'authenticated holds INSERT on zz_parted',
+      'authenticated holds MAINTAIN on zz_maintain',
+      'authenticated holds MAINTAIN on zz_parted',
+      'authenticated holds REFERENCES on zz_parted',
+      'authenticated holds SELECT on zz_column',
+      'authenticated holds SELECT on zz_foreign',
+      'authenticated holds SELECT on zz_parted',
+      'authenticated holds SELECT on zz_public',
+      'authenticated holds SELECT on zz_stored',
+      'authenticated holds SELECT on zz_view',
+      'authenticated holds TRIGGER on zz_parted',
+      'authenticated holds TRUNCATE on zz_parted',
+      'authenticated holds UPDATE on zz_parted',
+    ])
   })
 })
 

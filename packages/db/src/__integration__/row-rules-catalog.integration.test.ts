@@ -254,11 +254,11 @@ ${BARE_CALL_SQL}`)
   })
 })
 
-/** An exact text check of the bare and the stored wrapped form. It reads no branches. */
+/** A text check of the bare form and of the stored wrapped form with any column name. It reads no branches. */
 const NULL_CALLER_SQL = `
 SELECT format('%s.%s.%s', schemaname, tablename, policyname) FROM pg_policies
 WHERE strpos(concat_ws(' ', qual, with_check), 'auth.uid() IS NULL') > 0
-  OR strpos(concat_ws(' ', qual, with_check), '( SELECT auth.uid() AS uid) IS NULL') > 0;`
+  OR concat_ws(' ', qual, with_check) ~ '\\( SELECT auth\\.uid\\(\\) AS [^)]+\\) IS NULL';`
 
 describe('row rules and a caller without an id', () => {
   it('never test the caller id for null', () => {
@@ -276,6 +276,8 @@ CREATE POLICY zz_bare_check ON public.zz_null_caller FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NULL);
 CREATE POLICY zz_not_null ON public.zz_null_caller FOR SELECT TO authenticated
   USING ((select auth.uid()) IS NOT NULL AND auth.uid() IS NOT NULL);
+CREATE POLICY zz_other_name ON public.zz_null_caller FOR SELECT TO authenticated
+  USING ((select auth.uid() as caller) IS NULL);
 CREATE TABLE private.zz_null_caller (id uuid);
 CREATE POLICY zz_bare ON private.zz_null_caller FOR SELECT TO authenticated
   USING (auth.uid() IS NULL);
@@ -285,6 +287,7 @@ ${NULL_CALLER_SQL}`)
       'private.zz_null_caller.zz_bare',
       'public.zz_null_caller.zz_bare',
       'public.zz_null_caller.zz_bare_check',
+      'public.zz_null_caller.zz_other_name',
       'public.zz_null_caller.zz_wrapped',
     ])
   })
