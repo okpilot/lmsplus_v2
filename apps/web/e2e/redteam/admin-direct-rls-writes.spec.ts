@@ -5,9 +5,13 @@
  *       (`question_comments_select_visible_question`) hold the delete by id. `safeupdate` holds the
  *       delete with no filter.
  *       CONTROL: an admin of this organisation deletes the same row.
- *   U:  an admin deletes a soft-deleted comment. CONTROL: the same row, not soft-deleted.
+ *   U:  an admin deletes a soft-deleted comment. The SELECT rules hold this delete:
+ *       `question_comments_delete_admin` has no `deleted_at` term.
+ *       CONTROL: the same row, not soft-deleted.
  *   TK: a deactivated admin with a token from before the deactivation deletes a comment and updates
- *       a question and a subject. CONTROL: the same token does each write before the deactivation.
+ *       a question and a subject. The SELECT rules hide the three rows from the deactivated admin, so
+ *       TK does not show that the write rules refuse on their own.
+ *       CONTROL: the same token does each write before the deactivation.
  *
  * Hermetic: comments carry the marker as body. The TK updates write the stored value again. The TK
  * admin is a throwaway user and stays soft-deleted between runs.

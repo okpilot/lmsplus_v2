@@ -526,7 +526,7 @@
 | TG | get_student_mastery_stats-get_discovery_counts-owner-voided-attempt | HIGH | voided-attempt-statistics-oracle.spec.ts | BLOCKED | #1858 | answer-oracle |
 | TH | get_own_voided_answers-short_answer-right-versus-wrong-row-shape | MEDIUM | voided-attempt-statistics-oracle.spec.ts | BLOCKED | #1858 | enumeration |
 | TI | fsrs_cards-all-columns-older-practice-owner-voided-attempt | MEDIUM | voided-attempt-statistics-oracle.spec.ts | BLOCKED | #1858 | sibling-guard-gap |
-| TJ | question_comments_delete_admin-cross-org-admin-by-id-and-unfiltered | MEDIUM | admin-direct-rls-writes.spec.ts | BLOCKED | #2303 | cross-tenant |
+| TJ | question_comments_delete_admin-cross-org-admin-by-id-and-unfiltered | MEDIUM | admin-direct-rls-writes.spec.ts | BLOCKED | #2228 | cross-tenant |
 | TK | question_comments-questions-easa_subjects-deactivated-admin-live-token-direct-writes | HIGH | admin-direct-rls-writes.spec.ts | BLOCKED | #2303 | soft-delete-bypass |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
