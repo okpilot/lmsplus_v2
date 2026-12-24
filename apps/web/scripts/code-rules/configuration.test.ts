@@ -5,7 +5,8 @@
 // Not covered:
 // - what the gate does with a request that it matches (`apps/web/proxy.test.ts`);
 // - a password field with another name or a computed name, or in a schema that `z.object`,
-//   `z.strictObject` or `.extend` does not build from an object literal;
+//   `z.strictObject`, `z.looseObject`, `.extend` or `.safeExtend` does not build from an object
+//   literal;
 // - a schema or a call in `apps/web/scripts` or `apps/web/e2e`;
 // - a method under another name, and a method that is not called as `<object>.<method>(…)`, for
 //   example after destructuring;
@@ -100,10 +101,17 @@ function methodCall(node: ts.Node, method: string) {
   return { object: node.expression.expression, args: node.arguments }
 }
 
-/** The fields of `z.object({…})`, `z.strictObject({…})` and `<schema>.extend({…})`. */
+/**
+ * The fields of `z.object({…})`, `z.strictObject({…})`, `z.looseObject({…})`,
+ * `<schema>.extend({…})` and `<schema>.safeExtend({…})`.
+ */
 function schemaFields(node: ts.Node): ts.ObjectLiteralElementLike[] {
-  const builder = methodCall(node, 'object') ?? methodCall(node, 'strictObject')
-  const call = builder?.object.getText() === 'z' ? builder : methodCall(node, 'extend')
+  const builder =
+    methodCall(node, 'object') ??
+    methodCall(node, 'strictObject') ??
+    methodCall(node, 'looseObject')
+  const extension = methodCall(node, 'extend') ?? methodCall(node, 'safeExtend')
+  const call = builder?.object.getText() === 'z' ? builder : extension
   return (call?.args ?? []).flatMap((arg) =>
     ts.isObjectLiteralExpression(arg) ? [...arg.properties] : [],
   )
@@ -183,7 +191,7 @@ function isAppPath(path: string): boolean {
 }
 
 function isSource(path: string): boolean {
-  return /\.([jt]sx?|[cm]js)$/.test(path) && !/\.(test|spec)\.|\/__integration__\//.test(path)
+  return /\.([jt]sx?|[cm][jt]s)$/.test(path) && !/\.(test|spec)\.|\/__integration__\//.test(path)
 }
 
 function sourceFiles(): string[] {
@@ -219,11 +227,20 @@ describe('files that are read for passwords', () => {
     ['apps/web/hooks/x.ts', true],
     ['apps/web/x.ts', true],
     ['apps/web/hooks/x.jsx', true],
+    ['apps/web/x.mts', true],
+    ['apps/web/x.cts', true],
     ['apps/web/scripts/x.ts', false],
     ['apps/web/e2e/x.ts', false],
   ])('include app code only: %s', (path, expected) => {
     expect(isAppPath(path) && isSource(path)).toBe(expected)
   })
+
+  it.each(['apps/web/proxy.ts', 'apps/web/components/ui/button.tsx', 'packages/db/src/admin.ts'])(
+    'include %s',
+    (file) => {
+      expect(sourceFiles()).toContain(file)
+    },
+  )
 
   it.each(['x.tsx', 'x.jsx', 'x.js'])('are read with JSX in them: %s', (file) => {
     const source = "const a = <p>Don't wait {auth.signUp({ password })}</p>"
@@ -247,6 +264,8 @@ describe('password minimum', () => {
   it.each([
     ['another minimum', "z.object({ password: z.string().min(5, 'Short') })", 'password 5'],
     ['a new field', 'z.strictObject({ newPassword: z.string().min(6) })', 'newPassword 6'],
+    ['a loose object', 'z.looseObject({ password: z.string().min(5) })', 'password 5'],
+    ['a safe extension', 'Base.safeExtend({ password: z.string().min(5) })', 'password 5'],
     ['a name in lower case', 'Base.extend({ newpassword: z.string() })', 'newpassword none'],
     ['a name in quotes', "z.object({ 'password': z.string().min(6) })", 'password 6'],
     [
