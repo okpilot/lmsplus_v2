@@ -216,7 +216,10 @@ test.describe('Red Team: consents and staff notes through other transports (TO, 
         message: 'permission denied for table exam_attempt_notes',
       })
       const incidents = await incidentEmbed(client)
-      expect(incidents.error?.code, `${label} incident embed`).toBe('42501')
+      expect(incidents.error, `${label} incident embed`).toMatchObject({
+        code: '42501',
+        message: 'permission denied for table exam_sitting_incidents',
+      })
       expect(incidents.data, `${label} incident embed`).toBeNull()
 
       for (const [collection, query] of [
@@ -253,26 +256,31 @@ test.describe('Red Team: consents and staff notes through other transports (TO, 
       `{ user_consentsCollection(filter: { user_id: { eq: "${userId}" }, document_version: { eq: "${VERSION}" } }) { edges { node { user_id } } } }`
     const read = async (userId: string) =>
       nodes(await asUser(student, rowsQuery(userId)), 'user_consentsCollection')
-    const embed = (userId: string) =>
-      student
-        .from('users')
-        .select('id, user_consents(user_id)')
-        .eq('id', userId)
-        .eq('user_consents.document_version', VERSION)
+    // The embed starts at user_consents: the row rule of users would hide an open consent.
+    const embed = (client: SupabaseClient, userId: string) =>
+      client
+        .from('user_consents')
+        .select('user_id, users(id)')
+        .eq('user_id', userId)
+        .eq('document_version', VERSION)
 
-    // CONTROL: both rows exist for the same query, and the student reads the own row by both ways.
+    // CONTROL: the service role reads the row of the other student by the same calls, and the student
+    // reads the own row.
     expect(nodes(await asService(rowsQuery(otherId)), 'user_consentsCollection')).toEqual([
       { user_id: otherId },
     ])
     expect(await read(studentId)).toEqual([{ user_id: studentId }])
-    expect((await embed(studentId)).data).toEqual([
-      { id: studentId, user_consents: [{ user_id: studentId }] },
+    expect((await embed(admin, otherId)).data).toEqual([
+      { user_id: otherId, users: { id: otherId } },
+    ])
+    expect((await embed(student, studentId)).data).toEqual([
+      { user_id: studentId, users: { id: studentId } },
     ])
 
     expect(await read(otherId)).toEqual([])
-    const foreign = await embed(otherId)
+    const foreign = await embed(student, otherId)
     expect(foreign.error).toBeNull()
-    expect(JSON.stringify(foreign.data)).not.toContain('"user_id"')
+    expect(foreign.data).toEqual([])
 
     // CONTROL: the three mutations exist for a role that holds the write rights.
     const service = await asService('{ __type(name: "Mutation") { fields { name } } }')
