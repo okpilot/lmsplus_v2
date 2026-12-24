@@ -850,7 +850,7 @@ GRANT SELECT (
 
 SECURITY DEFINER functions accrue defensive guards over time, one migration at a time. The recurring failure mode (count=3) is a NEW guard being added to one member of a feature family while its siblings — which need the same guard — are left unpatched, so a pre-existing exposure silently persists. Worst case: a function is rewritten as a verbatim copy of its own older, weaker body and ships missing guards a sibling already enforces (PR #856, `check_quiz_answer`).
 
-**Rule:** R-FN-04, `.claude/skills/supabase-rls/SKILL.md`. Review of a new endpoint: R-REV-08, `.claude/skills/security/review-rules.md`. Justified exceptions: below.
+**Rule:** R-FN-04, `.claude/skills/supabase-rls/SKILL.md`. Review of a new endpoint: R-REV-08, `.claude/skills/security/review-rules.md`. The guard functions and refusal texts of each function: `packages/db/src/__integration__/definer-guards.known.ts`. Justified exceptions: below.
 
 **Guard-class checklist** (apply per function; mark each ✓ / N-A / justified-exception):
 
