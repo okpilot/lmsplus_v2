@@ -56,8 +56,8 @@ WITH found AS (
 )
 SELECT format('%s.%s: %s', relname, name, fault) FROM faults WHERE fault <> '';`
 
-/** A link that a trigger checks names the trigger. */
-type KnownLink = { link: string; trigger?: string }
+/** A link that triggers check names each of them. */
+type KnownLink = { link: string; triggers?: [string, ...string[]] }
 
 /** The links from before R-ORG-07. A new line is for a link with a trigger only. */
 const KNOWN_LINKS: KnownLink[] = [
@@ -119,20 +119,35 @@ FROM links l JOIN organisation_tables child ON child.oid = l.conrelid
 JOIN organisation_tables parent ON parent.oid = l.confrelid
 WHERE NOT l.in_one AND l.columns <> 'deleted_by';`
 
-/** The triggers that run in an ordinary session, each as `table.trigger`. */
-const ACTIVE_TRIGGERS_SQL = `
-SELECT format('%s.%s', c.relname, t.tgname)
+/**
+ * The triggers that check each written row in an ordinary session, one line for INSERT and one for
+ * UPDATE. The bits of `tgtype`: 1 is FOR EACH ROW, 4 is INSERT, 16 is UPDATE.
+ */
+const ROW_TRIGGERS_SQL = `
+SELECT format('%s.%s %s', c.relname, t.tgname, e.event)
 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-WHERE c.relnamespace = 'public'::regnamespace AND t.tgenabled IN ('O', 'A');`
+JOIN (VALUES (4, 'INSERT'), (16, 'UPDATE')) e(bit, event) ON t.tgtype & e.bit <> 0
+WHERE c.relnamespace = 'public'::regnamespace AND t.tgenabled IN ('O', 'A')
+  AND t.tgtype & 1 <> 0 AND t.tgqual IS NULL;`
 
-const linkFaults = ([links, triggers]: string[][], known: KnownLink[]) => [
+function triggerFaults(rowTriggers: string[], { link, triggers }: KnownLink): string[] {
+  if (!triggers) return []
+  const table = link.split(' ')[0]
+  const runsOn = (trigger: string, event: string) =>
+    rowTriggers.includes(`${table}.${trigger} ${event}`)
+  const unfit = triggers.filter((name) => !runsOn(name, 'INSERT') && !runsOn(name, 'UPDATE'))
+  if (unfit.length > 0) return unfit.map((name) => `${name} does not check each row: ${link}`)
+  return ['INSERT', 'UPDATE']
+    .filter((event) => !triggers.some((name) => runsOn(name, event)))
+    .map((event) => `no trigger on ${event}: ${link}`)
+}
+
+const linkFaults = ([links, rowTriggers = []]: string[][], known: KnownLink[]) => [
   ...listMismatches(
     links,
     known.map((k) => k.link),
   ),
-  ...known
-    .filter((k) => k.trigger && !triggers?.includes(`${k.link.split(' ')[0]}.${k.trigger}`))
-    .map((k) => `no active trigger ${k.trigger}: ${k.link}`),
+  ...known.flatMap((k) => triggerFaults(rowTriggers, k)),
 ]
 
 describe('primary keys of the tables in public', () => {
@@ -204,7 +219,7 @@ ${STANDARD_COLUMNS_SQL}`)
 
 describe('links between two organisation tables', () => {
   it('stay inside one organisation by their key, or are a listed link', () => {
-    expect(linkFaults(linesOfEach(OPEN_LINKS_SQL, ACTIVE_TRIGGERS_SQL), KNOWN_LINKS)).toEqual([])
+    expect(linkFaults(linesOfEach(OPEN_LINKS_SQL, ROW_TRIGGERS_SQL), KNOWN_LINKS)).toEqual([])
   })
 
   it('are reported when the key does not pair the organisation, or when a listed one is gone', () => {
@@ -230,7 +245,7 @@ ${child('deleted_by_pair', 'deleted_by uuid, a uuid', 'deleted_by, a', `${parent
 CREATE TABLE public.zz_tr_link_parted (organization_id uuid, a uuid REFERENCES ${parent} (id))
   PARTITION BY LIST (a);
 ${OPEN_LINKS_SQL}`,
-      ACTIVE_TRIGGERS_SQL,
+      ROW_TRIGGERS_SQL,
     )
 
     expect(
@@ -245,43 +260,66 @@ ${OPEN_LINKS_SQL}`,
     ])
   })
 
-  it('are reported when the trigger that a listed link names is absent, on another table or off', () => {
-    const names = ['on', 'always', 'off', 'replica', 'absent', 'elsewhere', 'schema']
+  it('are reported when the triggers that a listed link names do not check each written row', () => {
+    const names = [
+      ...['both', 'always', 'split', 'off', 'replica', 'absent', 'elsewhere', 'schema'],
+      ...['partly', 'insert_only', 'update_only', 'statement', 'when'],
+    ]
     const child = (name: string) => `
 CREATE TABLE public.zz_tr_link_${name} (organization_id uuid,
   a uuid REFERENCES public.zz_tr_trigger_parent (id));`
-    const trigger = (name: string, table = name) => `
-CREATE TRIGGER zz_tr_check_${name} BEFORE UPDATE ON public.zz_tr_link_${table}
-  FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();`
+    const trigger = (name: string, event = 'INSERT OR UPDATE', each = 'ROW') => `
+CREATE TRIGGER zz_tr_check_${name} BEFORE ${event} ON public.zz_tr_link_${name}
+  FOR EACH ${each} EXECUTE FUNCTION suppress_redundant_updates_trigger();`
     const found = linesOfEach(
       `
 CREATE TABLE public.zz_tr_trigger_parent (id uuid PRIMARY KEY, organization_id uuid);
 ${names.map(child).join('')}
-${trigger('on')}
+${trigger('both')}
 ${trigger('always')}
 ALTER TABLE public.zz_tr_link_always ENABLE ALWAYS TRIGGER zz_tr_check_always;
+${trigger('split', 'INSERT')}
+CREATE TRIGGER zz_tr_check_split_update BEFORE UPDATE ON public.zz_tr_link_split
+  FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
 ${trigger('off')}
 ALTER TABLE public.zz_tr_link_off DISABLE TRIGGER zz_tr_check_off;
 ${trigger('replica')}
 ALTER TABLE public.zz_tr_link_replica ENABLE REPLICA TRIGGER zz_tr_check_replica;
-${trigger('elsewhere', 'on')}
-CREATE TABLE private.zz_tr_link_schema (a uuid);
-CREATE TRIGGER zz_tr_check_schema BEFORE UPDATE ON private.zz_tr_link_schema
+CREATE TRIGGER zz_tr_check_elsewhere BEFORE INSERT OR UPDATE ON public.zz_tr_link_both
   FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
+CREATE TABLE private.zz_tr_link_schema (a uuid);
+CREATE TRIGGER zz_tr_check_schema BEFORE INSERT OR UPDATE ON private.zz_tr_link_schema
+  FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
+${trigger('partly')}
+${trigger('insert_only', 'INSERT')}
+${trigger('update_only', 'UPDATE')}
+${trigger('statement', 'INSERT OR UPDATE', 'STATEMENT')}
+${trigger('when', 'INSERT OR UPDATE', 'ROW WHEN (NEW.a IS NOT NULL)')}
 ${OPEN_LINKS_SQL}`,
-      ACTIVE_TRIGGERS_SQL,
+      ROW_TRIGGERS_SQL,
     )
-    const listed = names.map((name) => ({
-      link: `zz_tr_link_${name} (a) -> zz_tr_trigger_parent`,
-      trigger: `zz_tr_check_${name}`,
-    }))
+    const second: Record<string, string[]> = {
+      split: ['zz_tr_check_split_update'],
+      partly: ['zz_tr_check_gone'],
+    }
+    const listed = names.map(
+      (name): KnownLink => ({
+        link: `zz_tr_link_${name} (a) -> zz_tr_trigger_parent`,
+        triggers: [`zz_tr_check_${name}`, ...(second[name] ?? [])],
+      }),
+    )
 
     expect(linkFaults(found, [...KNOWN_LINKS, ...listed])).toEqual([
-      'no active trigger zz_tr_check_off: zz_tr_link_off (a) -> zz_tr_trigger_parent',
-      'no active trigger zz_tr_check_replica: zz_tr_link_replica (a) -> zz_tr_trigger_parent',
-      'no active trigger zz_tr_check_absent: zz_tr_link_absent (a) -> zz_tr_trigger_parent',
-      'no active trigger zz_tr_check_elsewhere: zz_tr_link_elsewhere (a) -> zz_tr_trigger_parent',
-      'no active trigger zz_tr_check_schema: zz_tr_link_schema (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_off does not check each row: zz_tr_link_off (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_replica does not check each row: zz_tr_link_replica (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_absent does not check each row: zz_tr_link_absent (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_elsewhere does not check each row: zz_tr_link_elsewhere (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_schema does not check each row: zz_tr_link_schema (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_gone does not check each row: zz_tr_link_partly (a) -> zz_tr_trigger_parent',
+      'no trigger on UPDATE: zz_tr_link_insert_only (a) -> zz_tr_trigger_parent',
+      'no trigger on INSERT: zz_tr_link_update_only (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_statement does not check each row: zz_tr_link_statement (a) -> zz_tr_trigger_parent',
+      'zz_tr_check_when does not check each row: zz_tr_link_when (a) -> zz_tr_trigger_parent',
     ])
   })
 })

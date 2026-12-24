@@ -207,6 +207,16 @@ ${liveCallerSql(
       'zz_live_visitor: a client can read it without a live-caller test',
     ])
   })
+
+  it('are reported for a table that only a link to a sign-in account makes person-owned', () => {
+    const lines = linesOf(`
+CREATE TABLE public.zz_live_auth_user (holder_id uuid REFERENCES auth.users (id));
+REVOKE ALL ON public.zz_live_auth_user FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.zz_live_auth_user TO authenticated;
+${liveCallerSql(KNOWN_RULES, NAMED_TABLES, USER_TABLES)}`)
+
+    expect(lines).toEqual(['zz_live_auth_user: a client can read it without a live-caller test'])
+  })
 })
 
 describe('read rules that show deleted rows', () => {

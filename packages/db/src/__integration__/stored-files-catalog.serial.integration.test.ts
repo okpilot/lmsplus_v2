@@ -8,13 +8,13 @@ const PUBLIC_STORES_SQL = 'SELECT id FROM storage.buckets WHERE public;'
 
 /** The read rules, each with its roles and its expression. */
 const READ_RULES = [
-  "question_images_public_read {authenticated} (bucket_id = 'question-images'::text)",
+  "objects.question_images_public_read {authenticated} (bucket_id = 'question-images'::text)",
 ]
 
 const READ_RULES_SQL = `
-SELECT format('%s %s %s', policyname, roles, ${stored('qual')}) FROM pg_policies
-WHERE schemaname = 'storage' AND tablename = 'objects'
-  AND permissive = 'PERMISSIVE' AND cmd = 'SELECT';`
+SELECT format('%s.%s %s %s', tablename, policyname, roles, coalesce(${stored('qual')}, 'none'))
+FROM pg_policies
+WHERE schemaname = 'storage' AND permissive = 'PERMISSIVE' AND cmd = 'SELECT';`
 
 const FOR_ALL_SQL = `
 SELECT format('%s.%s', tablename, policyname) FROM pg_policies
@@ -24,8 +24,9 @@ const OWN_FOLDER =
   '((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id FROM users WHERE (users.id = ( SELECT auth.uid() AS uid))))'
 
 const NO_FOLDER_TEST_SQL = `
-SELECT DISTINCT policyname FROM pg_policies CROSS JOIN LATERAL ${PARTS} part
-WHERE schemaname = 'storage' AND tablename = 'objects' AND ${IS_WRITE_RULE}
+SELECT DISTINCT format('%s.%s', tablename, policyname)
+FROM pg_policies CROSS JOIN LATERAL ${PARTS} part
+WHERE schemaname = 'storage' AND ${IS_WRITE_RULE}
   AND strpos(${stored('part')}, ${quoted(OWN_FOLDER)}) = 0;`
 
 /** One policy: its name after `zz_sf_`, the text after its table, and the table. */
@@ -64,10 +65,12 @@ ${rule('expression', 'FOR SELECT TO authenticated USING (bucket_id IS NOT NULL)'
 ${rule('gate', 'AS RESTRICTIVE FOR SELECT TO authenticated USING (true)')}
 ${rule('delete', 'FOR DELETE TO authenticated USING (true)')}
 ${rule('store', 'FOR SELECT TO authenticated USING (true)', 'storage.buckets')}
-CREATE TABLE public.objects (id int);
-${rule('other_schema', 'FOR SELECT TO authenticated USING (true)', 'public.objects')}
+${rule('no_expression', 'FOR SELECT TO authenticated')}
+CREATE TABLE public.zz_sf_other (id int);
+${rule('other_schema', 'FOR SELECT TO authenticated USING (true)', 'public.zz_sf_other')}
 ${READ_RULES_SQL}`)
-    const listed = (name: string) => `zz_sf_${name} {authenticated} (bucket_id = 'zz_sf'::text)`
+    const listed = (name: string) =>
+      `objects.zz_sf_${name} {authenticated} (bucket_id = 'zz_sf'::text)`
 
     expect(
       listMismatches(found, [
@@ -78,12 +81,14 @@ ${READ_RULES_SQL}`)
         listed('removed'),
       ]),
     ).toEqual([
-      'not on the list: zz_sf_expression {authenticated} (bucket_id IS NOT NULL)',
-      'not on the list: zz_sf_new {authenticated} true',
-      "not on the list: zz_sf_roles {anon} (bucket_id = 'zz_sf'::text)",
-      "on the list, but gone: zz_sf_roles {authenticated} (bucket_id = 'zz_sf'::text)",
-      "on the list, but gone: zz_sf_expression {authenticated} (bucket_id = 'zz_sf'::text)",
-      "on the list, but gone: zz_sf_removed {authenticated} (bucket_id = 'zz_sf'::text)",
+      'not on the list: buckets.zz_sf_store {authenticated} true',
+      'not on the list: objects.zz_sf_expression {authenticated} (bucket_id IS NOT NULL)',
+      'not on the list: objects.zz_sf_new {authenticated} true',
+      'not on the list: objects.zz_sf_no_expression {authenticated} none',
+      "not on the list: objects.zz_sf_roles {anon} (bucket_id = 'zz_sf'::text)",
+      "on the list, but gone: objects.zz_sf_roles {authenticated} (bucket_id = 'zz_sf'::text)",
+      "on the list, but gone: objects.zz_sf_expression {authenticated} (bucket_id = 'zz_sf'::text)",
+      "on the list, but gone: objects.zz_sf_removed {authenticated} (bucket_id = 'zz_sf'::text)",
     ])
   })
 })
@@ -133,17 +138,18 @@ ${rule('open_check', `FOR UPDATE USING (${folder(1)}) WITH CHECK (true)`)}
 ${rule('second_folder', `FOR DELETE USING (${folder(2)})`)}
 ${rule('no_expression', 'FOR INSERT')}
 ${rule('store', 'FOR DELETE USING (true)', 'storage.buckets')}
-CREATE TABLE public.objects (id int);
-${rule('other_schema', 'FOR DELETE USING (true)', 'public.objects')}
+CREATE TABLE public.zz_sf_other (id int);
+${rule('other_schema', 'FOR DELETE USING (true)', 'public.zz_sf_other')}
 ${NO_FOLDER_TEST_SQL}`)
 
     expect(lines).toEqual([
-      'zz_sf_no_expression',
-      'zz_sf_open_check',
-      'zz_sf_open_delete',
-      'zz_sf_open_insert',
-      'zz_sf_open_using',
-      'zz_sf_second_folder',
+      'buckets.zz_sf_store',
+      'objects.zz_sf_no_expression',
+      'objects.zz_sf_open_check',
+      'objects.zz_sf_open_delete',
+      'objects.zz_sf_open_insert',
+      'objects.zz_sf_open_using',
+      'objects.zz_sf_second_folder',
     ])
   })
 })
