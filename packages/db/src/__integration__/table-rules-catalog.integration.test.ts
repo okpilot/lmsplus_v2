@@ -205,6 +205,8 @@ CREATE TABLE public.zz_tr_time_null (${id}, created_at timestamptz DEFAULT now()
 CREATE TABLE public.zz_tr_time_no_default (${id}, created_at timestamptz NOT NULL);
 CREATE TABLE public.zz_tr_time_fixed (${id},
   created_at timestamptz NOT NULL DEFAULT '2026-01-01 00:00:00+00');
+CREATE TABLE public.zz_tr_time_shifted (${id},
+  created_at timestamptz NOT NULL DEFAULT now() + interval '1 day');
 CREATE TABLE public.zz_tr_columns_parted (id uuid, ${time}) PARTITION BY LIST (id);
 CREATE VIEW public.zz_tr_columns_view AS SELECT 1 AS id;
 CREATE TABLE private.zz_tr_columns (a int);
@@ -224,6 +226,7 @@ ${STANDARD_COLUMNS_SQL}`)
       'not on the list: zz_tr_time_fixed.created_at: default is not now()',
       'not on the list: zz_tr_time_no_default.created_at: default is not now()',
       'not on the list: zz_tr_time_null.created_at: can be NULL',
+      'not on the list: zz_tr_time_shifted.created_at: default is not now()',
       'not on the list: zz_tr_time_type.created_at: not timestamptz',
       'on the list, but gone: zz_tr_standard.id: missing',
     ])
@@ -255,6 +258,7 @@ ${child('single', 'a uuid', 'a', `${parent} (id)`)}
 ${child('crossed', 'a uuid', 'organization_id, a', `${parent} (id, home_id)`)}
 ${child('swapped', 'a uuid', 'a, organization_id', `${parent} (organization_id, home_id)`)}
 ${child('deleted_by_pair', 'deleted_by uuid, a uuid', 'deleted_by, a', `${parent} (id, home_id)`)}
+${child('pair_deleted_by', 'a uuid, deleted_by uuid', 'a, deleted_by', `${parent} (id, home_id)`)}
 CREATE TABLE public.zz_tr_link_parted (organization_id uuid, a uuid REFERENCES ${parent} (id))
   PARTITION BY LIST (a);
 ${OPEN_LINKS_SQL}`,
@@ -267,6 +271,7 @@ ${OPEN_LINKS_SQL}`,
       'not on the list: zz_tr_crossed (organization_id, a) -> zz_tr_parent',
       'not on the list: zz_tr_deleted_by_pair (deleted_by, a) -> zz_tr_parent',
       'not on the list: zz_tr_link_parted (a) -> zz_tr_parent',
+      'not on the list: zz_tr_pair_deleted_by (a, deleted_by) -> zz_tr_parent',
       'not on the list: zz_tr_single (a) -> zz_tr_parent',
       'not on the list: zz_tr_swapped (a, organization_id) -> zz_tr_parent',
       'on the list, but gone: zz_tr_removed (a) -> zz_tr_parent',

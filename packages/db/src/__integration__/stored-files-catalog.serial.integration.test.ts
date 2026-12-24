@@ -86,6 +86,11 @@ ${rule('open_delete', "FOR DELETE USING (bucket_id = 'zz_sf')")}
 ${rule('open_using', `FOR UPDATE USING (true) WITH CHECK (${folder(1)})`)}
 ${rule('open_check', `FOR UPDATE USING (${folder(1)}) WITH CHECK (true)`)}
 ${rule('second_folder', `FOR DELETE USING (${folder(2)})`)}
+${rule(
+  'folder_or_more',
+  `FOR DELETE USING ((storage.foldername(name))[1] = (SELECT organization_id::text FROM users
+    WHERE id = (select auth.uid()) UNION SELECT 'zz_sf'))`,
+)}
 ${rule('no_expression', 'FOR INSERT')}
 ${rule('store', 'FOR DELETE USING (true)', 'storage.buckets')}
 CREATE TABLE public.zz_sf_other (id int);
@@ -95,6 +100,7 @@ ${NO_FOLDER_TEST_SQL}`)
     expect(lines).toEqual([
       'buckets.zz_sf_store',
       'objects.zz_sf_false_using',
+      'objects.zz_sf_folder_or_more',
       'objects.zz_sf_no_expression',
       'objects.zz_sf_open_check',
       'objects.zz_sf_open_delete',

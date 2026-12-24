@@ -114,6 +114,8 @@ ${gate('zz_live_guarded', '(select private.is_active_user())')}
 ${readable('zz_live_no_rule')}
 ${readable('zz_live_other_gate')}
 ${gate('zz_live_other_gate', 'true')}
+${readable('zz_live_wide_gate')}
+${gate('zz_live_wide_gate', 'id > 0 OR (select private.is_active_user())')}
 ${readable('zz_live_visitor')}
 GRANT SELECT (id) ON public.zz_live_visitor TO anon;
 ${gate('zz_live_visitor', '(select private.is_active_user())')}
@@ -124,6 +126,8 @@ ${permit('zz_live_second', 'zz_read', 'id > 0')}
 ${permit('zz_live_second', 'zz_more', 'true')}
 ${readable('zz_live_changed')}
 ${permit('zz_live_changed', 'zz_read', 'id >= 0')}
+${readable('zz_live_wider')}
+${permit('zz_live_wider', 'zz_read', 'id > 0 OR user_id IS NULL')}
 ${readable('zz_live_unruled')}
 ${readable('zz_live_permit_only')}
 ${permit('zz_live_permit_only', 'zz_read', '(select private.is_active_user())')}
@@ -143,6 +147,11 @@ REVOKE ALL ON public.zz_people FROM PUBLIC, anon, authenticated;
 CREATE TABLE public.zz_accounts (id uuid PRIMARY KEY);
 ${readable('zz_live_key', 'invigilator_id')}
 ALTER TABLE public.zz_live_key ADD FOREIGN KEY (invigilator_id) REFERENCES public.zz_people (id);
+${readable('zz_live_key_by_inside', 'checked_by_id')}
+ALTER TABLE public.zz_live_key_by_inside
+  ADD FOREIGN KEY (checked_by_id) REFERENCES public.zz_people (id);
+${readable('zz_live_key_standby', 'standby')}
+ALTER TABLE public.zz_live_key_standby ADD FOREIGN KEY (standby) REFERENCES public.zz_people (id);
 ${readable('zz_live_second_key', 'holder_id')}
 ALTER TABLE public.zz_live_second_key ADD FOREIGN KEY (holder_id) REFERENCES public.zz_accounts (id);
 ${readable('zz_live_by_key', 'created_by')}
@@ -179,6 +188,7 @@ ${liveCallerSql(
     { table: 'zz_live_listed', expression: '(id > 0)' },
     { table: 'zz_live_second', expression: '(id > 0)' },
     { table: 'zz_live_changed', expression: '(id > 0)' },
+    { table: 'zz_live_wider', expression: '(id > 0)' },
     { table: 'zz_live_removed', expression: '(id > 0)' },
     { table: 'zz_live_unruled', expression: '(id > 0)' },
   ],
@@ -193,6 +203,8 @@ ${liveCallerSql(
       'zz_live_child: a client can read it without a live-caller test',
       'zz_live_grandchild: a client can read it without a live-caller test',
       'zz_live_key: a client can read it without a live-caller test',
+      'zz_live_key_by_inside: a client can read it without a live-caller test',
+      'zz_live_key_standby: a client can read it without a live-caller test',
       'zz_live_named: a client can read it without a live-caller test',
       'zz_live_no_rule: a client can read it without a live-caller test',
       'zz_live_other_gate: a client can read it without a live-caller test',
@@ -205,6 +217,8 @@ ${liveCallerSql(
       'zz_live_unruled: its read rule is not the listed one',
       'zz_live_update_gate: a client can read it without a live-caller test',
       'zz_live_visitor: a client can read it without a live-caller test',
+      'zz_live_wide_gate: a client can read it without a live-caller test',
+      'zz_live_wider: its read rule is not the listed one',
     ])
   })
 

@@ -150,6 +150,28 @@ ${rule('test_in_check_only', `FOR UPDATE USING (${OWNER}) WITH CHECK (${ACTIVE})
 ${rule('no_expression', 'FOR INSERT')}
 ${rule('no_using', `FOR UPDATE WITH CHECK (${ADMIN})`)}
 ${rule('stored_file', "FOR INSERT WITH CHECK (bucket_id = 'zz_wr')", 'storage.objects')}
+${rule('role_or_more', 'FOR DELETE USING (true IN (SELECT is_admin() UNION SELECT enabled))')}
+${rule('more_or_role', 'FOR DELETE USING (true IN (SELECT enabled UNION SELECT is_admin()))')}
+${rule(
+  'active_or_more',
+  `FOR DELETE USING (true IN (SELECT private.is_active_user() UNION SELECT enabled))`,
+)}
+${rule(
+  'more_or_active',
+  `FOR DELETE USING (true IN (SELECT enabled UNION SELECT private.is_active_user()))`,
+)}
+${rule(
+  'inline_or_more',
+  `FOR DELETE USING (EXISTS (SELECT 1 FROM users u
+    WHERE u.id = (select auth.uid()) AND u.deleted_at IS NULL UNION SELECT 1))`,
+)}
+${rule(
+  'more_or_inline',
+  `FOR DELETE USING (EXISTS (SELECT 1 UNION SELECT 1 FROM users u
+    WHERE u.id = (select auth.uid()) AND u.deleted_at IS NULL))`,
+)}
+${rule('false_inside', 'FOR DELETE USING (enabled = false)')}
+${rule('false_inside_check', 'FOR UPDATE USING (false) WITH CHECK (enabled = false)')}
 ${noLiveCallerSql('zz_wr_people')}`)
 
     // The rule on `users` is in the result, because the control names another table as the users.
@@ -158,12 +180,20 @@ ${noLiveCallerSql('zz_wr_people')}`)
       'public.zz_wr_people.zz_wr_own_row_and_more',
       'public.zz_wr_people.zz_wr_own_row_or_more',
       'public.zz_wr_people.zz_wr_people_no_expression',
+      'public.zz_wr_rows.zz_wr_active_or_more',
+      'public.zz_wr_rows.zz_wr_false_inside',
+      'public.zz_wr_rows.zz_wr_false_inside_check',
       'public.zz_wr_rows.zz_wr_false_using',
+      'public.zz_wr_rows.zz_wr_inline_or_more',
+      'public.zz_wr_rows.zz_wr_more_or_active',
+      'public.zz_wr_rows.zz_wr_more_or_inline',
+      'public.zz_wr_rows.zz_wr_more_or_role',
       'public.zz_wr_rows.zz_wr_no_expression',
       'public.zz_wr_rows.zz_wr_no_using',
       'public.zz_wr_rows.zz_wr_own_row_elsewhere',
       'public.zz_wr_rows.zz_wr_owner_delete',
       'public.zz_wr_rows.zz_wr_owner_insert',
+      'public.zz_wr_rows.zz_wr_role_or_more',
       'public.zz_wr_rows.zz_wr_test_in_check_only',
       'storage.objects.zz_wr_stored_file',
     ])
@@ -205,14 +235,31 @@ ${rule(
     SELECT 1 FROM quiz_drafts q WHERE q.student_id = (select auth.uid())))`,
 )}
 ${rule('stored_file', `FOR INSERT WITH CHECK (${ACTIVE})`, 'storage.objects')}
+${rule(
+  'sub_select_id',
+  `FOR DELETE USING (EXISTS (SELECT 1 FROM users u WHERE u.id = (select auth.uid())))`,
+  'public.zz_wr_people',
+)}
+${rule(
+  'own_id_or_more',
+  `FOR DELETE USING (id = (SELECT auth.uid() UNION SELECT id FROM quiz_drafts))`,
+  'public.zz_wr_people',
+)}
+${rule(
+  'owner_or_more',
+  `FOR DELETE USING (student_id = (SELECT auth.uid() UNION SELECT id FROM quiz_drafts))`,
+)}
 ${writeWithoutCallerSql('zz_wr_people')}`)
 
     expect(lines).toEqual([
       'public.users.users_update_own',
+      'public.zz_wr_people.zz_wr_own_id_or_more',
+      'public.zz_wr_people.zz_wr_sub_select_id',
       'public.zz_wr_rows.zz_wr_false_using',
       'public.zz_wr_rows.zz_wr_no_expression',
       'public.zz_wr_rows.zz_wr_own_id_elsewhere',
       'public.zz_wr_rows.zz_wr_owner_of_another_row',
+      'public.zz_wr_rows.zz_wr_owner_or_more',
       'public.zz_wr_rows.zz_wr_whole_organisation',
       'public.zz_wr_rows.zz_wr_wide_check',
       'public.zz_wr_rows.zz_wr_wide_using',
@@ -260,15 +307,40 @@ ${rule('open_check', `FOR UPDATE USING (${ADMIN} AND ${own}) WITH CHECK (${ADMIN
 ${rule('open_insert', `FOR INSERT WITH CHECK (${ADMIN})`)}
 ${rule('false_using', `FOR UPDATE USING (false) WITH CHECK (${ADMIN})`)}
 ${rule('any_organisation', `FOR DELETE USING (${ADMIN} AND organization_id IS NOT NULL)`)}
+${rule(
+  'own_of_another_row',
+  `FOR DELETE USING (${ADMIN} AND EXISTS (SELECT 1 FROM users o
+    WHERE o.organization_id = (SELECT organization_id FROM users WHERE id = (select auth.uid()))))`,
+)}
+${rule(
+  'live_of_another_row',
+  `FOR DELETE USING (${ADMIN} AND EXISTS (SELECT 1 FROM users o
+    WHERE o.organization_id IN (SELECT u.organization_id FROM users u
+      WHERE u.id = (select auth.uid()) AND u.deleted_at IS NULL)))`,
+)}
+${rule(
+  'own_or_more',
+  `FOR DELETE USING (${ADMIN} AND organization_id = (SELECT organization_id FROM users
+    WHERE id = (select auth.uid()) UNION SELECT id FROM organizations))`,
+)}
+${rule(
+  'live_or_more',
+  `FOR DELETE USING (${ADMIN} AND organization_id IN (SELECT u.organization_id FROM users u
+    WHERE u.id = (select auth.uid()) AND u.deleted_at IS NULL UNION SELECT id FROM organizations))`,
+)}
 ${ADMIN_WITHOUT_ORGANISATION_SQL}`)
 
     expect(lines).toEqual([
       'zz_wr_rows.zz_wr_any_organisation',
       'zz_wr_rows.zz_wr_false_using',
+      'zz_wr_rows.zz_wr_live_of_another_row',
+      'zz_wr_rows.zz_wr_live_or_more',
       'zz_wr_rows.zz_wr_open_check',
       'zz_wr_rows.zz_wr_open_insert',
       'zz_wr_rows.zz_wr_open_read',
       'zz_wr_rows.zz_wr_open_using',
+      'zz_wr_rows.zz_wr_own_of_another_row',
+      'zz_wr_rows.zz_wr_own_or_more',
     ])
   })
 })
