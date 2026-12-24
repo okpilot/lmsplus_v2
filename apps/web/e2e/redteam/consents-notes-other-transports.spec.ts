@@ -22,7 +22,10 @@ import {
 } from './helpers/exam-sitting-seed'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { upsertUser } from './helpers/seed-core'
-import { E2E_REDTEAM_TRANSPORT_MARKER as MARKER } from './helpers/seed-markers'
+import {
+  E2E_REDTEAM_TRANSPORT_MARKER as MARKER,
+  E2E_REDTEAM_CONSENT_VERSION as VERSION,
+} from './helpers/seed-markers'
 import { seedRedTeamAdmin } from './helpers/seed-users'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
@@ -33,7 +36,6 @@ const USER = 'redteam-transport'
 const STU = { email: `${USER}-student@lmsplus.local`, password: `${USER}-student-2026!` }
 const OTHER = { email: `${USER}-other@lmsplus.local`, password: `${USER}-other-2026!` }
 const INV = { email: `${USER}-invigilator@lmsplus.local`, password: `${USER}-invigilator-2026!` }
-const VERSION = 'redteam-transport'
 const MUTATIONS = [
   'deleteFromuser_consentsCollection',
   'insertIntouser_consentsCollection',
@@ -61,8 +63,13 @@ async function asUser(client: SupabaseClient, query: string) {
   return gql(ANON_KEY, data.session?.access_token as string, query)
 }
 
-const nodes = (body: GqlBody, collection: string) =>
-  ((body.data?.[collection] as Edges | undefined)?.edges ?? []).map((edge) => edge.node)
+/** The rows of a read that succeeded: a failed read is not an empty one. */
+function nodes(body: GqlBody, collection: string) {
+  expect(body.errors).toBeUndefined()
+  const rows = body.data?.[collection] as Edges
+  expect(rows).toBeTruthy()
+  return rows.edges.map((edge) => edge.node)
+}
 
 test.describe('Red Team: consents and staff notes through other transports (TO, TP)', () => {
   let admin: ReturnType<typeof getAdminClient>
@@ -115,6 +122,8 @@ test.describe('Red Team: consents and staff notes through other transports (TO, 
       .is('deleted_at', null)
       .select('id')
     if (attempts.error) errors.push(`sessions: ${attempts.error.message}`)
+    else if (attempts.data.length < sessions.length)
+      errors.push(`sessions: ${attempts.data.length} of ${sessions.length} rows deleted`)
     // The ids come from a read and not from the seed, so a row that an attack wrote goes too.
     const consents = await admin
       .from('user_consents')
