@@ -15,6 +15,9 @@ const SCRIPT = fileURLToPath(new URL('./pr-verdict-check.mjs', import.meta.url))
 const load = () => import('./pr-verdict-check.mjs')
 
 const HEAD = 'headsha1'
+const RUN_START = '2026-12-24T10:00:00Z'
+const IN_RUN = '2026-12-24T10:05:00Z'
+const BEFORE_RUN = '2026-12-24T09:59:59Z'
 const MARKER = '<!-- claude-review-verdict -->'
 const CLEAN_INDEX =
   'patch "a.ts" (modified) → .pr-head/files/1.patch\n' +
@@ -29,14 +32,15 @@ function review(text = CLEAN_TEXT, overrides = {}) {
     user: { login: 'github-actions[bot]' },
     commit_id: HEAD,
     state: 'COMMENTED',
+    submitted_at: IN_RUN,
     body: `${MARKER}\n${text}`,
     ...overrides,
   }
 }
 
-async function problemOf(reviews, index = CLEAN_INDEX) {
+async function problemOf(reviews, index = CLEAN_INDEX, runStartedAt = RUN_START) {
   const { verdictProblem } = await load()
-  return verdictProblem({ reviews, headSha: HEAD, index })
+  return verdictProblem({ reviews, headSha: HEAD, index, runStartedAt })
 }
 
 function assertReason(problem, part = '', label = '') {
@@ -105,6 +109,27 @@ test('a comment verdict without the exact line that says no file is unread is a 
   assert.deepEqual(accepted, [])
 })
 
+test('a comment verdict with a second line about unread files is a problem that quotes it', async () => {
+  const second = 'Unread files: a.md'
+  const bodies = {
+    'next line': `${REQUIRED}\n${second}`,
+    'after findings, indented': `${REQUIRED}\nSUGGESTION b.ts:4 — rename\n   ${second}  `,
+  }
+  const misses = []
+  for (const [label, text] of Object.entries(bodies)) {
+    const problem = await problemOf([review(text)])
+    if (!problem?.includes(second)) misses.push(`${label}: ${problem}`)
+  }
+  for (const [label, text] of Object.entries({
+    'named file first': `${second}\n${REQUIRED}`,
+    'the clean line twice': `${REQUIRED}\n${REQUIRED}`,
+  })) {
+    const problem = await problemOf([review(text)])
+    if (typeof problem !== 'string') misses.push(`${label}: ${problem}`)
+  }
+  assert.deepEqual(misses, [])
+})
+
 test('a comment verdict with CRLF line ends and the required line passes', async () => {
   assert.equal(await problemOf([review(`No findings.\r\n${REQUIRED}\r\nDone.\r\n`)]), null)
 })
@@ -117,10 +142,13 @@ test('every reason tells the reader how to run the check again', async () => {
     'missing index': [[review()], null],
     'unfinished index': [[review()], 'deleted "c.bin"\n'],
     'unread index line': [[review()], 'truncated\ncomplete\n'],
+    'second unread line': [[review(`${REQUIRED}\nUnread files: a.md`)]],
+    'verdict older than the run': [[review(CLEAN_TEXT, { submitted_at: BEFORE_RUN })]],
+    'no run start': [[review()], CLEAN_INDEX, ''],
   }
   const misses = []
-  for (const [label, [reviews, index]] of Object.entries(paths)) {
-    const problem = await problemOf(reviews, index)
+  for (const [label, args] of Object.entries(paths)) {
+    const problem = await problemOf(...args)
     if (!problem?.endsWith('Re-run the job or push a new commit.')) {
       misses.push(`${label}: ${problem}`)
     }
@@ -180,6 +208,39 @@ test('a verdict in any other state is a problem', async () => {
   }
 })
 
+// ---------------------------------------------------------------- only a verdict of this run
+
+test('a verdict submitted before this run does not count, in any state', async () => {
+  const misses = []
+  for (const state of ['COMMENTED', 'CHANGES_REQUESTED', 'DISMISSED']) {
+    const older = review(CLEAN_TEXT, { state, submitted_at: BEFORE_RUN })
+    const problem = await problemOf([older])
+    if (typeof problem !== 'string') misses.push(`${state}: ${problem}`)
+  }
+  assert.deepEqual(misses, [])
+})
+
+test('a verdict counts from the instant this run started, compared as times', async () => {
+  // The same instant as RUN_START, written in other forms.
+  for (const submitted_at of [RUN_START, '2026-12-24T10:00:00.000Z']) {
+    assert.equal(await problemOf([review(CLEAN_TEXT, { submitted_at })]), null, submitted_at)
+  }
+  // 09:00 UTC: one hour before the run, although its text sorts after RUN_START.
+  const earlier = review(CLEAN_TEXT, { submitted_at: '2026-12-24T11:00:00+02:00' })
+  assertReason(await problemOf([earlier]), '', 'earlier instant with a later text')
+})
+
+test('a run with a missing or unreadable start time is a problem', async () => {
+  const { verdictProblem } = await load()
+  const accepted = []
+  for (const runStartedAt of [undefined, '', 'yesterday']) {
+    const args = { reviews: [review()], headSha: HEAD, index: CLEAN_INDEX, runStartedAt }
+    const problem = verdictProblem(args)
+    if (typeof problem !== 'string') accepted.push(`${runStartedAt}: ${problem}`)
+  }
+  assert.deepEqual(accepted, [])
+})
+
 // ---------------------------------------------------------------- with the index writer
 
 /** The INDEX.txt that pr-head-files.mjs writes for `files`; a head request for `lost.bin` fails. */
@@ -217,7 +278,13 @@ test('the index that the file fetcher writes passes until one head copy is missi
 
 // ---------------------------------------------------------------- main and the program
 
-const ENV = { GH_TOKEN: 'test-token', REPO: 'okpilot/lmsplus_v2', PR_NUMBER: '42', HEAD_SHA: HEAD }
+const ENV = {
+  GH_TOKEN: 'test-token',
+  REPO: 'okpilot/lmsplus_v2',
+  PR_NUMBER: '42',
+  HEAD_SHA: HEAD,
+  RUN_STARTED_AT: RUN_START,
+}
 
 // Preloaded into a spawned run. It serves `stub.json` and logs each request to `requests.log`.
 const FETCH_STUB = `
@@ -246,7 +313,7 @@ async function inSandbox(run) {
 }
 
 /** Runs the script as a program. `index: null` leaves `.pr-head/INDEX.txt` out. */
-async function runProgram({ pages = [[]], throws, index = CLEAN_INDEX }) {
+async function runProgram({ pages = [[]], throws, index = CLEAN_INDEX, without }) {
   return inSandbox(async (sandbox) => {
     await writeFile(join(sandbox, 'stub.mjs'), FETCH_STUB)
     await writeFile(join(sandbox, 'stub.json'), JSON.stringify({ pages, throws }))
@@ -255,9 +322,11 @@ async function runProgram({ pages = [[]], throws, index = CLEAN_INDEX }) {
       await writeFile(join(sandbox, '.pr-head', 'INDEX.txt'), index)
     }
     const stubUrl = pathToFileURL(join(sandbox, 'stub.mjs')).href
+    const env = { ...process.env, ...ENV }
+    if (without) delete env[without]
     const run = spawnSync(process.execPath, ['--import', stubUrl, SCRIPT], {
       cwd: sandbox,
-      env: { ...process.env, ...ENV },
+      env,
       encoding: 'utf8',
       timeout: 30_000,
     })
@@ -314,6 +383,113 @@ test('the program treats a missing index file as unread, not as a read error', a
     index: null,
   })
   assert.equal(blocked.status, 0, blocked.output)
+})
+
+function warningLines(output) {
+  return output.split('\n').filter((line) => line.startsWith('::warning::'))
+}
+
+test('the program fails when the only verdict is from an earlier run', async () => {
+  const older = review('x', { state: 'CHANGES_REQUESTED', submitted_at: BEFORE_RUN })
+  const run = await runProgram({ pages: [[older]] })
+  assert.equal(run.status, 1, run.output)
+  assert.ok(errorLine(run.output), run.output)
+})
+
+test('the program fails when it is not told when the run started', async () => {
+  const run = await runProgram({ pages: [[review()]], without: 'RUN_STARTED_AT' })
+  assert.equal(run.status, 1, run.output)
+  assert.ok(errorLine(run.output), run.output)
+})
+
+test('a blocking or dismissed verdict passes with one warning that names the unread file', async () => {
+  const index = 'not-fetched "100%.md" — http 404\ncomplete\n'
+  for (const state of ['CHANGES_REQUESTED', 'DISMISSED']) {
+    const run = await runProgram({ pages: [[review('x', { state })]], index })
+    assert.equal(run.status, 0, `${state}: ${run.output}`)
+    const warnings = warningLines(run.output)
+    assert.equal(warnings.length, 1, `${state}: ${run.output}`)
+    assert.match(warnings[0], /100%25\.md/, state)
+    const clean = await runProgram({ pages: [[review('x', { state })]] })
+    assert.equal(clean.status, 0, `${state}: ${clean.output}`)
+    assert.deepEqual(warningLines(clean.output), [], state)
+  }
+})
+
+// ---------------------------------------------------------------- the review workflow
+
+const WORKFLOW = new URL('../workflows/claude-review.yml', import.meta.url)
+
+/** The text of the `prompt:` block of the workflow. */
+async function reviewPrompt(text) {
+  const { readRunBody } = await import('../../.claude/hooks/ci-run-steps.mjs')
+  const lines = text.split('\n')
+  const at = lines.findIndex((line) => /^\s*prompt:/.test(line))
+  assert.notEqual(at, -1, 'the workflow has no prompt')
+  const indent = lines[at].length - lines[at].trimStart().length
+  const [body] = readRunBody(lines, at, indent, lines[at].trim().slice('prompt:'.length))
+  return body.join('\n')
+}
+
+/** Runs a step script with a scratch `GITHUB_ENV`, far from UTC; returns what it wrote there. */
+async function githubEnvOf(script) {
+  return inSandbox(async (sandbox) => {
+    const file = join(sandbox, 'github-env')
+    await writeFile(file, '')
+    const run = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+      cwd: sandbox,
+      env: { PATH: process.env.PATH, GITHUB_ENV: file, TZ: 'Asia/Kolkata' },
+      encoding: 'utf8',
+      timeout: 30_000,
+    })
+    assert.equal(run.status, 0, run.stderr)
+    return readFile(file, 'utf8')
+  })
+}
+
+test('the review job records its start and fails an unread file before older verdicts are dismissed', async () => {
+  const { jobSteps } = await import('../../.claude/hooks/ci-run-steps.mjs')
+  const text = await readFile(WORKFLOW, 'utf8')
+  const steps = jobSteps(text, 'review')
+  const misses = []
+
+  const script = steps[0].run ?? ''
+  if (!script.includes('GITHUB_ENV')) {
+    misses.push('the first step does not write to GITHUB_ENV')
+  } else {
+    const before = Math.floor(Date.now() / 1000) * 1000
+    const written = await githubEnvOf(script)
+    const stamp = /^RUN_STARTED_AT=(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$/m.exec(written)?.[1]
+    const time = Date.parse(stamp ?? '')
+    if (!(time >= before && time <= Date.now())) {
+      misses.push(`the first step does not write the current UTC time: ${written}`)
+    }
+  }
+
+  const check = steps.findIndex((step) => step.run?.includes('pr-verdict-check.mjs'))
+  const review = steps.findIndex((step) => step.name === 'Review')
+  const supersede = steps.findIndex((step) => step.name === 'Supersede older verdicts')
+  assert.ok(review !== -1 && supersede !== -1, 'the steps around the check are missing')
+  if (check === -1) {
+    misses.push('no step runs pr-verdict-check.mjs')
+  } else {
+    if (!(review < check && check < supersede)) misses.push('the check step is out of order')
+    if (steps[check].unsupported.includes('continue-on-error')) {
+      misses.push('the check step has continue-on-error')
+    }
+    for (const name of ['GH_TOKEN', 'REPO', 'PR_NUMBER', 'HEAD_SHA', 'RUN_STARTED_AT']) {
+      // RUN_STARTED_AT also reaches the step through GITHUB_ENV; the plan asks for it in `env`.
+      if (!new RegExp(`^\\s*${name}:`, 'm').test(steps[check].env)) {
+        misses.push(`the check step has no env ${name}`)
+      }
+    }
+  }
+
+  const prompt = await reviewPrompt(text)
+  if (!prompt.includes(REQUIRED)) misses.push(`the prompt lacks "${REQUIRED}"`)
+  if (prompt.includes('Not reviewed')) misses.push('the prompt still says "Not reviewed"')
+
+  assert.deepEqual(misses, [])
 })
 
 /** Calls main() in this process, in a sandbox, with `fetch` stubbed and `ENV` set. */

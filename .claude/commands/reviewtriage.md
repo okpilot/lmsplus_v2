@@ -16,7 +16,7 @@ Load the `review-gate` skill first.
 
    # Verdict review
    gh api repos/{owner}/{repo}/pulls/NUMBER/reviews --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith("<!-- claude-review-verdict -->"))) | {type:"review", id, state, submitted_at, body}'
-   # Verdict body: one finding per line after the `<!-- claude-review-verdict -->` marker, plus an optional `Not reviewed:` line; triage a line with no inline thread like an inline finding.
+   # Verdict body: one finding per line after the `<!-- claude-review-verdict -->` marker, plus one `Unread files:` line (rules: agent-review-triage.md § Unread files); triage a line with no inline thread like an inline finding.
    ```
 
 3. **Investigate each comment against the source code** (MANDATORY — applies to inline comments and verdict lines):

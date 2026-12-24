@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-// Checks the CI reviewer's last verdict on the head commit. It fails when there is none, or its
-// state is not COMMENTED, CHANGES_REQUESTED or DISMISSED. A COMMENTED verdict also fails when a
-// file may be unread: its body has no line `Unread files: none`, or `.pr-head/INDEX.txt`
-// (pr-head-files.mjs) is missing, unfinished, or holds a line other than `patch`, `fetched`,
-// `deleted` or `complete`.
+// Checks the CI reviewer's last verdict of this run on the head commit. It fails when there is
+// none, or its state is not COMMENTED, CHANGES_REQUESTED or DISMISSED. A COMMENTED verdict also
+// fails when a file may be unread: its only `Unread files:` line is not `Unread files: none`, or
+// `.pr-head/INDEX.txt` (pr-head-files.mjs) is missing, unfinished, or holds a line other than
+// `patch`, `fetched`, `deleted` or `complete`. With the other two states such an index is a warning.
 //
-// Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> \
+// Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> RUN_STARTED_AT=<time> \
 //          node .github/scripts/pr-verdict-check.mjs
 // Exit:  0 = the verdict passes
 //        1 = a problem with the verdict, or the reviews or the index could not be read
@@ -24,13 +24,19 @@ const TIMEOUT_MS = 60_000
 
 const REQUIRED_LINE = 'Unread files: none'
 const READABLE_LINE = /^(patch|fetched|deleted) /
+const BLOCKING_STATES = ['CHANGES_REQUESTED', 'DISMISSED']
 
-/** The same selection as the step "Supersede older verdicts" in claude-review.yml. */
-function isVerdict(review, headSha) {
-  return (
-    review.user?.login === 'github-actions[bot]' &&
-    review.commit_id === headSha &&
-    (review.body ?? '').startsWith('<!-- claude-review-verdict -->')
+/**
+ * The selection of the step "Supersede older verdicts" in claude-review.yml, limited to reviews
+ * submitted since `runStartedAt`. An unreadable time selects nothing.
+ */
+function lastVerdict({ reviews, headSha, runStartedAt }) {
+  return reviews.findLast(
+    (review) =>
+      review.user?.login === 'github-actions[bot]' &&
+      review.commit_id === headSha &&
+      (review.body ?? '').startsWith('<!-- claude-review-verdict -->') &&
+      Date.parse(review.submitted_at) >= Date.parse(runStartedAt),
   )
 }
 
@@ -42,22 +48,32 @@ function indexProblem(index) {
   return unread === undefined ? null : `${INDEX} reports an unread file: ${unread}`
 }
 
-function findProblem({ reviews, headSha, index }) {
-  const verdict = reviews.findLast((review) => isVerdict(review, headSha))
-  if (!verdict) return `no verdict review on ${headSha}`
-  const { state, body } = verdict
-  if (state === 'CHANGES_REQUESTED' || state === 'DISMISSED') return null
-  if (state !== 'COMMENTED') return `the verdict has the unexpected state ${state}`
-  if (!body.split('\n').some((line) => line.trim() === REQUIRED_LINE)) {
-    return `the verdict does not block and has no line "${REQUIRED_LINE}"`
-  }
-  return indexProblem(index)
+function bodyProblem(body) {
+  const lines = body.split('\n').map((line) => line.trim())
+  const unread = lines.filter((line) => line.startsWith('Unread files:'))
+  if (unread.length === 1 && unread[0] === REQUIRED_LINE) return null
+  const found = unread.join(' | ') || 'no such line'
+  return `the verdict does not block and needs the one line "${REQUIRED_LINE}", but has: ${found}`
 }
 
-/** null when the last verdict on `headSha` may stand; otherwise the reason it may not. */
+function findProblem(input) {
+  const verdict = lastVerdict(input)
+  if (!verdict) return `no verdict review on ${input.headSha} since ${input.runStartedAt}`
+  const { state, body } = verdict
+  if (BLOCKING_STATES.includes(state)) return null
+  if (state !== 'COMMENTED') return `the verdict has the unexpected state ${state}`
+  return bodyProblem(body) ?? indexProblem(input.index)
+}
+
+/** null when the verdict of this run on `headSha` may stand; otherwise the reason it may not. */
 export function verdictProblem(input) {
   const problem = findProblem(input)
   return problem && `${problem}. Re-run the job or push a new commit.`
+}
+
+/** The index problem beside a verdict that blocks or is dismissed, or null. */
+export function verdictWarning(input) {
+  return BLOCKING_STATES.includes(lastVerdict(input)?.state) ? indexProblem(input.index) : null
 }
 
 // ---------------------------------------------------------------- I/O
@@ -89,24 +105,30 @@ async function readIndex() {
   }
 }
 
-/** The verdict problem of the PR in the environment, or null. */
+/** `{ problem, warning }` for the PR in the environment; each is a text or null. */
 export async function main() {
   const { GH_TOKEN: token, REPO: repo, PR_NUMBER: pr, HEAD_SHA: headSha } = env
   const index = await readIndex()
   const reviews = await listReviews({ repo, pr, token })
-  return verdictProblem({ reviews, headSha, index })
+  const input = { reviews, headSha, index, runStartedAt: env.RUN_STARTED_AT }
+  return { problem: verdictProblem(input), warning: verdictWarning(input) }
 }
 
 /** Workflow-command data: https://docs.github.com/en/actions/reference/workflow-commands-for-github-actions */
+function annotate(command, message) {
+  const data = message.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
+  console.log(`::${command}::${data}`)
+}
+
 function fail(reason) {
-  const data = reason.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
-  console.log(`::error::${data}`)
+  annotate('error', reason)
   exit(1)
 }
 
 if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
   main().then(
-    (problem) => {
+    ({ problem, warning }) => {
+      if (warning) annotate('warning', warning)
       if (problem) fail(problem)
     },
     (err) => fail(err.message),

@@ -3,10 +3,12 @@
 
 import '../../.claude/hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { indexLine, main, safePath } from './pr-head-files.mjs'
 
 // ---------------------------------------------------------------- safePath
@@ -458,6 +460,40 @@ test('a run that cannot save a patch copy fails and leaves an unfinished index',
       assert.equal(await readGeneratedIndex(sandbox), '')
     },
   )
+})
+
+// Preloaded into a spawned run: one patched file, no network.
+const FETCH_STUB = `
+globalThis.fetch = async () => ({
+  ok: true,
+  json: async () => [{ filename: 'a.ts', status: 'modified', patch: '@@ a' }],
+})
+`
+
+/** Runs the script as a program in the current sandbox, with `TEST_ENV` set. */
+async function runProgram() {
+  await writeFile('stub.mjs', FETCH_STUB)
+  const script = fileURLToPath(new URL('./pr-head-files.mjs', import.meta.url))
+  const stub = pathToFileURL(join(process.cwd(), 'stub.mjs')).href
+  return spawnSync(process.execPath, ['--import', stub, script], {
+    env: { ...process.env },
+    encoding: 'utf8',
+    timeout: 30_000,
+  })
+}
+
+test('the program exits with 1 when a patch copy cannot be written', async () => {
+  const noFetch = async () => assert.fail('the parent process must not fetch')
+  await withMainSandbox(noFetch, async () => {
+    const written = await runProgram()
+    assert.equal(written.status, 0, written.stderr)
+    // A directory in the place of the first patch copy makes that write fail.
+    await rm('.pr-head', { recursive: true })
+    await mkdir('.pr-head/files/1.patch', { recursive: true })
+    const blocked = await runProgram()
+    assert.match(blocked.stderr, /EISDIR/)
+    assert.equal(blocked.status, 1, blocked.stderr)
+  })
 })
 
 test('a head-copy line of a renamed file ends with its escaped previous path', async () => {
