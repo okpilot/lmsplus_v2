@@ -44,6 +44,21 @@ const PROFILE_COLUMNS = [
   'authenticated can update full_name',
 ]
 
+/** The trigger of `attempt-columns-catalog` freezes each of them, `deleted_at` excepted (R-ASSESS-07). */
+const ATTEMPT_COLUMNS = [
+  'authenticated can update config',
+  'authenticated can update created_at',
+  'authenticated can update deleted_at',
+  'authenticated can update mode',
+  'authenticated can update organization_id',
+  'authenticated can update started_at',
+  'authenticated can update student_id',
+  'authenticated can update subject_id',
+  'authenticated can update time_limit_seconds',
+  'authenticated can update topic_id',
+  'authenticated can update total_questions',
+]
+
 /** `has_column_privilege` also counts a grant to PUBLIC and a grant on the whole table. */
 const updatableColumnsSql = (table: string) => `
 SELECT format('%s can update %s', r.role, a.attname)
@@ -340,6 +355,14 @@ describe('profile fields that a user can change', () => {
     ])
     expect(tableGrant).toContain('authenticated can update organization_id')
     expect(tableGrant).toContain('authenticated can update deleted_at')
+  })
+})
+
+describe('columns of an attempt that a client role can write', () => {
+  it('are only the listed ones', () => {
+    expect(
+      listMismatches(linesOf(updatableColumnsSql('public.quiz_sessions')), ATTEMPT_COLUMNS),
+    ).toEqual([])
   })
 })
 

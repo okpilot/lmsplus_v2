@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { OUR_FUNCTIONS } from './catalog-lines'
 import { psql } from './psql'
 
 /** Rule R-FN-10, `.claude/skills/supabase-rls/SKILL.md`. Both queries use the predicates of its Derive query. */
-
-const OUR_FUNCTIONS = `p.prokind IN ('f', 'p') AND NOT EXISTS (
-  SELECT 1 FROM pg_depend d
-  WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')`
 
 /** One row for each function: label, signature, and who of PUBLIC and anon can run it. */
 const OPEN_TO_SQL = `

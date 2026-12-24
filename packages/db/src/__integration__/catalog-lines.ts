@@ -45,3 +45,16 @@ export const IS_WRITE_RULE = `permissive = 'PERMISSIVE' AND cmd IN ('INSERT', 'U
 
 /** The expressions of a rule. A part is NULL when the rule has no WITH CHECK. */
 export const PARTS = `unnest(ARRAY[${DECIDING}, with_check])`
+
+/** For a row `p` of `pg_proc`: a function or a procedure that no extension owns. */
+export const OUR_FUNCTIONS = `p.prokind IN ('f', 'p') AND NOT EXISTS (
+  SELECT 1 FROM pg_depend d
+  WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')`
+
+/**
+ * For a row `p` of `pg_proc`: its text without comments. A BEGIN ATOMIC function has an empty
+ * prosrc, so its text comes from pg_get_function_sqlbody.
+ */
+export const CODE = String.raw`regexp_replace(
+  regexp_replace(COALESCE(pg_get_function_sqlbody(p.oid), p.prosrc), '/\*.*?\*/', ' ', 'g'),
+  '--[^\n]*', '', 'g')`

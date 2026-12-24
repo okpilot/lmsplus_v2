@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CODE } from './catalog-lines'
 import { psql } from './psql'
 
 const INDEX_SQL = `
@@ -26,14 +27,11 @@ const HANDLER = String.raw`^((?!\mbegin\M|\mend\s*;).)*\mwhen\s+unique_violation
 /**
  * One line for each function that inserts an attempt, with the parts that it lacks. The check counts
  * before the first insert, the handler after it. A comment does not count.
- * A BEGIN ATOMIC function has an empty prosrc, so its text comes from pg_get_function_sqlbody.
  */
-const START_FUNCTIONS_SQL = String.raw`
+const START_FUNCTIONS_SQL = `
 WITH code AS (
   SELECT p.pronamespace::regnamespace::text AS schema, p.proname,
-         regexp_replace(
-           regexp_replace(COALESCE(pg_get_function_sqlbody(p.oid), p.prosrc), '/\*.*?\*/', ' ', 'g'),
-           '--[^\n]*', '', 'g') AS body
+         ${CODE} AS body
   FROM pg_proc p
   WHERE p.pronamespace::regnamespace::text !~ '^(pg_|information_schema)'
 ), split AS (
