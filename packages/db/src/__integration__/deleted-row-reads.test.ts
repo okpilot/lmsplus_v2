@@ -42,6 +42,14 @@ describe('a read that hides deleted rows', () => {
       `UPDATE courses SET name = 'a' FROM users u WHERE ${FILTER}`,
     ],
     ['a filter in a DELETE with USING', `DELETE FROM courses USING users u WHERE ${FILTER}`],
+    [
+      'a filter in the WHERE behind two joins',
+      `SELECT 1 FROM users u JOIN courses c ON true JOIN lessons l ON true WHERE ${FILTER}`,
+    ],
+    [
+      'a filter in the WHERE for the right table of a full join',
+      `SELECT 1 FROM courses c FULL JOIN users u ON true WHERE ${FILTER}`,
+    ],
   ])('is not reported: %s', (_form, sql) => {
     expect(shown(sql)).toEqual([])
     expect(hidden(sql)).toEqual(['users'])
@@ -128,6 +136,11 @@ describe('a read that shows deleted rows', () => {
     ['DELETE with USING', 'DELETE FROM courses c USING users u WHERE u.id = c.id'],
     ['MERGE', `MERGE INTO courses c USING users u ON ${FILTER} WHEN MATCHED THEN DELETE`],
     ['a place that the reader does not know', 'COPY users TO STDOUT'],
+    [
+      'a WITH query that reads the table, one time',
+      'WITH a AS (SELECT 1 FROM users) SELECT 1 FROM a',
+    ],
+    ['a table of the private schema', 'SELECT 1 FROM private.users'],
   ])('is reported: %s', (_form, sql) => {
     expect(shown(sql)).toEqual(['users'])
   })

@@ -3,7 +3,8 @@
  * (R-REC-07). The other reasons:
  * - `write-once`: the ids come from a write-once column, and §15 names the function.
  * - `caller rights`: the row rules of the caller run in the function, and no definer function or
- *   trigger function reaches it. A call from an `sql` function is not read.
+ *   trigger function reaches it. A call from an `sql` function is not read. The read rules of the
+ *   table hide deleted rows.
  * - `status`: a cancelled exam session has its own status, and the query asks for other ones.
  * - `trigger`: a trigger function. The reviewer checks what it does with a deleted row.
  * - `view`: the reviewer checks what the view shows of a deleted row.

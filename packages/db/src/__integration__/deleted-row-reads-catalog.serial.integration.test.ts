@@ -7,6 +7,7 @@ import { linesOfEach, listMismatches, OUR_FUNCTIONS } from './catalog-lines'
 import { CALLER_RIGHTS_GUARDS, NOT_A_GUARD, NOT_A_GUARD_IN_SQL } from './definer-guards.known'
 import { type Body, readFunction, readSql } from './deleted-row-reads'
 import { BUILDS_SQL, READS_OF_DELETED, type ReadGroup } from './deleted-row-reads.known'
+import { UNFILTERED_READS } from './row-rules-live-rows.known'
 
 beforeAll(loadModule)
 
@@ -169,14 +170,16 @@ const hasEntries = (reason: string) =>
 const REACHED = [...Object.keys(CALLER_RIGHTS_GUARDS), ...NOT_A_GUARD, ...NOT_A_GUARD_IN_SQL]
 
 /** The names in the group for which the reason is false. `status` and `open` are for the reviewer. */
-function misfits({ reason, reads }: ReadGroup, objects: Found[]): string[] {
+function misfits({ reason, table, reads }: ReadGroup, objects: Found[]): string[] {
   const names = Object.keys(reads)
   const not = (fits: (object: Found) => boolean) =>
     objects.filter((object) => names.includes(object.name) && !fits(object)).map(({ name }) => name)
   if (reason === 'write-once')
     return names.filter((name) => !WRITE_ONCE.includes(`\`${name.split('.')[1]}\``))
-  if (reason === 'caller rights')
+  if (reason === 'caller rights') {
+    if (UNFILTERED_READS.some((rule) => rule.startsWith(`${table}.`))) return names
     return not(({ name, definer }) => !definer && !REACHED.includes(name))
+  }
   if (reason === 'trigger') return not(({ trigger }) => trigger)
   if (reason === 'view') return not(({ kind }) => kind === 'view')
   if (reason === 'status' || reason === 'open') return []
@@ -203,6 +206,11 @@ describe('reasons on the list', () => {
       { reason: '(d)(v)', table, reads: { 'public.no_sub_case': 1 } },
       { reason: '(l), (z)', table, reads: { 'public.no_second_entry': 1 } },
       { reason: 'caller rights', table, reads: { 'public.answer_matches': 1 } },
+      {
+        reason: 'caller rights',
+        table: 'quiz_sessions',
+        reads: { 'public.get_student_last_practiced': 1 },
+      },
       { reason: 'trigger', table, reads: { 'public.get_daily_subjects': 1 } },
       { reason: 'view', table, reads: { 'public.get_daily_subjects': 1 } },
     ]
@@ -214,6 +222,7 @@ describe('reasons on the list', () => {
       'public.no_sub_case: not (d)(v)',
       'public.no_second_entry: not (l), (z)',
       'public.answer_matches: not caller rights',
+      'public.get_student_last_practiced: not caller rights',
       'public.get_daily_subjects: not trigger',
       'public.get_daily_subjects: not view',
     ])
