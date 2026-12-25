@@ -52,6 +52,7 @@
         "R-ASSESS-07",
         "R-FN-02",
         "R-FN-04",
+        "R-FN-05",
         "R-FN-09",
         "R-MODEL-01",
         "R-MODEL-02",
@@ -1095,8 +1096,8 @@
       "rule": "Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 253,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {
