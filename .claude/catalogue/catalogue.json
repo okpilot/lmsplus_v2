@@ -561,7 +561,15 @@
       "runs": [".github/workflows/ci.yml#job:unit-tests"],
       "tests": [],
       "tags": ["tests"],
-      "enforces": ["R-AUTH-01", "R-AUTH-06", "R-SECRET-02"]
+      "enforces": [
+        "R-AUTH-01",
+        "R-AUTH-02",
+        "R-AUTH-03",
+        "R-AUTH-06",
+        "R-ENTRY-01",
+        "R-ENTRY-02",
+        "R-SECRET-02"
+      ]
     },
     {
       "id": "CHK-TEST-06",
@@ -864,8 +872,8 @@
       "rule": "Every admin page, layout, metadata function, server endpoint and query helper checks the admin role itself, before any data access. Every staff page, staff action and staff query does the same for the staff role. The check of a layout or a page never counts for another endpoint. An internal helper without its own check is called only by code that checked first.",
       "file": ".claude/skills/security/sign-in-rules.md",
       "line": 22,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -874,8 +882,8 @@
       "rule": "Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.",
       "file": ".claude/skills/security/sign-in-rules.md",
       "line": 35,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -984,8 +992,8 @@
       "rule": "A read that the browser starts after the page is shown is a GET route handler outside the request gate. It checks identity, then account gates, then input. It applies the same scope and removes the same fields as the matching database function. Existing server-action reads move when they are next reworked.",
       "file": ".claude/skills/security/entry-rules.md",
       "line": 8,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -995,7 +1003,7 @@
       "file": ".claude/skills/security/entry-rules.md",
       "line": 26,
       "checkStatus": "existing",
-      "checks": ["CHK-SEC-03"],
+      "checks": ["CHK-SEC-03", "CHK-TEST-05"],
       "tags": ["security"]
     },
     {

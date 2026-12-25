@@ -58,7 +58,7 @@ Sources: https://playwright.dev/docs/api/class-page; https://playwright.dev/docs
 ### R-TEST-07 The expected value comes from the requirement
 Rule: The expected value comes from the requirement, never from the code or its output. If no requirement is written, ask the product owner. The expected value is written out, not calculated; test data may be generated. A test has no condition around a check. A table of written-out cases is allowed.
 Why: A value copied from the code repeats its mistake.
-Check: existing check: CHK-SEC-03 (Biome `noConditionalExpect` is an error in `biome.json`). Not covered: a file with a `biome-ignore-all` for it (CHK-TEST-07 limits their number; old files: #2282), a file that `pnpm lint` does not read (`.github/`), a condition without `expect` inside (an early `return`), `assert` of `node:test`. No machine can see where a value comes from.
+Check: existing check: CHK-SEC-03 (Biome `noConditionalExpect` is an error in `biome.json`; it also reports `assert(…)` and `assert.<method>(…)` behind a condition). Not covered: a file with a `biome-ignore-all` for it (CHK-TEST-07 limits their number; old files: #2282), a file that `pnpm lint` does not read (`.github/`), a condition without `expect` inside (an early `return`), `t.assert`, a named import such as `strictEqual`, `assert` under another name. No machine can see where a value comes from.
 Derive: `pnpm exec biome lint --only=suspicious/noConditionalExpect apps packages`
 Sources: ISO/IEC/IEEE 29119-4:2021 § 5.1; https://abseil.io/resources/swe-book/html/ch12.html; https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices
 
