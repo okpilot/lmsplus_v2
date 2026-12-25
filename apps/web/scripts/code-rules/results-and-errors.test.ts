@@ -5,25 +5,31 @@
 // import of a server action or of a type does not count. `result-analysis.ts` reads the code by type.
 // 1. A response is a value with `error` (null or an object with `message`) and `data` or `count`. The
 //    test reports one that is awaited, or stands in a variable, a parameter or a part of a list, when
-//    nothing reads its `error`, returns it or passes it on.
+//    nothing reads its `error`, returns it, throws it, gives it to a call or puts it in a literal.
 // 2. The test reports an awaited `.update(` or `.delete(` without `.select(`.
-// 3. The test reports `.message`, `.details` or `.hint` of an error inside a `return` or the body of an
-//    arrow function. In a server action or a `route.ts` it reports the whole error too. A known
-//    function, the key of a table, a comparison and a condition may get the text.
+// 3. The test reports `.message`, `.details`, `.hint`, `.stack` or `.toString()` of an error inside a
+//    `return`, the body of an arrow function or the address of a redirect. In a server action or a
+//    `route.ts` it reports a whole error too, and a whole response in a `return` of an exported
+//    function. The raw argument of a known function, the key of a table, a comparison and a condition
+//    may get the text.
 // 4. The test reports a `catch` that gets a redirect or a not-found signal and does not start with
 //    `unstable_rethrow(<its error>)`. The same for `.catch(<inline function>)` on a call. The one
-//    exception is `gateStaff`.
+//    exception is `gateStaff`. A function that a call gets by its plain name counts as called.
 // Another form is not covered:
 // - browser code;
-// - 1: `Promise.allSettled`; a query that nobody awaits; a response that stays in an
-//   object or a list (`all.users.data`); an answer without `data` and `count`, such as `signOut()`;
-//   what the code does with an error that it reads or passes on;
+// - 1: `Promise.allSettled`; a query that nobody awaits; a response that stays in an object or a list
+//   (`all.users.data`); an answer without `data` and `count`, such as `signOut()`; what the code does
+//   with an error that it reads or passes on;
 // - 2: a client with a hand-written type; `.upsert(`; a write inside `Promise.all`; a write inside a
 //   database function. A review checks if a write must change a row, and if the code checks the rows;
 // - 3: text that goes through a variable or a template before the `return`; a caught value of the type
-//   `unknown`, also as `String(e)`. A review checks that each unexpected error is logged or thrown;
-// - 4: `.catch(` on a variable or with a named function; `.then(ok, onError)`; a signal
-//   inside `Promise.allSettled`; a promise that comes in as a parameter; `cookies()` and similar calls.
+//   `unknown`; `throw new Error(error.message)` in a query helper; `String(error)`, a template with
+//   the error and `JSON.stringify(error)` outside a server action and a `route.ts`;
+//   `searchParams.set('error', error.message)`; a whole response in a call that gives no `Response`,
+//   such as `JSON.stringify(r)`. A review checks that each unexpected error is logged
+//   or thrown;
+// - 4: `.catch(` on a variable or with a named function; `.then(ok, onError)`; a signal inside
+//   `Promise.allSettled`; a promise that comes in as a parameter; `cookies()` and similar calls.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { examConfigWriteError } from '@/app/app/admin/exam-config/actions/exam-config-in-use'
 import { sittingFailure } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
@@ -50,57 +56,57 @@ const OPEN_PLACES = [
 
 const RAW = 'zz raw text'
 
-/** Exported functions that make a fixed text of it. Each has a call with a raw text. */
+/** Exported functions that make a fixed text of it. Each has a call with a raw text as its raw argument. */
 const TEXT_MAKERS: [fn: KnownFunction, call: () => unknown][] = [
-  [['matchRpcError', 'apps/web/lib/rpc-error-match.ts'], () => matchRpcError(RAW, { a: 'b' })],
+  [['matchRpcError', 'apps/web/lib/rpc-error-match.ts', 0], () => matchRpcError(RAW, { a: 'b' })],
   [
-    ['ownIdentityError', 'apps/web/lib/identity/own-identity.ts'],
+    ['ownIdentityError', 'apps/web/lib/identity/own-identity.ts', 0],
     () => ownIdentityError(RAW, 'wait'),
   ],
   [
-    ['examConfigWriteError', 'apps/web/app/app/admin/exam-config/actions/exam-config-in-use.ts'],
+    ['examConfigWriteError', 'apps/web/app/app/admin/exam-config/actions/exam-config-in-use.ts', 0],
     () => examConfigWriteError(RAW, 'failed'),
   ],
   [
-    ['sittingFailure', `${INTERNAL_EXAMS}/sittings/actions/sitting-action-result.ts`],
+    ['sittingFailure', `${INTERNAL_EXAMS}/sittings/actions/sitting-action-result.ts`, 0],
     () => sittingFailure(RAW, 'failed'),
   ],
   [
-    ['noteFailure', 'apps/web/app/app/invigilation/actions/note-action-result.ts'],
+    ['noteFailure', 'apps/web/app/app/invigilation/actions/note-action-result.ts', 0],
     () => noteFailure(RAW, {}, 'failed'),
   ],
   [
-    ['writeFailure', 'apps/web/app/app/admin/syllabus/actions/check-live-parent.ts'],
+    ['writeFailure', 'apps/web/app/app/admin/syllabus/actions/check-live-parent.ts', 1],
     () => writeFailure({ fn: 'f', op: 'insert', entity: 'topic', duplicate: 'twice' }, RAW),
   ],
-  [['blockedFlag', `${ACTIONS}/_blocked-start.ts`], () => blockedFlag(RAW)],
+  [['blockedFlag', `${ACTIONS}/_blocked-start.ts`, 0], () => blockedFlag(RAW)],
   [
-    ['mapProgressRpcError', `${ACTIONS}/progress-error-messages.ts`],
+    ['mapProgressRpcError', `${ACTIONS}/progress-error-messages.ts`, 0],
     () => mapProgressRpcError(RAW, 'failed'),
   ],
-  [['mapResumeRpcError', `${ACTIONS}/resume-error-messages.ts`], () => mapResumeRpcError(RAW)],
+  [['mapResumeRpcError', `${ACTIONS}/resume-error-messages.ts`, 0], () => mapResumeRpcError(RAW)],
   [
-    ['toProgressResult', `${ACTIONS}/quiz-progress-helpers.ts`],
+    ['toProgressResult', `${ACTIONS}/quiz-progress-helpers.ts`, 0],
     () => toProgressResult({ message: RAW }, 'save'),
   ],
   [
-    ['toAnswerSaveResult', `${ACTIONS}/quiz-progress-helpers.ts`],
+    ['toAnswerSaveResult', `${ACTIONS}/quiz-progress-helpers.ts`, 1],
     () => toAnswerSaveResult(null, { message: RAW }, 'save'),
   ],
 ]
 
 /** The same, not exported. The test file beside each one checks the answer of its exported caller. */
 const PRIVATE_TEXT_MAKERS: KnownFunction[] = [
-  ['mapRpcError', `${INTERNAL_EXAMS}/actions/void-code.ts`],
-  ['mapRpcError', 'apps/web/app/app/internal-exam/actions/start-internal-exam.ts'],
-  ['mapRpcError', 'apps/web/app/app/vfr-rt-exam/actions/start.ts'],
+  ['mapRpcError', `${INTERNAL_EXAMS}/actions/void-code.ts`, 0],
+  ['mapRpcError', 'apps/web/app/app/internal-exam/actions/start-internal-exam.ts', 0],
+  ['mapRpcError', 'apps/web/app/app/vfr-rt-exam/actions/start.ts', 0],
 ]
 
 /** Functions that only log it, not exported. The test file beside each one checks its exported caller. */
 const LOGGERS: KnownFunction[] = [
-  ['readFailure', `${INTERNAL_EXAMS}/sittings/people-queries.ts`],
-  ['failed', 'apps/web/lib/queries/quiz-report-questions.ts'],
-  ['fail', 'apps/web/lib/queries/load-quiz-session-state.ts'],
+  ['readFailure', `${INTERNAL_EXAMS}/sittings/people-queries.ts`, 1],
+  ['failed', 'apps/web/lib/queries/quiz-report-questions.ts', 1],
+  ['fail', 'apps/web/lib/queries/load-quiz-session-state.ts', 1],
 ]
 
 const SAFE_FUNCTIONS = [...TEXT_MAKERS.map(([fn]) => fn), ...PRIVATE_TEXT_MAKERS, ...LOGGERS]
@@ -124,10 +130,12 @@ const CONTROLS = '__controls__'
 const IMPORTS = `
 import { adminClient as db } from '@repo/db/admin'
 import { notFound, permanentRedirect, redirect, unstable_rethrow } from 'next/navigation'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { requireAuthUser } from '@/lib/auth/require-auth-user'
 import { requireStaff } from '@/lib/auth/require-staff'
+import { sittingFailure } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
 import { matchRpcError } from '@/lib/rpc-error-match'
 type Rows = { data: string[]; error: { message: string } | null }
 declare function helper(): Promise<Rows>
@@ -181,6 +189,56 @@ const RESPONSE_CONTROLS: Control[] = [
     'for (const r of await Promise.all([helper()])) console.log(r.data)',
     UNREAD,
   ),
+  code('data only of a cast response', 'return ((await helper()) as Rows).data', UNREAD),
+  code('data only of a checked type', 'return ((await helper()) satisfies Rows).data', UNREAD),
+  code('data only after !', 'return (await helper())!.data', UNREAD),
+  code(
+    'count only of our own helper',
+    'const { count } = await total(); return count',
+    UNREAD,
+    'declare function total(): Promise<{ count: number; error: { message: string } | null }>',
+  ),
+  code('data only after an assignment', `let r; r = await ${QUERY}; return r.data`, UNREAD),
+  code(
+    'data only after a test of the response',
+    `const r = await ${QUERY}; if (!r) return null; return r.data`,
+    UNREAD,
+  ),
+  code(
+    'data only of a variable in an assigned list',
+    'let r: Rows; [r] = await Promise.all([helper()]); return r.data',
+    UNREAD,
+  ),
+  code('data only by a key', `const r = await ${QUERY}; return r['data']`, UNREAD),
+  code('data only in an assignment', `let data; ({ data } = await ${QUERY}); return data`, UNREAD),
+  code(
+    'data only of one of two responses',
+    `const { data } = Math.random() ? await ${QUERY} : await helper(); return data`,
+    [...UNREAD, ...UNREAD],
+  ),
+  code('data only after &&', `const r = await ${QUERY}; return r && r.data`, UNREAD),
+  code(
+    'data only of a variable that gets its own value',
+    'let r = await helper(); r = r ?? (await helper()); return r.data',
+    [...UNREAD, ...UNREAD],
+  ),
+  code(
+    'the error after an assignment',
+    `let r; r = await ${QUERY}; if (r.error) throw r.error`,
+    [],
+  ),
+  code('the error by a key', `const r = await ${QUERY}; if (r['error']) throw r`, []),
+  code(
+    'the error of one of two responses',
+    `const r = Math.random() ? await ${QUERY} : await helper(); if (r.error) throw r.error`,
+    [],
+  ),
+  code(
+    'the error in an assignment',
+    `let data, error; ({ data, error } = await ${QUERY}); return [data, error]`,
+    [],
+  ),
+  code('a response as the body of an arrow function', `return async () => await ${QUERY}`, []),
   code('the error', `const { error } = await ${QUERY}; if (error) throw error`, []),
   code('the error under another name', `const { error: e } = await ${QUERY}; if (e) throw e`, []),
   code('a variable with a read of the error', `const r = await ${QUERY}; if (r.error) throw r`, []),
@@ -216,6 +274,7 @@ const WRITE_CONTROLS: Control[] = [
 ]
 
 const READ = `const { data, error } = await ${QUERY};`
+const WHOLE_RESPONSE = ['returns a whole response']
 const wholeError = code('a whole error', `${READ} return { data, error }`, ['returns error'])
 
 const ERROR_CONTROLS: Control[] = [
@@ -247,6 +306,69 @@ const ERROR_CONTROLS: Control[] = [
     ['returns error.message'],
     'function mapRpcError(text: string) { return text }',
   ),
+  code(
+    'the message as the other text of a known function',
+    `${READ} if (error) return sittingFailure(error.message, error.message)`,
+    ['returns error.message'],
+  ),
+  code('the stack', `${READ} if (error) return error.stack`, ['returns error.stack']),
+  code('the error as a string', `${READ} if (error) return error.toString()`, [
+    'returns error.toString()',
+  ]),
+  ...['redirect', 'permanentRedirect', 'NextResponse.redirect'].map((call) =>
+    code(`the message in ${call}()`, `${READ} if (error) ${call}(\`/?e=\${error.message}\`)`, [
+      'returns error.message',
+    ]),
+  ),
+  code(
+    'the message in a returned redirect()',
+    `${READ} if (error) return redirect(error.message)`,
+    ['returns error.message'],
+  ),
+  ...[
+    `return await ${QUERY}`,
+    `const q = ${QUERY}; return q`,
+    `const r = await ${QUERY}; return r`,
+    `const r = await ${QUERY}; return { r }`,
+    'return helper()',
+  ].map((body) => inFile('x.ts', "'use server'\n", code(body, body, WHOLE_RESPONSE))),
+  ...['Response.json(r)', 'NextResponse.json(r)', 'json(r)'].map((answer) =>
+    inFile(
+      'route.ts',
+      '',
+      code(
+        answer,
+        `const r = await helper(); return ${answer}`,
+        WHOLE_RESPONSE,
+        'const json = (data: unknown) => Response.json(data)',
+      ),
+    ),
+  ),
+  inFile(
+    'x.ts',
+    "'use server'\n",
+    code(
+      'a response in a helper that is not exported',
+      'return (await read()).data',
+      [],
+      'async function read() { return await helper() }',
+    ),
+  ),
+  inFile(
+    'x.ts',
+    "'use server'\n",
+    code(
+      'a response that another function gets',
+      'const r = await helper(); return Boolean(r)',
+      [],
+    ),
+  ),
+  inFile(
+    'x.ts',
+    "'use server'\n",
+    code('a part of a response', "const r = await helper(); return [r.data, r['data']]", []),
+  ),
+  code('a response in a helper', `return await ${QUERY}`, []),
   inFile('x.ts', "'use server'\n", wholeError),
   inFile('route.ts', '', wholeError),
   inFile(
@@ -264,6 +386,17 @@ const ERROR_CONTROLS: Control[] = [
   code('the message in a comparison', `${READ} return error?.message === 'a' ? 1 : 2`, []),
   inFile('x.ts', "'use server'\n", code('a condition', `${READ} return error ? 1 : 2`, [])),
   inFile('x.ts', "'use server'\n", code('a negation', `${READ} return { ok: !error }`, [])),
+  code('the message in an inequality', `${READ} return error?.message !== 'a'`, []),
+  code(
+    'the message in a function body that returns nothing',
+    `${READ} return () => { console.error(error?.message) }`,
+    [],
+  ),
+  inFile(
+    'x.ts',
+    "'use server'\n",
+    code('a whole error under another key', `${READ} return { cause: error }`, ['returns error']),
+  ),
   code(
     'the text of our own schema',
     'const r = z.string().safeParse(1); if (r.error) return r.error.issues[0]?.message',
@@ -300,6 +433,12 @@ const CATCH_CONTROLS: Control[] = [
     SWALLOWED,
     'const first = () => second()\nasync function second() { await requireAdmin() }',
   ),
+  code(
+    'a guard by its name in a callback',
+    'try { await Promise.all([1].map(guarded)) } catch { return 1 }',
+    SWALLOWED,
+    'const guarded = async () => { await requireAdmin() }',
+  ),
   code('.catch() on a call', 'await requireAdmin().catch(() => null)', SWALLOWED),
   code(
     'the catch of the page gate in another file',
@@ -317,6 +456,7 @@ const CATCH_CONTROLS: Control[] = [
     'await requireAdmin().catch((e) => { unstable_rethrow(e)\n return null })',
     [],
   ),
+  code('a redirect answer', tryWith("NextResponse.redirect('/')"), []),
   code('a try without a signal', tryWith('await helper()'), []),
   code(
     'a try with a function that calls itself',
@@ -338,12 +478,22 @@ const BROWSER_FILES: Record<string, string> = {
   'client.tsx': `'use client'
     import { direct } from './${CONTROLS}-direct'
     import type { Shape } from './${CONTROLS}-shape'
+    import { type Size } from './${CONTROLS}-size'
+    import { type Color, dye } from './${CONTROLS}-color'
+    import './${CONTROLS}-effect'
+    export { type Unit } from './${CONTROLS}-unit'
+    export * from './${CONTROLS}-star'
     import { act } from './${CONTROLS}-action'
-    export const load = (shape: Shape) => [shape, direct, act, import('./${CONTROLS}-lazy')]`,
+    export const load = (shape: Shape, size: Size, color: Color) => [shape, size, color, dye, direct, act, import('./${CONTROLS}-lazy')]`,
   'direct.ts': `export { indirect as direct } from './${CONTROLS}-indirect'`,
   'indirect.ts': 'export const indirect = 1',
   'lazy.ts': 'export const lazy = 1',
   'shape.ts': 'export type Shape = 1',
+  'size.ts': 'export type Size = 1',
+  'unit.ts': 'export type Unit = 1',
+  'color.ts': 'export type Color = 1; export const dye = 1',
+  'effect.ts': 'export const effect = 1',
+  'star.ts': 'export const star = 1',
   'action.ts': `'use server'
     import { deep } from './${CONTROLS}-deep'
     export async function act() { return deep }`,
@@ -397,7 +547,9 @@ function problemsOf(path: string, read: (file: SourceFile) => string[]): string[
 describe('server code', () => {
   it('leaves out what the browser gets', () => {
     const found = [...files.keys()].filter((path) => path.startsWith(BROWSER)).sort()
-    expect(found).toEqual(['action', 'deep', 'shape'].map((name) => `${BROWSER}${name}.ts`))
+    expect(found).toEqual(
+      ['action', 'deep', 'shape', 'size', 'unit'].map((name) => `${BROWSER}${name}.ts`),
+    )
   })
 })
 

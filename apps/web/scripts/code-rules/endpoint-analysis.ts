@@ -186,7 +186,7 @@ export class EndpointReader {
   }
 
   /** The function with a body that a declaration or an expression stands for. */
-  private functionOf(node: ts.Node | undefined): ts.FunctionLikeDeclaration | undefined {
+  functionOf(node: ts.Node | undefined): ts.FunctionLikeDeclaration | undefined {
     if (!node) return undefined
     if (hasBody(node)) return node
     if (ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node))
