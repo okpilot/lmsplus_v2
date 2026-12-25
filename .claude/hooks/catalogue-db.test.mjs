@@ -92,11 +92,12 @@ test('an item takes the file of the last migration that creates it', async () =>
   assert.equal(out.tables[0].file, 'supabase/migrations/1_a.sql')
 })
 
-// MUTATION: functions keep the query order
-// GROUP: functions-not-sorted
+// MUTATION: functions, tables or row rules keep the query order
+// GROUP: functions-not-sorted, tables-not-sorted, row-rules-not-sorted
 test('the order of the query rows does not change the output', async () => {
   const parts = {
     tables: [table('b_table'), table('a_table')],
+    rowRules: [rule('a_table', 'z_rule'), rule('a_table', 'b_rule')],
     functions: [
       sqlFn('z_fn', 'SELECT * FROM public.b_table, public.a_table'),
       sqlFn('a_fn', 'SELECT * FROM public.a_table'),
@@ -105,12 +106,21 @@ test('the order of the query rows does not change the output', async () => {
   const first = await build(parts)
   const second = await build({
     tables: [...parts.tables].reverse(),
+    rowRules: [...parts.rowRules].reverse(),
     functions: [...parts.functions].reverse(),
   })
   assert.equal(JSON.stringify(second), JSON.stringify(first))
   assert.deepEqual(
     first.functions.map((f) => f.id),
     ['public.a_fn', 'public.z_fn'],
+  )
+  assert.deepEqual(
+    first.tables.map((t) => t.id),
+    ['public.a_table', 'public.b_table'],
+  )
+  assert.deepEqual(
+    first.tables[0].rowRules.map((r) => r.name),
+    ['b_rule', 'z_rule'],
   )
 })
 
@@ -950,6 +960,17 @@ test('a declaration that has no type of a table gives no link', async () => {
   ]) {
     assert.deepEqual(await declaredUses(body), [], body)
   }
+})
+
+// MUTATION: a link found by a declaration replaces a checked link
+// GROUP: declared-replaces-checked
+test('a checked link stays unmarked when a variable also has the type of the table', async () => {
+  const out = await build({
+    tables: [table('orders')],
+    functions: [fn('read', 'DECLARE v_row public.orders; BEGIN END')],
+    checked: [{ from: 'public.read', to: 'public.orders' }],
+  })
+  assert.deepEqual(usesOf(out, 'public.read'), [{ id: 'public.orders' }])
 })
 
 // MUTATION: the build reports no problem, or a problem on every input, or any body passes, or the

@@ -141,6 +141,18 @@
       ]
     },
     {
+      "id": "tables-not-sorted",
+      "find": "tableItems(rows, made, errors).sort(byId)",
+      "replace": "tableItems(rows, made, errors)",
+      "expectRed": ["the order of the query rows does not change the output"]
+    },
+    {
+      "id": "row-rules-not-sorted",
+      "find": "\n      .sort((a, b) => compare(a.name, b.name))",
+      "replace": "",
+      "expectRed": ["the order of the query rows does not change the output"]
+    },
+    {
       "id": "unreachable-database-exits-1",
       "find": "    exit(2)\n",
       "replace": "    exit(1)\n",
@@ -475,6 +487,12 @@
       "find": "of declaredItems(fn.body, types)",
       "replace": "of []",
       "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "declared-replaces-checked",
+      "find": "if (!uses.has(id)) uses.set",
+      "replace": "uses.set",
+      "expectRed": ["a checked link stays unmarked when a variable also has the type of the table"]
     },
     {
       "id": "column-type-not-read",
