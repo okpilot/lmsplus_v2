@@ -7,7 +7,6 @@ const mounted = vi.hoisted(() => vi.fn())
 vi.mock('../../quiz/_components/exam-countdown-timer', () => ({
   ExamCountdownTimer: (p: Record<string, unknown>) => {
     timer(p)
-    // biome-ignore lint/correctness/useHookAtTopLevel: test mock
     useEffect(() => mounted(), [])
     return <span data-testid="timer" />
   },

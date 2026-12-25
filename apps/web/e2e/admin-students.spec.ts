@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { expect, test } from '@playwright/test'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { getAdminOrganizationId } from './helpers/admin-supabase'

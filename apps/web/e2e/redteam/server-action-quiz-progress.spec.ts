@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec: quiz-progress Server Actions (#1026 PR 2a) — Vectors GQ/GR/GS
  *

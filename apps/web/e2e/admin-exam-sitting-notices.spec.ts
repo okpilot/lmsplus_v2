@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * E2E spec: sitting notices (change, cancel, auto-removal + banner Send), #1777 PR 2c-ii.
  * Local (no RESEND_API_KEY, dev fallback): sends succeed. CI (production start, no key):

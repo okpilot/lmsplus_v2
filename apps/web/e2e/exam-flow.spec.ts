@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * E2E regression spec — Practice Exam auto-submit on timer expiry.
  *

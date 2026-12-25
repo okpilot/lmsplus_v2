@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 // Run: node --test .claude/hooks/check-test-cleanup-guards.repo.test.mjs
 // Baseline ratchet, CLI exit codes, whole-tree mode and pipeline wiring.
 import './git-env.testkit.mjs'

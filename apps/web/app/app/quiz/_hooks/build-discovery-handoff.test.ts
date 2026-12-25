@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { describe, expect, it } from 'vitest'
 import type { StudyQuestion } from '@/lib/queries/study-queries'
 import { buildDiscoveryHandoff } from './build-discovery-handoff'

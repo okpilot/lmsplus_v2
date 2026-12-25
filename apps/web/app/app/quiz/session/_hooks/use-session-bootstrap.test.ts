@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * useSessionBootstrap serves only Discovery: a handoff with mode 'discovery' loads, anything else
  * (no handoff, or a non-discovery handoff) is cleared and sent back to /app/quiz.

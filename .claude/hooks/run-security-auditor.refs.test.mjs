@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 // #1902/#1918: run-security-auditor.sh audits the WHOLE branch of every ref git pushes
 // (git's pre-push stdin), fail-closed. Run: node --test .claude/hooks/run-security-auditor.refs.test.mjs
 import './git-env.testkit.mjs'

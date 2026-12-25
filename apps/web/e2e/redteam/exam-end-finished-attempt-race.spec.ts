@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec: end_finished_attempt_misconduct concurrency and soft-deleted admin (Vectors PQ, PR, #1778)
  *

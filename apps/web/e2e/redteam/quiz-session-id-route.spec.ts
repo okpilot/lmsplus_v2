@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec: the quiz session read path `/app/quiz/session/<id>` (#1026 PR 3) — Vectors HA/HB
  *

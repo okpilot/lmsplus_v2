@@ -1,0 +1,530 @@
+{
+  "_": "Every expectRed set was read from the failing test titles of a run of the mutation.",
+  "target": ".claude/hooks/check-suppressions.mjs",
+  "suites": [".claude/hooks/check-suppressions.test.mjs"],
+  "mutations": [
+    {
+      "id": "check-suppressions-always-passes",
+      "find": "process.exitCode = main(process.argv.slice(2))",
+      "replace": "process.on('exit', () => {\n    process.exitCode = 0\n  })\n  process.exitCode = main(process.argv.slice(2))",
+      "expectRed": [
+        "fails with both numbers and each file when one kind has more places than its limit",
+        "fails and names the kind and the file when a kind has no limit",
+        "fails on a count below its limit until the update command lowers that limit only",
+        "writes nothing on update when a limit would have to rise or a kind be added",
+        "refuses a directive that switches ESLint or type checks off and names file and line",
+        "counts each rule of one comment as its own kind",
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "exits with the cannot-run code on broken limits, arguments or files",
+        "reads each line of a block comment and names its line number",
+        "reads a type check directive after three slashes",
+        "refuses a range that no later end of the same rule closes",
+        "writes nothing on update when a file holds a refused directive",
+        "refuses the directive that switches type checks off in any letter case",
+        "refuses an ignored type error after code, on its own line and in screen code"
+      ]
+    },
+    {
+      "id": "check-suppressions-always-blocks",
+      "find": "  return 0\n}",
+      "replace": "  return 1\n}",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "fails on a count below its limit until the update command lowers that limit only",
+        "passes when a comment or a string only names a directive",
+        "counts each rule of one comment as its own kind",
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "exits with the cannot-run code on broken limits, arguments or files",
+        "reads each line of a block comment and names its line number",
+        "reads a type check directive after three slashes",
+        "counts a rule with a value in brackets as the rule, also when the value has a colon",
+        "reads comments behind code, inside a template expression and at the end of a file",
+        "does not count a directive in a CSS string that holds an escaped quote",
+        "reads the whole repository when it starts in a subfolder",
+        "counts a Biome directive without a space before the rule",
+        "refuses the directive that switches type checks off in any letter case",
+        "counts an expected type error after slashes inside a block comment",
+        "counts an expected type error once when the parser reads its place more than once",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-parse-errors-ignored",
+      "find": "if (broken) throw",
+      "replace": "if (false) throw",
+      "expectRed": ["exits with the cannot-run code on broken limits, arguments or files"]
+    },
+    {
+      "id": "check-suppressions-screen-text",
+      "find": "if (node.kind === ts.SyntaxKind.JsxText) return\n    ",
+      "replace": "",
+      "expectRed": [
+        "counts a directive in a real comment only, not in a string, pattern or screen text"
+      ]
+    },
+    {
+      "id": "check-suppressions-same-line-lost",
+      "find": "[ts.getTrailingCommentRanges, ts.getLeadingCommentRanges]",
+      "replace": "[ts.getLeadingCommentRanges]",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "reads comments behind code, inside a template expression and at the end of a file",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-next-line-lost",
+      "find": "[ts.getTrailingCommentRanges, ts.getLeadingCommentRanges]",
+      "replace": "[ts.getTrailingCommentRanges]",
+      "expectRed": [
+        "fails with both numbers and each file when one kind has more places than its limit",
+        "fails on a count below its limit until the update command lowers that limit only",
+        "writes nothing on update when a limit would have to rise or a kind be added",
+        "refuses a directive that switches ESLint or type checks off and names file and line",
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "reads each line of a block comment and names its line number",
+        "reads comments behind code, inside a template expression and at the end of a file",
+        "refuses a range that no later end of the same rule closes",
+        "counts a Biome directive without a space before the rule",
+        "refuses the directive that switches type checks off in any letter case",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-comment-order",
+      "find": "[ts.getTrailingCommentRanges, ts.getLeadingCommentRanges]",
+      "replace": "[ts.getLeadingCommentRanges, ts.getTrailingCommentRanges]",
+      "expectRed": [
+        "reads comments behind code, inside a template expression and at the end of a file"
+      ]
+    },
+    {
+      "id": "check-suppressions-css-double-quotes",
+      "find": "/\"(?:\\\\[\\s\\S]|[^\"\\\\\\n])*\"|",
+      "replace": "/",
+      "expectRed": [
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "does not count a directive in a CSS string that holds an escaped quote"
+      ]
+    },
+    {
+      "id": "check-suppressions-css-single-quotes",
+      "find": "|'(?:\\\\[\\s\\S]|[^'\\\\\\n])*'|",
+      "replace": "|",
+      "expectRed": ["does not count a directive in a CSS string that holds an escaped quote"]
+    },
+    {
+      "id": "check-suppressions-css-escape",
+      "find": "/\"(?:\\\\[\\s\\S]|[^\"\\\\\\n])*\"|",
+      "replace": "/\"[^\"\\n]*\"|",
+      "expectRed": ["does not count a directive in a CSS string that holds an escaped quote"]
+    },
+    {
+      "id": "check-suppressions-css-strings-counted",
+      "find": "    .filter(([token]) => token.startsWith('/*'))\n",
+      "replace": "",
+      "expectRed": [
+        "counts a directive in a real comment only, not in a string, pattern or screen text"
+      ]
+    },
+    {
+      "id": "check-suppressions-first-line-only",
+      "find": "  return comment\n    .slice(2)\n    .split('\\n')\n",
+      "replace": "  return comment\n    .slice(2)\n    .split('\\n', 1)\n",
+      "expectRed": ["reads each line of a block comment and names its line number"]
+    },
+    {
+      "id": "check-suppressions-line-number",
+      "find": "line: first + i",
+      "replace": "line: first",
+      "expectRed": ["reads each line of a block comment and names its line number"]
+    },
+    {
+      "id": "check-suppressions-rule-value",
+      "find": "body.replace(/\\([^)]*\\)/g, '')",
+      "replace": "body",
+      "expectRed": [
+        "counts a rule with a value in brackets as the rule, also when the value has a colon"
+      ]
+    },
+    {
+      "id": "check-suppressions-first-category-only",
+      "find": "categories.split(/\\s+/).filter(Boolean)",
+      "replace": "categories.split(/\\s+/, 1).filter(Boolean)",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "fails with both numbers and each file when one kind has more places than its limit",
+        "fails and names the kind and the file when a kind has no limit",
+        "fails on a count below its limit until the update command lowers that limit only",
+        "writes nothing on update when a limit would have to rise or a kind be added",
+        "passes when a comment or a string only names a directive",
+        "counts each rule of one comment as its own kind",
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "exits with the cannot-run code on broken limits, arguments or files",
+        "reads each line of a block comment and names its line number",
+        "counts a rule with a value in brackets as the rule, also when the value has a colon",
+        "reads comments behind code, inside a template expression and at the end of a file",
+        "refuses a range that no later end of the same rule closes",
+        "does not count a directive in a CSS string that holds an escaped quote",
+        "reads the whole repository when it starts in a subfolder",
+        "refuses the directive that switches type checks off in any letter case",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-form-lost",
+      "find": "form ? `${form} ${n}` : n",
+      "replace": "n",
+      "expectRed": [
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "reads comments behind code, inside a template expression and at the end of a file",
+        "counts a Biome directive without a space before the rule",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-open-range-allowed",
+      "find": "if (kind.startsWith('-start ')) open.push({ kind, line })\n",
+      "replace": "",
+      "expectRed": [
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "refuses a range that no later end of the same rule closes"
+      ]
+    },
+    {
+      "id": "check-suppressions-end-of-any-rule",
+      "find": "open.findIndex((o) => o.kind === end)",
+      "replace": "open.findIndex(() => true)",
+      "expectRed": ["refuses a range that no later end of the same rule closes"]
+    },
+    {
+      "id": "check-suppressions-untracked-files",
+      "find": "'ls-files', '-z'",
+      "replace": "'ls-files', '-co', '--exclude-standard', '-z'",
+      "expectRed": ["passes and prints one line with the total when each count equals its limit"]
+    },
+    {
+      "id": "check-suppressions-current-folder",
+      "find": "git('-C', root, 'ls-files', '-z'",
+      "replace": "git('ls-files', '-z'",
+      "expectRed": ["reads the whole repository when it starts in a subfolder"]
+    },
+    {
+      "id": "check-suppressions-no-files",
+      "find": "if (files.length === 0) throw",
+      "replace": "if (false) throw",
+      "expectRed": ["exits with the cannot-run code on broken limits, arguments or files"]
+    },
+    {
+      "id": "check-suppressions-files-ts",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "fails with both numbers and each file when one kind has more places than its limit",
+        "fails and names the kind and the file when a kind has no limit",
+        "fails on a count below its limit until the update command lowers that limit only",
+        "writes nothing on update when a limit would have to rise or a kind be added",
+        "refuses a directive that switches ESLint or type checks off and names file and line",
+        "passes when a comment or a string only names a directive",
+        "counts each rule of one comment as its own kind",
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "exits with the cannot-run code on broken limits, arguments or files",
+        "reads each line of a block comment and names its line number",
+        "reads a type check directive after three slashes",
+        "counts a rule with a value in brackets as the rule, also when the value has a colon",
+        "reads comments behind code, inside a template expression and at the end of a file",
+        "refuses a range that no later end of the same rule closes",
+        "does not count a directive in a CSS string that holds an escaped quote",
+        "writes nothing on update when a file holds a refused directive",
+        "reads the whole repository when it starts in a subfolder",
+        "counts a Biome directive without a space before the rule",
+        "refuses the directive that switches type checks off in any letter case",
+        "counts an expected type error after slashes inside a block comment",
+        "refuses an ignored type error after code, on its own line and in screen code",
+        "counts an expected type error once when the parser reads its place more than once",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-files-tsx",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['ts', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "refuses an ignored type error after code, on its own line and in screen code",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-files-mts",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['ts', 'tsx', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "expectRed": ["passes and prints one line with the total when each count equals its limit"]
+    },
+    {
+      "id": "check-suppressions-files-cts",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['ts', 'tsx', 'mts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "expectRed": ["passes and prints one line with the total when each count equals its limit"]
+    },
+    {
+      "id": "check-suppressions-files-js",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['ts', 'tsx', 'mts', 'cts', 'jsx', 'mjs', 'cjs', 'css']",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "refuses the directive that switches type checks off in any letter case",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-files-jsx",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['ts', 'tsx', 'mts', 'cts', 'js', 'mjs', 'cjs', 'css']",
+      "expectRed": ["passes and prints one line with the total when each count equals its limit"]
+    },
+    {
+      "id": "check-suppressions-files-mjs",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'cjs', 'css']",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-files-cjs",
+      "find": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'css']",
+      "replace": "['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'css']",
+      "expectRed": ["passes and prints one line with the total when each count equals its limit"]
+    },
+    {
+      "id": "check-suppressions-files-css",
+      "find": ", 'css']",
+      "replace": "]",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "counts a Biome directive without a space before the rule"
+      ]
+    },
+    {
+      "id": "check-suppressions-limit-not-whole",
+      "find": "!Number.isInteger(limit) || ",
+      "replace": "",
+      "expectRed": ["exits with the cannot-run code on broken limits, arguments or files"]
+    },
+    {
+      "id": "check-suppressions-limit-below-one",
+      "find": " || limit < 1",
+      "replace": "",
+      "expectRed": ["exits with the cannot-run code on broken limits, arguments or files"]
+    },
+    {
+      "id": "check-suppressions-kind-without-limit",
+      "find": "limits.get(kind) ?? 0",
+      "replace": "limits.get(kind) ?? Infinity",
+      "expectRed": [
+        "fails and names the kind and the file when a kind has no limit",
+        "writes nothing on update when a limit would have to rise or a kind be added",
+        "counts each rule of one comment as its own kind",
+        "counts a file-wide and a range suppression apart from a one-line suppression"
+      ]
+    },
+    {
+      "id": "check-suppressions-above-allowed",
+      "find": "if (total(files) <= limit) continue",
+      "replace": "if (limit > 0) continue",
+      "expectRed": [
+        "fails with both numbers and each file when one kind has more places than its limit",
+        "writes nothing on update when a limit would have to rise or a kind be added"
+      ]
+    },
+    {
+      "id": "check-suppressions-below-allowed",
+      "find": "else if (below.length)",
+      "replace": "else if (false)",
+      "expectRed": [
+        "fails on a count below its limit until the update command lowers that limit only"
+      ]
+    },
+    {
+      "id": "check-suppressions-update-keeps-empty-kind",
+      "find": "[...limits.keys()].filter((kind) => now(kind) > 0)",
+      "replace": "[...limits.keys()]",
+      "expectRed": [
+        "fails on a count below its limit until the update command lowers that limit only"
+      ]
+    },
+    {
+      "id": "check-suppressions-update-keeps-limit",
+      "find": "[kind, now(kind)])",
+      "replace": "[kind, limits.get(kind)])",
+      "expectRed": [
+        "fails on a count below its limit until the update command lowers that limit only"
+      ]
+    },
+    {
+      "id": "check-suppressions-update-with-finding",
+      "find": "if (findings.length + above.length)",
+      "replace": "if (above.length || (!update && findings.length))",
+      "expectRed": ["writes nothing on update when a file holds a refused directive"]
+    },
+    {
+      "id": "check-suppressions-update-raises",
+      "find": "if (findings.length + above.length)",
+      "replace": "if (findings.length || (!update && above.length))",
+      "expectRed": ["writes nothing on update when a limit would have to rise or a kind be added"]
+    },
+    {
+      "id": "check-suppressions-unknown-argument",
+      "find": "if (args.length > (update ? 1 : 0)) throw",
+      "replace": "if (false) throw",
+      "expectRed": ["exits with the cannot-run code on broken limits, arguments or files"]
+    },
+    {
+      "id": "check-suppressions-filter-eslint",
+      "find": "/biome-ignore|eslint-disable/",
+      "replace": "/biome-ignore/",
+      "expectRed": [
+        "refuses a directive that switches ESLint or type checks off and names file and line",
+        "reads each line of a block comment and names its line number"
+      ]
+    },
+    {
+      "id": "check-suppressions-filter-biome",
+      "find": "/biome-ignore|eslint-disable/",
+      "replace": "/eslint-disable/",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "fails with both numbers and each file when one kind has more places than its limit",
+        "fails and names the kind and the file when a kind has no limit",
+        "fails on a count below its limit until the update command lowers that limit only",
+        "writes nothing on update when a limit would have to rise or a kind be added",
+        "passes when a comment or a string only names a directive",
+        "counts each rule of one comment as its own kind",
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "exits with the cannot-run code on broken limits, arguments or files",
+        "reads each line of a block comment and names its line number",
+        "counts a rule with a value in brackets as the rule, also when the value has a colon",
+        "reads comments behind code, inside a template expression and at the end of a file",
+        "refuses a range that no later end of the same rule closes",
+        "does not count a directive in a CSS string that holds an escaped quote",
+        "reads the whole repository when it starts in a subfolder",
+        "counts a Biome directive without a space before the rule",
+        "refuses the directive that switches type checks off in any letter case",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-named-eslint",
+      "find": "const ESLINT = /^",
+      "replace": "const ESLINT = /",
+      "expectRed": ["passes when a comment or a string only names a directive"]
+    },
+    {
+      "id": "check-suppressions-named-biome",
+      "find": "const BIOME = /^",
+      "replace": "const BIOME = /",
+      "expectRed": ["passes when a comment or a string only names a directive"]
+    },
+    {
+      "id": "check-suppressions-space-needed",
+      "find": "(-all|-start|-end)?([^:]+):/",
+      "replace": "(-all|-start|-end)?\\s([^:]+):/",
+      "expectRed": ["counts a Biome directive without a space before the rule"]
+    },
+    {
+      "id": "check-suppressions-eslint-allowed",
+      "find": "if (ESLINT.test(body))",
+      "replace": "if (false)",
+      "expectRed": [
+        "refuses a directive that switches ESLint or type checks off and names file and line",
+        "reads each line of a block comment and names its line number",
+        "writes nothing on update when a file holds a refused directive"
+      ]
+    },
+    {
+      "id": "check-suppressions-nocheck-allowed",
+      "find": "if (checkJsDirective?.enabled === false)",
+      "replace": "if (false)",
+      "expectRed": [
+        "refuses a directive that switches ESLint or type checks off and names file and line",
+        "reads a type check directive after three slashes",
+        "refuses the directive that switches type checks off in any letter case"
+      ]
+    },
+    {
+      "id": "check-suppressions-check-refused",
+      "find": "if (checkJsDirective?.enabled === false)",
+      "replace": "if (checkJsDirective)",
+      "expectRed": ["refuses the directive that switches type checks off in any letter case"]
+    },
+    {
+      "id": "check-suppressions-ts-ignore-allowed",
+      "find": "{ refused: '@ts-ignore' }",
+      "replace": "{}",
+      "expectRed": ["refuses an ignored type error after code, on its own line and in screen code"]
+    },
+    {
+      "id": "check-suppressions-ts-expect-lost",
+      "find": "{ kinds: ['@ts-expect-error'] }",
+      "replace": "{}",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "reads a type check directive after three slashes",
+        "counts an expected type error after slashes inside a block comment",
+        "counts an expected type error once when the parser reads its place more than once",
+        "passes on this repository"
+      ]
+    },
+    {
+      "id": "check-suppressions-type-check-twice",
+      "find": "new Map(commentDirectives.map(({ range, type }) => [range.pos, type]))",
+      "replace": "commentDirectives.map(({ range, type }) => [range.pos, type])",
+      "expectRed": [
+        "counts an expected type error once when the parser reads its place more than once"
+      ]
+    },
+    {
+      "id": "check-suppressions-type-check-line",
+      "find": "line: lineOf(text, pos),",
+      "replace": "line: 1,",
+      "expectRed": ["refuses an ignored type error after code, on its own line and in screen code"]
+    },
+    {
+      "id": "check-suppressions-nocheck-line",
+      "find": "line: lineOf(text, checkJsDirective.pos)",
+      "replace": "line: 1",
+      "expectRed": [
+        "refuses a directive that switches ESLint or type checks off and names file and line"
+      ]
+    },
+    {
+      "id": "check-suppressions-css-ignored",
+      "find": "return read(cssComments(text))",
+      "replace": "return []",
+      "expectRed": [
+        "passes and prints one line with the total when each count equals its limit",
+        "counts a directive in a real comment only, not in a string, pattern or screen text",
+        "counts a Biome directive without a space before the rule"
+      ]
+    },
+    {
+      "id": "check-suppressions-end-counted",
+      "find": "if (form === '-end')",
+      "replace": "if (false)",
+      "expectRed": [
+        "counts a file-wide and a range suppression apart from a one-line suppression",
+        "reads comments behind code, inside a template expression and at the end of a file"
+      ]
+    }
+  ]
+}

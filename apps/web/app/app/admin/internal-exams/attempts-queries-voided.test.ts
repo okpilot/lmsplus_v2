@@ -31,7 +31,6 @@ function chain(selects: string[]) {
     {},
     {
       get(_t, prop) {
-        // biome-ignore lint/suspicious/noThenProperty: thenable Supabase chain mock
         if (prop === 'then') return (res: (v: unknown) => void) => Promise.resolve(result).then(res)
         if (prop === 'select')
           return (s: unknown) => {

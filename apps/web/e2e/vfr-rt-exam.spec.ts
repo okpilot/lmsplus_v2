@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * E2E — VFR RT mock exam in the shared quiz runner (PR3a).
  *

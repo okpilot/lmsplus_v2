@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 // App-layer integration tier (#925) — real query helpers vs real Postgres under real RLS.
 //
 // Covers: getExamEnabledSubjects — the FK join from exam_configs onto easa_subjects,

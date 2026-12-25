@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * E2E spec — Internal Exam: "Send email" pre-send state guard (red-team EC,
  * Server-Action/UI half — issue #915).

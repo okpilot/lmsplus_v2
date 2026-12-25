@@ -119,6 +119,10 @@
         ".claude/hooks/check-weak-assertions.repo.test.mjs"
       ]
     },
+    ".claude/hooks/check-suppressions.mjs": {
+      "base": "check-suppressions",
+      "suites": [".claude/hooks/check-suppressions.test.mjs"]
+    },
     ".claude/hooks/check-privileged-queries.mjs": {
       "base": "check-privileged-queries",
       "suites": [

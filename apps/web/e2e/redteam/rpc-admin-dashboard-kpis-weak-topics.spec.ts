@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec: get_admin_dashboard_kpis + get_admin_weak_topics RPCs (Vector KX, #1251)
  *

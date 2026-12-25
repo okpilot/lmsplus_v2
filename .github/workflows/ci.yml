@@ -340,6 +340,12 @@ jobs:
       - name: Weak-assertion guard — git-facing tests
         run: node --test .claude/hooks/check-weak-assertions.repo.test.mjs
 
+      - name: Suppression limits guard
+        run: node .claude/hooks/check-suppressions.mjs
+
+      - name: Suppression limits guard — unit test
+        run: node --test .claude/hooks/check-suppressions.test.mjs
+
       - name: Privileged-queries guard
         run: node .claude/hooks/check-privileged-queries.mjs
 
