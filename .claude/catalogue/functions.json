@@ -854,7 +854,8 @@
         { "id": "private.sitting_admin_guard" },
         { "id": "private.sitting_lock" },
         { "id": "public.audit_events" },
-        { "id": "public.exam_sitting_candidates" }
+        { "id": "public.exam_sitting_candidates" },
+        { "id": "public.exam_sittings", "by": "name" }
       ]
     },
     {
@@ -871,7 +872,8 @@
         { "id": "private.add_sitting_entries_core" },
         { "id": "private.sitting_admin_guard" },
         { "id": "private.sitting_lock" },
-        { "id": "public.audit_events" }
+        { "id": "public.audit_events" },
+        { "id": "public.exam_sittings", "by": "name" }
       ]
     },
     {
@@ -927,6 +929,7 @@
         { "id": "private.sitting_staff_guard" },
         { "id": "public.audit_events" },
         { "id": "public.exam_sitting_entries" },
+        { "id": "public.exam_sittings", "by": "name" },
         { "id": "public.internal_exam_codes" },
         { "id": "public.quiz_sessions" }
       ]
@@ -1052,7 +1055,8 @@
         { "id": "private.close_exam_sitting_core" },
         { "id": "private.sitting_invigilator_check" },
         { "id": "private.sitting_lock" },
-        { "id": "private.sitting_staff_guard" }
+        { "id": "private.sitting_staff_guard" },
+        { "id": "public.exam_sittings", "by": "name" }
       ]
     },
     {
@@ -2084,6 +2088,7 @@
         { "id": "private.sitting_resolve_user_ids" },
         { "id": "public.audit_events" },
         { "id": "public.exam_sitting_entries" },
+        { "id": "public.exam_sittings", "by": "name" },
         { "id": "public.internal_exam_codes" }
       ]
     },
@@ -2519,6 +2524,7 @@
         { "id": "public.audit_events" },
         { "id": "public.exam_sitting_candidates" },
         { "id": "public.exam_sitting_entries" },
+        { "id": "public.exam_sittings", "by": "name" },
         { "id": "public.internal_exam_codes" }
       ]
     },
@@ -2538,6 +2544,7 @@
         { "id": "private.void_unused_sitting_codes" },
         { "id": "public.audit_events" },
         { "id": "public.exam_sitting_entries" },
+        { "id": "public.exam_sittings", "by": "name" },
         { "id": "public.internal_exam_codes" }
       ]
     },
@@ -2603,7 +2610,8 @@
         { "id": "public._save_progress_row" },
         { "id": "public._validate_progress_answer" },
         { "id": "public.questions" },
-        { "id": "public.quiz_session_progress" }
+        { "id": "public.quiz_session_progress" },
+        { "id": "public.quiz_sessions", "by": "name" }
       ]
     },
     {

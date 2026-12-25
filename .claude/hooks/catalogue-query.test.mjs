@@ -434,7 +434,9 @@ test('functions that reach an item only through a trigger stand in a group of th
     const res = q(r.dir, 'public.log')
     assert.match(res.out, /^possible, through a trigger: 3$/m)
     assert.match(section(res.out, 'indirect functions'), /: 1\n\s+public\.repair_log$/)
-    assert.match(res.out, /^not followed: a path through a row rule/m)
+    const limit =
+      'not followed: a path through a row rule, a check, a foreign key, a default, an index or a trigger condition (a function uses a table, and the table uses this item)'
+    assert.ok(res.out.split('\n').includes(limit), res.out)
   }, triggered))
 
 // MUTATION: a group is left out

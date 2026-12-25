@@ -17,7 +17,8 @@ const MARKER =
 
 /** Rows of the local database, read with `psql` or else in the Supabase container. */
 export function readRows() {
-  const args = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
+  // `-X`: a start-up file of the user must not change the output.
+  const args = ['-U', 'postgres', '-d', 'postgres', '-X', '-tAq', '-v', 'ON_ERROR_STOP=1']
   const attempts = [
     ['psql', ['-h', '127.0.0.1', '-p', '54322', ...args], { PGPASSWORD: 'postgres' }],
     ['docker', ['exec', '-i', 'supabase_db_lmsplusv2', 'psql', ...args], {}],
@@ -32,13 +33,16 @@ export function readRows() {
       timeout: TIMEOUT_MS,
     })
     if (!r.error && r.status === 0) {
-      const { tables, rowRules, functions, checked, outsideTriggers } = JSON.parse(r.stdout)
+      const { tables, rowRules, functions, checked, outsideTriggers, outsideRowRules } = JSON.parse(
+        r.stdout,
+      )
       return {
         tables: tables ?? [],
         rowRules: rowRules ?? [],
         functions: functions ?? [],
         checked: checked ?? [],
         outsideTriggers,
+        outsideRowRules,
       }
     }
     errors.push(`${cmd}: ${r.error ? r.error.message : (r.stderr || `exit ${r.status}`).trim()}`)

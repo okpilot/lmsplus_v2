@@ -17,7 +17,8 @@
         "build exits 1, names the problem and writes nothing when the database has a problem",
         "the build fails when a link names an id that is not an item",
         "the build fails when a trigger on a table of another schema runs a listed function",
-        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
+        "the build fails when a row rule on a table of another schema uses an item"
       ]
     },
     {
@@ -48,7 +49,10 @@
         "a trigger that runs a function of another schema does not fail the build",
         "the build fails when a trigger on a table of another schema runs a listed function",
         "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
-        "a name in capital letters is the same name, in a function body and in a migration"
+        "a name in capital letters is the same name, in a function body and in a migration",
+        "the build fails when a row rule on a table of another schema uses an item",
+        "a variable with the type of a table or a view links the function to it",
+        "a declaration that has no type of a table gives no link"
       ]
     },
     {
@@ -94,7 +98,8 @@
       "replace": "if (token.startsWith('--') || token.startsWith('/*')) return token",
       "expectRed": [
         "a table name in a comment is not a link",
-        "the word execute in a comment or a string does not turn a quoted name into a link"
+        "the word execute in a comment or a string does not turn a quoted name into a link",
+        "a declaration that has no type of a table gives no link"
       ]
     },
     {
@@ -104,7 +109,8 @@
       "expectRed": [
         "a table name in a quoted string is not a link",
         "a table name in an escape string is not a link",
-        "the word execute in a comment or a string does not turn a quoted name into a link"
+        "the word execute in a comment or a string does not turn a quoted name into a link",
+        "a declaration that has no type of a table gives no link"
       ]
     },
     {
@@ -182,7 +188,10 @@
       "id": "quoted-rule-name-not-read",
       "find": "(?:\"([^\"]+)\"|(\\\\w+))\\\\s+on",
       "replace": "(?:\"([^\"\\\\s]+)\"|(\\\\w+))\\\\s+on",
-      "expectRed": ["a quoted row rule name, IF NOT EXISTS and a materialized view are found"]
+      "expectRed": [
+        "a quoted row rule name, IF NOT EXISTS and a materialized view are found",
+        "a name in capital letters is the same name, in a function body and in a migration"
+      ]
     },
     {
       "id": "storage-table-needs-migration",
@@ -320,7 +329,8 @@
       "expectRed": [
         "two versions of one function are two items, and each keeps its own links",
         "a table in the signature of a function is a link without a mark",
-        "a function item holds every value that the database gives for it"
+        "a function item holds every value that the database gives for it",
+        "a declaration that has no type of a table gives no link"
       ]
     },
     {
@@ -442,8 +452,8 @@
     },
     {
       "id": "create-case-kept",
-      "find": "${table ?? fn}`.toLowerCase()",
-      "replace": "${table ?? fn}`",
+      "find": "${ruleTable ?? table ?? fn}`.toLowerCase()",
+      "replace": "${ruleTable ?? table ?? fn}`",
       "expectRed": [
         "a name in capital letters is the same name, in a function body and in a migration"
       ]
@@ -455,6 +465,92 @@
       "expectRed": [
         "the word execute in a comment or a string does not turn a quoted name into a link"
       ]
+    },
+    {
+      "id": "declarations-not-read",
+      "find": "of declaredItems(fn.body, types)",
+      "replace": "of []",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "column-type-not-read",
+      "find": "(?![\"\\\\w]|%type)",
+      "replace": "(?![\"\\\\w])",
+      "expectRed": [
+        "a variable with the type of a table or a view links the function to it",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "constant-type-not-read",
+      "find": "\"?\\\\s+(?:constant\\\\s+)?",
+      "replace": "\"?\\\\s+",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "type-case-kept",
+      "find": "const type = `${schema ?? 'public'}.${name}`.toLowerCase()",
+      "replace": "const type = `${schema ?? 'public'}.${name}`",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "type-schema-default-dropped",
+      "find": "const type = `${schema ?? 'public'}",
+      "replace": "const type = `${schema}",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "first-section-only",
+      "find": "of stripSql(body, false).matchAll(SECTION_RE)",
+      "replace": "of [...stripSql(body, false).matchAll(SECTION_RE)].slice(0, 1)",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "first-declaration-only",
+      "find": "section.split(';')",
+      "replace": "section.split(';').slice(0, 1)",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "variable-name-counted",
+      "find": "`^\\\\s*\"?\\\\w+\"?\\\\s+(?:constant",
+      "replace": "`^\\\\s*(?:constant",
+      "expectRed": [
+        "a variable with the type of a table or a view links the function to it",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "cut-type-name-read",
+      "find": "(?![\"\\\\w]|%type)",
+      "replace": "(?!%type)",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "declared-function-linked",
+      "find": "  const index = { known, types,",
+      "replace": "  const index = { known, types: known,",
+      "expectRed": ["a declaration that has no type of a table gives no link"]
+    },
+    {
+      "id": "declaration-text-not-stripped",
+      "find": "stripSql(body, false).matchAll(SECTION_RE)",
+      "replace": "body.matchAll(SECTION_RE)",
+      "expectRed": ["a declaration that has no type of a table gives no link"]
+    },
+    {
+      "id": "outside-condition-not-named",
+      "find": "t.function ? `runs",
+      "replace": "true ? `runs",
+      "expectRed": [
+        "the build fails when a trigger on a table of another schema runs a listed function"
+      ]
+    },
+    {
+      "id": "outside-row-rule-accepted",
+      "find": "outsideRowRuleErrors(rows.outsideRowRules)",
+      "replace": "[]",
+      "expectRed": ["the build fails when a row rule on a table of another schema uses an item"]
     }
   ]
 }

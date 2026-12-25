@@ -867,14 +867,89 @@ test('a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link
 })
 
 // MUTATION: the build reports no problem, or a problem on every input, or the trigger is not
-// reported
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, outside-trigger-accepted
+// reported, or its condition is not named
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, outside-trigger-accepted,
+// outside-condition-not-named
 test('the build fails when a trigger on a table of another schema runs a listed function', async () => {
   const parts = clean()
-  parts.outsideTriggers = [{ table: 'auth.users', name: 'trg', function: 'public.read_orders' }]
+  parts.outsideTriggers = [
+    { table: 'auth.users', name: 'trg', function: 'public.read_orders' },
+    { table: 'auth.users', name: 'when', function: null, uses: 'public.orders' },
+  ]
   assert.deepEqual((await build(parts)).errors, [
     'auth.users: trigger trg runs public.read_orders; extend the reader in catalogue-db.mjs',
+    'auth.users: trigger when has a condition with public.orders; extend the reader in catalogue-db.mjs',
   ])
+})
+
+// MUTATION: the build reports no problem, or a problem on every input, or the row rule is not
+// reported
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, outside-row-rule-accepted
+test('the build fails when a row rule on a table of another schema uses an item', async () => {
+  const parts = clean()
+  parts.outsideRowRules = [{ table: 'auth.users', name: 'own' }]
+  assert.deepEqual((await build(parts)).errors, [
+    'auth.users: row rule own uses an item; extend the reader in catalogue-db.mjs',
+  ])
+})
+
+/** The links of a checked PL/pgSQL function with this body. `orders` is a table, `stamp` a function. */
+const declaredUses = async (body) => {
+  const out = await build({
+    tables: [table('orders'), table('log'), table('open_orders', { kind: 'view' })],
+    functions: [fn('stamp', 'BEGIN END', { uses: ['public.log'] }), fn('read', body)],
+  })
+  assert.deepEqual(out.errors, [])
+  return usesOf(out, 'public.read')
+}
+
+// MUTATION: the build reports a problem on every input, or the declarations are not read, or the form
+// with %TYPE or CONSTANT is not read, or a name is cut or matched with its case or needs its schema,
+// or only the first section or its first line is read, or the name of the variable counts
+// GROUP: catalogue-db-always-blocks, declarations-not-read, column-type-not-read,
+// constant-type-not-read, cut-type-name-read, type-case-kept, type-schema-default-dropped,
+// first-section-only, first-declaration-only, variable-name-counted
+test('a variable with the type of a table or a view links the function to it', async () => {
+  const forms = {
+    'v_row orders;': 'public.orders',
+    'v_row public.orders;': 'public.orders',
+    'v_row Public.Orders;': 'public.orders',
+    'v_row "public"."orders";': 'public.orders',
+    'v_row public.orders%ROWTYPE;': 'public.orders',
+    'v_rows public.orders[];': 'public.orders',
+    'v_id orders.id%TYPE;': 'public.orders',
+    'v_id public.orders.id%type;': 'public.orders',
+    'v_id "orders"."id"%TYPE;': 'public.orders',
+    'v_row CONSTANT public.orders := public.first();': 'public.orders',
+    'v_view open_orders;': 'public.open_orders',
+    "v_n int := 1;\n  v_text text := 'a;b';\n  v_row orders;": 'public.orders',
+  }
+  for (const [line, id] of Object.entries(forms)) {
+    assert.deepEqual(await declaredUses(`DECLARE\n  ${line}\nBEGIN\nEND`), [named(id)], line)
+  }
+  const nested =
+    'DECLARE v_n int; BEGIN v_n := 1; <<inner>> DECLARE v_row public.orders; BEGIN END; END'
+  assert.deepEqual(await declaredUses(nested), [named('public.orders')])
+})
+
+// MUTATION: the build reports a problem on every input, or the name of a variable, a comment, a string
+// or a function name counts, or the links of PostgreSQL are left out
+// GROUP: catalogue-db-always-blocks, variable-name-counted, column-type-not-read,
+// declared-function-linked, declaration-text-not-stripped, comments-not-removed,
+// strings-not-removed, stored-function-link-dropped
+test('a declaration that has no type of a table gives no link', async () => {
+  for (const body of [
+    'DECLARE orders uuid; BEGIN END',
+    'DECLARE orders uuid; v_other orders%TYPE; BEGIN END',
+    'DECLARE v_id uuid; -- v_row public.orders;\nBEGIN END',
+    'DECLARE v_id uuid; /* ; v_row public.orders; */ BEGIN END',
+    "DECLARE v_text text := 'x; v_row public.orders;'; BEGIN END",
+    'DECLARE v_id stamp; BEGIN END',
+    '-- DECLARE v_row public.orders;\nBEGIN END',
+    'DECLARE v_id uuid; BEGIN v_id := id; v_row orders; END',
+  ]) {
+    assert.deepEqual(await declaredUses(body), [], body)
+  }
 })
 
 // MUTATION: the build reports no problem, or a problem on every input, or any body passes, or the
@@ -920,13 +995,15 @@ test('the links of each item are in one order, whatever the order of the databas
 })
 
 // MUTATION: a name in capital letters in a function body or a migration is not read
-// GROUP: catalogue-db-always-blocks, mention-case-kept, create-case-kept
+// GROUP: catalogue-db-always-blocks, mention-case-kept, create-case-kept,
+// quoted-rule-name-not-read
 test('a name in capital letters is the same name, in a function body and in a migration', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
-  const { rows } = fixture(clean())
+  const { rows } = fixture({ ...clean(), rowRules: [rule('orders', 'Own Orders')] })
   rows.functions[0].body = 'SELECT * FROM PUBLIC.ORDERS'
   const sql = [
     'CREATE TABLE Public.Orders (id uuid);',
+    'CREATE POLICY "Own Orders" ON Public.Orders USING (true);',
     'CREATE FUNCTION Public.Read_Orders() RETURNS void LANGUAGE sql AS $$SELECT * FROM PUBLIC.ORDERS$$;',
   ].join('\n')
   const out = buildDatabase(rows, [{ file: 'supabase/migrations/1_a.sql', sql }])

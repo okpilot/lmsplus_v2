@@ -4,6 +4,8 @@
 
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 import { withRepo } from './catalogue.testkit.mjs'
 import { DB_CLI, fixture, fn, table, withPrograms } from './catalogue-db.testkit.mjs'
@@ -20,6 +22,7 @@ test('build asks the container when psql fails, and names an empty database', ()
     functions: null,
     checked: null,
     outsideTriggers: [],
+    outsideRowRules: [],
   }
   withPrograms({ psql: null, docker: empty }, (env) =>
     withRepo((r) => {
@@ -32,13 +35,30 @@ test('build asks the container when psql fails, and names an empty database', ()
   )
 })
 
-// MUTATION: the triggers that no item shows are not passed on
-// GROUP: outside-triggers-not-read
-test('build exits 1 and names a trigger of another schema that runs a listed function', () => {
+// MUTATION: psql reads the start-up file of the user, or a failed psql is taken as an answer, or the
+// container is not tried
+// GROUP: start-up-file-read, psql-status-ignored, container-not-tried
+test('psql runs without a start-up file, on the host and in the container', () => {
+  withPrograms({ psql: null, docker: null }, (env) =>
+    withRepo((r) => {
+      const res = runNode('catalogue-db build', [DB_CLI, 'build'], { cwd: r.dir, env })
+      assert.equal(res.status, 2, res.stderr)
+      const bin = env.PATH.split(':')[0]
+      for (const name of ['psql', 'docker']) {
+        assert.match(readFileSync(join(bin, `${name}.args`), 'utf8'), /(^| )-X( |$)/m, name)
+      }
+    }),
+  )
+})
+
+// MUTATION: the triggers or the row rules that no item shows are not passed on
+// GROUP: outside-triggers-not-read, outside-row-rules-not-read
+test('build exits 1 and names a trigger and a row rule of another schema that use an item', () => {
   const { rows, migrations } = fixture({
     tables: [table('orders')],
     functions: [fn('stamp', 'BEGIN END', { uses: ['public.orders'] })],
     outsideTriggers: [{ table: 'storage.objects', name: 'trg', function: 'public.stamp' }],
+    outsideRowRules: [{ table: 'auth.users', name: 'own' }],
   })
   withPrograms({ psql: rows }, (env) =>
     withRepo((r) => {
@@ -49,6 +69,7 @@ test('build exits 1 and names a trigger of another schema that runs a listed fun
         res.stderr,
         /storage\.objects: trigger trg runs public\.stamp; extend the reader/,
       )
+      assert.match(res.stderr, /auth\.users: row rule own uses an item; extend the reader/)
     }),
   )
 })

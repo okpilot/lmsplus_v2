@@ -197,7 +197,7 @@
     },
     {
       "id": "row-rule-limit-not-named",
-      "find": "  'not followed: a path through a row rule (a function reads a table, and its row rule uses this item)',\n",
+      "find": "  'not followed: a path through a row rule, a check, a foreign key, a default, an index or a trigger condition (a function uses a table, and the table uses this item)',\n",
       "replace": "",
       "expectRed": [
         "functions that reach an item only through a trigger stand in a group of their own"
@@ -401,7 +401,7 @@
     {
       "id": "answer-limit-too-small",
       "find": "ANSWER_LIMIT = 6000",
-      "replace": "ANSWER_LIMIT = 1100",
+      "replace": "ANSWER_LIMIT = 1258",
       "expectRed": [
         "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
         "q is_admin shows its functions, its row rules and the rule that names it",

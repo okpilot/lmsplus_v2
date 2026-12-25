@@ -20,7 +20,7 @@ const HOOKS = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HOOKS, '..', '..')
 
 function psql(sql) {
-  const args = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
+  const args = ['-U', 'postgres', '-d', 'postgres', '-X', '-tAq', '-v', 'ON_ERROR_STOP=1']
   let r = spawnSync('psql', ['-h', 'localhost', '-p', '54322', ...args], {
     input: sql,
     encoding: 'utf8',
@@ -126,8 +126,9 @@ function plantedBuild(planted = PLANTED) {
 const leftovers = () =>
   psql(`select (select count(*) from pg_extension where extname = 'plpgsql_check'),
           (select count(*) from pg_namespace where nspname = 'proof');`)
+const BEFORE = leftovers()
 
-test('a second build changes no byte and leaves no extension in the database', () => {
+test('a second build changes no byte and leaves the extensions of the database as they were', () => {
   const run = () => {
     const res = runNode('catalogue-db build', [join(HOOKS, 'catalogue-db.mjs'), 'build'], {
       cwd: ROOT,
@@ -137,11 +138,11 @@ test('a second build changes no byte and leaves no extension in the database', (
   }
   const files = [TABLES_FILE, FUNCTIONS_FILE].map((f) => join(ROOT, f))
   const committed = files.map((f) => readFileSync(f))
-  assert.equal(leftovers(), '0|0')
+  assert.equal(leftovers(), BEFORE)
   try {
     const first = run()
     assert.deepEqual(run(), first)
-    assert.equal(leftovers(), '0|0')
+    assert.equal(leftovers(), BEFORE)
   } finally {
     files.forEach((f, i) => {
       writeFileSync(f, committed[i])
@@ -221,7 +222,7 @@ function assertProven(inFile, planted) {
   )
   const listed = [...inFile].filter((l) => sqlFunctions.has(l.split('>')[0]))
   assert.deepEqual(linkLines(listed.join('\n')).sort(), proven.sort())
-  assert.equal(leftovers(), '0|0')
+  assert.equal(leftovers(), BEFORE)
   return proven
 }
 
@@ -241,7 +242,7 @@ test('a table row in the signature of a function is a link of that function', ()
   for (const name of ['argument', 'array', 'setof', 'out']) {
     assert.deepEqual(uses(`public.cat2251_${name}`), [{ id: 'public.cat2251_open' }], name)
   }
-  assert.equal(leftovers(), '0|0')
+  assert.equal(leftovers(), BEFORE)
 })
 
 test('each version of a function with a table row as argument keeps its own links', () => {
@@ -448,9 +449,66 @@ test('the build stops at a trigger of another schema that runs a listed function
   )
 })
 
+const PLANTED_OUTSIDE_USERS = `
+set local lock_timeout = '3s';
+create function public.cat2251_ok() returns boolean language plpgsql as $$begin return true; end$$;
+create schema cat2251;
+create function cat2251.own() returns trigger language plpgsql as $$begin return new; end$$;
+create table cat2251.accounts (id uuid);
+create policy cat2251_rule on cat2251.accounts using (public.cat2251_ok());
+create policy cat2251_plain on cat2251.accounts using (id is not null);
+create trigger cat2251_when before insert on cat2251.accounts
+  for each row when (public.cat2251_ok()) execute function cat2251.own();
+create trigger cat2251_plain before insert on storage.objects
+  for each row when (new.id is not null) execute function cat2251.own();
+`
+
+// MUTATION: a row rule or a trigger condition outside the items is dropped, or one that names no
+// item is reported
+test('the build stops at a row rule and at a trigger condition of another schema that name an item', () => {
+  const extend = 'extend the reader in catalogue-db.mjs'
+  assert.deepEqual(plantedBuild(PLANTED_OUTSIDE_USERS).errors, [
+    `cat2251.accounts: trigger cat2251_when has a condition with public.cat2251_ok; ${extend}`,
+    `cat2251.accounts: row rule cat2251_rule uses an item; ${extend}`,
+  ])
+  assert.equal(leftovers(), BEFORE)
+})
+
+const PLANTED_USERS = `
+set local lock_timeout = '3s';
+create table public.cat2251_target (id uuid);
+create function public.cat2251_row() returns int
+  language plpgsql as $$declare v_row public.cat2251_target; begin return 1; end$$;
+create function public.cat2251_ok() returns boolean language plpgsql as $$begin return true; end$$;
+create function public.cat2251_fire() returns trigger
+  language plpgsql as $$begin return new; end$$;
+create table public.cat2251_watched (id uuid);
+create trigger cat2251_when before insert on public.cat2251_watched
+  for each row when (public.cat2251_ok()) execute function public.cat2251_fire();
+`
+
+// MUTATION: a row variable or a trigger condition gives no link, or the function that a trigger
+// runs is a link of the table
+test('a row variable links its function, and a trigger condition links its table', () => {
+  const { tables, functions, errors } = plantedBuild(PLANTED_USERS)
+  assert.deepEqual(errors, [])
+  const uses = (items, id) => items.find((i) => i.id === id).uses
+  assert.deepEqual(uses(functions, 'public.cat2251_row'), [
+    { id: 'public.cat2251_target', by: 'name' },
+  ])
+  assert.deepEqual(uses(tables, 'public.cat2251_watched'), [{ id: 'public.cat2251_ok' }])
+  assert.equal(leftovers(), BEFORE)
+})
+
+test('the build runs when the database already has plpgsql_check', () => {
+  const planted = 'create extension if not exists plpgsql_check with schema extensions;'
+  assert.deepEqual(plantedBuild(planted).errors, [])
+  assert.equal(leftovers(), BEFORE)
+})
+
 const CHECKED = `
 begin;
-create extension plpgsql_check;
+create extension if not exists plpgsql_check with schema extensions;
 with fns as (
   select p.oid, ns.nspname || '.' || p.proname as src,
          p.prorettype = 'trigger'::regtype as is_trigger
@@ -480,7 +538,7 @@ test('every link that plpgsql_check finds is in the functions file', () => {
     checked.filter((l) => !inFile.has(l)),
     [],
   )
-  assert.equal(leftovers(), '0|0')
+  assert.equal(leftovers(), BEFORE)
 })
 
 // Columns, limits of a table, descriptions, signatures and the links of a default and a row rule.
@@ -553,5 +611,5 @@ test('the columns, limits, descriptions, signatures and links of planted items a
     [signature.description, signature.arguments, signature.result],
     ['Gives a text', 'p_id uuid, p_n integer DEFAULT 1', 'text'],
   )
-  assert.equal(leftovers(), '0|0')
+  assert.equal(leftovers(), BEFORE)
 })

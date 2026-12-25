@@ -2,12 +2,14 @@
 //
 // The contract the suite expects from catalogue-db.mjs:
 //   buildDatabase(rows, migrations) -> { tables, functions, errors: string[] }
-//   rows       = { tables, rowRules, functions, checked, outsideTriggers }, as below; the `uses` of a row holds the
-//                ids of the links that PostgreSQL stores
+//   rows       = { tables, rowRules, functions, checked, outsideTriggers, outsideRowRules }, as below; the `uses`
+//                of a row holds the ids of the links that PostgreSQL stores
 //   migrations = [{ file, sql }], oldest first
 //   checked    = plpgsql_check links [{ from, to }]; a trigger function has the rows of every
 //                (function, trigger table) pair, so a link can appear more than one time
-//   outsideTriggers = [{ table, name, function }], the triggers that no item shows
+//   outsideTriggers = [{ table, name, function, uses }], the triggers that no item shows: `function` is the item that
+//                the trigger runs, `uses` an item in its condition
+//   outsideRowRules = [{ table, name }], the row rules that use an item and that no item shows
 //   tables[]   = items of tables.json; functions[] = items of functions.json
 //   uses       = [{ id }] or [{ id, by: 'name' }]
 
@@ -80,6 +82,7 @@ export function fixture({
   rowRules = [],
   checked = [],
   outsideTriggers = [],
+  outsideRowRules = [],
 }) {
   const sql = [
     ...tables.map(createSql.table),
@@ -87,14 +90,15 @@ export function fixture({
     ...rowRules.map(createSql.rule),
   ].join('\n')
   return {
-    rows: { tables, functions, rowRules, checked, outsideTriggers },
+    rows: { tables, functions, rowRules, checked, outsideTriggers, outsideRowRules },
     migrations: [{ file: 'supabase/migrations/1_a.sql', sql }],
   }
 }
 
 /**
  * Calls `run(env)` with fake programs first in the path. `programs` is `{ name: answer }`: the
- * program prints the answer as JSON, or fails with exit 1 when the answer is null.
+ * program prints the answer as JSON, or fails with exit 1 when the answer is null. It writes its
+ * arguments to `<name>.args` next to itself.
  */
 export function withPrograms(programs, run) {
   const bin = mkdtempSync(join(tmpdir(), 'catalogue-db-bin-'))
@@ -103,7 +107,10 @@ export function withPrograms(programs, run) {
       const file = join(bin, `${name}.json`)
       writeFileSync(file, JSON.stringify(answer))
       const last = answer === null ? 'exit 1' : `/bin/cat '${file}'`
-      writeFileSync(join(bin, name), `#!/bin/sh\n/bin/cat >/dev/null\n${last}\n`)
+      writeFileSync(
+        join(bin, name),
+        `#!/bin/sh\necho "$*" >'${bin}/${name}.args'\n/bin/cat >/dev/null\n${last}\n`,
+      )
       chmodSync(join(bin, name), 0o755)
     }
     return run({ ...process.env, PATH: `${bin}:${process.env.PATH}` })

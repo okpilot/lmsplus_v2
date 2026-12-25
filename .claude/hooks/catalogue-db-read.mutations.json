@@ -7,13 +7,19 @@
       "id": "psql-status-ignored",
       "find": "if (!r.error && r.status === 0)",
       "replace": "if (!r.error)",
-      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+      "expectRed": [
+        "build asks the container when psql fails, and names an empty database",
+        "psql runs without a start-up file, on the host and in the container"
+      ]
     },
     {
       "id": "container-not-tried",
       "find": "for (const [cmd, cmdArgs, env] of attempts)",
       "replace": "for (const [cmd, cmdArgs, env] of attempts.slice(0, 1))",
-      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+      "expectRed": [
+        "build asks the container when psql fails, and names an empty database",
+        "psql runs without a start-up file, on the host and in the container"
+      ]
     },
     {
       "id": "empty-tables-not-read",
@@ -44,8 +50,22 @@
       "find": "        outsideTriggers,\n",
       "replace": "        outsideTriggers: [],\n",
       "expectRed": [
-        "build exits 1 and names a trigger of another schema that runs a listed function"
+        "build exits 1 and names a trigger and a row rule of another schema that use an item"
       ]
+    },
+    {
+      "id": "outside-row-rules-not-read",
+      "find": "        outsideRowRules,\n",
+      "replace": "        outsideRowRules: [],\n",
+      "expectRed": [
+        "build exits 1 and names a trigger and a row rule of another schema that use an item"
+      ]
+    },
+    {
+      "id": "start-up-file-read",
+      "find": "'-X', ",
+      "replace": "",
+      "expectRed": ["psql runs without a start-up file, on the host and in the container"]
     }
   ]
 }

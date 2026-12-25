@@ -1,7 +1,7 @@
 -- Rows for catalogue-db.mjs as one JSON text. Structure only, never table rows.
--- The transaction is rolled back, so plpgsql_check does not stay in the database.
+-- The transaction is rolled back, so plpgsql_check stays only where it was before.
 begin;
-create extension plpgsql_check with schema extensions;
+create extension if not exists plpgsql_check with schema extensions;
 
 -- An empty path makes PostgreSQL write each name with its schema.
 set local search_path = '';
@@ -45,9 +45,10 @@ join item i on i.oid = d.oid
   and i.classid = case d.type when 'FUNCTION' then 'pg_proc'::regclass else 'pg_class'::regclass end
 where d.type in ('FUNCTION', 'RELATION');
 
--- Links that PostgreSQL stores, from the object that people know: a constraint, default, index or
--- view rule counts for its table, a row rule and a function for themselves. A function has a link to
--- each type of its signature. The row type of a table, or an array of it, counts for the table.
+-- Links that PostgreSQL stores, from the object that people know: a constraint, default, index,
+-- trigger condition or view rule counts for its table, a row rule and a function for themselves.
+-- A function has a link to each type of its signature. The row type of a table, or an array of it,
+-- counts for the table.
 create temp table stored on commit drop as
 with owners as (
   select 'pg_constraint'::regclass as classid, oid as objid, conrelid as relid from pg_constraint
@@ -57,6 +58,8 @@ with owners as (
   select 'pg_class'::regclass, indexrelid, indrelid from pg_index
   union all
   select 'pg_rewrite'::regclass, oid, ev_class from pg_rewrite
+  union all
+  select 'pg_trigger'::regclass, oid, tgrelid from pg_trigger where not tgisinternal
   union all
   select 'pg_policy'::regclass, oid, polrelid from pg_policy
   union all
@@ -76,7 +79,13 @@ join item i
   on (i.classid = d.refclassid and i.oid = d.refobjid)
   or (o.classid = 'pg_proc'::regclass and i.classid = 'pg_class'::regclass
     and i.oid = coalesce(e.typrelid, t.typrelid))
-where not (i.classid = 'pg_class'::regclass and i.oid = o.relid);
+where not (i.classid = 'pg_class'::regclass and i.oid = o.relid)
+  -- The function that a trigger runs stands in the list of triggers.
+  and not exists (
+    select from pg_trigger g
+    where o.classid = 'pg_trigger'::regclass and g.oid = o.objid
+      and i.classid = 'pg_proc'::regclass and i.oid = g.tgfoid
+  );
 
 set local search_path = '';
 
@@ -214,16 +223,39 @@ select pg_catalog.json_build_object(
     where i.classid = 'pg_proc'::regclass
   ),
   'checked', (select json_agg(json_build_object('from', k."from", 'to', k."to")) from pg_temp.checked k),
-  -- Triggers that run a listed function on a table whose triggers are not in an item.
+  -- Triggers that run a listed function, or name an item in their condition, on a table whose
+  -- triggers are not in an item.
   'outsideTriggers', (
     select coalesce(json_agg(json_build_object(
-      'table', n.nspname || '.' || c.relname, 'name', t.tgname, 'function', i.id
-    ) order by n.nspname, c.relname, t.tgname), '[]')
+      'table', n.nspname || '.' || c.relname, 'name', t.tgname,
+      'function', case when u.runs then u.id end, 'uses', case when not u.runs then u.id end
+    ) order by n.nspname, c.relname, t.tgname, u.id collate "C"), '[]')
     from pg_trigger t
-    join pg_temp.item i on i.classid = 'pg_proc'::regclass and i.oid = t.tgfoid
+    cross join lateral (
+      select distinct i.id, i.classid = 'pg_proc'::regclass and i.oid = t.tgfoid as runs
+      from pg_depend d
+      join pg_temp.item i on i.classid = d.refclassid and i.oid = d.refobjid
+      where d.classid = 'pg_trigger'::regclass and d.objid = t.oid
+        and not (i.classid = 'pg_class'::regclass and i.oid = t.tgrelid)
+    ) u
     join pg_class c on c.oid = t.tgrelid
     join pg_namespace n on n.oid = c.relnamespace
     where not t.tgisinternal and n.nspname not in ('public', 'private')
+  ),
+  -- Row rules that use an item, on a table that is no item.
+  'outsideRowRules', (
+    select coalesce(json_agg(json_build_object(
+      'table', n.nspname || '.' || c.relname, 'name', p.polname
+    ) order by n.nspname, c.relname, p.polname), '[]')
+    from pg_policy p
+    join pg_class c on c.oid = p.polrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where exists (
+        select from pg_temp.stored s where s.classid = 'pg_policy'::regclass and s.owner = p.oid
+      )
+      and not exists (
+        select from pg_temp.item i where i.classid = 'pg_class'::regclass and i.oid = p.polrelid
+      )
   )
 );
 rollback;
