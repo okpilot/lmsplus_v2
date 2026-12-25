@@ -157,6 +157,10 @@ describe('a read that shows deleted rows', () => {
       'WITH a AS (SELECT 1 FROM users) SELECT 1 FROM a',
     ],
     ['a table of the private schema', 'SELECT 1 FROM private.users'],
+    [
+      'a filter with a schema on a table with an alias',
+      'SELECT 1 FROM public.users users WHERE public.users.deleted_at IS NULL',
+    ],
   ])('is reported: %s', (_form, sql) => {
     expect(shown(sql)).toEqual(['users'])
   })
