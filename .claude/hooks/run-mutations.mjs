@@ -390,8 +390,8 @@ function scanClaims(lines, markerLines, ownerFor) {
 }
 
 /**
- * Which `GROUP:` ids name no mutation in the data file? Returns one problem string per dangling
- * id; empty means every marker resolves.
+ * Which `GROUP:` ids of one suite are not in `ids`, the mutation ids of the data files that list
+ * the suite? Returns one problem string per dangling id; empty means every marker resolves.
  *
  * A marker is a REFERENCE. An id that resolves to nothing reads as coverage and is not — the same
  * defect an unencoded `MUTATION:` comment carries, one indirection further out.
@@ -691,6 +691,20 @@ function loadDataFileAt(root, file, ref) {
   const text = blobAt(root, ref, file.path)
   if (text === null) return null
   return parseDataFile(text, file)
+}
+
+/**
+ * Every data file, whatever `--guard` selects: at `ref`, or in the working tree when `ref` is null.
+ */
+function loadAllData(root, ref) {
+  if (ref === null) return dataFiles(root).map(loadDataFile)
+  return dataFilesAt(root, ref).map((file) => loadDataFileAt(root, file, ref))
+}
+
+/** The mutation ids of the data files in `allData` that list `suite`. */
+function gradingIds(allData, suite) {
+  const lists = allData.filter((data) => data.suites.includes(suite))
+  return new Set(lists.flatMap((data) => data.mutations.map((m) => m.id)))
 }
 
 /**
@@ -1185,10 +1199,6 @@ function modeList(root, guard) {
   return 0
 }
 
-/**
- * Read every declared suite of one data file and total its claim sites, its linked claim sites,
- * and the ids its markers name. `problems` carries every dangling marker id.
- */
 /** Suite text as it sits on disk — the tree `--coverage` reports on. */
 function workingTreeSuite(root, suite) {
   return readFileSync(isAbsolute(suite) ? suite : join(root, suite), 'utf8')
@@ -1205,8 +1215,14 @@ function committedSuiteAt(ref) {
     isAbsolute(suite) ? readFileSync(suite, 'utf8') : git(['show', `${ref}:${suite}`], root)
 }
 
-/** 4 params: the reader is the tree being surveyed, not data — `--coverage` and `--run` differ. */
-function surveySuites(root, data, ids, readSuite = workingTreeSuite) {
+/**
+ * Read every declared suite of one data file and total its claim sites, its linked claim sites,
+ * and the ids its markers name. `problems` carries every marker id that is in no data file of
+ * `allData` that lists the suite.
+ *
+ * 4 params: the reader is the tree being surveyed, not data — `--coverage` and `--run` differ.
+ */
+function surveySuites(root, data, allData, readSuite = workingTreeSuite) {
   const survey = { sites: 0, linked: 0, fileLevel: 0, named: new Set(), problems: [] }
   for (const suite of data.suites) {
     const parsed = parseSuite(readSuite(root, suite))
@@ -1221,7 +1237,7 @@ function surveySuites(root, data, ids, readSuite = workingTreeSuite) {
     for (const owner of [parsed.header, ...parsed.tests]) {
       for (const id of owner.groups) survey.named.add(id)
     }
-    survey.problems.push(...groupProblems(parsed, ids, suite))
+    survey.problems.push(...groupProblems(parsed, gradingIds(allData, suite), suite))
   }
   return survey
 }
@@ -1229,11 +1245,12 @@ function surveySuites(root, data, ids, readSuite = workingTreeSuite) {
 function modeCoverage(root, guard) {
   const files = selectFiles(dataFiles(root), guard)
   if (files.length === 0) console.log('no *.mutations.json data files found')
+  const allData = loadAllData(root, null)
   let dangling = 0
   for (const file of files) {
     const data = loadDataFile(file)
     const ids = new Set(data.mutations.map((m) => m.id))
-    const survey = surveySuites(root, data, ids)
+    const survey = surveySuites(root, data, allData)
     const named = [...survey.named].filter((id) => ids.has(id)).length
     console.log(`${file.basename}${DATA_SUFFIX}`)
     console.log(`  claim sites (comment claims) : ${survey.sites}`)
@@ -1627,10 +1644,9 @@ export async function runPool(tasks, jobs) {
  * A dangling id is a stale reference, and a stale reference is the same class of defect as a
  * stale anchor: it reads as coverage and grades nothing. Fail before anything is graded.
  */
-function assertNoDanglingIds(scoped, root, readSuite) {
+function assertNoDanglingIds(scoped, { root, allData, readSuite }) {
   for (const { data } of scoped) {
-    const ids = new Set(data.mutations.map((m) => m.id))
-    const problems = surveySuites(root, data, ids, readSuite).problems
+    const problems = surveySuites(root, data, allData, readSuite).problems
     if (problems.length > 0) throw new Error(problems.join('\n  '))
   }
 }
@@ -1684,8 +1700,11 @@ function tallyGradeResults(results, owners, onResult) {
  * through `runPool`, so up to `jobs` mutations run at once; printing happens afterward, walking
  * the results in INPUT (data-file/mutation) order, so the report has the same lines in the same order at any `jobs`.
  */
-async function gradeScoped(scoped, { root, base, ref, readSuite, onResult, jobs, shard = null }) {
-  assertNoDanglingIds(scoped, root, readSuite)
+async function gradeScoped(
+  scoped,
+  { root, base, ref, allData, readSuite, onResult, jobs, shard = null },
+) {
+  assertNoDanglingIds(scoped, { root, allData, readSuite })
   const { tasks, owners } = buildGradeTasks(scoped, { root, base, ref, shard })
   const results = await runPool(tasks, jobs)
   const { caught, bad, faults } = tallyGradeResults(results, owners, onResult)
@@ -1750,6 +1769,7 @@ async function modeRun({
     root,
     base,
     ref,
+    allData: loadAllData(root, staged ? ref : null),
     readSuite: committedSuiteAt(ref),
     onResult,
     jobs,
