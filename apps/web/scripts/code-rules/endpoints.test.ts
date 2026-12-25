@@ -3,20 +3,24 @@
 // path of data handlers, and the identity calls keep their known form.
 // Work is a call of `from`, `rpc` or `auth.admin`. A guard is an awaited `requireAdmin`,
 // `requireStaff` or `guardRouteRequest`. `endpoint-analysis.ts` finds what a function does first.
-// Not covered:
+// The test follows a call of a named function, of a function in `cache()` or `React.cache()`, and of a
+// function written in an object literal, and work in a function that a call gets by its name or inline.
+// Another way to reach a function is not covered, such as another wrapper, a cast, `new`, or a callback
+// by its name in `Array.from`.
+// Not covered either:
 // - the callers of UNGUARDED_HELPERS. A review looks at them when the list changes;
 // - an area beside `app/app`, an action in a `_` folder of `app/app` or directly in `app/app`, and a
 //   query file with a new prefix, such as `lib/queries/<role>-*`;
 // - the staff guard in a branch of admin code, a component that another component renders, an exported
 //   name or spread that stands for an object, a call at the top level of a file, a labelled block;
 // - the role in `api/invigilation/attempt-notes` (its database function checks it);
-// - a function that comes in as a parameter, and a call that the types do not resolve to one function;
-// - a method that is taken out of its object before the call;
+// - an identity call by a method that is taken out of its object, or of a client with a cast type;
+// - tests, and folders named `test-support` or `integration-support`;
 // - a caller that goes on after a helper returned before its guard, or returned from the `catch` of
 //   its guard, and a page that goes on after `gateStaff` took a service failure;
-// - work in a constructor or in a method of an exported class, `db['from']`, a method of an object as
-//   a callback, a guard in a default value or in an optional call, a `finally` that returns, and an
-//   endpoint in a `.js` file;
+// - `gateStaff` in staff code outside a page;
+// - `db['from']`, a guard in a default value or in an optional call, a `finally` that returns, and an
+//   endpoint in a `.js` or `.jsx` file;
 // - in a data handler: the order of the input check, an answer that another file or Next builds,
 //   a header that changes after the answer is built, `Response['json']`,
 //   an answer class with another local name;
@@ -285,12 +289,17 @@ const ROLE_CONTROLS: Control[] = [
     ['default work before a role check'],
   ],
   adminFile(
-    'an exported query in another wrapper',
+    'an export in a wrapper that is not cache',
+    `const wrap = <T>(fn: T) => fn\nexport const run = wrap(async () => { ${READ} })`,
+    WORK_FIRST,
+  ),
+  adminFile(
+    'an exported query in React.cache()',
     `export const run = React.cache(async () => { ${READ} })`,
     WORK_FIRST,
   ),
   adminFile(
-    'the staff guard in another wrapper',
+    'the staff guard in an exported React.cache()',
     `export const run = React.cache(async () => { await requireStaff(); ${READ} })`,
     ['run requireStaff'],
   ),
@@ -323,6 +332,18 @@ const ROLE_CONTROLS: Control[] = [
   [
     'an admin page without a guard',
     controlPath('app/app/admin', 'page.tsx'),
+    'export default async function Page() { return null }',
+    ['default no role check'],
+  ],
+  [
+    'an admin page in a .ts file without a guard',
+    controlPath('app/app/admin', 'page.ts'),
+    'export default async function Page() { return null }',
+    ['default no role check'],
+  ],
+  [
+    'an admin page in a folder scripts without a guard',
+    controlPath('app/app/admin', 'scripts/page.tsx'),
     'export default async function Page() { return null }',
     ['default no role check'],
   ],
@@ -369,7 +390,7 @@ const ROLE_CONTROLS: Control[] = [
     [],
   ),
   adminFile(
-    'a guard in another wrapper',
+    'a guard in an exported React.cache()',
     `export const run = React.cache(async () => { ${GUARD}; ${READ} })`,
     [],
   ),
@@ -470,6 +491,12 @@ const HANDLER_CONTROLS: Control[] = [
   handler('a guard whose result is not used', RESULT_LINE, '', [
     'GET does not use the result of the guard',
   ]),
+  handler(
+    'a refusal that is returned late',
+    RESULT_LINE,
+    `  await supabase.from('users').select('id')\n${RESULT_LINE}`,
+    ['GET does not use the result of the guard'],
+  ),
   handler('an answer without headers', ANSWER, 'Response.json(data)', NO_HEADERS),
   handler(
     'an answer with a status only',
@@ -543,6 +570,7 @@ function readApp() {
   const handlers = filesWhere((path) => ROUTE.test(path) && !NO_DATA_HANDLER.test(path))
   return {
     areas: new Set(all.map(([path]) => areaOf(path)).filter((area) => area && !/^_/.test(area))),
+    actionFiles: all.filter(([, file]) => isActionFile(file)).map(([path]) => path),
     formProblems: all.flatMap(([, file]) => actionFormProblems(file)),
     roleProblems: roleFiles.flatMap(([path, file]) => reader.roleProblems(file, guardsOf(path))),
     actions: roleFiles
@@ -580,6 +608,11 @@ describe('role check of the areas', () => {
     expect(app.roleProblems.sort()).toEqual(
       UNGUARDED_HELPERS.map((name) => `${name} work before a role check`).sort(),
     )
+  })
+
+  it('has no server action among the known helpers', () => {
+    const helperFiles = UNGUARDED_HELPERS.map((name) => name.split(':')[0])
+    expect(app.actionFiles.filter((path) => helperFiles.includes(path))).toEqual([])
   })
 
   it('is read in every action', () => {

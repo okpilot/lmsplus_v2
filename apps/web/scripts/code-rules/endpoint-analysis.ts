@@ -19,7 +19,7 @@ type Effect = 'work' | Guard | undefined
 const repoPath = (file: ts.SourceFile) => relative(REPO, file.fileName).split(sep).join('/')
 
 const isTestCode = (path: string) =>
-  /\.(test|spec)\.|\.d\.ts$|\/(test-support|integration-support|e2e|scripts)\//.test(path)
+  /\.(test|spec)\.|\.d\.ts$|\/(test-support|integration-support)\//.test(path)
 
 /** The program of `apps/web/tsconfig.json` without tests, with `controls` (path → text) added. */
 export function createAppProgram(controls: Record<string, string>): ts.Program {
@@ -296,7 +296,7 @@ export class EndpointReader {
   /** The endpoints without a role check, and each exported function with work before it. */
   roleProblems(file: ts.SourceFile, accepted: readonly Guard[]): string[] {
     const path = repoPath(file)
-    const isPage = /\/(page|layout|template|default)\.tsx$/.test(path)
+    const isPage = /\/(page|layout|template|default)\.tsx?$/.test(path)
     const effects = this.exportedSymbols(file).flatMap((item) =>
       [...this.exportEffects(item)].map((effect) => ({ name: item.name, effect })),
     )
