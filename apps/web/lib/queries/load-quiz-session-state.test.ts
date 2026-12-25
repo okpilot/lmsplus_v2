@@ -172,6 +172,14 @@ describe('loadQuizSessionState', () => {
     await expect(loadQuizSessionState(SESSION, USER)).rejects.toThrow(/Failed to load/)
   })
 
+  it('throws a fixed text that does not hold the database text', async () => {
+    setup({ rpcError: 'zz raw text' })
+
+    await expect(loadQuizSessionState(SESSION, USER)).rejects.toThrow(
+      new Error('Failed to load quiz session'),
+    )
+  })
+
   it('throws on a session row query failure', async () => {
     setup({ rowError: 'boom' })
 

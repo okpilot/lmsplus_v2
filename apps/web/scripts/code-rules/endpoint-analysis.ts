@@ -1,4 +1,5 @@
 // Reads the app code for `endpoints.test.ts`, which names the rules and what is not covered.
+// `result-analysis.ts` uses the program and the way to find a called function.
 import { dirname, join, relative, sep } from 'node:path'
 import ts from 'typescript'
 
@@ -16,7 +17,7 @@ export type Guard = (typeof GUARDS)[number]['name']
 /** The first thing that some code does: work, a guard, or neither of them. */
 type Effect = 'work' | Guard | undefined
 
-const repoPath = (file: ts.SourceFile) => relative(REPO, file.fileName).split(sep).join('/')
+export const repoPath = (file: ts.SourceFile) => relative(REPO, file.fileName).split(sep).join('/')
 
 const isTestCode = (path: string) =>
   /\.(test|spec)\.|\.d\.ts$|\/(test-support|integration-support)\//.test(path)
@@ -52,7 +53,7 @@ export function appFiles(program: ts.Program): Map<string, ts.SourceFile> {
   )
 }
 
-function nodesOf(root: ts.Node): ts.Node[] {
+export function nodesOf(root: ts.Node): ts.Node[] {
   const nodes: ts.Node[] = []
   const visit = (node: ts.Node) => {
     nodes.push(node)
@@ -95,7 +96,7 @@ export function actionFormProblems(file: ts.SourceFile): string[] {
 
 // ---- Order of guard and work ----
 
-const hasBody = (node: ts.Node): node is ts.FunctionLikeDeclaration =>
+export const hasBody = (node: ts.Node): node is ts.FunctionLikeDeclaration =>
   ts.isFunctionLike(node) && 'body' in node && node.body !== undefined
 
 const CONDITIONAL_OPERATORS = new Set([
@@ -123,23 +124,32 @@ function isAwaited(call: ts.Node): boolean {
   return ts.isAwaitExpression(parent) || ts.isReturnStatement(parent)
 }
 
+/** True for the `catch` of `gateStaff`: `staffOrLoadFailure` never throws a redirect as a `LoadFailure`. */
+const isStaffGate = ({ statements }: ts.Block) =>
+  statements[0] !== undefined &&
+  /^if \(!\((\w+) instanceof LoadFailure\)\) throw \1$/.test(statements[0].getText()) &&
+  repoPath(statements[0].getSourceFile()) ===
+    'apps/web/app/app/invigilation/staff-or-load-failure.ts'
+
+const startsWithRethrow = (error: ts.Node | undefined, { statements }: ts.Block) =>
+  error !== undefined && statements[0]?.getText() === `unstable_rethrow(${error.getText()})`
+
+/** True when the code that gets a caught `error` passes a redirect on first. */
+export const passesSignalOn = (error: ts.Node | undefined, block: ts.Block) =>
+  isStaffGate(block) || startsWithRethrow(error, block)
+
 /** True when the code after the `try` does not run after a redirect of a guard. */
 function rethrows(clause: ts.CatchClause | undefined): boolean {
   if (!clause) return true
-  const { statements } = clause.block
-  const first = statements[0]?.getText() ?? ''
-  const last = statements.at(-1)
-  // `gateStaff`: `staffOrLoadFailure` throws a redirect on, and never as a `LoadFailure`.
-  if (/^if \(!\((\w+) instanceof LoadFailure\)\) throw \1$/.test(first))
-    return (
-      repoPath(clause.getSourceFile()) === 'apps/web/app/app/invigilation/staff-or-load-failure.ts'
-    )
+  const { block, variableDeclaration } = clause
+  const last = block.statements.at(-1)
+  if (isStaffGate(block)) return true
   if (!last) return false
-  if (/^unstable_rethrow\(\w+\)$/.test(first))
+  if (startsWithRethrow(variableDeclaration?.name, block))
     return ts.isReturnStatement(last) || ts.isThrowStatement(last)
   return (
     ts.isThrowStatement(last) &&
-    statements.slice(0, -1).every((node) => ts.isExpressionStatement(node))
+    block.statements.slice(0, -1).every((node) => ts.isExpressionStatement(node))
   )
 }
 
@@ -148,6 +158,9 @@ const isAuthAdmin = (node: ts.Node) =>
   node.name.text === 'admin' &&
   ts.isPropertyAccessExpression(node.expression) &&
   node.expression.name.text === 'auth'
+
+export const isDeclaredAs = (node: ts.Declaration, name: string, path: string) =>
+  repoPath(node.getSourceFile()) === path && ts.getNameOfDeclaration(node)?.getText() === name
 
 export class EndpointReader {
   private readonly checker: ts.TypeChecker
@@ -173,7 +186,7 @@ export class EndpointReader {
   }
 
   /** The function with a body that a declaration or an expression stands for. */
-  private functionOf(node: ts.Node | undefined): ts.FunctionLikeDeclaration | undefined {
+  functionOf(node: ts.Node | undefined): ts.FunctionLikeDeclaration | undefined {
     if (!node) return undefined
     if (hasBody(node)) return node
     if (ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node))
@@ -185,7 +198,7 @@ export class EndpointReader {
     return undefined
   }
 
-  private functionAmong(declarations: ts.Declaration[]): ts.FunctionLikeDeclaration | undefined {
+  functionAmong(declarations: ts.Declaration[]): ts.FunctionLikeDeclaration | undefined {
     return declarations.map((node) => this.functionOf(node)).find((fn) => fn !== undefined)
   }
 
@@ -194,25 +207,26 @@ export class EndpointReader {
     return this.program.isSourceFileDefaultLibrary(file) || file.fileName.includes('/@types/node/')
   }
 
-  private callEffect({ expression, arguments: args }: ts.CallExpression): Effect {
+  /** The declarations of the function that a call names. */
+  calledDeclarations({ expression }: ts.CallExpression): ts.Declaration[] {
+    return this.declarationsOf(
+      ts.isPropertyAccessExpression(expression) ? expression.name : expression,
+    )
+  }
+
+  private callEffect(call: ts.CallExpression): Effect {
+    const { expression, arguments: args } = call
     const isMethod = ts.isPropertyAccessExpression(expression)
-    const name = isMethod ? expression.name : expression
-    const declarations = this.declarationsOf(name)
-    if (isMethod && /^(from|rpc)$/.test(name.getText()))
+    const declarations = this.calledDeclarations(call)
+    if (isMethod && /^(from|rpc)$/.test(expression.name.text))
       return declarations.some((d) => this.isBuiltIn(d)) ? undefined : 'work'
     for (const guard of GUARDS)
-      if (declarations.some((d) => this.isDeclaredAs(d, guard.name, guard.path))) return guard.name
+      if (declarations.some((d) => isDeclaredAs(d, guard.name, guard.path))) return guard.name
     const isWork = (arg: ts.Node) =>
       ts.isIdentifier(arg) && this.functionEffect(this.functionOf(arg)) === 'work'
     // A callback that is passed by its plain name.
     if (args.some(isWork)) return 'work'
     return this.functionEffect(this.functionAmong(declarations))
-  }
-
-  private isDeclaredAs(node: ts.Declaration, name: string, path: string): boolean {
-    return (
-      repoPath(node.getSourceFile()) === path && ts.getNameOfDeclaration(node)?.getText() === name
-    )
   }
 
   private functionEffect(fn: ts.FunctionLikeDeclaration | undefined): Effect {
@@ -338,7 +352,7 @@ export class EndpointReader {
         ts.isPropertyAssignment(node) &&
         node.name.getText() === 'headers' &&
         this.declarationsOf(node.initializer).some((d) =>
-          this.isDeclaredAs(d, 'NO_STORE', ROUTE_GUARD_FILE),
+          isDeclaredAs(d, 'NO_STORE', ROUTE_GUARD_FILE),
         ),
     )
   }
@@ -376,12 +390,9 @@ function isAnswer(node: ts.Node): node is ts.CallExpression | ts.NewExpression {
 
 // ---- Switched-off lint plugin ----
 
-/**
- * The number of comments in a text that switch off `lint/plugin` or all of `lint`. A value in brackets
- * directly after `lint` is not counted.
- */
+/** The number of comments in a text that switch off `lint/plugin` or all of `lint`. */
 export function pluginSuppressions(text: string): number {
   return [...text.matchAll(/biome-ignore(?:-all|-start)?(?!-)([^:\n]*)/g)].filter(
-    ([, categories]) => /(^|\s)lint(\/plugin\S*)?(\s|$)/.test(categories ?? ''),
+    ([, categories]) => /(^|\s)lint(\/plugin\S*)?(\s|\(|$)/.test(categories ?? ''),
   ).length
 }

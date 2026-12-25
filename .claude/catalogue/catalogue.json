@@ -568,6 +568,9 @@
         "R-AUTH-06",
         "R-ENTRY-01",
         "R-ENTRY-02",
+        "R-ENTRY-04",
+        "R-ENTRY-05",
+        "R-ENTRY-06",
         "R-SECRET-02"
       ]
     },
@@ -1023,7 +1026,7 @@
       "file": ".claude/skills/security/entry-rules.md",
       "line": 49,
       "checkStatus": "existing",
-      "checks": ["CHK-TEST-01"],
+      "checks": ["CHK-TEST-01", "CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -1032,8 +1035,8 @@
       "rule": "A server endpoint never returns a raw error message to its caller. It returns a generic text, or a fixed text or code for a known error. It logs the detail of every unexpected error on the server first, also when an undo step fails. A query helper throws instead.",
       "file": ".claude/skills/security/entry-rules.md",
       "line": 123,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -1042,8 +1045,8 @@
       "rule": "A catch block around a redirect or not-found call passes the framework signal on first. This also applies when a helper inside the try block makes the call.",
       "file": ".claude/skills/security/entry-rules.md",
       "line": 166,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {

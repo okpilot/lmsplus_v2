@@ -213,6 +213,12 @@ describe('sendEmailBatch', () => {
     expect(result.sent).toHaveLength(199)
   })
 
+  it('gives a fixed code for a refused message, without the text of the email service', async () => {
+    mockBatchSend.mockResolvedValueOnce(ok(0, [{ index: 0, message: 'zz raw text' }]))
+    const result = await sendEmailBatch(msgs(1))
+    expect(result.failed).toEqual([{ index: 0, error: 'send_failed' }])
+  })
+
   it('logs each per-message error by global index without the address', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockBatchSend
