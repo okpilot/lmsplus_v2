@@ -900,3 +900,107 @@ test('the rules with a common word stand in a line of their own with the same li
   ])
   assert.deepEqual(linesOf({ named: ['R-MIG-01'], word: [] }), ['rules and checks: R-MIG-01'])
 })
+
+// MUTATION: a file without its list is read as an answer
+// GROUP: wrong-shape-accepted
+test('q exits 2 when a database file holds no list, and names file and build', () => {
+  for (const file of [TABLES_FILE, FUNCTIONS_FILE]) {
+    for (const content of ['{}', '{"tables":{},"functions":{}}']) {
+      withBuilt((r) => {
+        r.write(file, content)
+        const res = q(r.dir, 'CHK-DB-01')
+        assert.equal(res.status, 2, `${file} ${content}: ${res.out}`)
+        assert.ok(res.err.includes(file), res.err)
+        assert.match(res.err, /catalogue-db\.mjs build/)
+      })
+    }
+  }
+})
+
+// MUTATION: the description of a row rule is not searched
+// GROUP: row-rule-description-not-searched
+test('q finds a row rule by a word of its description', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'zebrafish')
+      assert.equal(res.status, 0, res.err)
+      assert.match(res.out, /^public\.orders\.own_orders \| row rule \| Zebrafish owners \|/m)
+    },
+    {
+      tables: [
+        tableItem('public.orders', {
+          rowRules: [{ ...ruleEntry('own_orders'), description: 'Zebrafish owners' }],
+        }),
+      ],
+    },
+  ))
+
+// MUTATION: long arguments or a long result are not cut
+// GROUP: signature-not-cut
+test('q <function> cuts long arguments and a long result', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.f')
+      assert.equal(res.status, 0, res.err)
+      const lines = res.out.split('\n').map((l) => l.trim())
+      assert.ok(lines.includes(`arguments: ${'a'.repeat(289)}…`), res.out)
+      assert.ok(lines.includes(`result: ${'r'.repeat(292)}…`), res.out)
+    },
+    {
+      functions: [
+        functionItem('public.f', [], { arguments: 'a'.repeat(400), result: 'r'.repeat(400) }),
+      ],
+    },
+  ))
+
+// MUTATION: the links of row rules are left out, or their mark is left out, or an id in both lists
+// stands twice, or an id of two row rules stands twice, or the ids of row rules are not sorted
+test('it uses lists the own links of a table, then each link of only a row rule once, marked and sorted', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.orders', '--all', 'uses')
+      assert.equal(res.status, 0, res.err)
+      assert.deepEqual(
+        res.out
+          .trim()
+          .split('\n')
+          .map((l) => l.trim()),
+        [
+          'public.orders',
+          'it uses: 4',
+          'public.b_own',
+          'public.c_both',
+          'public.a_rule (row rule)',
+          'public.d_shared (row rule)',
+        ],
+      )
+    },
+    {
+      tables: [
+        tableItem('public.orders', {
+          uses: [{ id: 'public.b_own' }, { id: 'public.c_both' }],
+          rowRules: [
+            ruleEntry('first_rule', ['public.d_shared', 'public.c_both']),
+            ruleEntry('second_rule', ['public.d_shared', 'public.a_rule']),
+          ],
+        }),
+      ],
+      functions: ['a_rule', 'b_own', 'c_both', 'd_shared'].map((n) => functionItem(`public.${n}`)),
+    },
+  ))
+
+// MUTATION: the links of row rules are left out
+test('a table whose only link comes from a row rule shows that link under it uses', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.orders')
+      assert.equal(res.status, 0, res.err)
+      assert.match(res.out, /^it uses: 1\n {4}public\.is_owner \(row rule\)$/m)
+    },
+    {
+      tables: [
+        tableItem('public.orders', { rowRules: [ruleEntry('own_orders', ['public.is_owner'])] }),
+      ],
+      functions: [functionItem('public.is_owner')],
+    },
+  ))

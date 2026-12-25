@@ -183,6 +183,14 @@ function functionGroups(db, item) {
   return { first: [rules, ['triggers', 'triggers', triggers]], last: [] }
 }
 
+/** What an item uses: its own links, then the ids that only its row rules use. */
+function usedByItem(item) {
+  const own = usesOf(item).map((u) => withMark(u.id, u))
+  const ruleIds = new Set((item.rowRules ?? []).flatMap(usesOf).map((u) => u.id))
+  const onlyRules = [...ruleIds].filter((id) => !linkTo(item, id)).sort()
+  return [...own, ...onlyRules.map((id) => `${id} (row rule)`)]
+}
+
 /** Groups of an item as `[key, title, members, isCount]`. */
 function groupsOf(db, item) {
   const { first, last } =
@@ -196,7 +204,7 @@ function groupsOf(db, item) {
     ['trigger', 'possible, through a trigger', possible.map((f) => f.id)],
     ...last,
     ['tables', 'tables and views that use it', tables.map((t) => t.id)],
-    ['uses', 'it uses', usesOf(item).map((u) => withMark(u.id, u))],
+    ['uses', 'it uses', usedByItem(item)],
   ]
 }
 

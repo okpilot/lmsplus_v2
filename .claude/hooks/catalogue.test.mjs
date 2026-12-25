@@ -389,3 +389,14 @@ test('a wrong command or --all before the term exits 2 and prints the usage with
       assert.match(res.err, /^usage: .*words\] \[--all\] \| q <table or function> --all <group>$/m)
     }
   }))
+
+// MUTATION: --all on a term without a match lists the groups of no item
+// GROUP: no-match-groups-of-no-item
+test('q <unknown term> --all <group> exits 1 and lists the categories', () =>
+  withRepo((r) => {
+    assert.equal(r.run(['build']).status, 0)
+    const res = split(r, ['q', 'nosuchthing', '--all', 'columns'])
+    assert.equal(res.status, 1, res.out)
+    assert.match(res.err, /^no match for "nosuchthing --all columns"$/m)
+    assert.match(res.err, /\bCHK-DB\b/)
+  }))

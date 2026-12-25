@@ -1024,3 +1024,30 @@ test('the word execute in a comment or a string does not turn a quoted name into
   assert.deepEqual(usesOf(out, 'public.noted'), [named('public.orders')])
   assert.deepEqual(usesOf(out, 'public.quoted'), [named('public.orders')])
 })
+
+// MUTATION: a trigger function with a trigger gets links by name
+// GROUP: fired-trigger-read-by-name
+test('a trigger function with a trigger gets no table by name', async () => {
+  const trigger = { name: 'trg', function: 'public.stamp', definition: 'CREATE TRIGGER trg' }
+  const out = await build({
+    tables: [table('orders', { triggers: [trigger] }), table('log'), table('other')],
+    functions: [
+      fn('stamp', 'BEGIN UPDATE public.other SET id = id; RETURN NEW; END', { result: 'trigger' }),
+    ],
+    checked: [{ from: 'public.stamp', to: 'public.log' }],
+  })
+  assert.deepEqual(usesOf(out, 'public.stamp'), [{ id: 'public.log' }])
+})
+
+// MUTATION: `build` accepts an argument after it
+// GROUP: extra-argument-accepted
+test('build with one more argument exits 2 and writes nothing', () => {
+  spawnBuild(
+    clean(),
+    (res, { read, before }) => {
+      assert.equal(res.status, 2, res.stderr)
+      assert.equal(read(TABLES_FILE), before)
+    },
+    ['build', 'now'],
+  )
+})
