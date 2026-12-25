@@ -131,7 +131,15 @@
         "refuses scope helper when the first filter is not eq",
         "refuses scope reference table for a condition with one side that the guard cannot read",
         "refuses scope reference table for a column list in a variable that is no constant",
-        "refuses scope reference table for a template with one part that the guard cannot read"
+        "refuses scope reference table for a template with one part that the guard cannot read",
+        "refuses the key name in a package file outside src",
+        "refuses the client in a variable that can get a new value, whatever the list holds",
+        "refuses the client in a call of a function that a later statement can replace, whatever the list holds",
+        "refuses the client in an import with require, whatever the list holds",
+        "refuses the client in an export of the whole module, whatever the list holds",
+        "refuses the client in an export of the whole module under a name, whatever the list holds",
+        "refuses the client in a call of a function from a file that is not scanned",
+        "refuses, with no scope on the list, a query with an upsert whose conflict columns are a variable"
       ]
     },
     {
@@ -220,7 +228,10 @@
         "shows a star and refuses the listed line for a read whose select() gets undefined",
         "shows a star and refuses the listed line for a write whose select() lost its argument",
         "refuses an unlisted query in a package file that an app file imports",
-        "refuses createClient through a namespace import and through a default import"
+        "refuses createClient through a namespace import and through a default import",
+        "refuses the key name in a package file outside src",
+        "exits 2 when the import of the client leads to another file",
+        "accepts scope helper when the body of the function is one filtered expression"
       ]
     },
     {
@@ -353,7 +364,13 @@
         "refuses scope helper when the first filter is not eq",
         "refuses scope reference table for a condition with one side that the guard cannot read",
         "refuses scope reference table for a column list in a variable that is no constant",
-        "refuses scope reference table for a template with one part that the guard cannot read"
+        "refuses scope reference table for a template with one part that the guard cannot read",
+        "names the outermost declaration on the line of a query in a function inside a function",
+        "names the outermost declaration on the line of a query in a method of a class",
+        "gives the embeds of a column list built with a value that a later statement pushes through a cast",
+        "gives the embeds of a column list that comes from a parameter that a later statement extends",
+        "refuses, with no scope on the list, a query with an upsert whose conflict columns are a variable",
+        "accepts scope helper when the body of the function is one filtered expression"
       ]
     },
     {
@@ -377,7 +394,8 @@
         "refuses, with no scope on the list, a query with an upsert on a column whose name only contains organization_id",
         "refuses, with no scope on the list, a query with an upsert that does not ignore duplicates",
         "refuses, with no scope on the list, a query with an upsert whose options have a spread",
-        "refuses, with no scope on the list, a query with an organisation filter on an embed only"
+        "refuses, with no scope on the list, a query with an organisation filter on an embed only",
+        "refuses, with no scope on the list, a query with an upsert whose conflict columns are a variable"
       ]
     },
     {
@@ -447,7 +465,8 @@
         "exits 2 when the list file is not JSON",
         "exits 2 when the types file cannot be read",
         "exits 2 when the client file exports no client",
-        "exits 2 outside a git repository"
+        "exits 2 outside a git repository",
+        "exits 2 when the import of the client leads to another file"
       ]
     },
     {

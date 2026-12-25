@@ -26,6 +26,8 @@ const NEW = 'apps/web/lib/new.ts'
 const USER = "import { userClient } from '@/lib/user-client'\n"
 const RECOVERY = 'apps/web/lib/auth/recovery-code.ts'
 
+const ORG_QUERY_TEXT = "adminClient.from('users').select('id').eq('organization_id', o)"
+
 const byOrg = (name, client = 'adminClient') =>
   `export function ${name}(organizationId: string) {
   return ${client}.from('users').select('id').eq('organization_id', organizationId)
@@ -115,9 +117,10 @@ for (const [label, body] of Object.entries(FIRST_IMPORTS)) {
 }
 
 test('refuses an unlisted query in a package file that an app file imports', () => {
-  const reads = 'packages/ui/src/reads.ts'
-  const user = "import { a } from '../../../packages/ui/src/reads'\nexport const b = a\n"
-  refusedWhenAdded({ [reads]: `${IMPORT}${byOrg('a')}`, [NEW]: user }, reads)
+  for (const reads of ['packages/ui/src/reads', 'packages/ui/reads']) {
+    const user = `import { a } from '../../../${reads}'\nexport const b = a\n`
+    refusedWhenAdded({ [`${reads}.ts`]: `${IMPORT}${byOrg('a')}`, [NEW]: user }, `${reads}.ts`)
+  }
 })
 
 test('refuses createClient through a namespace import and through a default import', () => {
@@ -252,6 +255,19 @@ const OTHER_USES = {
 }
 `,
   'a property of an object': `${IMPORT}export const deps = { db: adminClient }\n`,
+  'a variable that can get a new value': `${IMPORT}export function a(o: string) {
+  let c = adminClient
+  return c.from('users').select('id').eq('organization_id', o)
+}
+`,
+  'a call of a function that a later statement can replace': `${IMPORT}let audit = (c: unknown) => {}
+export const a = () => audit(adminClient)
+`,
+  'an import with require': `import db = require('@repo/db/admin')
+export const deps = { db }
+`,
+  'an export of the whole module': "export * from '@repo/db/admin'\n",
+  'an export of the whole module under a name': "export * as db from '@repo/db/admin'\n",
   'an array': `${IMPORT}export const clients = [adminClient]\n`,
   'a return value': `${IMPORT}export function client() {
   return adminClient
@@ -286,6 +302,17 @@ for (const [label, body] of Object.entries(OTHER_USES)) {
     })
   })
 }
+
+test('refuses the client in a call of a function from a file that is not scanned', () => {
+  const tool = 'export const audit = (c: unknown) => {}\n'
+  const body = `${IMPORT}import { audit } from '@/lib/integration-support/audit'
+export const a = () => audit(adminClient)
+`
+  withRepo({ 'apps/web/lib/integration-support/audit.ts': tool, [NEW]: body }, (repo) => {
+    accept(repo)
+    assert.match(assertRefused(repo, NEW).out, /a function that app code does not declare/)
+  })
+})
 
 // ---------------------------------------------------------------- C3: from or auth
 
@@ -362,6 +389,27 @@ export function countRows(sessionValue: string) {
     assert.ok(rows && holds(rows, 'quiz_sessions', 'count', 'head', 'users', 'sessionValue'))
   })
 })
+
+const HOLDERS = {
+  'a function inside a function': `export function outer(o: string) {
+  const inner = () => ${ORG_QUERY_TEXT}
+  return inner
+}`,
+  'a method of a class': `export class outer {
+  load(o: string) {
+    return ${ORG_QUERY_TEXT}
+  }
+}`,
+}
+
+for (const [label, body] of Object.entries(HOLDERS)) {
+  test(`names the outermost declaration on the line of a query in ${label}`, () => {
+    withRepo({ [NEW]: `${IMPORT}${body}\n` }, (repo) => {
+      const line = printedLines(run(repo)).find((l) => l.file === NEW)
+      assert.equal(line.function, 'outer')
+    })
+  })
+}
 
 const LISTED = `${IMPORT}${byId('find')}`
 const FIND_SCOPE = [[['find'], 'checked row listSessions']]
@@ -783,6 +831,10 @@ const BUILT_COLUMNS = {
     'cols.join()',
     `const cols: any = ['id']\ncols.push(${S})`,
   ],
+  'a value that a later statement pushes through a cast': [
+    'cols.join()',
+    `const cols: any = ['id']\n;(cols as string[]).push(${S})`,
+  ],
   'a name apart from its bracket': [`\`\${T}!inner(id)\``, "const T = 'secrets'", ['secrets']],
   'a hint apart from its name': [
     `\`secrets!\${H}(id)\``,
@@ -814,6 +866,10 @@ export const a = (o: string) => load!(${S}, o)`,
 export const a = (o: string) => load(${S}, o)`,
   'a destructured parameter': `const load = ({ cols, o }: any) => QUERY
 export const a = (o: string) => load({ cols: ${S}, o })`,
+  'a parameter that a later statement extends': `export function a(cols: string, o: string) {
+  cols += ${S}
+  return QUERY
+}`,
   'the list of a loop': `export function a(o: string) {
   for (const cols of [${S}]) return QUERY
 }`,
@@ -882,6 +938,9 @@ const NEEDS_SCOPE = {
   ),
   'an upsert on another column and an organisation filter': write(
     "upsert({ id, organization_id: orgId }, { onConflict: 'id' }).eq('organization_id', orgId)",
+  ),
+  'an upsert whose conflict columns are a variable': write(
+    'upsert({ id, organization_id: orgId }, { onConflict: organization_id })',
   ),
   'an upsert without options': write('upsert({ id, organization_id: orgId })'),
   'an upsert on a column whose name only contains organization_id': write(
@@ -957,6 +1016,15 @@ const FILTERS_FIRST = `  let b = q.eq('organization_id', org)
 
 test('accepts scope helper when the query is an argument of a function that filters first', () => {
   withRepo({ [NEW]: helperFile(FILTERS_FIRST) }, (repo) => {
+    assertListed(repo, HELPER_SCOPE)
+  })
+})
+
+test('accepts scope helper when the body of the function is one filtered expression', () => {
+  const body = `${IMPORT}const scoped = (q: any, org: string) => q.eq('organization_id', org)
+export const load = (org: string) => scoped(adminClient.from('users').select('id'), org)
+`
+  withRepo({ [NEW]: body }, (repo) => {
     assertListed(repo, HELPER_SCOPE)
   })
 })

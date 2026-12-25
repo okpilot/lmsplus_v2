@@ -35,9 +35,17 @@
     },
     {
       "id": "spec-file-import-accepted",
-      "find": ",\n                      \"**/*.spec\"\n",
-      "replace": "\n",
+      "find": "                      \"**/*.spec\",\n",
+      "replace": "",
       "expectRed": ["Biome refuses an import of a spec file in an app file and in a package file"]
+    },
+    {
+      "id": "test-helpers-import-accepted",
+      "find": ",\n                      \"**/test-helpers\"\n",
+      "replace": "\n",
+      "expectRed": [
+        "Biome refuses an import of the test helpers of the database package in an app file and in a package file"
+      ]
     },
     {
       "id": "test-helpers-exception-dropped",

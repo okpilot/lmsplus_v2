@@ -174,6 +174,7 @@ const TEST_CODE = {
   'an __integration__ folder': '../../../packages/db/src/__integration__/setup',
   'a test file': './a.test',
   'a spec file': './a.spec',
+  'the test helpers of the database package': '../../../packages/db/src/test-helpers',
 }
 
 for (const [label, path] of Object.entries(TEST_CODE)) {
@@ -216,6 +217,7 @@ const KEY_USES = {
     'packages/ui/src/other.ts',
     keyRead,
   ],
+  'the key name in a package file outside src': ['packages/ui/other.ts', keyRead],
 }
 
 for (const [label, [file, body]] of Object.entries(KEY_USES)) {
@@ -293,6 +295,14 @@ test('exits 2 when the module of the client is absent', () => {
 
 test('exits 2 when an import of the client does not resolve', () => {
   exits2((repo) => repo.write(TSCONFIG, tsconfig({ paths: { '@repo/db/admin': ['./none.ts'] } })))
+})
+
+test('exits 2 when the import of the client leads to another file', () => {
+  exits2((repo) => {
+    repo.write('apps/web/lib/other-admin.ts', 'export const adminClient = 1\n')
+    repo.write(TSCONFIG, tsconfig({ paths: { '@repo/db/admin': ['./lib/other-admin.ts'] } }))
+    repo.write('apps/web/lib/user.ts', `${IMPORT}export const a = adminClient\n`)
+  }, /the import '@repo\/db\/admin' of .* does not resolve/)
 })
 
 test('exits 2 when an app file of git is not in the program', () => {

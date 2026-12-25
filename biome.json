@@ -188,7 +188,8 @@
                       "**/integration-support/**",
                       "**/__integration__/**",
                       "**/*.test",
-                      "**/*.spec"
+                      "**/*.spec",
+                      "**/test-helpers"
                     ],
                     "message": "Tests, e2e and their helpers stand outside the check of the privileged client (CHK-SEC-06). App and package code must not import them."
                   }

@@ -71,7 +71,7 @@ const isApp = (f) =>
   !isTest(f) &&
   !/^apps\/web\/(e2e|scripts|lib\/integration-support)\//.test(f)
 const isPackage = (f) =>
-  /^packages\/[^/]+\/src\//.test(f) && isCode(f) && !isTest(f) && !f.includes('/__integration__/')
+  /^packages\/[^/]+\//.test(f) && isCode(f) && !isTest(f) && !f.includes('/__integration__/')
 
 function trackedFiles(root) {
   try {

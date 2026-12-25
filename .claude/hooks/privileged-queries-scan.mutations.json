@@ -182,7 +182,21 @@
         "refuses scope helper when the first filter is not eq",
         "refuses scope reference table for a condition with one side that the guard cannot read",
         "refuses scope reference table for a column list in a variable that is no constant",
-        "refuses scope reference table for a template with one part that the guard cannot read"
+        "refuses scope reference table for a template with one part that the guard cannot read",
+        "refuses the key name in a package file outside src",
+        "exits 2 when the import of the client leads to another file",
+        "refuses the client in a variable that can get a new value, whatever the list holds",
+        "refuses the client in a call of a function that a later statement can replace, whatever the list holds",
+        "refuses the client in an import with require, whatever the list holds",
+        "refuses the client in an export of the whole module, whatever the list holds",
+        "refuses the client in an export of the whole module under a name, whatever the list holds",
+        "refuses the client in a call of a function from a file that is not scanned",
+        "names the outermost declaration on the line of a query in a function inside a function",
+        "names the outermost declaration on the line of a query in a method of a class",
+        "gives the embeds of a column list built with a value that a later statement pushes through a cast",
+        "gives the embeds of a column list that comes from a parameter that a later statement extends",
+        "refuses, with no scope on the list, a query with an upsert whose conflict columns are a variable",
+        "accepts scope helper when the body of the function is one filtered expression"
       ]
     },
     {
@@ -384,7 +398,21 @@
         "refuses scope helper when the first filter is not eq",
         "refuses scope reference table for a condition with one side that the guard cannot read",
         "refuses scope reference table for a column list in a variable that is no constant",
-        "refuses scope reference table for a template with one part that the guard cannot read"
+        "refuses scope reference table for a template with one part that the guard cannot read",
+        "refuses the key name in a package file outside src",
+        "exits 2 when the import of the client leads to another file",
+        "refuses the client in a variable that can get a new value, whatever the list holds",
+        "refuses the client in a call of a function that a later statement can replace, whatever the list holds",
+        "refuses the client in an import with require, whatever the list holds",
+        "refuses the client in an export of the whole module, whatever the list holds",
+        "refuses the client in an export of the whole module under a name, whatever the list holds",
+        "refuses the client in a call of a function from a file that is not scanned",
+        "names the outermost declaration on the line of a query in a function inside a function",
+        "names the outermost declaration on the line of a query in a method of a class",
+        "gives the embeds of a column list built with a value that a later statement pushes through a cast",
+        "gives the embeds of a column list that comes from a parameter that a later statement extends",
+        "refuses, with no scope on the list, a query with an upsert whose conflict columns are a variable",
+        "accepts scope helper when the body of the function is one filtered expression"
       ]
     },
     {
@@ -416,7 +444,8 @@
         "refuses the client in a later assignment, whatever the list holds",
         "refuses the client in a property of an object, whatever the list holds",
         "refuses the client in an array, whatever the list holds",
-        "refuses the client in a return value, whatever the list holds"
+        "refuses the client in a return value, whatever the list holds",
+        "refuses the client in a variable that can get a new value, whatever the list holds"
       ]
     },
     {
@@ -425,7 +454,10 @@
       "replace": "} else if (false) {",
       "expectRed": [
         "refuses the client in import(), whatever the list holds",
-        "refuses the client in require(), whatever the list holds"
+        "refuses the client in require(), whatever the list holds",
+        "refuses the client in an import with require, whatever the list holds",
+        "refuses the client in an export of the whole module, whatever the list holds",
+        "refuses the client in an export of the whole module under a name, whatever the list holds"
       ]
     },
     {
@@ -538,7 +570,8 @@
       "expectRed": [
         "refuses the key name in an app file",
         "refuses the key name in a second file of packages/db/src",
-        "refuses the key name in a file of another package that nothing imports"
+        "refuses the key name in a file of another package that nothing imports",
+        "refuses the key name in a package file outside src"
       ]
     },
     {
@@ -560,7 +593,10 @@
       "id": "unresolved-import-accepted",
       "find": "if ((!found && !isAsset) || wrong)",
       "replace": "if (false)",
-      "expectRed": ["exits 2 when an import of the client does not resolve"]
+      "expectRed": [
+        "exits 2 when an import of the client does not resolve",
+        "exits 2 when the import of the client leads to another file"
+      ]
     },
     {
       "id": "from-without-command-accepted",
@@ -586,7 +622,8 @@
         "refuses, with no scope on the list, a query with an upsert without options",
         "refuses, with no scope on the list, a query with an upsert on a column whose name only contains organization_id",
         "refuses, with no scope on the list, a query with an upsert that does not ignore duplicates",
-        "refuses, with no scope on the list, a query with an upsert whose options have a spread"
+        "refuses, with no scope on the list, a query with an upsert whose options have a spread",
+        "refuses, with no scope on the list, a query with an upsert whose conflict columns are a variable"
       ]
     },
     {
@@ -626,7 +663,10 @@
       "id": "key-name-in-packages-accepted",
       "find": "!(isApp(f) || isPackage(f))",
       "replace": "!(isApp(f) || (isPackage(f) && f.startsWith('packages/db/')))",
-      "expectRed": ["refuses the key name in a file of another package that nothing imports"]
+      "expectRed": [
+        "refuses the key name in a file of another package that nothing imports",
+        "refuses the key name in a package file outside src"
+      ]
     },
     {
       "id": "unused-import-accepted",
@@ -640,7 +680,9 @@
       "replace": "if (!param) return undefined",
       "expectRed": [
         "refuses the client in a call of a function that app code does not declare, whatever the list holds",
-        "refuses the client in an argument after a spread, whatever the list holds"
+        "refuses the client in an argument after a spread, whatever the list holds",
+        "refuses the client in a call of a function that a later statement can replace, whatever the list holds",
+        "refuses the client in a call of a function from a file that is not scanned"
       ]
     },
     {
@@ -949,6 +991,87 @@
       "find": "['createClient', 'default', '*'].includes(n)",
       "replace": "['createClient'].includes(n)",
       "expectRed": ["refuses createClient through a namespace import and through a default import"]
+    },
+    {
+      "id": "package-file-outside-src-not-read",
+      "find": "/^packages\\/[^/]+\\//.test(f)",
+      "replace": "/^packages\\/[^/]+\\/src\\//.test(f)",
+      "expectRed": [
+        "refuses the key name in a package file outside src",
+        "refuses an unlisted query in a package file that an app file imports"
+      ]
+    },
+    {
+      "id": "client-import-to-another-file-accepted",
+      "find": "if ((!found && !isAsset) || wrong)",
+      "replace": "if (!found && !isAsset)",
+      "expectRed": ["exits 2 when the import of the client leads to another file"]
+    },
+    {
+      "id": "innermost-declaration-on-the-line",
+      "find": "        name = n.name.text\n",
+      "replace": "        name ??= n.name.text\n",
+      "expectRed": [
+        "the app code of this repo passes with the committed list",
+        "names the outermost declaration on the line of a query in a function inside a function"
+      ]
+    },
+    {
+      "id": "class-not-on-the-line",
+      "find": "(named || ts.isClassDeclaration(n))",
+      "replace": "named",
+      "expectRed": ["names the outermost declaration on the line of a query in a method of a class"]
+    },
+    {
+      "id": "import-with-require-accepted",
+      "find": "else if (ts.isExternalModuleReference(node)) modules.push([node, node.expression])\n    ",
+      "replace": "",
+      "expectRed": ["refuses the client in an import with require, whatever the list holds"]
+    },
+    {
+      "id": "function-of-an-unread-file-accepted",
+      "find": "      if (!scanned.has(d.getSourceFile())) continue\n",
+      "replace": "",
+      "expectRed": ["refuses the client in a call of a function from a file that is not scanned"]
+    },
+    {
+      "id": "replaceable-function-accepted",
+      "find": "ts.isVariableDeclaration(d) && isConst(d) ? unwrap",
+      "replace": "ts.isVariableDeclaration(d) ? unwrap",
+      "expectRed": [
+        "refuses the client in a call of a function that a later statement can replace, whatever the list holds"
+      ]
+    },
+    {
+      "id": "upsert-conflict-in-a-variable-accepted",
+      "find": "if (!conflict || !ts.isStringLiteralLike(conflict)) return false",
+      "replace": "if (!conflict) return false",
+      "expectRed": [
+        "refuses, with no scope on the list, a query with an upsert whose conflict columns are a variable"
+      ]
+    },
+    {
+      "id": "helper-of-one-expression-refused",
+      "find": "    if (ts.isBlock(e)) {",
+      "replace": "    if (!ts.isBlock(e)) return false\n    if (ts.isBlock(e)) {",
+      "expectRed": ["accepts scope helper when the body of the function is one filtered expression"]
+    },
+    {
+      "id": "changed-client-variable-accepted",
+      "find": "ts.isVariableDeclaration(user) && isConst(user) &&",
+      "replace": "ts.isVariableDeclaration(user) &&",
+      "expectRed": [
+        "refuses the client in a variable that can get a new value, whatever the list holds"
+      ]
+    },
+    {
+      "id": "export-of-the-whole-module-accepted",
+      "find": "if (!named) return ['*']",
+      "replace": "if (!named) return []",
+      "expectRed": [
+        "refuses the client in an export of the whole module, whatever the list holds",
+        "refuses the client in an export of the whole module under a name, whatever the list holds"
+      ]
     }
   ]
 }
