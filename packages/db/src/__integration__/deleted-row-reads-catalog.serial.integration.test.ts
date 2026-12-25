@@ -227,14 +227,8 @@ describe('reasons on the list', () => {
       },
       { reason: 'caller rights', table, reads: { 'private.is_active_user': 1 } },
       { reason: 'caller rights', table, reads: { 'private.session_deadline': 1 } },
-      {
-        reason: 'caller rights',
-        table,
-        reads: {
-          'public.quiz_sessions_enforce_enrolment': 1,
-          'public.active_flagged_questions': 1,
-        },
-      },
+      { reason: 'caller rights', table, reads: { 'public.quiz_sessions_enforce_enrolment': 1 } },
+      { reason: 'caller rights', table, reads: { 'public.active_flagged_questions': 1 } },
       { reason: 'status', table: 'users', reads: { 'private.close_expired_sittings': 1 } },
       { reason: 'trigger', table, reads: { 'public.get_daily_subjects': 1 } },
       { reason: 'view', table, reads: { 'public.get_daily_subjects': 1 } },
