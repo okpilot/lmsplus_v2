@@ -87,7 +87,8 @@
       "replace": "`${id}`",
       "expectRed": [
         "q finds a database item by a word of its description",
-        "q finds a description word that is written with a capital letter"
+        "q finds a description word that is written with a capital letter",
+        "q finds a row rule by a word of its description"
       ]
     },
     {
@@ -130,7 +131,8 @@
       "find": "    throw new Error(`cannot read ${file} (${err.message}); run: ${BUILD}`)",
       "replace": "    return []",
       "expectRed": [
-        "q exits 2 for every term when a database file is missing or broken, and names file and build"
+        "q exits 2 for every term when a database file is missing or broken, and names file and build",
+        "q exits 2 when a database file holds no list, and names file and build"
       ]
     },
     {
@@ -205,10 +207,12 @@
     },
     {
       "id": "uses-group-dropped",
-      "find": "usesOf(item).map((u) => withMark(u.id, u))",
-      "replace": "[]",
+      "find": "usedByItem(item)]",
+      "replace": "[]]",
       "expectRed": [
-        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables"
+        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables",
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted",
+        "a table whose only link comes from a row rule shows that link under it uses"
       ]
     },
     {
@@ -232,7 +236,8 @@
       "find": "if (item.kind === 'function') {",
       "replace": "if (false) {",
       "expectRed": [
-        "q <function> shows its file, description, arguments, result, language, rights, grants and settings"
+        "q <function> shows its file, description, arguments, result, language, rights, grants and settings",
+        "q <function> cuts long arguments and a long result"
       ]
     },
     {
@@ -293,7 +298,10 @@
       "id": "row-rules-not-searched",
       "find": "    ...allRules(db).map(({ table, rule }) => [`${table}.${rule.name}`, 'row rule', rule]),\n",
       "replace": "",
-      "expectRed": ["q <words> lists only items and row rules that hold every word"]
+      "expectRed": [
+        "q <words> lists only items and row rules that hold every word",
+        "q finds a row rule by a word of its description"
+      ]
     },
     {
       "id": "row-security-not-shown",
@@ -490,7 +498,70 @@
       "id": "description-case-kept",
       "find": "`${id} ${i.description ?? ''}`.toLowerCase()",
       "replace": "`${id} ${i.description ?? ''}`",
-      "expectRed": ["q finds a description word that is written with a capital letter"]
+      "expectRed": [
+        "q finds a description word that is written with a capital letter",
+        "q finds a row rule by a word of its description"
+      ]
+    },
+    {
+      "id": "wrong-shape-accepted",
+      "find": "    if (!Array.isArray(items)) throw new Error(`no list \"${key}\"`)\n",
+      "replace": "",
+      "expectRed": ["q exits 2 when a database file holds no list, and names file and build"]
+    },
+    {
+      "id": "row-rule-description-not-searched",
+      "find": "[`${table}.${rule.name}`, 'row rule', rule]",
+      "replace": "[`${table}.${rule.name}`, 'row rule', { ...rule, description: undefined }]",
+      "expectRed": ["q finds a row rule by a word of its description"]
+    },
+    {
+      "id": "signature-not-cut",
+      "find": "shorten(`arguments: ${item.arguments || '-'}`)",
+      "replace": "`arguments: ${item.arguments || '-'}`",
+      "expectRed": ["q <function> cuts long arguments and a long result"]
+    },
+    {
+      "id": "row-rule-links-left-out",
+      "find": "[...own, ...onlyRules.map((id) => `${id} (row rule)`)]",
+      "replace": "own",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted",
+        "a table whose only link comes from a row rule shows that link under it uses"
+      ]
+    },
+    {
+      "id": "row-rule-mark-left-out",
+      "find": "onlyRules.map((id) => `${id} (row rule)`)",
+      "replace": "onlyRules",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted",
+        "a table whose only link comes from a row rule shows that link under it uses"
+      ]
+    },
+    {
+      "id": "own-link-repeated-as-row-rule",
+      "find": "[...ruleIds].filter((id) => !linkTo(item, id))",
+      "replace": "[...ruleIds]",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted"
+      ]
+    },
+    {
+      "id": "shared-row-rule-link-repeated",
+      "find": "new Set((item.rowRules ?? []).flatMap(usesOf).map((u) => u.id))",
+      "replace": "(item.rowRules ?? []).flatMap(usesOf).map((u) => u.id)",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted"
+      ]
+    },
+    {
+      "id": "row-rule-links-not-sorted",
+      "find": "!linkTo(item, id)).sort()",
+      "replace": "!linkTo(item, id))",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted"
+      ]
     }
   ]
 }

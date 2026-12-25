@@ -44,10 +44,11 @@
         "q undefined finds nothing, because no item holds that word",
         "q <category>, q <tag> and q <words> print a long list of rules in full",
         "q <item> gives the rules that hold its bare name, each one time",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
         "q <item> --all prints every member of every group and every rule id",
         "q <item> --all <unknown group> exits 1 and names the groups of the item",
         "a wrong command or --all before the term exits 2 and prints the usage with --all",
-        "q <item> gives the rules that surely name it apart from the rules with a common word"
+        "q <unknown term> --all <group> exits 1 and lists the categories"
       ]
     },
     {
@@ -58,7 +59,8 @@
         "q exits 1 when nothing matches the term",
         "q <unknown> exits 1 and lists the categories on stderr",
         "q undefined finds nothing, because no item holds that word",
-        "q <item> --all <unknown group> exits 1 and names the groups of the item"
+        "q <item> --all <unknown group> exits 1 and names the groups of the item",
+        "q <unknown term> --all <group> exits 1 and lists the categories"
       ]
     },
     {
@@ -87,9 +89,10 @@
         "q undefined finds nothing, because no item holds that word",
         "q <category>, q <tag> and q <words> print a long list of rules in full",
         "q <item> gives the rules that hold its bare name, each one time",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
         "q <item> --all prints every member of every group and every rule id",
         "q <item> --all <unknown group> exits 1 and names the groups of the item",
-        "q <item> gives the rules that surely name it apart from the rules with a common word"
+        "q <unknown term> --all <group> exits 1 and lists the categories"
       ]
     },
     {
@@ -127,7 +130,8 @@
       "replace": " : ''\n",
       "expectRed": [
         "q <unknown> exits 1 and lists the categories on stderr",
-        "q undefined finds nothing, because no item holds that word"
+        "q undefined finds nothing, because no item holds that word",
+        "q <unknown term> --all <group> exits 1 and lists the categories"
       ]
     },
     {
@@ -256,6 +260,12 @@
       "expectRed": [
         "q <item> gives the rules that surely name it apart from the rules with a common word"
       ]
+    },
+    {
+      "id": "no-match-groups-of-no-item",
+      "find": "items.length > 0 ? groupNames(db, items)",
+      "replace": "all ? groupNames(db, items)",
+      "expectRed": ["q <unknown term> --all <group> exits 1 and lists the categories"]
     }
   ]
 }

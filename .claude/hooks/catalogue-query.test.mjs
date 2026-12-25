@@ -955,6 +955,8 @@ test('q <function> cuts long arguments and a long result', () =>
 
 // MUTATION: the links of row rules are left out, or their mark is left out, or an id in both lists
 // stands twice, or an id of two row rules stands twice, or the ids of row rules are not sorted
+// GROUP: row-rule-links-left-out, row-rule-mark-left-out, own-link-repeated-as-row-rule
+// GROUP: shared-row-rule-link-repeated, row-rule-links-not-sorted
 test('it uses lists the own links of a table, then each link of only a row rule once, marked and sorted', () =>
   withBuilt(
     (r) => {
@@ -990,6 +992,7 @@ test('it uses lists the own links of a table, then each link of only a row rule 
   ))
 
 // MUTATION: the links of row rules are left out
+// GROUP: row-rule-links-left-out
 test('a table whose only link comes from a row rule shows that link under it uses', () =>
   withBuilt(
     (r) => {

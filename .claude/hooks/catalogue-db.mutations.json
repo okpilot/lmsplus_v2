@@ -209,7 +209,10 @@
       "id": "wrong-command-exits-0",
       "find": "    return 2\n",
       "replace": "    return 0\n",
-      "expectRed": ["a command other than build exits 2 and writes nothing"]
+      "expectRed": [
+        "a command other than build exits 2 and writes nothing",
+        "build with one more argument exits 2 and writes nothing"
+      ]
     },
     {
       "id": "alter-policy-not-read",
@@ -275,7 +278,8 @@
       "find": "(isDynamic || isUnchecked || views.has(id))",
       "replace": "true",
       "expectRed": [
-        "a checked function keeps its checked links unmarked and gets no other table by name"
+        "a checked function keeps its checked links unmarked and gets no other table by name",
+        "a trigger function with a trigger gets no table by name"
       ]
     },
     {
@@ -551,6 +555,18 @@
       "find": "outsideRowRuleErrors(rows.outsideRowRules)",
       "replace": "[]",
       "expectRed": ["the build fails when a row rule on a table of another schema uses an item"]
+    },
+    {
+      "id": "fired-trigger-read-by-name",
+      "find": "(fn.result === 'trigger' && !firedFunctions.has(fn.id))",
+      "replace": "fn.result === 'trigger'",
+      "expectRed": ["a trigger function with a trigger gets no table by name"]
+    },
+    {
+      "id": "extra-argument-accepted",
+      "find": "args[0] !== 'build' || args.length !== 1",
+      "replace": "args[0] !== 'build'",
+      "expectRed": ["build with one more argument exits 2 and writes nothing"]
     }
   ]
 }
