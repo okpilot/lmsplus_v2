@@ -38,9 +38,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { loadTypescript } from './load-typescript.mjs'
 
 const BASELINE = '.claude/test-guard-baseline.json'
 const SCOPES = [
@@ -53,31 +51,7 @@ const DML = new Set(['update', 'delete', 'insert', 'upsert'])
 const HOOKS = new Set(['afterAll', 'afterEach'])
 const CLEAN_NAME = /clean|teardown|purge/i
 
-// A linked worktree has no node_modules: fall back to the main checkout's typescript.
-async function loadTypescript() {
-  try {
-    return (await import('typescript')).default
-  } catch (first) {
-    try {
-      const here = dirname(fileURLToPath(import.meta.url))
-      const common = execFileSync(
-        'git',
-        ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-        {
-          cwd: here,
-          encoding: 'utf8',
-        },
-      ).trim()
-      return createRequire(join(dirname(common), 'package.json'))('typescript')
-    } catch {
-      console.error(
-        `✖ test-cleanup-guards: cannot import 'typescript' (${first.message}). Run pnpm install.`,
-      )
-      process.exit(2)
-    }
-  }
-}
-const ts = await loadTypescript()
+const ts = loadTypescript('test-cleanup-guards')
 
 const inScope = (p) =>
   /\.ts$/.test(p) &&
