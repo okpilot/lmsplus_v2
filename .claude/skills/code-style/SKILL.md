@@ -63,5 +63,5 @@ Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), code-revi
 - Date/time display (R-UI-07) via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
 - `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer
 - Missing tests for new utility functions — test-writer
-- Database results without an error check (R-ENTRY-04, `.claude/skills/security/entry-rules.md`) — code-review (skill)
+- Database results without an error check (R-ENTRY-04, `.claude/skills/security/entry-rules.md`) — `apps/web/scripts/code-rules/results-and-errors.test.ts`, code-review (skill)
 - Array-valued fields in fan-out/dispatch functions guarded with `Array.isArray(...)`, not a bare truthy/length check (see Section 5) — code-review (skill)
