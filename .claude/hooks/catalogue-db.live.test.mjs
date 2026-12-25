@@ -613,3 +613,51 @@ test('the columns, limits, descriptions, signatures and links of planted items a
   )
   assert.equal(leftovers(), BEFORE)
 })
+
+// Links that a view, an index and a trigger function give, and the limits of the lists of a table.
+const PLANTED_OWNERS = `
+set local lock_timeout = '3s';
+create table public.cat2251_base (id uuid not null);
+create view public.cat2251_view as select id from public.cat2251_base;
+create unique index cat2251_base_id on public.cat2251_base (id);
+create table public.cat2251_child (base_id uuid references public.cat2251_base (id));
+create function public.cat2251_check() returns trigger
+  language plpgsql as $$begin return new; end$$;
+create constraint trigger cat2251_deferred after insert on public.cat2251_base
+  for each row execute function public.cat2251_check();
+create function public.cat2251_key(p_id uuid) returns uuid
+  language plpgsql immutable as $$begin return p_id; end$$;
+create table public.cat2251_indexed (id uuid);
+create index cat2251_by_key on public.cat2251_indexed (public.cat2251_key(id));
+create table public.cat2251_log (id uuid);
+create function public.cat2251_write() returns trigger
+  language plpgsql as $$begin insert into public.cat2251_log values (new.id); return new; end$$;
+create trigger cat2251_logged before insert on public.cat2251_indexed
+  for each row execute function public.cat2251_write();
+`
+
+// MUTATION: a view rule or an index does not count for its table, a trigger function is not checked
+// with its table, a constraint trigger is listed as a constraint, an index that only a foreign key
+// of another table uses is left out
+test('a view, an index and a trigger function give their links, and the lists are complete', () => {
+  const { tables, functions, errors } = plantedBuild(PLANTED_OWNERS)
+  assert.deepEqual(errors, [])
+  const table = (name) => tables.find((t) => t.id === `public.cat2251_${name}`)
+  assert.deepEqual(table('view').uses, [{ id: 'public.cat2251_base' }])
+  assert.deepEqual(table('indexed').uses, [{ id: 'public.cat2251_key' }])
+  const fnItem = (id) => functions.find((f) => f.id === id)
+  assert.deepEqual(fnItem('public.cat2251_write').uses, [{ id: 'public.cat2251_log' }])
+  assert.deepEqual(
+    table('base').indexes.map((i) => i.name),
+    ['cat2251_base_id'],
+  )
+  assert.deepEqual(
+    table('base').constraints.filter((c) => !c.definition.startsWith('NOT NULL')),
+    [],
+  )
+  assert.deepEqual(
+    table('base').triggers.map((t) => t.name),
+    ['cat2251_deferred'],
+  )
+  assert.equal(leftovers(), BEFORE)
+})
