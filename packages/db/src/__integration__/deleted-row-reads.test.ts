@@ -24,6 +24,14 @@ describe('a read that hides deleted rows', () => {
     ['a filter with an alias', `SELECT 1 FROM users u WHERE u.id = 1 AND (${FILTER} AND true)`],
     ['a filter with the table name', 'SELECT 1 FROM users WHERE users.deleted_at IS NULL'],
     ['a filter without an alias', 'SELECT 1 FROM public.users WHERE deleted_at IS NULL'],
+    [
+      'a filter with the schema of the table',
+      'SELECT 1 FROM public.users WHERE public.users.deleted_at IS NULL',
+    ],
+    [
+      'a filter with a schema on a table without one',
+      'SELECT 1 FROM users WHERE public.users.deleted_at IS NULL',
+    ],
     ['a filter in an inner join', `SELECT 1 FROM users u JOIN courses c ON ${FILTER}`],
     [
       'a filter on the right table of a left join',
@@ -105,6 +113,10 @@ describe('a read that shows deleted rows', () => {
     ['IS NOT NULL', 'SELECT 1 FROM users u WHERE u.deleted_at IS NOT NULL'],
     ['a filter on another column', 'SELECT 1 FROM users u WHERE u.voided_at IS NULL'],
     ['a filter on another alias', `SELECT 1 FROM users a, courses u WHERE ${FILTER}`],
+    [
+      'a filter on a table with the same name in another schema',
+      'SELECT 1 FROM public.users JOIN auth.users ON true WHERE auth.users.deleted_at IS NULL',
+    ],
     [
       'a filter on the left table of a left join',
       `SELECT 1 FROM users u LEFT JOIN courses c ON ${FILTER}`,

@@ -42,11 +42,18 @@ function andParts(condition: unknown): unknown[] {
   return condition === undefined ? [] : [condition]
 }
 
-function hidesDeleted(condition: unknown, alias: unknown): boolean {
+/**
+ * A column name with a schema counts only for the table of that schema, and never for a table with an
+ * alias. A table without a schema counts as `public`.
+ */
+function hidesDeleted(condition: unknown, range: Tree): boolean {
   const test = child(condition, 'NullTest')
   if (child(test, 'nulltesttype') !== 'IS_NULL') return false
   const names = list(child(child(child(test, 'arg'), 'ColumnRef'), 'fields')).map(textOf)
-  return names.at(-1) === 'deleted_at' && (names.length === 1 || names.at(-2) === alias)
+  if (names.at(-1) !== 'deleted_at') return false
+  const alias = child(range.alias, 'aliasname')
+  if (names.length > 2 && (alias || names.at(-3) !== (range.schemaname ?? 'public'))) return false
+  return names.length === 1 || names.at(-2) === (alias ?? range.relname)
 }
 
 function add(range: Tree, use: TableUse['use'], { tables, uses }: Scope) {
@@ -56,8 +63,7 @@ function add(range: Tree, use: TableUse['use'], { tables, uses }: Scope) {
 
 function addRead(range: Tree, filters: unknown[], scope: Scope) {
   if (range.schemaname === undefined && scope.withNames.has(String(range.relname))) return
-  const alias = child(range.alias, 'aliasname') ?? range.relname
-  const hides = filters.some((filter) => hidesDeleted(filter, alias))
+  const hides = filters.some((filter) => hidesDeleted(filter, range))
   add(range, hides ? 'hides deleted' : 'shows deleted', scope)
 }
 

@@ -67,7 +67,8 @@
         "R-REC-01",
         "R-REC-02",
         "R-REC-04",
-        "R-REC-05"
+        "R-REC-05",
+        "R-REC-07"
       ]
     },
     {
@@ -1646,8 +1647,8 @@
       "rule": "A read hides deleted records, unless its purpose is on the list in `docs/security.md` §15. New: the list covers database functions and app code, and the code names the purpose in a comment. A purpose permits only the people and the organisation that its entry names. A new purpose needs the approval of the product owner.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
       "line": 94,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {

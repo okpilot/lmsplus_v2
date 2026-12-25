@@ -177,8 +177,15 @@ const hasEntries = (reason: string) =>
 const REACHED = [...Object.keys(CALLER_RIGHTS_GUARDS), ...NOT_A_GUARD, ...NOT_A_GUARD_IN_SQL]
 
 /**
- * The names in the group whose reason does not fit the kind of the object, its rights, the table or
- * §15. The reviewer decides whether a fitting reason is true for the read.
+ * The names in the group whose reason does not fit. Compared for each reason:
+ * - `write-once`: the name of the function stands in the write-once entry of §15.
+ * - a letter: only that §15 has the entry, and that the text of the entry has the sub-case.
+ * - `caller rights`: the kind, the rights, the table, and that no definer function or trigger function
+ *   reaches it.
+ * - `status`: the table.
+ * - `trigger` and `view`: the kind.
+ * - `open`: nothing.
+ * The reviewer decides the rest.
  */
 function misfits({ reason, table, reads }: ReadGroup, objects: Found[]): string[] {
   const names = Object.keys(reads)
