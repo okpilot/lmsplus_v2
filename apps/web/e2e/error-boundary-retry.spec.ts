@@ -10,6 +10,7 @@ type CutHelpers = {
 }
 type CutWindow = Window & {
   __cutDashboardStream?: boolean
+  __cutSeen?: boolean
   __cutCount?: number
   __cutFailed?: number
   __cutHelpers?: CutHelpers
@@ -53,11 +54,20 @@ function installDashboardStreamCut() {
   const w = window as unknown as CutWindow
   const origFetch = window.fetch.bind(window)
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (w.__cutHelpers?.isTarget(input, init)) w.__cutSeen = true
     const res = await origFetch(input, init)
     const helpers = w.__cutHelpers
     if (!helpers?.isTarget(input, init)) return res
     return helpers.cutAfterLine(res)
   }
+}
+
+/** Init script 3: a click before hydration would load the whole page; stop that load while armed. */
+function stopFullPageLoad() {
+  window.navigation.addEventListener('navigate', (event) => {
+    const armed = (window as unknown as CutWindow).__cutDashboardStream === true
+    if (armed && !event.destination.sameDocument) event.preventDefault()
+  })
 }
 
 async function setCutArmed(page: Page, armed: boolean) {
@@ -69,7 +79,7 @@ async function setCutArmed(page: Page, armed: boolean) {
 function cutState(page: Page) {
   return page.evaluate(() => {
     const w = window as unknown as CutWindow
-    return { count: w.__cutCount ?? 0, failedBytes: w.__cutFailed }
+    return { seen: w.__cutSeen === true, count: w.__cutCount ?? 0, failedBytes: w.__cutFailed }
   })
 }
 
@@ -83,19 +93,11 @@ function waitForDashboardRefetch(page: Page) {
   )
 }
 
-/** Waits until the client has hydrated: the Saved Quizzes tab opens on click. */
-async function waitForHydration(page: Page) {
-  const tab = page.getByRole('tab', { name: 'Saved Quizzes' })
-  await expect(async () => {
-    await tab.click()
-    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 500 })
-  }).toPass({ timeout: 15_000 })
-}
-
 test.describe('Failed soft navigation to the dashboard', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(defineCutHelpers)
     await page.addInitScript(installDashboardStreamCut)
+    await page.addInitScript(stopFullPageLoad)
   })
 
   test('Try again refetches the page after a failed navigation and shows the dashboard', async ({
@@ -104,10 +106,12 @@ test.describe('Failed soft navigation to the dashboard', () => {
     await page.goto('/app/quiz')
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
     await expect(nav).toBeVisible()
-    await waitForHydration(page)
 
     await setCutArmed(page, true)
-    await nav.getByRole('link', { name: 'Dashboard' }).click()
+    await expect(async () => {
+      await nav.getByRole('link', { name: 'Dashboard' }).click()
+      await expect.poll(async () => (await cutState(page)).seen, { timeout: 1000 }).toBe(true)
+    }).toPass({ timeout: 15_000 })
     await expect
       .poll(async () => {
         const s = await cutState(page)
