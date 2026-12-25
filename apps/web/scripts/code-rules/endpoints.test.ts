@@ -4,9 +4,10 @@
 // Work is a call of `from`, `rpc` or `auth.admin`. A guard is an awaited `requireAdmin`,
 // `requireStaff` or `guardRouteRequest`. `endpoint-analysis.ts` finds what a function does first.
 // The test follows a call of a named function, of a function in `cache()` or `React.cache()`, and of a
-// function written in an object literal, and work in a function that a call gets by its name or inline.
-// Another way to reach a function is not covered, such as another wrapper, a cast, `new`, or a callback
-// by its name in `Array.from`.
+// function written in an object literal, and work in a function that a call gets by its plain name or
+// inline. Another way to reach a function is not covered, such as another wrapper, a cast, `new`, a
+// call of a short property of an object (`helpers.read()` with `{ read }`), a callback given as a
+// property (`queries.read`) or by its name inside an object, or a callback by its name in `Array.from`.
 // Not covered either:
 // - the callers of UNGUARDED_HELPERS. A review looks at them when the list changes;
 // - an area beside `app/app`, an action in a `_` folder of `app/app` or directly in `app/app`, and a
@@ -19,6 +20,10 @@
 // - a caller that goes on after a helper returned before its guard, or returned from the `catch` of
 //   its guard, and a page that goes on after `gateStaff` took a service failure;
 // - `gateStaff` in staff code outside a page;
+// - an `auth.admin` call through a variable that holds `auth`, or through one declared outside the
+//   function;
+// - an exported class or destructured name;
+// - a `biome-ignore` with a value in brackets directly after `lint`;
 // - `db['from']`, a guard in a default value or in an optional call, a `finally` that returns, and an
 //   endpoint in a `.js` or `.jsx` file;
 // - in a data handler: the order of the input check, an answer that another file or Next builds,

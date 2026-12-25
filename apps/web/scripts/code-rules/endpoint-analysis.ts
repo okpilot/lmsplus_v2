@@ -204,7 +204,7 @@ export class EndpointReader {
       if (declarations.some((d) => this.isDeclaredAs(d, guard.name, guard.path))) return guard.name
     const isWork = (arg: ts.Node) =>
       ts.isIdentifier(arg) && this.functionEffect(this.functionOf(arg)) === 'work'
-    // A callback that is passed by its name.
+    // A callback that is passed by its plain name.
     if (args.some(isWork)) return 'work'
     return this.functionEffect(this.functionAmong(declarations))
   }
@@ -376,7 +376,10 @@ function isAnswer(node: ts.Node): node is ts.CallExpression | ts.NewExpression {
 
 // ---- Switched-off lint plugin ----
 
-/** The number of comments in a text that switch off `lint/plugin` or all of `lint`. */
+/**
+ * The number of comments in a text that switch off `lint/plugin` or all of `lint`. A value in brackets
+ * directly after `lint` is not counted.
+ */
 export function pluginSuppressions(text: string): number {
   return [...text.matchAll(/biome-ignore(?:-all|-start)?(?!-)([^:\n]*)/g)].filter(
     ([, categories]) => /(^|\s)lint(\/plugin\S*)?(\s|$)/.test(categories ?? ''),
