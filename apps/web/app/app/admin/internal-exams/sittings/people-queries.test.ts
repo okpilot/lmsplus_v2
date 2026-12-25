@@ -151,6 +151,13 @@ describe('listPeople', () => {
     },
   )
 
+  it('throws a fixed text that does not hold the database text', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'zz raw text' } })
+    await expect(listPeople({ sittingId: SID, page: 1 })).rejects.toThrow(
+      new Error('Failed to load people'),
+    )
+  })
+
   it('logs and throws for any other error', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
     await expect(listPeople({ sittingId: SID, page: 1 })).rejects.toThrow('Failed to load people')
