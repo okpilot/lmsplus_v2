@@ -413,7 +413,7 @@
         ".claude/hooks/catalogue-query.test.mjs"
       ],
       "tags": ["docs"],
-      "enforces": []
+      "enforces": ["R-REV-04"]
     },
     {
       "id": "CHK-SEC-01",
@@ -1656,7 +1656,7 @@
       "file": ".claude/skills/security/review-rules.md",
       "line": 5,
       "checkStatus": "existing",
-      "checks": ["CHK-RULE-02"],
+      "checks": ["CHK-RULE-02", "CHK-RULE-03"],
       "tags": ["gate"]
     },
     {
