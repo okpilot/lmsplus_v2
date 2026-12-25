@@ -97,6 +97,7 @@
       "replace": "0`\n  if (cap",
       "expectRed": [
         "a group with no member reads \"none found by the script\"",
+        "q names the gap when a row rule uses the item only through a function",
         "a function reaches nothing through a trigger that does not fire in a normal session",
         "a function is not listed as a user of itself"
       ]
@@ -415,7 +416,7 @@
     {
       "id": "answer-limit-too-small",
       "find": "ANSWER_LIMIT = 6000",
-      "replace": "ANSWER_LIMIT = 1258",
+      "replace": "ANSWER_LIMIT = 1398",
       "expectRed": [
         "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
         "q is_admin shows its functions, its row rules and the rule that names it",
