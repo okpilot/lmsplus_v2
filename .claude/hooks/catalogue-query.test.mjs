@@ -439,6 +439,28 @@ test('functions that reach an item only through a trigger stand in a group of th
     assert.ok(res.out.split('\n').includes(limit), res.out)
   }, triggered))
 
+// MUTATION: the answer does not name the row rules that use the item through a function
+// GROUP: row-rule-through-function-limit-not-named
+test('q names the gap when a row rule uses the item only through a function', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.deadline')
+      assert.equal(res.status, 0, res.err)
+      assert.match(section(res.out, 'direct functions'), /: 1\n\s+public\.is_live$/)
+      assert.match(res.out, /^row rules: none found by the script$/m)
+      const limit =
+        'not shown: a row rule that uses this item only through a function; look up each direct and indirect function (--all direct, --all indirect)'
+      assert.ok(res.out.split('\n').includes(limit), res.out)
+    },
+    {
+      tables: [tableItem('public.orders', { rowRules: [ruleEntry('live', ['public.is_live'])] })],
+      functions: [
+        functionItem('public.deadline'),
+        functionItem('public.is_live', ['public.deadline']),
+      ],
+    },
+  ))
+
 // MUTATION: a group is left out
 // GROUP: uses-group-dropped, tables-group-dropped, other-row-rules-group-dropped
 test('q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables', () =>

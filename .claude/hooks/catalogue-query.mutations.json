@@ -206,6 +206,12 @@
       ]
     },
     {
+      "id": "row-rule-through-function-limit-not-named",
+      "find": "  'not shown: a row rule that uses this item only through a function; look up each direct and indirect function (--all direct, --all indirect)',\n",
+      "replace": "",
+      "expectRed": ["q names the gap when a row rule uses the item only through a function"]
+    },
+    {
       "id": "uses-group-dropped",
       "find": "usedByItem(item)]",
       "replace": "[]]",
