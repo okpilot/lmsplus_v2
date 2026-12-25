@@ -115,6 +115,10 @@ describe('a read that shows deleted rows', () => {
     ],
     ['a filter in a full join', `SELECT 1 FROM users u FULL JOIN courses c ON ${FILTER}`],
     [
+      'a filter in a full join for the right table',
+      `SELECT 1 FROM courses c FULL JOIN users u ON ${FILTER}`,
+    ],
+    [
       'a filter in another query',
       `SELECT 1 FROM users u WHERE EXISTS (SELECT 1 FROM courses WHERE ${FILTER})`,
     ],

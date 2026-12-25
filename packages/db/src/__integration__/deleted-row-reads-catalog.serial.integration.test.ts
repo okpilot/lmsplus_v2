@@ -112,6 +112,10 @@ describe('functions and views in public and private', () => {
           'CREATE VIEW private.zz_reads_view AS SELECT u.id FROM public.users u;',
           `CREATE TABLE private.zz_reads_table (deleted_at timestamptz);`,
           planted('new_table', 'PERFORM 1 FROM private.zz_reads_table;'),
+          'CREATE MATERIALIZED VIEW private.zz_reads_matview AS SELECT u.id FROM public.users u;',
+          `CREATE TABLE private.zz_reads_parted (id int, deleted_at timestamptz)
+           PARTITION BY LIST (id);`,
+          planted('partitioned', 'PERFORM 1 FROM private.zz_reads_parted;'),
           `CREATE FUNCTION private.zz_reads_record() RETURNS void LANGUAGE plpgsql AS $zz$
            DECLARE v record := (SELECT u FROM public.users u LIMIT 1); BEGIN END $zz$;`,
           `DO $do$ BEGIN EXECUTE replace(pg_get_functiondef('public.get_daily_subjects'::regproc),
@@ -125,7 +129,9 @@ describe('functions and views in public and private', () => {
       'not on the list: private.zz_reads_atomic: users 1',
       'not on the list: private.zz_reads_caller_rights: users 1',
       'not on the list: private.zz_reads_definer: users 1',
+      'not on the list: private.zz_reads_matview: users 1',
       'not on the list: private.zz_reads_new_table: zz_reads_table 1',
+      'not on the list: private.zz_reads_partitioned: zz_reads_parted 1',
       'not on the list: private.zz_reads_record: cannot be read: Error: a record declaration has a default',
       'not on the list: private.zz_reads_sql: users 1',
       'not on the list: private.zz_reads_view: users 1',
@@ -141,6 +147,7 @@ describe('functions and views in public and private', () => {
         [
           planted('definer', HIDES),
           planted('other_table', 'PERFORM 1 FROM courses;'),
+          planted('really_deleted', 'PERFORM 1 FROM question_comments;'),
           'CREATE VIEW private.zz_reads_view AS SELECT u.id FROM public.users u WHERE u.deleted_at IS NULL;',
         ].join('\n'),
       ),
@@ -169,7 +176,10 @@ const hasEntries = (reason: string) =>
  */
 const REACHED = [...Object.keys(CALLER_RIGHTS_GUARDS), ...NOT_A_GUARD, ...NOT_A_GUARD_IN_SQL]
 
-/** The names in the group for which the reason is false. `status` and `open` are for the reviewer. */
+/**
+ * The names in the group whose reason does not fit the kind of the object, its rights, the table or
+ * §15. The reviewer decides whether a fitting reason is true for the read.
+ */
 function misfits({ reason, table, reads }: ReadGroup, objects: Found[]): string[] {
   const names = Object.keys(reads)
   const not = (fits: (object: Found) => boolean) =>
@@ -178,11 +188,15 @@ function misfits({ reason, table, reads }: ReadGroup, objects: Found[]): string[
     return names.filter((name) => !WRITE_ONCE.includes(`\`${name.split('.')[1]}\``))
   if (reason === 'caller rights') {
     if (UNFILTERED_READS.some((rule) => rule.startsWith(`${table}.`))) return names
-    return not(({ name, definer }) => !definer && !REACHED.includes(name))
+    return not(
+      ({ name, kind, trigger, definer }) =>
+        kind === 'function' && !trigger && !definer && !REACHED.includes(name),
+    )
   }
   if (reason === 'trigger') return not(({ trigger }) => trigger)
   if (reason === 'view') return not(({ kind }) => kind === 'view')
-  if (reason === 'status' || reason === 'open') return []
+  if (reason === 'status') return table === 'exam_sittings' ? [] : names
+  if (reason === 'open') return []
   return hasEntries(reason) ? [] : names
 }
 
@@ -211,6 +225,17 @@ describe('reasons on the list', () => {
         table: 'quiz_sessions',
         reads: { 'public.get_student_last_practiced': 1 },
       },
+      { reason: 'caller rights', table, reads: { 'private.is_active_user': 1 } },
+      { reason: 'caller rights', table, reads: { 'private.session_deadline': 1 } },
+      {
+        reason: 'caller rights',
+        table,
+        reads: {
+          'public.quiz_sessions_enforce_enrolment': 1,
+          'public.active_flagged_questions': 1,
+        },
+      },
+      { reason: 'status', table: 'users', reads: { 'private.close_expired_sittings': 1 } },
       { reason: 'trigger', table, reads: { 'public.get_daily_subjects': 1 } },
       { reason: 'view', table, reads: { 'public.get_daily_subjects': 1 } },
     ]
@@ -223,6 +248,11 @@ describe('reasons on the list', () => {
       'public.no_second_entry: not (l), (z)',
       'public.answer_matches: not caller rights',
       'public.get_student_last_practiced: not caller rights',
+      'private.is_active_user: not caller rights',
+      'private.session_deadline: not caller rights',
+      'public.quiz_sessions_enforce_enrolment: not caller rights',
+      'public.active_flagged_questions: not caller rights',
+      'private.close_expired_sittings: not status',
       'public.get_daily_subjects: not trigger',
       'public.get_daily_subjects: not view',
     ])
@@ -310,6 +340,16 @@ CREATE VIEW private.zz_reads_a AS SELECT 1 AS id;
 CREATE VIEW private.zz_reads_b AS SELECT a.id FROM private.zz_reads_a a;
 CREATE OR REPLACE VIEW private.zz_reads_a AS SELECT b.id FROM private.zz_reads_b b;`
     expect(unseenTables(setup)).toEqual([])
+  })
+
+  it('are reported when a trigger function has one that the reader does not see', () => {
+    const setup = `
+CREATE FUNCTION private.zz_reads_on_insert() RETURNS trigger LANGUAGE plpgsql AS $zz$
+BEGIN EXECUTE 'SELECT 1 FROM public.users'; RETURN NEW; END $zz$;
+CREATE TABLE private.zz_reads_target (id int);
+CREATE TRIGGER zz_reads_on_insert BEFORE INSERT ON private.zz_reads_target
+  FOR EACH ROW EXECUTE FUNCTION private.zz_reads_on_insert();`
+    expect(unseenTables(setup)).toEqual(['private.zz_reads_on_insert: users'])
   })
 
   it('are reported when the reader does not see them', () => {

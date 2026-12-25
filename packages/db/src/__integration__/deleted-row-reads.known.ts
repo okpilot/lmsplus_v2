@@ -2,10 +2,11 @@
  * A letter is an entry of `docs/security.md` §15, the one list of purposes that may see deleted rows
  * (R-REC-07). The other reasons:
  * - `write-once`: the ids come from a write-once column, and §15 names the function.
- * - `caller rights`: the row rules of the caller run in the function, and no definer function or
- *   trigger function reaches it. A call from an `sql` function is not read. The read rules of the
- *   table hide deleted rows.
- * - `status`: a cancelled exam session has its own status, and the query asks for other ones.
+ * - `caller rights`: a function that is no trigger function. The row rules of the caller run in it,
+ *   and no definer function or trigger function reaches it. A call from an `sql` function is not read.
+ *   The read rules of the table hide deleted rows, as far as `row-rules-live-rows.known.ts` sees it.
+ * - `status`: only for `exam_sittings`. A cancelled exam session has its own status, and the query asks
+ *   for other ones.
  * - `trigger`: a trigger function. The reviewer checks what it does with a deleted row.
  * - `view`: the reviewer checks what the view shows of a deleted row.
  * - `open`: no reason yet (#2292). No deleted row reaches a caller. The decision is a filter, or a
