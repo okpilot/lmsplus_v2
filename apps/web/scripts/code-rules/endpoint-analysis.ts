@@ -4,14 +4,16 @@ import ts from 'typescript'
 
 const REPO = join(import.meta.dirname, '../../../..')
 const WEB = 'apps/web/'
-const GUARD_FILES = {
-  requireAdmin: 'apps/web/lib/auth/require-admin.ts',
-  requireStaff: 'apps/web/lib/auth/require-staff.ts',
-  guardRouteRequest: 'apps/web/lib/auth/guard-route-request.ts',
-}
+const STAFF_AREA = 'apps/web/app/app/invigilation/'
+const ROUTE_GUARD_FILE = 'apps/web/lib/auth/guard-route-request.ts'
+const GUARDS = [
+  { name: 'requireAdmin', path: 'apps/web/lib/auth/require-admin.ts' },
+  { name: 'requireStaff', path: 'apps/web/lib/auth/require-staff.ts' },
+  { name: 'guardRouteRequest', path: ROUTE_GUARD_FILE },
+] as const
 
 /** The first thing that some code does: work, a guard, or neither of them. */
-type Effect = 'work' | keyof typeof GUARD_FILES | undefined
+type Effect = 'work' | (typeof GUARDS)[number]['name'] | undefined
 
 const repoPath = (file: ts.SourceFile) => relative(REPO, file.fileName).split(sep).join('/')
 
@@ -92,6 +94,9 @@ export function actionFormProblems(file: ts.SourceFile): string[] {
 
 // ---- Order of guard and work ----
 
+const hasBody = (node: ts.Node): node is ts.FunctionLikeDeclaration =>
+  ts.isFunctionLike(node) && 'body' in node && node.body !== undefined
+
 const CONDITIONAL_OPERATORS = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
   ts.SyntaxKind.BarBarToken,
@@ -117,17 +122,19 @@ function isAwaited(call: ts.Node): boolean {
   return ts.isAwaitExpression(parent) || ts.isReturnStatement(parent)
 }
 
-/** True when a redirect of a guard gets out of this `catch`. */
+/** True when the code after the `try` does not run after a redirect of a guard. */
 function rethrows(clause: ts.CatchClause | undefined): boolean {
   if (!clause) return true
   const { statements } = clause.block
   const first = statements[0]?.getText() ?? ''
-  if (/^unstable_rethrow\(\w+\)$/.test(first)) return true
-  // `gateStaff`: `staffOrLoadFailure` throws a redirect on, and never as a `LoadFailure`.
-  if (/^if \(!\((\w+) instanceof LoadFailure\)\) throw \1$/.test(first)) return true
   const last = statements.at(-1)
+  // `gateStaff`: `staffOrLoadFailure` throws a redirect on, and never as a `LoadFailure`.
+  if (/^if \(!\((\w+) instanceof LoadFailure\)\) throw \1$/.test(first))
+    return repoPath(clause.getSourceFile()) === `${STAFF_AREA}staff-or-load-failure.ts`
+  if (!last) return false
+  if (/^unstable_rethrow\(\w+\)$/.test(first))
+    return ts.isReturnStatement(last) || ts.isThrowStatement(last)
   return (
-    last !== undefined &&
     ts.isThrowStatement(last) &&
     statements.slice(0, -1).every((node) => ts.isExpressionStatement(node))
   )
@@ -165,8 +172,7 @@ export class EndpointReader {
   /** The function with a body that a declaration or an expression stands for. */
   private functionOf(node: ts.Node | undefined): ts.FunctionLikeDeclaration | undefined {
     if (!node) return undefined
-    if (ts.isFunctionLike(node))
-      return 'body' in node && node.body ? (node as ts.FunctionLikeDeclaration) : undefined
+    if (hasBody(node)) return node
     if (ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node))
       return this.functionOf(node.initializer)
     if (ts.isExportAssignment(node)) return this.functionOf(node.expression)
@@ -191,8 +197,8 @@ export class EndpointReader {
     const declarations = this.declarationsOf(name)
     if (isMethod && /^(from|rpc)$/.test(name.getText()))
       return declarations.some((d) => this.isBuiltIn(d)) ? undefined : 'work'
-    for (const guard of Object.keys(GUARD_FILES) as (keyof typeof GUARD_FILES)[])
-      if (declarations.some((d) => this.isDeclaredAs(d, guard, GUARD_FILES[guard]))) return guard
+    for (const guard of GUARDS)
+      if (declarations.some((d) => this.isDeclaredAs(d, guard.name, guard.path))) return guard.name
     const isWork = (arg: ts.Node) =>
       ts.isIdentifier(arg) && this.functionEffect(this.functionOf(arg)) === 'work'
     // A callback that is passed by its name.
@@ -237,24 +243,62 @@ export class EndpointReader {
     return rethrows(catchClause) ? tried : undefined
   }
 
-  /** The exports of a file by name, without types, each with its function when it has one. */
-  exportsOf(file: ts.SourceFile): Map<string, ts.FunctionLikeDeclaration | undefined> {
+  /** The exports of a file, without types. */
+  private exportedSymbols(file: ts.SourceFile): ts.Symbol[] {
     const module = this.checker.getSymbolAtLocation(file)
     const exports = module ? this.checker.getExportsOfModule(module) : []
+    return exports.filter((item) => (this.targetOf(item).flags & ts.SymbolFlags.Value) !== 0)
+  }
+
+  /** The exports of a file by name, each with its function when it has one. */
+  exportsOf(file: ts.SourceFile): Map<string, ts.FunctionLikeDeclaration | undefined> {
     return new Map(
-      exports
-        .filter((item) => (this.targetOf(item).flags & ts.SymbolFlags.Value) !== 0)
-        .map((item) => [item.name, this.functionAmong(this.declarationsOfSymbol(item))]),
+      this.exportedSymbols(file).map((item) => [
+        item.name,
+        this.functionAmong(this.declarationsOfSymbol(item)),
+      ]),
     )
+  }
+
+  /** The functions that stand in an expression, inline or by name. */
+  private functionsIn(node: ts.Node): ts.FunctionLikeDeclaration[] {
+    if (hasBody(node)) return [node]
+    if (ts.isIdentifier(node)) return [this.functionOf(node) ?? []].flat()
+    if (ts.isShorthandPropertyAssignment(node)) {
+      const value = this.checker.getShorthandAssignmentValueSymbol(node)
+      return [(value && this.functionAmong(this.declarationsOfSymbol(value))) ?? []].flat()
+    }
+    const found: ts.FunctionLikeDeclaration[] = []
+    ts.forEachChild(node, (child) => {
+      found.push(...this.functionsIn(child))
+    })
+    return found
+  }
+
+  /** The first effects of an export: of its function, or of each function in its value. */
+  private exportEffects(item: ts.Symbol): Set<Effect> {
+    const declarations = this.declarationsOfSymbol(item)
+    const own = this.functionAmong(declarations)
+    if (own) return new Set([this.functionEffect(own)])
+    const values = declarations.flatMap((node) => {
+      if (ts.isVariableDeclaration(node)) return node.initializer ?? []
+      return ts.isExportAssignment(node) ? node.expression : []
+    })
+    const effects = values
+      .flatMap((value) => this.functionsIn(value))
+      .map((fn) => this.functionEffect(fn))
+    return new Set(effects.length > 0 ? effects : [undefined])
   }
 
   /** The endpoints without a role check, and each exported function with work before it. */
   roleProblems(file: ts.SourceFile): string[] {
     const path = repoPath(file)
-    const isStaffArea = path.startsWith('apps/web/app/app/invigilation/')
-    const isStaffPage = isStaffArea && /\/(page|layout)\.tsx$/.test(path)
-    return [...this.exportsOf(file)].flatMap(([name, fn]) => {
-      const effect = this.functionEffect(fn)
+    const isStaffArea = path.startsWith(STAFF_AREA)
+    const isStaffPage = isStaffArea && /\/(page|layout|template|default)\.tsx$/.test(path)
+    const effects = this.exportedSymbols(file).flatMap((item) =>
+      [...this.exportEffects(item)].map((effect) => ({ name: item.name, effect })),
+    )
+    return effects.flatMap(({ name, effect }) => {
       const isEndpoint = isActionFile(file) || (isStaffPage && name === 'default')
       if (effect === 'requireAdmin' || (effect === 'requireStaff' && isStaffArea)) return []
       if (effect === undefined) return isEndpoint ? [`${path}:${name} no role check`] : []
@@ -292,7 +336,7 @@ export class EndpointReader {
         ts.isPropertyAssignment(node) &&
         node.name.getText() === 'headers' &&
         this.declarationsOf(node.initializer).some((d) =>
-          this.isDeclaredAs(d, 'NO_STORE', GUARD_FILES.guardRouteRequest),
+          this.isDeclaredAs(d, 'NO_STORE', ROUTE_GUARD_FILE),
         ),
     )
   }
@@ -332,7 +376,7 @@ function isAnswer(node: ts.Node): node is ts.CallExpression | ts.NewExpression {
 
 /** The number of comments in a text that switch off `lint/plugin` or all of `lint`. */
 export function pluginSuppressions(text: string): number {
-  return [...text.matchAll(/biome-ignore(?:-all|-start)?\s([^:\n]*)/g)].filter(([, categories]) =>
-    /(^|\s)lint(\/plugin\S*)?(\s|$)/.test(categories ?? ''),
+  return [...text.matchAll(/biome-ignore(?:-all|-start)?(?!-)([^:\n]*)/g)].filter(
+    ([, categories]) => /(^|\s)lint(\/plugin\S*)?(\s|$)/.test(categories ?? ''),
   ).length
 }

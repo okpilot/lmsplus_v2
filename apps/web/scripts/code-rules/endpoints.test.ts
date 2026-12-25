@@ -9,10 +9,13 @@
 // - the role in `api/invigilation/attempt-notes` (its database function checks it);
 // - a function that comes in as a parameter, and a call that the types do not resolve to one function;
 // - a method that is taken out of its object before the call;
-// - a caller that goes on after a helper returned before its guard;
-// - a caller that goes on after a `catch` that starts with `unstable_rethrow`, or the `catch` of
-//   `gateStaff`, took a service failure of the guard;
-// - in a data handler: the order of the input check, an answer that another file or Next builds;
+// - a caller that goes on after a helper returned before its guard, or returned from the `catch` of
+//   its guard, and a page that goes on after `gateStaff` took a service failure;
+// - work in a constructor or in a method of an exported class, `db['from']`, a method of an object as
+//   a callback, a guard in a default value or in an optional call, a `finally` that returns, and an
+//   endpoint in a `.js` file;
+// - in a data handler: the order of the input check, an answer that another file or Next builds,
+//   a header that changes after the answer is built, `Response['json']`;
 // - the target of a redirect of a gate;
 // - `packages/db`.
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -76,7 +79,9 @@ type Control = [name: string, path: string, text: string, problems: string[]]
 const CONTROLS = '__controls__'
 const IMPORTS = `
 import { adminClient as db } from '@repo/db/admin'
+import * as React from 'react'
 import { cache } from 'react'
+import { z } from 'zod'
 import { unstable_rethrow } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { requireStaff } from '@/lib/auth/require-staff'
@@ -89,6 +94,24 @@ const WORK_FIRST = ['run work before a role check']
 let controlCount = 0
 const controlPath = (dir: string, file = 'x.ts') =>
   `apps/web/${dir}/${CONTROLS}/${controlCount++}/${file}`
+
+const LIST_USERS = `async function listUsers() { ${READ} }\n`
+
+/** A file of the admin area without `'use server'`. */
+const adminFile = (name: string, text: string, problems: string[]): Control => [
+  name,
+  controlPath('app/app/admin'),
+  `${IMPORTS}${text}`,
+  problems,
+]
+
+/** A special file of the staff area without a guard. */
+const staffFile = (name: string, file: string): Control => [
+  name,
+  controlPath('app/app/invigilation', file),
+  'export default async function Page() { return null }',
+  ['default no role check'],
+]
 
 /** An admin action `run` with this body, after the code in `before`. */
 const action = (name: string, body: string, problems: string[], before = ''): Control => [
@@ -122,6 +145,30 @@ const ROLE_CONTROLS: Control[] = [
     `try { ${GUARD} } catch (e) { console.error(e) } ${READ}`,
     WORK_FIRST,
   ),
+  action('a guard after &&=', `let a: unknown = flag; a &&= ${GUARD}; ${READ}`, WORK_FIRST),
+  action('a guard after ||=', `let a: unknown = flag; a ||= ${GUARD}; ${READ}`, WORK_FIRST),
+  action('a guard after ??=', `let a: unknown = flag; a ??= ${GUARD}; ${READ}`, WORK_FIRST),
+  action(
+    'a guard in a try whose catch can return',
+    `try { ${GUARD} } catch (e) { if (flag) return; throw e } ${READ}`,
+    WORK_FIRST,
+  ),
+  action(
+    'work in a try whose catch goes on',
+    `try { ${READ} } catch (e) { console.error(e) } ${GUARD}`,
+    WORK_FIRST,
+  ),
+  action(
+    'a guard in a try whose catch rethrows a redirect and goes on',
+    `try { ${GUARD} } catch (e) { unstable_rethrow(e) } ${READ}`,
+    WORK_FIRST,
+  ),
+  action(
+    'the catch of the page gate in another file',
+    `try { ${GUARD} } catch (e) { if (!(e instanceof LoadFailure)) throw e } ${READ}`,
+    WORK_FIRST,
+    'class LoadFailure extends Error {}',
+  ),
   action('work in the catch', `try { ${GUARD} } catch (e) { ${READ}; throw e }`, WORK_FIRST),
   action('work in the finally', `try { ${GUARD} } finally { ${READ} }`, WORK_FIRST),
   action('the staff guard', `await requireStaff(); ${READ}`, ['run requireStaff']),
@@ -150,6 +197,12 @@ const ROLE_CONTROLS: Control[] = [
     WORK_FIRST,
     `async function read() { ${READ} }`,
   ),
+  action(
+    'work in a helper that is a property of an object',
+    `await helpers.read(); ${GUARD}`,
+    WORK_FIRST,
+    `const helpers = { read: async () => { ${READ} } }`,
+  ),
   action('a read in a callback', `[1].map(async () => { ${READ} }); ${GUARD}`, WORK_FIRST),
   action('a sign-in admin call', `await db.auth.admin.deleteUser(''); ${GUARD}`, WORK_FIRST),
   action(
@@ -172,23 +225,51 @@ const ROLE_CONTROLS: Control[] = [
     WORK_FIRST,
   ],
   [
+    'an exported default arrow with a read',
+    controlPath('app/app/admin'),
+    `${IMPORTS}export default async () => { ${READ} }`,
+    ['default work before a role check'],
+  ],
+  adminFile(
+    'an exported query in another wrapper',
+    `export const run = React.cache(async () => { ${READ} })`,
+    WORK_FIRST,
+  ),
+  adminFile(
+    'the staff guard in another wrapper',
+    `export const run = React.cache(async () => { await requireStaff(); ${READ} })`,
+    ['run requireStaff'],
+  ),
+  adminFile(
+    'an exported object with a read',
+    `export const run = { list: async () => { ${READ} } }`,
+    WORK_FIRST,
+  ),
+  adminFile(
+    'an exported object with the short name of a reading function',
+    `${LIST_USERS}export const run = { listUsers }`,
+    WORK_FIRST,
+  ),
+  adminFile(
+    'an exported object with the name of a reading function',
+    `${LIST_USERS}export const run = { list: listUsers }`,
+    WORK_FIRST,
+  ),
+  adminFile(
+    'a default object with the name of a reading function',
+    `${LIST_USERS}export default { listUsers }`,
+    ['default work before a role check'],
+  ),
+  [
     'an admin query with the staff guard',
     `apps/web/lib/queries/admin-${CONTROLS}.ts`,
     `${IMPORTS}export async function run() { await requireStaff(); ${READ} }`,
     ['run requireStaff'],
   ],
-  [
-    'a staff page without a guard',
-    controlPath('app/app/invigilation', 'page.tsx'),
-    'export default async function Page() { return null }',
-    ['default no role check'],
-  ],
-  [
-    'a staff layout without a guard',
-    controlPath('app/app/invigilation', 'layout.tsx'),
-    'export default async function Layout() { return null }',
-    ['default no role check'],
-  ],
+  staffFile('a staff page without a guard', 'page.tsx'),
+  staffFile('a staff layout without a guard', 'layout.tsx'),
+  staffFile('a staff template without a guard', 'template.tsx'),
+  staffFile('a staff default page without a guard', 'default.tsx'),
 
   action('a guard before work', `${GUARD}; ${READ}`, []),
   action(
@@ -209,16 +290,24 @@ const ROLE_CONTROLS: Control[] = [
     [],
     `const check = cache(async () => { ${GUARD} })`,
   ),
+  action('a guard in brackets', `await (requireAdmin()); ${READ}`, []),
   action(
     'built-in from() before the guard',
     `Array.from('a'); Buffer.from('a'); ${GUARD}; ${READ}`,
     [],
   ),
   action(
-    'a guard in a try that rethrows a redirect',
-    `try { ${GUARD} } catch (e) { unstable_rethrow(e) } ${READ}`,
+    'a guard in a try whose catch rethrows a redirect and returns',
+    `try { ${GUARD} } catch (e) { unstable_rethrow(e)\n console.error(e)\n return } ${READ}`,
     [],
   ),
+  adminFile(
+    'a guard in another wrapper',
+    `export const run = React.cache(async () => { ${GUARD}; ${READ} })`,
+    [],
+  ),
+  adminFile('an exported constant', "export const run = { name: 'a', sizes: [1, 2] }", []),
+  adminFile('an exported schema', 'export const run = z.object({ id: z.uuid() })', []),
   action(
     'a guard in a try that always throws',
     `try { ${GUARD} } catch (e) { console.error(e); throw e } ${READ}`,
@@ -255,6 +344,7 @@ const BAD_EXPORT = 'export that is no async function'
 
 const FORM_CONTROLS: Control[] = [
   formControl('an arrow function', "'use server'\nexport const a = async () => {}", [BAD_EXPORT]),
+  formControl('a function without async', "'use server'\nexport function a() {}", [BAD_EXPORT]),
   formControl(
     'a re-export',
     "'use server'\nexport { requireAdmin } from '@/lib/auth/require-admin'",
@@ -329,6 +419,7 @@ const HANDLER_CONTROLS: Control[] = [
   ),
   handler('a new Response without headers', ANSWER, "new Response('')", NO_HEADERS),
   handler('a NextResponse without headers', ANSWER, 'NextResponse.json(data)', NO_HEADERS),
+  handler('a new NextResponse without headers', ANSWER, "new NextResponse('')", NO_HEADERS),
   handler('a static handler', 'const OTHER', "export const dynamic = 'force-static'\nconst OTHER", [
     'force-static',
   ]),
@@ -358,6 +449,7 @@ const IDENTITY_CONTROLS: Control[] = [
 
 let files: ReturnType<typeof appFiles>
 let reader: EndpointReader
+let app: ReturnType<typeof readApp>
 
 beforeAll(() => {
   const controls = [ROLE_CONTROLS, FORM_CONTROLS, HANDLER_CONTROLS, IDENTITY_CONTROLS].flat()
@@ -366,6 +458,7 @@ beforeAll(() => {
   )
   files = appFiles(program)
   reader = new EndpointReader(program)
+  app = readApp()
 }, 60_000)
 
 type SourceFile = Parameters<typeof actionFormProblems>[0]
@@ -374,15 +467,33 @@ type SourceFile = Parameters<typeof actionFormProblems>[0]
 const filesWhere = (test: (path: string) => boolean): SourceFile[] =>
   [...files].filter(([path]) => !path.includes(CONTROLS) && test(path)).map(([, file]) => file)
 
-const dataHandlers = () => filesWhere((path) => ROUTE.test(path) && !NO_DATA_HANDLER.test(path))
+/** What the checks find in the real app. */
+function readApp() {
+  const all = filesWhere(() => true)
+  const roleFiles = filesWhere((path) => ROLE_AREAS.test(path))
+  const handlers = filesWhere((path) => ROUTE.test(path) && !NO_DATA_HANDLER.test(path))
+  return {
+    formProblems: all.flatMap(actionFormProblems),
+    roleProblems: roleFiles.flatMap((file) => reader.roleProblems(file)),
+    actions: roleFiles
+      .filter(isActionFile)
+      .flatMap((file) => [...reader.exportsOf(file).values()].filter((fn) => fn !== undefined)),
+    handlers,
+    handlerProblems: handlers.flatMap((file) => reader.handlerProblems(file)),
+    identityCalls: all.flatMap((file) => reader.identityCalls(file)),
+  }
+}
 
 /** What `read` finds in a control file, without the path. */
-const problemsOf = (path: string, read: (file: SourceFile) => string[]) =>
-  read(files.get(path)!).map((problem) => problem.slice(path.length + 1))
+function problemsOf(path: string, read: (file: SourceFile) => string[]): string[] {
+  const file = files.get(path)
+  if (!file) throw new Error(`${path} is not in the program`)
+  return read(file).map((problem) => problem.slice(path.length + 1))
+}
 
 describe('server action files', () => {
   it('export async functions only, and no action stands inside another file', () => {
-    expect(filesWhere(() => true).flatMap(actionFormProblems)).toEqual([])
+    expect(app.formProblems).toEqual([])
   })
 
   it.each(FORM_CONTROLS)('are read with %s', (_name, path, _text, problems) => {
@@ -392,19 +503,13 @@ describe('server action files', () => {
 
 describe('role check of the admin, docs and invigilation areas', () => {
   it('comes before the first work, except in the known helpers', () => {
-    const problems = filesWhere((path) => ROLE_AREAS.test(path)).flatMap((file) =>
-      reader.roleProblems(file),
-    )
-    expect(problems.sort()).toEqual(
+    expect(app.roleProblems.sort()).toEqual(
       UNGUARDED_HELPERS.map((name) => `${name} work before a role check`).sort(),
     )
   })
 
   it('is read in every action', () => {
-    const actions = filesWhere((path) => ROLE_AREAS.test(path))
-      .filter(isActionFile)
-      .flatMap((file) => [...reader.exportsOf(file).values()].filter((fn) => fn !== undefined))
-    expect(actions.length).toBeGreaterThanOrEqual(48)
+    expect(app.actions.length).toBeGreaterThanOrEqual(48)
   })
 
   it.each(ROLE_CONTROLS)('is read with %s', (_name, path, _text, problems) => {
@@ -414,11 +519,11 @@ describe('role check of the admin, docs and invigilation areas', () => {
 
 describe('data handlers', () => {
   it('use the fixed read path', () => {
-    expect(dataHandlers().flatMap((file) => reader.handlerProblems(file))).toEqual([])
+    expect(app.handlerProblems).toEqual([])
   })
 
   it('are all read', () => {
-    expect(dataHandlers().length).toBeGreaterThanOrEqual(6)
+    expect(app.handlers.length).toBeGreaterThanOrEqual(6)
   })
 
   it('send answers that no cache keeps', () => {
@@ -446,6 +551,9 @@ describe('route handlers with the lint plugin switched off', () => {
     ['every lint rule', '// biome-ignore lint: reason', 1],
     ['a second category', '// biome-ignore lint/style/useConst lint/plugin: reason', 1],
     ['two lines', '// biome-ignore lint/plugin: a\n// biome-ignore lint/plugin: b', 2],
+    ['no space', '// biome-ignorelint/plugin: reason', 1],
+    ['no space, a file', '// biome-ignore-alllint/plugin: reason', 1],
+    ['a range and its end', '// biome-ignore-start lint: a\n// biome-ignore-end lint: a', 1],
     ['another rule', '// biome-ignore lint/style/useConst: lint/plugin', 0],
   ])('are read with %s', (_name, text, count) => {
     expect(pluginSuppressions(text)).toBe(count)
@@ -454,8 +562,7 @@ describe('route handlers with the lint plugin switched off', () => {
 
 describe('identity calls of the sign-in service', () => {
   it('stand in the known files only', () => {
-    const calls = filesWhere(() => true).flatMap((file) => reader.identityCalls(file))
-    expect(calls.sort()).toEqual(IDENTITY_CALLS)
+    expect(app.identityCalls.sort()).toEqual(IDENTITY_CALLS)
   })
 
   it.each(IDENTITY_CONTROLS)('are read with %s', (_name, path, _text, problems) => {
