@@ -114,6 +114,21 @@ for (const [label, body] of Object.entries(FIRST_IMPORTS)) {
   })
 }
 
+test('refuses an unlisted query in a package file that an app file imports', () => {
+  const reads = 'packages/ui/src/reads.ts'
+  const user = "import { a } from '../../../packages/ui/src/reads'\nexport const b = a\n"
+  refusedWhenAdded({ [reads]: `${IMPORT}${byOrg('a')}`, [NEW]: user }, reads)
+})
+
+test('refuses createClient through a namespace import and through a default import', () => {
+  for (const taken of ['* as s', 's']) {
+    const body = `import ${taken} from '@supabase/supabase-js'
+export const own = s.createClient('http://local', 'k')
+`
+    refusedWhenAdded({ [NEW]: body }, NEW)
+  }
+})
+
 test('follows the client through an exported alias, a const alias and a cast', () => {
   const alias = 'apps/web/lib/alias.ts'
   withRepo(
@@ -960,6 +975,8 @@ const BAD_HELPERS = {
   'the helper uses the query a second time': helperFile(`  const b = q.eq('organization_id', org)
   audit(q)
   return b`),
+  'the first filter is on another column': helperFile("  return q.eq('id', org)"),
+  'the first filter is not eq': helperFile("  return q.neq('organization_id', org)"),
 }
 
 for (const [label, body] of Object.entries(BAD_HELPERS)) {
@@ -1061,6 +1078,12 @@ const BAD_REFERENCES = {
   'an update': courses("update({ name: '' }).eq('id', id)"),
   'an embed of another table': courses("select('id, users(id)')"),
   'a column list that the guard cannot read': courses('select(columns)'),
+  'a condition with one side that the guard cannot read': courses("select(id ? 'id' : columns)"),
+  'a column list in a variable that is no constant': courses('select(COLS)', "let COLS = 'id'"),
+  'a template with one part that the guard cannot read': courses(
+    `select(\`\${COLS}, \${columns}\`)`,
+    "const COLS = 'id'",
+  ),
 }
 
 for (const [label, body] of Object.entries(BAD_REFERENCES)) {

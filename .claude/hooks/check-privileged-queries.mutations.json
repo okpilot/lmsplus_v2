@@ -124,7 +124,14 @@
         "refuses scope checked row when the function has only an upsert in a helper",
         "refuses scope sign-in for a select with an embed",
         "refuses scope sign-in for an update that reads an embed",
-        "refuses scope sign-in for a select with a column list that the guard cannot read"
+        "refuses scope sign-in for a select with a column list that the guard cannot read",
+        "refuses an unlisted query in a package file that an app file imports",
+        "refuses createClient through a namespace import and through a default import",
+        "refuses scope helper when the first filter is on another column",
+        "refuses scope helper when the first filter is not eq",
+        "refuses scope reference table for a condition with one side that the guard cannot read",
+        "refuses scope reference table for a column list in a variable that is no constant",
+        "refuses scope reference table for a template with one part that the guard cannot read"
       ]
     },
     {
@@ -211,7 +218,9 @@
         "refuses a changed filter that is added to a query of a namespace import",
         "shows a star and refuses the listed line for a read whose select() lost its argument",
         "shows a star and refuses the listed line for a read whose select() gets undefined",
-        "shows a star and refuses the listed line for a write whose select() lost its argument"
+        "shows a star and refuses the listed line for a write whose select() lost its argument",
+        "refuses an unlisted query in a package file that an app file imports",
+        "refuses createClient through a namespace import and through a default import"
       ]
     },
     {
@@ -338,7 +347,13 @@
         "refuses scope checked row when the function has only an upsert in a helper",
         "refuses scope sign-in for a select with an embed",
         "refuses scope sign-in for an update that reads an embed",
-        "refuses scope sign-in for a select with a column list that the guard cannot read"
+        "refuses scope sign-in for a select with a column list that the guard cannot read",
+        "refuses an unlisted query in a package file that an app file imports",
+        "refuses scope helper when the first filter is on another column",
+        "refuses scope helper when the first filter is not eq",
+        "refuses scope reference table for a condition with one side that the guard cannot read",
+        "refuses scope reference table for a column list in a variable that is no constant",
+        "refuses scope reference table for a template with one part that the guard cannot read"
       ]
     },
     {
@@ -378,7 +393,9 @@
       "expectRed": [
         "refuses scope helper when the filter stands under a condition",
         "refuses scope helper when the helper returns before the filter",
-        "refuses scope helper when the helper uses the query a second time"
+        "refuses scope helper when the helper uses the query a second time",
+        "refuses scope helper when the first filter is on another column",
+        "refuses scope helper when the first filter is not eq"
       ]
     },
     {
@@ -449,7 +466,12 @@
       "id": "reference-table-unreadable-list-accepted",
       "find": "&& isReadable &&",
       "replace": "&&",
-      "expectRed": ["refuses scope reference table for a column list that the guard cannot read"]
+      "expectRed": [
+        "refuses scope reference table for a column list that the guard cannot read",
+        "refuses scope reference table for a condition with one side that the guard cannot read",
+        "refuses scope reference table for a column list in a variable that is no constant",
+        "refuses scope reference table for a template with one part that the guard cannot read"
+      ]
     },
     {
       "id": "reference-table-embed-ignored",

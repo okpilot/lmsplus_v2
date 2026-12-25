@@ -175,7 +175,14 @@
         "refuses scope checked row when the function has only an upsert in a helper",
         "refuses scope sign-in for a select with an embed",
         "refuses scope sign-in for an update that reads an embed",
-        "refuses scope sign-in for a select with a column list that the guard cannot read"
+        "refuses scope sign-in for a select with a column list that the guard cannot read",
+        "refuses an unlisted query in a package file that an app file imports",
+        "refuses createClient through a namespace import and through a default import",
+        "refuses scope helper when the first filter is on another column",
+        "refuses scope helper when the first filter is not eq",
+        "refuses scope reference table for a condition with one side that the guard cannot read",
+        "refuses scope reference table for a column list in a variable that is no constant",
+        "refuses scope reference table for a template with one part that the guard cannot read"
       ]
     },
     {
@@ -370,7 +377,14 @@
         "refuses scope checked row when the function has only an upsert in a helper",
         "refuses scope sign-in for a select with an embed",
         "refuses scope sign-in for an update that reads an embed",
-        "refuses scope sign-in for a select with a column list that the guard cannot read"
+        "refuses scope sign-in for a select with a column list that the guard cannot read",
+        "refuses an unlisted query in a package file that an app file imports",
+        "refuses createClient through a namespace import and through a default import",
+        "refuses scope helper when the first filter is on another column",
+        "refuses scope helper when the first filter is not eq",
+        "refuses scope reference table for a condition with one side that the guard cannot read",
+        "refuses scope reference table for a column list in a variable that is no constant",
+        "refuses scope reference table for a template with one part that the guard cannot read"
       ]
     },
     {
@@ -531,7 +545,10 @@
       "id": "own-client-accepted",
       "find": "isApp(nameOf(from)) &&",
       "replace": "false &&",
-      "expectRed": ["refuses a client built with createClient in an app file"]
+      "expectRed": [
+        "refuses a client built with createClient in an app file",
+        "refuses createClient through a namespace import and through a default import"
+      ]
     },
     {
       "id": "outside-program-accepted",
@@ -908,6 +925,30 @@
         "refuses a changed filter that is added to a query returned by a function of an object",
         "gives the embeds of a column list that comes from a parameter of a member of an object"
       ]
+    },
+    {
+      "id": "helper-filter-on-another-column-accepted",
+      "find": "if (first?.name !== 'eq' || !isText(first.args[0], 'organization_id')) return false",
+      "replace": "if (first?.name !== 'eq') return false",
+      "expectRed": ["refuses scope helper when the first filter is on another column"]
+    },
+    {
+      "id": "helper-filter-other-than-eq-accepted",
+      "find": "first?.name !== 'eq' || !isText(first.args[0], 'organization_id')",
+      "replace": "!isText(first?.args[0], 'organization_id')",
+      "expectRed": ["refuses scope helper when the first filter is not eq"]
+    },
+    {
+      "id": "package-file-not-scanned",
+      "find": "f !== ADMIN && (isApp(f) || isPackage(f))",
+      "replace": "f !== ADMIN && isApp(f)",
+      "expectRed": ["refuses an unlisted query in a package file that an app file imports"]
+    },
+    {
+      "id": "whole-supabase-module-accepted",
+      "find": "['createClient', 'default', '*'].includes(n)",
+      "replace": "['createClient'].includes(n)",
+      "expectRed": ["refuses createClient through a namespace import and through a default import"]
     }
   ]
 }

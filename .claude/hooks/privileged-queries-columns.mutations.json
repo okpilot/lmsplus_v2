@@ -171,7 +171,14 @@
         "refuses scope checked row when the function has only an upsert in a helper",
         "refuses scope sign-in for a select with an embed",
         "refuses scope sign-in for an update that reads an embed",
-        "refuses scope sign-in for a select with a column list that the guard cannot read"
+        "refuses scope sign-in for a select with a column list that the guard cannot read",
+        "refuses an unlisted query in a package file that an app file imports",
+        "refuses createClient through a namespace import and through a default import",
+        "refuses scope helper when the first filter is on another column",
+        "refuses scope helper when the first filter is not eq",
+        "refuses scope reference table for a condition with one side that the guard cannot read",
+        "refuses scope reference table for a column list in a variable that is no constant",
+        "refuses scope reference table for a template with one part that the guard cannot read"
       ]
     },
     {
@@ -366,7 +373,14 @@
         "refuses scope checked row when the function has only an upsert in a helper",
         "refuses scope sign-in for a select with an embed",
         "refuses scope sign-in for an update that reads an embed",
-        "refuses scope sign-in for a select with a column list that the guard cannot read"
+        "refuses scope sign-in for a select with a column list that the guard cannot read",
+        "refuses an unlisted query in a package file that an app file imports",
+        "refuses createClient through a namespace import and through a default import",
+        "refuses scope helper when the first filter is on another column",
+        "refuses scope helper when the first filter is not eq",
+        "refuses scope reference table for a condition with one side that the guard cannot read",
+        "refuses scope reference table for a column list in a variable that is no constant",
+        "refuses scope reference table for a template with one part that the guard cannot read"
       ]
     },
     {
@@ -580,6 +594,30 @@
       "find": "!call.arguments.some(ts.isSpreadElement)",
       "replace": "true",
       "expectRed": ["gives the embeds of a column list that comes from a parameter after a spread"]
+    },
+    {
+      "id": "condition-with-one-readable-side-accepted",
+      "find": "isReadable(e.whenTrue) && isReadable(e.whenFalse)",
+      "replace": "isReadable(e.whenTrue) || isReadable(e.whenFalse)",
+      "expectRed": [
+        "refuses scope reference table for a condition with one side that the guard cannot read"
+      ]
+    },
+    {
+      "id": "changed-variable-accepted",
+      "find": "ts.isVariableDeclaration(d) && isConst(d) && d.initializer",
+      "replace": "ts.isVariableDeclaration(d) && d.initializer",
+      "expectRed": [
+        "refuses scope reference table for a column list in a variable that is no constant"
+      ]
+    },
+    {
+      "id": "template-with-one-readable-part-accepted",
+      "find": "e.templateSpans.every(",
+      "replace": "e.templateSpans.some(",
+      "expectRed": [
+        "refuses scope reference table for a template with one part that the guard cannot read"
+      ]
     }
   ]
 }
