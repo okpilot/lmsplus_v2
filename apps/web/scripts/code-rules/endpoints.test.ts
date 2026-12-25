@@ -23,7 +23,6 @@
 // - an `auth.admin` call through a variable that holds `auth`, or through one declared outside the
 //   function;
 // - an exported class or destructured name;
-// - a `biome-ignore` with a value in brackets directly after `lint`;
 // - `db['from']`, a guard in a default value or in an optional call, a `finally` that returns, and an
 //   endpoint in a `.js` or `.jsx` file;
 // - in a data handler: the order of the input check, an answer that another file or Next builds,
@@ -171,7 +170,33 @@ const action = (name: string, body: string, problems: string[], before = ''): Co
   problems,
 ]
 
+const DEFAULT_HELPER = `apps/web/app/app/admin/${CONTROLS}-default-helper.ts`
+
 const ROLE_CONTROLS: Control[] = [
+  [
+    'a default export with a read',
+    DEFAULT_HELPER,
+    `${IMPORTS}export default async () => { ${READ} }`,
+    ['default work before a role check'],
+  ],
+  action(
+    'work in a helper that is a default export',
+    `await read(); ${GUARD}`,
+    WORK_FIRST,
+    `import read from '@/app/app/admin/${CONTROLS}-default-helper'`,
+  ),
+  action(
+    'a guard in a wrapper that is not cache',
+    `await check(); ${READ}`,
+    WORK_FIRST,
+    `const wrap = <T>(fn: T) => fn\nconst check = wrap(async () => { ${GUARD} })`,
+  ),
+  [
+    'an admin page that shows no function',
+    controlPath('app/app/admin', 'page.tsx'),
+    'declare function makePage(): () => null\nexport default makePage()',
+    ['default no role check'],
+  ],
   action('no guard', 'return 1', ['run no role check']),
   action('a guard after work', `${READ}; ${GUARD}`, WORK_FIRST),
   action('a guard only inside an if', `if (flag) { ${GUARD} } ${READ}`, WORK_FIRST),
@@ -661,6 +686,7 @@ describe('route handlers with the lint plugin switched off', () => {
     ['a file', '// biome-ignore-all lint/plugin: reason', 1],
     ['a range', '// biome-ignore-start lint/plugin: reason', 1],
     ['every lint rule', '// biome-ignore lint: reason', 1],
+    ['a value in brackets', '// biome-ignore lint(x): reason', 1],
     ['a second category', '// biome-ignore lint/style/useConst lint/plugin: reason', 1],
     ['two lines', '// biome-ignore lint/plugin: a\n// biome-ignore lint/plugin: b', 2],
     ['no space', '// biome-ignorelint/plugin: reason', 1],

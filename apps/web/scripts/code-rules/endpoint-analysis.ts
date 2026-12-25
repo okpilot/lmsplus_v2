@@ -376,12 +376,9 @@ function isAnswer(node: ts.Node): node is ts.CallExpression | ts.NewExpression {
 
 // ---- Switched-off lint plugin ----
 
-/**
- * The number of comments in a text that switch off `lint/plugin` or all of `lint`. A value in brackets
- * directly after `lint` is not counted.
- */
+/** The number of comments in a text that switch off `lint/plugin` or all of `lint`. */
 export function pluginSuppressions(text: string): number {
   return [...text.matchAll(/biome-ignore(?:-all|-start)?(?!-)([^:\n]*)/g)].filter(
-    ([, categories]) => /(^|\s)lint(\/plugin\S*)?(\s|$)/.test(categories ?? ''),
+    ([, categories]) => /(^|\s)lint(\/plugin\S*)?(\s|\(|$)/.test(categories ?? ''),
   ).length
 }
