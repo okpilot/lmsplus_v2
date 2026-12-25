@@ -94,7 +94,7 @@ Sources: `docs/database.md` §2 (`easa_subjects` / `easa_topics` / `easa_subtopi
 ### R-REC-07 One list of reads that show deleted records
 Rule: A read hides deleted records, unless its purpose is on the list in `docs/security.md` §15. New: the list covers database functions and app code, and the code names the purpose in a comment. A purpose permits only the people and the organisation that its entry names. A new purpose needs the approval of the product owner.
 Why: Two lists drift apart, and a forgotten filter shows deleted data.
-Check: new check: a scan of app reads of tables with `deleted_at` that have no filter and no named purpose (#2310). Functions and views: existing check, CHK-DB-03 runs `packages/db/src/__integration__/deleted-row-reads-catalog.integration.test.ts` (R-FN-05). Tests of named cases: `rpc-report-readers-deleted-session.spec.ts`, `exam-notes-incidents-readers-scope.spec.ts` in `apps/web/e2e/redteam/`.
+Check: new check: a scan of app reads of tables with `deleted_at` that have no filter and no named purpose (#2310). Functions and views: existing check, CHK-DB-03 runs `packages/db/src/__integration__/deleted-row-reads-catalog.serial.integration.test.ts` (R-FN-05). Tests of named cases: `rpc-report-readers-deleted-session.spec.ts`, `exam-notes-incidents-readers-scope.spec.ts` in `apps/web/e2e/redteam/`.
 Derive: `git grep -nE "§15|exception \([a-z]\)" -- apps/web/app apps/web/lib ':!*.test.*'`
 Sources: `docs/security.md` §15; R-FN-05; R-ACCESS-09
 - Each entry of the list says who may see the rows and where the code is.

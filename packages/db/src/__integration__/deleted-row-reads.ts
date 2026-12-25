@@ -1,3 +1,5 @@
+// Trust reason of the package: MIT licence, exact version, no install script, only tests use it. Its
+// README says that it is the C parser of PostgreSQL 17, built from a fork of `libpg_query`.
 import { parsePlPgSQLSync, parseSync, scanSync } from '@libpg-query/parser'
 
 /**

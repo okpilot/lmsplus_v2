@@ -4,6 +4,7 @@ import { loadModule } from '@libpg-query/parser'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { linesOfEach, listMismatches, OUR_FUNCTIONS } from './catalog-lines'
+import { CALLER_RIGHTS_GUARDS, NOT_A_GUARD, NOT_A_GUARD_IN_SQL } from './definer-guards.known'
 import { type Body, readFunction, readSql } from './deleted-row-reads'
 import { BUILDS_SQL, READS_OF_DELETED, type ReadGroup } from './deleted-row-reads.known'
 
@@ -14,6 +15,7 @@ beforeAll(loadModule)
  * each view of `public` and `private`. `deleted-row-reads.ts` says what a read is and when it hides
  * deleted rows. `plpgsql_check` gives the tables of each body a second time:
  * https://github.com/okbob/plpgsql_check. It does not read a trigger function that no table uses.
+ * The file is serial, because a parallel file that creates the same extension makes it wait for a lock.
  */
 const FoundSchema = z.object({
   name: z.string(),
@@ -159,6 +161,13 @@ const hasEntries = (reason: string) =>
     )
   })
 
+/**
+ * Functions with caller rights that a definer function or a trigger function reaches. There they can
+ * run with the rights of the owner. `definer-guards-catalog.integration.test.ts` compares the lists
+ * with the database.
+ */
+const REACHED = [...Object.keys(CALLER_RIGHTS_GUARDS), ...NOT_A_GUARD, ...NOT_A_GUARD_IN_SQL]
+
 /** The names in the group for which the reason is false. `status` and `open` are for the reviewer. */
 function misfits({ reason, reads }: ReadGroup, objects: Found[]): string[] {
   const names = Object.keys(reads)
@@ -166,7 +175,8 @@ function misfits({ reason, reads }: ReadGroup, objects: Found[]): string[] {
     objects.filter((object) => names.includes(object.name) && !fits(object)).map(({ name }) => name)
   if (reason === 'write-once')
     return names.filter((name) => !WRITE_ONCE.includes(`\`${name.split('.')[1]}\``))
-  if (reason === 'caller rights') return not(({ definer }) => !definer)
+  if (reason === 'caller rights')
+    return not(({ name, definer }) => !definer && !REACHED.includes(name))
   if (reason === 'trigger') return not(({ trigger }) => trigger)
   if (reason === 'view') return not(({ kind }) => kind === 'view')
   if (reason === 'status' || reason === 'open') return []
@@ -192,6 +202,7 @@ describe('reasons on the list', () => {
       { reason: '(i)', table, reads: { 'public.no_entry': 1 } },
       { reason: '(d)(v)', table, reads: { 'public.no_sub_case': 1 } },
       { reason: '(l), (z)', table, reads: { 'public.no_second_entry': 1 } },
+      { reason: 'caller rights', table, reads: { 'public.answer_matches': 1 } },
       { reason: 'trigger', table, reads: { 'public.get_daily_subjects': 1 } },
       { reason: 'view', table, reads: { 'public.get_daily_subjects': 1 } },
     ]
@@ -202,6 +213,7 @@ describe('reasons on the list', () => {
       'public.no_entry: not (i)',
       'public.no_sub_case: not (d)(v)',
       'public.no_second_entry: not (l), (z)',
+      'public.answer_matches: not caller rights',
       'public.get_daily_subjects: not trigger',
       'public.get_daily_subjects: not view',
     ])
@@ -240,22 +252,29 @@ FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
 CROSS JOIN LATERAL (SELECT 0::oid AS relid WHERE p.prorettype <> 'trigger'::regtype
   UNION SELECT t.tgrelid FROM pg_trigger t WHERE t.tgfoid = p.oid) r
 CROSS JOIN LATERAL extensions.plpgsql_show_dependency_tb(p.oid::regprocedure, r.relid::regclass) d
-WHERE p.pronamespace IN ${OWN_SCHEMAS} AND ${OUR_FUNCTIONS} AND d.type = 'RELATION';`
+WHERE p.pronamespace IN ${OWN_SCHEMAS} AND ${OUR_FUNCTIONS} AND d.type = 'RELATION'
+  AND d.schema IN ('public', 'private');`
 
 /** `plpgsql_check` gives the tables behind a view, not the view. */
 function unseenTables(setup = ''): string[] {
   const { objects, tables } = catalog(setup)
-  const tablesIn = (object: Found, names: string[]) =>
-    bodyOf(object, names).uses.map(({ table }) => table)
-  const behind = new Map(
+  const views = new Map(
     objects
       .filter(({ kind }) => kind === 'view')
-      .map((view) => [view.name.split('.')[1] ?? '', tablesIn(view, tables)]),
+      .map((view) => [view.name.split('.')[1] ?? '', view]),
   )
+  const names = [...tables, ...views.keys()]
+  /** Two views can read each other, so each name is read one time. */
+  function tablesIn(object: Found, visited: Set<string>): string[] {
+    return bodyOf(object, names).uses.flatMap(({ table }) => {
+      if (visited.has(table)) return []
+      visited.add(table)
+      const view = views.get(table)
+      return view ? tablesIn(view, visited) : [table]
+    })
+  }
   const seen = objects.flatMap((object) =>
-    tablesIn(object, [...tables, ...behind.keys()])
-      .flatMap((table) => behind.get(table) ?? [table])
-      .map((table) => `${object.name}: ${table}`),
+    tablesIn(object, new Set()).map((table) => `${object.name}: ${table}`),
   )
   const [found = []] = linesOfEach(`${setup}${DEPENDENCIES}`)
   return found.filter((line) => tables.includes(line.split(': ')[1] ?? '') && !seen.includes(line))
@@ -264,6 +283,24 @@ function unseenTables(setup = ''): string[] {
 describe('soft-deletable tables that plpgsql_check finds in a body', () => {
   it('are all seen by the reader', () => {
     expect(unseenTables()).toEqual([])
+  })
+
+  it('are not reported when they are in another schema or behind a view of a view', () => {
+    const setup = [
+      planted('other_schema', 'PERFORM 1 FROM auth.users;'),
+      'CREATE VIEW private.zz_reads_inner AS SELECT u.id FROM public.users u;',
+      'CREATE VIEW private.zz_reads_outer AS SELECT i.id FROM private.zz_reads_inner i;',
+      planted('outer_view', 'PERFORM 1 FROM private.zz_reads_outer;'),
+    ].join('\n')
+    expect(unseenTables(setup)).toEqual([])
+  })
+
+  it('are read to the end when two views read each other', () => {
+    const setup = `
+CREATE VIEW private.zz_reads_a AS SELECT 1 AS id;
+CREATE VIEW private.zz_reads_b AS SELECT a.id FROM private.zz_reads_a a;
+CREATE OR REPLACE VIEW private.zz_reads_a AS SELECT b.id FROM private.zz_reads_b b;`
+    expect(unseenTables(setup)).toEqual([])
   })
 
   it('are reported when the reader does not see them', () => {
