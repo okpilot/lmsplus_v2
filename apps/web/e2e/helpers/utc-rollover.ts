@@ -28,11 +28,13 @@ export function isNearUtcRollover(now: Date): boolean {
  * `createSittingRpc` (without a date), `seedSitting`, and `seedSittingFor` (without `scheduledAt`) call it themselves.
  */
 export function skipNearUtcRollover(): void {
+  // biome-ignore lint/suspicious/noSkippedTests: a sitting ends at midnight UTC, so a test that crosses it cannot pass
   test.skip(isNearUtcRollover(new Date()), 'UTC day rollover window')
 }
 
 /** Skips the current test when `seededAt` fell on an earlier UTC day than now. */
 export function skipIfSeededDayEnded(seededAt: Date): void {
   const utcDay = (d: Date) => d.toISOString().slice(0, 10)
+  // biome-ignore lint/suspicious/noSkippedTests: the sitting of the test ended at midnight UTC
   test.skip(utcDay(seededAt) !== utcDay(new Date()), 'sitting seeded on an earlier UTC day')
 }

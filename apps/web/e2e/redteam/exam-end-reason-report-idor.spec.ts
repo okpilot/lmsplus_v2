@@ -61,6 +61,7 @@ async function signedInContext(
 async function loadReport(ctx: BrowserContext, sessionId: string) {
   const page = await ctx.newPage()
   await page.goto(`/app/internal-exam/report?session=${sessionId}`)
+  // biome-ignore lint/suspicious/noPlaywrightNetworkidle: place from before R-TEST-06, it proves that nothing happens (#2282)
   await page.waitForLoadState('networkidle')
   const result = { url: page.url(), html: await page.content() }
   await page.close()

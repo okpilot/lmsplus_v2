@@ -151,7 +151,7 @@ test.describe('internal exam — no-discard + admin void', () => {
       // enough to enable the Submit button in the finish dialog.
       await page.locator('button[data-testid^="option-"]').first().click()
       await page.getByRole('button', { name: 'Confirm Answer' }).click()
-      await page.waitForTimeout(300)
+      await expect(page.getByText('Answer saved')).toBeVisible()
 
       // Admin: navigate to internal-exams, void the freshly issued code.
       await adminPage.goto('/app/admin/internal-exams?tab=codes')

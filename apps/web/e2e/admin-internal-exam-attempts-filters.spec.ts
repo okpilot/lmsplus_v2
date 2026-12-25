@@ -3,7 +3,7 @@
  * Seed: one sitting attempt (consumed sitting code of the internal-exam student, service role).
  * Auth: admin storage state.
  */
-import { expect, test } from '@playwright/test'
+import { expect, type Request, test } from '@playwright/test'
 import { formatUtc } from '../lib/utils/format-utc'
 import { sittingModeLabel } from '../lib/utils/sitting-mode-label'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
@@ -60,6 +60,14 @@ async function seedPassedAttempt(sittingAt: string) {
 function sittingLabel(sittingAt: string): string {
   const when = formatUtc(sittingAt, { dateStyle: 'short', timeStyle: 'short' })
   return `${when} ${sittingModeLabel('remote')}`
+}
+
+/** The page request of the search; the route below holds its answer back. */
+function isSearchRequest(request: Request): boolean {
+  return (
+    'rsc' in request.headers() &&
+    new URL(request.url()).searchParams.get('q') === 'zzz-no-such-student-zzz'
+  )
 }
 
 test.beforeAll(async () => {
@@ -168,8 +176,9 @@ test.describe('Attempts tab filters', () => {
       if (route.request().headers().rsc) await new Promise((r) => setTimeout(r, 1500))
       await route.continue()
     })
+    const searching = page.waitForRequest(isSearchRequest)
     await page.getByRole('searchbox').fill('zzz-no-such-student-zzz')
-    await page.waitForTimeout(400)
+    await searching
     await page.getByRole('combobox', { name: 'Subject' }).click()
     await page.getByRole('option', { name: /Meteorology/ }).click()
     await expect(page).toHaveURL(/subject=/)
@@ -186,8 +195,9 @@ test.describe('Attempts tab filters', () => {
       if (route.request().headers().rsc) await new Promise((r) => setTimeout(r, 1500))
       await route.continue()
     })
+    const searching = page.waitForRequest(isSearchRequest)
     await page.getByRole('searchbox').fill('zzz-no-such-student-zzz')
-    await page.waitForTimeout(400)
+    await searching
     await page.getByRole('tab', { name: /^Codes/ }).click()
     await expect(page).toHaveURL(/tab=codes/)
     await expect(page).toHaveURL(/q=zzz-no-such-student-zzz/)

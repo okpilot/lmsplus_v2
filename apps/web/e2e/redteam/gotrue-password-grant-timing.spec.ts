@@ -58,6 +58,7 @@ test.describe('Vector LC — password grant timing enumeration', () => {
     expect(await findAuthUserByEmail(getAdminClient(), UNKNOWN_EMAIL)).toBeUndefined()
   })
 
+  // biome-ignore lint/suspicious/noSkippedTests: accepted behaviour of the Auth service (Decision 220)
   test.skip('a registered and an unregistered email answer a wrong password in comparable time', async ({
     request,
   }) => {

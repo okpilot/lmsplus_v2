@@ -235,6 +235,7 @@ test.describe('Red Team: single-active-session invariant (Vectors EP/EQ/ER/ET)',
 
     const started = await studentClient.rpc('start_exam_session', { p_subject_id: subjectId })
     if (started.error && isExamSeedGap(started.error.message)) {
+      // biome-ignore lint/suspicious/noSkippedTests: the test data may have too few questions for the exam (#2282)
       test.skip(
         true,
         'insufficient exam config / question distribution in fixture — covered by the integration tier',

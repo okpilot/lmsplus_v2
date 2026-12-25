@@ -59,6 +59,7 @@ test.describe('Red Team: Rate Limiting', () => {
   // ---------------------------------------------------------------------------
   // SKIPPED: Remove skip when rate limiting is implemented.
   // ---------------------------------------------------------------------------
+  // biome-ignore lint/suspicious/noSkippedTests: skipped until the rate limit exists (#760)
   test.skip('rate limits rapid-fire RPC calls', async () => {
     // DOCUMENTED GAP: No rate limiting is implemented yet.
     // When rate limiting is added (e.g., via Supabase Edge Functions, an API

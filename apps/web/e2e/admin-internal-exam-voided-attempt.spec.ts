@@ -53,7 +53,9 @@ async function startAttempt(page: Page, code: string): Promise<void> {
 async function reportRowIds(page: Page): Promise<string[]> {
   await page.goto('/app/internal-exam')
   await page.getByTestId('tab-reports').click()
-  await page.waitForLoadState('networkidle')
+  await expect(
+    page.locator('[data-testid^="report-row-"], [data-testid="reports-empty"]').first(),
+  ).toBeVisible()
   const ids = await page
     .locator('[data-testid^="report-row-"]')
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid') ?? ''))

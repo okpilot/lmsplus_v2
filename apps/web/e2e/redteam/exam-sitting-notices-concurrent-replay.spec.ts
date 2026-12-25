@@ -133,6 +133,7 @@ async function setDeleted(
 
 test.describe('Red Team: concurrent sendSittingNotices replays (NR)', () => {
   test.setTimeout(180_000)
+  // biome-ignore lint/suspicious/noSkippedTests: the CI build has no email transport, so no send succeeds there
   test.skip(!SENDS, 'CI build has no email transport: failed sends are re-attempted by design')
 
   let admin: Admin
@@ -236,7 +237,7 @@ test.describe('Red Team: concurrent sendSittingNotices replays (NR)', () => {
     if (errors.length > 0) throw new Error(`NR afterAll: ${errors.join('; ')}`)
   })
 
-  // GAP #1847
+  // biome-ignore lint/suspicious/noSkippedTests: skipped until each notice is sent once (#1847)
   test.skip('NR: parallel replays email each pending notice once', async () => {
     expect(raceCodes).toHaveLength(2)
     expect(controlCodes).toHaveLength(2)

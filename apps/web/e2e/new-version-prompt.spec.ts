@@ -23,6 +23,7 @@ async function pollAndSettle(page: Page) {
   const polled = page.waitForResponse((r) => r.url().includes('/api/version'))
   await pollNow(page)
   await polled
+  // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
   await page.waitForTimeout(300)
 }
 
@@ -34,6 +35,7 @@ async function pollSuppressed(page: Page) {
   }
   page.on('request', count)
   await pollNow(page)
+  // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
   await page.waitForTimeout(500)
   page.off('request', count)
   expect(requested).toBe(0)

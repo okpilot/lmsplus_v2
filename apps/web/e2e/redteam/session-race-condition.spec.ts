@@ -205,6 +205,7 @@ test.describe('Red Team: Session Race Condition', () => {
     // (mig 20260605000001) allows authenticated to write deleted_at — exactly what
     // discard sets, so this succeeds. If it fails, session is still active — skip.
     if (discardError) {
+      // biome-ignore lint/suspicious/noSkippedTests: the test stops when its own discard step is refused (#2282)
       test.skip()
       return
     }
@@ -256,6 +257,7 @@ test.describe('Red Team: Session Race Condition', () => {
         /not enough active questions/i.test(first.error?.message ?? '') ||
         /distribution total/i.test(first.error?.message ?? ''))
     ) {
+      // biome-ignore lint/suspicious/noSkippedTests: the test data may have too few questions for the exam (#2282)
       test.skip(
         true,
         'insufficient exam config / question distribution in fixture — covered by SQL integration tests',

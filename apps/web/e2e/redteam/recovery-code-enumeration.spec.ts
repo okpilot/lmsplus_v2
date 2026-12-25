@@ -137,6 +137,7 @@ test.describe('Vector FV — recovery-code enumeration and send throttle', () =>
   test('no recovery code is issued once the hourly send cap is reached', async ({ page }) => {
     // `next start` without RESEND_API_KEY returns before `claimRecoverySlot`
     // (`isEmailConfigured()`); `next dev` (local runs) reaches it.
+    // biome-ignore lint/suspicious/noSkippedTests: the CI build has no email transport
     test.skip(!!process.env.CI, 'send path is unreachable under `next start` without email')
     const userId = await readUserId(LOGIN_TEST_EMAIL)
 
@@ -154,6 +155,7 @@ test.describe('Vector FV — recovery-code enumeration and send throttle', () =>
     await seedSends(userId, 3)
     const issuedAtCap = await readRecoverySentAt(userId)
     await submitStep1(page, LOGIN_TEST_EMAIL)
+    // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
     await page.waitForTimeout(SEND_SETTLE_MS)
     expect(await readSendCount(userId)).toBe(3)
     expect(await readRecoverySentAt(userId)).toBe(issuedAtCap)

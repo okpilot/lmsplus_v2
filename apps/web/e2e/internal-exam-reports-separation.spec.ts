@@ -71,7 +71,7 @@ async function runPracticeExamToCompletion(page: Page): Promise<void> {
 
   await page.locator('button[data-testid^="option-"]').first().click()
   await page.getByRole('button', { name: 'Confirm Answer' }).click()
-  await page.waitForTimeout(300)
+  await expect(page.getByText('Answer saved')).toBeVisible()
   await page.getByRole('button', { name: 'Finish Practice Exam' }).click()
   await page.getByRole('button', { name: 'Submit Practice Exam' }).click()
   // Unanswered-confirm warning fires when answeredCount < totalQuestions.
@@ -92,7 +92,7 @@ async function runInternalExamToCompletion(page: Page, code: string): Promise<vo
 
   await page.locator('button[data-testid^="option-"]').first().click()
   await page.getByRole('button', { name: 'Confirm Answer' }).click()
-  await page.waitForTimeout(300)
+  await expect(page.getByText('Answer saved')).toBeVisible()
   await page.getByRole('button', { name: 'Finish Internal Exam' }).click()
   await page.getByRole('button', { name: 'Submit Internal Exam' }).click()
   // Unanswered-confirm warning fires when answeredCount < totalQuestions.
