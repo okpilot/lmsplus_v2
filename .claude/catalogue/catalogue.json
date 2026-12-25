@@ -453,7 +453,16 @@
       "runs": [".github/workflows/ci.yml#job:lint/step:Biome check (lint + format)"],
       "tests": [],
       "tags": ["security"],
-      "enforces": ["R-ASSESS-01", "R-ENTRY-02", "R-TEST-06", "R-TEST-09", "R-UI-01", "R-UI-07"]
+      "enforces": [
+        "R-ASSESS-01",
+        "R-CMT-02",
+        "R-ENTRY-02",
+        "R-TEST-06",
+        "R-TEST-07",
+        "R-TEST-09",
+        "R-UI-01",
+        "R-UI-07"
+      ]
     },
     {
       "id": "CHK-SEC-04",
@@ -563,6 +572,16 @@
       "tests": [],
       "tags": ["tests"],
       "enforces": ["R-TEST-09"]
+    },
+    {
+      "id": "CHK-TEST-07",
+      "description": "Blocks a new suppression of a lint rule or of the type check",
+      "file": ".claude/hooks/check-suppressions.mjs",
+      "kind": "guard",
+      "runs": [".github/workflows/ci.yml job lint step Suppression limits guard"],
+      "tests": [".claude/hooks/check-suppressions.test.mjs"],
+      "tags": ["tests"],
+      "enforces": ["R-CMT-02", "R-TEST-06", "R-TEST-07", "R-TEST-09"]
     },
     {
       "id": "CHK-UI-01",
@@ -945,8 +964,8 @@
       "rule": "Fix a workaround or file an issue for it. Its comment gives the reason and the open issue number. A new workaround needs the approval of the product owner. New: the number of suppressions for each lint rule never rises.",
       "file": ".claude/skills/code-style/docs-and-comments.md",
       "line": 27,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-03", "CHK-TEST-07"],
       "tags": ["docs"]
     },
     {
@@ -1816,7 +1835,7 @@
       "file": ".claude/skills/code-style/testing.md",
       "line": 51,
       "checkStatus": "existing",
-      "checks": ["CHK-SEC-03"],
+      "checks": ["CHK-SEC-03", "CHK-TEST-07"],
       "tags": ["tests"]
     },
     {
@@ -1825,8 +1844,8 @@
       "rule": "The expected value comes from the requirement, never from the code or its output. If no requirement is written, ask the product owner. The expected value is written out, not calculated; test data may be generated. A test has no condition around a check. A table of written-out cases is allowed.",
       "file": ".claude/skills/code-style/testing.md",
       "line": 58,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-03", "CHK-TEST-07"],
       "tags": ["tests"]
     },
     {
@@ -1846,7 +1865,7 @@
       "file": ".claude/skills/code-style/testing.md",
       "line": 72,
       "checkStatus": "existing",
-      "checks": ["CHK-SEC-03", "CHK-SEC-04", "CHK-TEST-06"],
+      "checks": ["CHK-SEC-03", "CHK-SEC-04", "CHK-TEST-06", "CHK-TEST-07"],
       "tags": ["tests"]
     },
     {

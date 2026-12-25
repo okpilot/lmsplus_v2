@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'

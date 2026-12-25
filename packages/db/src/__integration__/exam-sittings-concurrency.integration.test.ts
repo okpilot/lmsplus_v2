@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { spawnSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'

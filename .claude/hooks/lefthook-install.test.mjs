@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 // F2: the lefthook shims must fail closed and `prepare` must install them. Run:
 //   node --test .claude/hooks/lefthook-install.test.mjs
 import './git-env.testkit.mjs'

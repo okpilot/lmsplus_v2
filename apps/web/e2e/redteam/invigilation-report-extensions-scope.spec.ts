@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec: list_invigilation_report_extensions scope (Vector QQ, #1951)
  *

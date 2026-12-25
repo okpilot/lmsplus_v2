@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec: get_vfr_rt_exam_results RPC (VFR RT mock exam review)
  *

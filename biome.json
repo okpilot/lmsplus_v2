@@ -56,7 +56,9 @@
         "noVar": "error",
         "noPlaywrightWaitForTimeout": "error",
         "noPlaywrightNetworkidle": "error",
-        "noSkippedTests": "error"
+        "noSkippedTests": "error",
+        "noConditionalExpect": "error",
+        "noTsIgnore": "error"
       },
       "performance": {
         "noBarrelFile": "error"

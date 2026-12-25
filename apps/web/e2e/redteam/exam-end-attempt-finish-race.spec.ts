@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec: end_internal_attempt vs the student's own finish_quiz_session (Vector PI, #1778)
  *

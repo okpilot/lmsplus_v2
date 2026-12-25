@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * E2E — Back/Forward/refresh never leaves a live quiz runner silently (#1489, closes #1012).
  *

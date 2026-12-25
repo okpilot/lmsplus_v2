@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // onOpenChange from Collapsible to CollapsibleTrigger, enabling open-state tests.
 // React is obtained via require() so this works inside the hoisted vi.mock factory.
 vi.mock('@/components/ui/collapsible', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const R = require('react') as typeof React
   type CollapsibleCtxType = { open: boolean; onOpenChange: (v: boolean) => void }
   const Ctx = R.createContext<CollapsibleCtxType>({ open: false, onOpenChange: () => {} })

@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 /**
  * Red Team Spec — syllabus soft delete vs. dependent rows (migs 20261107000100 / 000200).
  *

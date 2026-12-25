@@ -51,14 +51,14 @@ Sources: https://playwright.dev/docs/browser-contexts; https://martinfowler.com/
 ### R-TEST-06 Wait for a sign, never for time
 Rule: A test waits for a visible result, never for a fixed real time or for a quiet network. A test of a timer moves a fake clock.
 Why: A fixed time is too short on a slow day and wasted on a fast one.
-Check: existing check: CHK-SEC-03 (Biome `noPlaywrightWaitForTimeout` and `noPlaywrightNetworkidle` are errors in `biome.json`). Not covered: a `biome-ignore` on a wait (the reviewer judges its reason; old places: #2282), a wait by `setTimeout` or in a helper with another name, a wait on a receiver that Biome does not know (it knows `page`, `frame` and names that end in `Page` or `Frame`), such as `popup`, `page2` or `context.pages()[0]`.
+Check: existing check: CHK-SEC-03 (Biome `noPlaywrightWaitForTimeout` and `noPlaywrightNetworkidle` are errors in `biome.json`). Not covered: a `biome-ignore` on a wait (CHK-TEST-07 limits their number; the reviewer judges the reason; old places: #2282), a wait by `setTimeout` or in a helper with another name, a wait on a receiver that Biome does not know (it knows `page`, `frame` and names that end in `Page` or `Frame`), such as `popup`, `page2` or `context.pages()[0]`.
 Derive: `pnpm exec biome lint --only=suspicious/noPlaywrightWaitForTimeout apps packages`
 Sources: https://playwright.dev/docs/api/class-page; https://playwright.dev/docs/clock; https://vitest.dev/guide/mocking/timers
 
 ### R-TEST-07 The expected value comes from the requirement
 Rule: The expected value comes from the requirement, never from the code or its output. If no requirement is written, ask the product owner. The expected value is written out, not calculated; test data may be generated. A test has no condition around a check. A table of written-out cases is allowed.
 Why: A value copied from the code repeats its mistake.
-Check: new check: Biome `noConditionalExpect` with a baseline (#2282). No machine can see where a value comes from.
+Check: existing check: CHK-SEC-03 (Biome `noConditionalExpect` is an error in `biome.json`). Not covered: a file with a `biome-ignore-all` for it (CHK-TEST-07 limits their number; old files: #2282), a file that `pnpm lint` does not read (`.github/`), a condition without `expect` inside (an early `return`), `assert` of `node:test`. No machine can see where a value comes from.
 Derive: `pnpm exec biome lint --only=suspicious/noConditionalExpect apps packages`
 Sources: ISO/IEC/IEEE 29119-4:2021 § 5.1; https://abseil.io/resources/swe-book/html/ch12.html; https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices
 
@@ -72,7 +72,7 @@ Sources: https://testing-library.com/docs/queries/about/; https://playwright.dev
 ### R-TEST-09 No test is switched off silently
 Rule: A skipped test names its reason; a temporary skip also names an open issue. A test limited to run alone is never merged. A test that passes only on a retry is repaired, or skipped with an issue.
 Why: A skipped test looks green and checks nothing.
-Check: existing check: CHK-SEC-03 (Biome `noSkippedTests` is an error in `biome.json`). CHK-SEC-04 and CHK-TEST-06 fail when a browser test passes only on a retry (`failOnFlakyTests` in `apps/web/playwright.config.ts`) and when a test is limited to run alone (`forbidOnly`). Vitest refuses such a test in CI (`allowOnly`, default). Not covered: a `biome-ignore` on a skip (the reviewer judges its reason and issue; old places: #2282), `skip()` from the test context, `test.info().skip()`, `skipIf`, `runIf`, `todo`, a skip joined with `each` or `for`, and the option `{ skip: true }` or `{ todo: true }`.
+Check: existing check: CHK-SEC-03 (Biome `noSkippedTests` is an error in `biome.json`). CHK-SEC-04 and CHK-TEST-06 fail when a browser test passes only on a retry (`failOnFlakyTests` in `apps/web/playwright.config.ts`) and when a test is limited to run alone (`forbidOnly`). Vitest refuses such a test in CI (`allowOnly`, default). Not covered: a `biome-ignore` on a skip (CHK-TEST-07 limits their number; the reviewer judges the reason and issue; old places: #2282), `skip()` from the test context, `test.info().skip()`, `skipIf`, `runIf`, `todo`, a skip joined with `each` or `for`, and the option `{ skip: true }` or `{ todo: true }`.
 Derive: `pnpm exec biome lint --only=suspicious/noSkippedTests apps packages`
 Sources: https://playwright.dev/docs/api/class-testconfig; https://vitest.dev/config/allowonly; https://martinfowler.com/articles/nonDeterminism.html
 

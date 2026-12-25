@@ -95,8 +95,6 @@ test.describe('Failed soft navigation to the dashboard', () => {
     await page.goto('/app/quiz')
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
     await expect(nav).toBeVisible()
-    // biome-ignore lint/suspicious/noPlaywrightNetworkidle: place from before R-TEST-06 (#2282)
-    await page.waitForLoadState('networkidle')
 
     await setCutArmed(page, true)
     await nav.getByRole('link', { name: 'Dashboard' }).click()

@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { clearActiveSessions } from './cleanup'
 import {

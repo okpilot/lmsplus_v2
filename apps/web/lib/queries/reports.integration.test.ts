@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 // App-layer integration tier (#925) — getSessionReports.
 //
 // Exercises the real getSessionReports helper (get_session_reports RPC with

@@ -27,8 +27,8 @@ Sources: https://google.github.io/eng-practices/review/reviewer/looking-for.html
 ### R-CMT-02 A workaround names its reason and its open issue
 Rule: Fix a workaround or file an issue for it. Its comment gives the reason and the open issue number. A new workaround needs the approval of the product owner. New: the number of suppressions for each lint rule never rises.
 Why: A shortcut without an owner stays for ever.
-Check: new check: count suppressions for each lint rule against a stored limit that never rises, and refuse `eslint-disable`, `@ts-ignore` and `@ts-nocheck` (#2234, #2235). Biome needs a reason text; TypeScript refuses an unneeded `@ts-expect-error`.
-Derive: `git grep -hoE 'biome-ignore(-all|-start|-end)? lint[a-zA-Z0-9/]*|@ts-expect-error' -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.css' | sort | uniq -c | sort -rn`
+Check: existing check: CHK-TEST-07 (`check-suppressions`) compares the number of suppressions of each kind with its limit in `.claude/suppression-limits.json`, and refuses `eslint-disable` and `@ts-nocheck`. CHK-SEC-03 refuses `@ts-ignore` (Biome `noTsIgnore`). Biome needs a reason text; TypeScript refuses an unneeded `@ts-expect-error`. Not covered: a rule that is switched off in `biome.json`; if the reason and the issue are right; a limit that rises in the same pull request (the diff of the limits file shows it; the reviewer asks for the approval).
+Derive: `node .claude/hooks/check-suppressions.mjs`
 Sources: https://biomejs.dev/analyzer/suppressions/ ("The reason, after the colon. It is required, so write something that helps your teammates"); https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html ("if there's no error, TypeScript will report that `// @ts-expect-error` wasn't necessary"; "`// @ts-ignore` will do nothing if the following line is error-free"); Decisions 387 (fix or file) and 389 (limits never rise)
 - A workaround is code that we would remove if a known fault or a missing part were fixed.
 - A suppression that is not a workaround needs its reason only. The number still counts it.

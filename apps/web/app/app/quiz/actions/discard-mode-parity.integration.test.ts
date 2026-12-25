@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 // App-layer integration tier — students_update_sessions mode exclusion vs the TS discard guard.
 //
 // A student's direct soft-delete of their own active quiz_sessions row must be refused by RLS
