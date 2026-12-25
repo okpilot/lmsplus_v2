@@ -201,14 +201,8 @@ test.describe('Red Team: Session Race Condition', () => {
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', sessionId)
 
-    // RLS scopes the row (non-ended, owned by the student) and the column GRANT
-    // (mig 20260605000001) allows authenticated to write deleted_at — exactly what
-    // discard sets, so this succeeds. If it fails, session is still active — skip.
-    if (discardError) {
-      // biome-ignore lint/suspicious/noSkippedTests: the test stops when its own discard step is refused (#2282)
-      test.skip()
-      return
-    }
+    // The column grant on quiz_sessions allows a signed-in user to write deleted_at.
+    expect(discardError).toBeNull()
 
     // Step 3: Attempt to finish the now-discarded session.
     //         finish_quiz_session locks the row and raises session_discarded
