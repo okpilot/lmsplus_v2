@@ -1,0 +1,574 @@
+{
+  "_": "Every expectRed set was derived by running the mutation, none is predicted.",
+  "target": ".claude/hooks/catalogue-query.mjs",
+  "suites": [".claude/hooks/catalogue-query.test.mjs"],
+  "mutations": [
+    {
+      "id": "answer-limit-dropped",
+      "find": "return fit(build, NAMES_PER_GROUP, ANSWER_LIMIT)",
+      "replace": "return build(NAMES_PER_GROUP)+\" \".repeat(ANSWER_LIMIT)",
+      "expectRed": [
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "the default answer of every committed item ends with its rules line and the whole limits text"
+      ]
+    },
+    {
+      "id": "group-cap-raised",
+      "find": "const NAMES_PER_GROUP = 15",
+      "replace": "const NAMES_PER_GROUP = 20",
+      "expectRed": [
+        "a group of an answer far below the limit shows 15 names and counts the others",
+        "the rules with a common word stand in a line of their own with the same limit"
+      ]
+    },
+    {
+      "id": "all-limit-dropped",
+      "find": "p.group[2].length)), ALL_LIMIT)",
+      "replace": "p.group[2].length)), Infinity)",
+      "expectRed": [
+        "q <item> --all <group> gives one group in full up to 20,000 characters, then a count"
+      ]
+    },
+    {
+      "id": "list-limit-dropped",
+      "find": "while (cap > 0 && build(cap).length >= limit) cap -= 1",
+      "replace": "while (false) cap -= 1",
+      "expectRed": [
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "a cut list names --all at the default limit, and not at the limit of --all",
+        "a list is complete just below the limit and cut on the limit",
+        "rules above the limit stand in full, with one whole count line for the items",
+        "q <words> gives each rule and check in full and cuts only the database items"
+      ]
+    },
+    {
+      "id": "direct-counted-as-indirect",
+      "find": "sure.has(f.id) && !linkTo(f, id)",
+      "replace": "sure.has(f.id)",
+      "expectRed": [
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "q <item> --all <group> gives one group in full up to 20,000 characters, then a count",
+        "q <name> answers for the item with or without its schema, direct users apart from indirect",
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "functions that reach an item only through a trigger stand in a group of their own"
+      ]
+    },
+    {
+      "id": "indirect-not-followed",
+      "find": "for (const at of seen) {",
+      "replace": "for (const at of [id]) {",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
+        "q is_admin shows its functions, its row rules and the rule that names it",
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "q <item> --all <group> gives one group in full up to 20,000 characters, then a count",
+        "q <name> answers for the item with or without its schema, direct users apart from indirect",
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "functions that reach an item only through a trigger stand in a group of their own",
+        "a function reaches nothing through a trigger that does not fire in a normal session",
+        "a function that reads a view is an indirect user of the table of the view"
+      ]
+    },
+    {
+      "id": "name-without-schema-not-found",
+      "find": ", id.slice(id.indexOf('.') + 1), name.slice(name.indexOf('.') + 1)]",
+      "replace": "]",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
+        "q is_admin shows its functions, its row rules and the rule that names it",
+        "q <name> answers for the item with or without its schema, direct users apart from indirect",
+        "q <name> gives the ids of the rules that name it below the item",
+        "q <name> answers for each version of a function with arguments in its id"
+      ]
+    },
+    {
+      "id": "description-not-searched",
+      "find": "`${id} ${i.description ?? ''}`",
+      "replace": "`${id}`",
+      "expectRed": [
+        "q finds a database item by a word of its description",
+        "q finds a description word that is written with a capital letter",
+        "q finds a row rule by a word of its description"
+      ]
+    },
+    {
+      "id": "empty-group-reads-zero",
+      "find": "none found by the script`\n  if (cap",
+      "replace": "0`\n  if (cap",
+      "expectRed": [
+        "a group with no member reads \"none found by the script\"",
+        "q names the gap when a row rule uses the item only through a function",
+        "a function reaches nothing through a trigger that does not fire in a normal session",
+        "a function is not listed as a user of itself"
+      ]
+    },
+    {
+      "id": "views-counted-as-tables",
+      "find": "`tables | ${db.tables.length - views}`",
+      "replace": "`tables | ${db.tables.length}`",
+      "expectRed": ["q with no term counts each kind of database item"]
+    },
+    {
+      "id": "rule-ids-dropped",
+      "find": "const shown = all ? [...ids] : ids.slice(0, cap)",
+      "replace": "const shown = []",
+      "expectRed": [
+        "q is_admin shows its functions, its row rules and the rule that names it",
+        "q <name> gives the ids of the rules that name it below the item",
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "the rules with a common word stand in a line of their own with the same limit"
+      ]
+    },
+    {
+      "id": "code-limit-not-named",
+      "find": "  'not covered yet: code (actions, routes, screens) and tests that use this item',\n",
+      "replace": "",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered"
+      ]
+    },
+    {
+      "id": "broken-file-accepted",
+      "find": "    throw new Error(`cannot read ${file} (${err.message}); run: ${BUILD}`)",
+      "replace": "    return []",
+      "expectRed": [
+        "q exits 2 for every term when a database file is missing or broken, and names file and build",
+        "q exits 2 when a database file holds no list, and names file and build"
+      ]
+    },
+    {
+      "id": "by-name-mark-dropped",
+      "find": "(link?.by ? `${id} (by ${link.by})` : id)",
+      "replace": "id",
+      "expectRed": ["a link found only by name is marked, and a stored link is not"]
+    },
+    {
+      "id": "name-without-arguments-not-found",
+      "find": "const name = id.replace(/\\(.*$/, '')",
+      "replace": "const name = id",
+      "expectRed": ["q <name> answers for each version of a function with arguments in its id"]
+    },
+    {
+      "id": "unknown-group-accepted",
+      "find": "if (parts.length === 0) return null",
+      "replace": "if (parts.length === 0) return ''",
+      "expectRed": ["q exits 1 for a group that the item does not have, and names the group"]
+    },
+    {
+      "id": "all-groups-limit-dropped",
+      "find": "return fit(build, longest, ALL_LIMIT)",
+      "replace": "return fit(build, longest, Infinity)",
+      "expectRed": ["q <item> --all gives every group up to 20,000 characters and every rule id"]
+    },
+    {
+      "id": "all-rule-ids-cut",
+      "find": "all ? [...ids] : ids.slice(0, cap)",
+      "replace": "ids.slice(0, cap)",
+      "expectRed": [
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "the rules with a common word stand in a line of their own with the same limit"
+      ]
+    },
+    {
+      "id": "list-note-without-all",
+      "find": "all ? '' : ' (--all)'",
+      "replace": "''",
+      "expectRed": [
+        "a cut list names --all at the default limit, and not at the limit of --all",
+        "a list is complete just below the limit and cut on the limit",
+        "rules above the limit stand in full, with one whole count line for the items",
+        "q <words> gives each rule and check in full and cuts only the database items"
+      ]
+    },
+    {
+      "id": "trigger-not-followed",
+      "find": "if (throughTriggers) for",
+      "replace": "if (false) for",
+      "expectRed": [
+        "functions that reach an item only through a trigger stand in a group of their own",
+        "a function reaches nothing through a trigger that does not fire in a normal session"
+      ]
+    },
+    {
+      "id": "sure-listed-as-possible",
+      "find": "all.has(f.id) && !sure.has(f.id)",
+      "replace": "all.has(f.id)",
+      "expectRed": [
+        "functions that reach an item only through a trigger stand in a group of their own",
+        "a function reaches nothing through a trigger that does not fire in a normal session"
+      ]
+    },
+    {
+      "id": "row-rule-limit-not-named",
+      "find": "  'not followed: a path through a row rule, a check, a foreign key, a default, an index or a trigger condition (a function uses a table, and the table uses this item)',\n",
+      "replace": "",
+      "expectRed": [
+        "functions that reach an item only through a trigger stand in a group of their own"
+      ]
+    },
+    {
+      "id": "row-rule-through-function-limit-not-named",
+      "find": "  'not shown: a row rule that uses this item only through a function; look up each direct and indirect function (--all direct, --all indirect)',\n",
+      "replace": "",
+      "expectRed": ["q names the gap when a row rule uses the item only through a function"]
+    },
+    {
+      "id": "uses-group-dropped",
+      "find": "usedByItem(item)]",
+      "replace": "[]]",
+      "expectRed": [
+        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables",
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted",
+        "a table whose only link comes from a row rule shows that link under it uses"
+      ]
+    },
+    {
+      "id": "tables-group-dropped",
+      "find": "tables.map((t) => t.id)]",
+      "replace": "[]]",
+      "expectRed": [
+        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables"
+      ]
+    },
+    {
+      "id": "other-row-rules-group-dropped",
+      "find": "    otherRules(db, item),\n  ]",
+      "replace": "    [],\n  ]",
+      "expectRed": [
+        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables"
+      ]
+    },
+    {
+      "id": "function-head-dropped",
+      "find": "if (item.kind === 'function') {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "q <function> shows its file, description, arguments, result, language, rights, grants and settings",
+        "q <function> cuts long arguments and a long result"
+      ]
+    },
+    {
+      "id": "term-case-kept",
+      "find": "const t = term.toLowerCase()",
+      "replace": "const t = term",
+      "expectRed": ["q finds an item when the term is in capital letters"]
+    },
+    {
+      "id": "not-null-dropped",
+      "find": "  if (!c.nullable) parts.push('not null')\n",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description"
+      ]
+    },
+    {
+      "id": "default-dropped",
+      "find": "  if (c.default) parts.push(`default ${c.default}`)\n",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description",
+        "q <table> shows each column on one line, and a generated column with its expression"
+      ]
+    },
+    {
+      "id": "restrictive-dropped",
+      "find": "${rule.restrictive ? ', restrictive' : ''}",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description"
+      ]
+    },
+    {
+      "id": "description-not-cut",
+      "find": "lines.push(shorten(item.description))",
+      "replace": "lines.push(item.description)",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description"
+      ]
+    },
+    {
+      "id": "function-triggers-dropped",
+      "find": "['triggers', 'triggers', triggers]], last: [] }",
+      "replace": "['triggers', 'triggers', []]], last: [] }",
+      "expectRed": [
+        "q <function> lists the tables on which it is a trigger",
+        "a trigger that is not in its normal state shows its state at the table and at its function"
+      ]
+    },
+    {
+      "id": "one-word-enough",
+      "find": "return words.every(",
+      "replace": "return words.some(",
+      "expectRed": ["q <words> lists only items and row rules that hold every word"]
+    },
+    {
+      "id": "row-rules-not-searched",
+      "find": "    ...allRules(db).map(({ table, rule }) => [`${table}.${rule.name}`, 'row rule', rule]),\n",
+      "replace": "",
+      "expectRed": [
+        "q <words> lists only items and row rules that hold every word",
+        "q finds a row rule by a word of its description"
+      ]
+    },
+    {
+      "id": "row-security-not-shown",
+      "find": "    item.rowSecurity && `row security ${item.rowSecurity}`,\n",
+      "replace": "",
+      "expectRed": [
+        "q <table or view> shows in its first line if row security is on, or with whose rights it reads"
+      ]
+    },
+    {
+      "id": "security-invoker-not-shown",
+      "find": "    item.securityInvoker && `security invoker ${item.securityInvoker}`,\n",
+      "replace": "",
+      "expectRed": [
+        "q <table or view> shows in its first line if row security is on, or with whose rights it reads"
+      ]
+    },
+    {
+      "id": "trigger-state-not-shown",
+      "find": "(trigger.state ? ` (${trigger.state})` : '')",
+      "replace": "''",
+      "expectRed": [
+        "a trigger that is not in its normal state shows its state at the table and at its function",
+        "a trigger that runs a function of another schema shows the function of its definition"
+      ]
+    },
+    {
+      "id": "disabled-trigger-followed",
+      "find": "['disabled', 'replica']",
+      "replace": "['replica']",
+      "expectRed": [
+        "a function reaches nothing through a trigger that does not fire in a normal session"
+      ]
+    },
+    {
+      "id": "replica-trigger-followed",
+      "find": "['disabled', 'replica']",
+      "replace": "['disabled']",
+      "expectRed": [
+        "a function reaches nothing through a trigger that does not fire in a normal session"
+      ]
+    },
+    {
+      "id": "generated-dropped",
+      "find": "  if (c.generated) parts.push(`generated always as (${oneLine(c.generated)})`)\n",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows each column on one line, and a generated column with its expression"
+      ]
+    },
+    {
+      "id": "column-lines-kept",
+      "find": "return oneLine(parts.join(' '))",
+      "replace": "return parts.join(' ')",
+      "expectRed": [
+        "q <table> shows each column on one line, and a generated column with its expression"
+      ]
+    },
+    {
+      "id": "rights-group-dropped",
+      "find": "  rights && ['rights', 'rights', rights],\n",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "constraints-group-dropped",
+      "find": "  constraints && [\n",
+      "replace": "  false && [\n",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "indexes-group-dropped",
+      "find": "  indexes && [",
+      "replace": "  false && [",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "count-group-in-full",
+      "find": "(isCount && !all ? 0 : cap)",
+      "replace": "cap",
+      "expectRed": [
+        "q <table> shows its rights, and counts its constraints and indexes with the way to read them"
+      ]
+    },
+    {
+      "id": "storage-group-reads-empty",
+      "find": "({ rights, constraints, indexes })",
+      "replace": "({ rights = [], constraints = [], indexes = [] })",
+      "expectRed": ["q storage.objects leaves out the groups that its short entry does not have"]
+    },
+    {
+      "id": "function-settings-not-shown",
+      "find": "; settings: ${item.settings.join('; ') || '-'}",
+      "replace": "",
+      "expectRed": [
+        "q <function> shows its file, description, arguments, result, language, rights, grants and settings"
+      ]
+    },
+    {
+      "id": "answer-limit-too-small",
+      "find": "ANSWER_LIMIT = 6000",
+      "replace": "ANSWER_LIMIT = 1398",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
+        "q is_admin shows its functions, its row rules and the rule that names it",
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "a group of an answer far below the limit shows 15 names and counts the others",
+        "q <table> shows the column limits, a restrictive row rule and a cut description",
+        "the default answer of every committed item ends with its rules line and the whole limits text",
+        "a list is complete just below the limit and cut on the limit",
+        "q <words> gives each rule and check in full and cuts only the database items",
+        "the rules with a common word stand in a line of their own with the same limit"
+      ]
+    },
+    {
+      "id": "list-limit-off-by-one",
+      "find": "build(cap).length >= limit",
+      "replace": "build(cap).length > limit",
+      "expectRed": ["a list is complete just below the limit and cut on the limit"]
+    },
+    {
+      "id": "list-hint-always",
+      "find": "all ? '' : ' (--all)'",
+      "replace": "' (--all)'",
+      "expectRed": [
+        "a list is complete just below the limit and cut on the limit",
+        "rules above the limit stand in full, with one whole count line for the items",
+        "a cut list names --all at the default limit, and not at the limit of --all"
+      ]
+    },
+    {
+      "id": "list-all-ignored",
+      "find": "const limit = all ? ALL_LIMIT : ANSWER_LIMIT",
+      "replace": "const limit = ANSWER_LIMIT",
+      "expectRed": [
+        "a list is complete just below the limit and cut on the limit",
+        "a cut list names --all at the default limit, and not at the limit of --all"
+      ]
+    },
+    {
+      "id": "list-rules-cut",
+      "find": "    return [...entries, ...lines.slice(0, cap), ...note]",
+      "replace": "    return [...entries.map((e) => e.split('\\n')[0]), ...lines.slice(0, cap), ...note]",
+      "expectRed": [
+        "rules above the limit stand in full, with one whole count line for the items",
+        "q <words> gives each rule and check in full and cuts only the database items"
+      ]
+    },
+    {
+      "id": "list-one-item-kept",
+      "find": "while (cap > 0 &&",
+      "replace": "while (cap > 1 &&",
+      "expectRed": ["rules above the limit stand in full, with one whole count line for the items"]
+    },
+    {
+      "id": "trigger-function-not-read",
+      "find": "\n  trigger.function ?? /EXECUTE FUNCTION ([^(]+)\\(/.exec(trigger.definition)?.[1]",
+      "replace": "\n  trigger.function",
+      "expectRed": [
+        "a trigger that runs a function of another schema shows the function of its definition"
+      ]
+    },
+    {
+      "id": "word-rules-dropped",
+      "find": "...(rules.word.length > 0 ?",
+      "replace": "...(false ?",
+      "expectRed": ["the rules with a common word stand in a line of their own with the same limit"]
+    },
+    {
+      "id": "empty-word-line-kept",
+      "find": "...(rules.word.length > 0 ?",
+      "replace": "...(true ?",
+      "expectRed": ["the rules with a common word stand in a line of their own with the same limit"]
+    },
+    {
+      "id": "views-not-followed",
+      "find": "const nodes = [...db.functions, ...db.tables.filter((t) => t.kind === 'view')]",
+      "replace": "const nodes = db.functions",
+      "expectRed": ["a function that reads a view is an indirect user of the table of the view"]
+    },
+    {
+      "id": "self-listed-as-user",
+      "find": "db.functions.filter((f) => f.id !== id)",
+      "replace": "db.functions",
+      "expectRed": ["a function is not listed as a user of itself"]
+    },
+    {
+      "id": "description-case-kept",
+      "find": "`${id} ${i.description ?? ''}`.toLowerCase()",
+      "replace": "`${id} ${i.description ?? ''}`",
+      "expectRed": [
+        "q finds a description word that is written with a capital letter",
+        "q finds a row rule by a word of its description"
+      ]
+    },
+    {
+      "id": "wrong-shape-accepted",
+      "find": "    if (!Array.isArray(items)) throw new Error(`no list \"${key}\"`)\n",
+      "replace": "",
+      "expectRed": ["q exits 2 when a database file holds no list, and names file and build"]
+    },
+    {
+      "id": "row-rule-description-not-searched",
+      "find": "[`${table}.${rule.name}`, 'row rule', rule]",
+      "replace": "[`${table}.${rule.name}`, 'row rule', { ...rule, description: undefined }]",
+      "expectRed": ["q finds a row rule by a word of its description"]
+    },
+    {
+      "id": "signature-not-cut",
+      "find": "shorten(`arguments: ${item.arguments || '-'}`)",
+      "replace": "`arguments: ${item.arguments || '-'}`",
+      "expectRed": ["q <function> cuts long arguments and a long result"]
+    },
+    {
+      "id": "row-rule-links-left-out",
+      "find": "[...own, ...onlyRules.map((id) => `${id} (row rule)`)]",
+      "replace": "own",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted",
+        "a table whose only link comes from a row rule shows that link under it uses"
+      ]
+    },
+    {
+      "id": "row-rule-mark-left-out",
+      "find": "onlyRules.map((id) => `${id} (row rule)`)",
+      "replace": "onlyRules",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted",
+        "a table whose only link comes from a row rule shows that link under it uses"
+      ]
+    },
+    {
+      "id": "own-link-repeated-as-row-rule",
+      "find": "[...ruleIds].filter((id) => !linkTo(item, id))",
+      "replace": "[...ruleIds]",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted"
+      ]
+    },
+    {
+      "id": "shared-row-rule-link-repeated",
+      "find": "new Set((item.rowRules ?? []).flatMap(usesOf).map((u) => u.id))",
+      "replace": "(item.rowRules ?? []).flatMap(usesOf).map((u) => u.id)",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted"
+      ]
+    },
+    {
+      "id": "row-rule-links-not-sorted",
+      "find": "!linkTo(item, id)).sort()",
+      "replace": "!linkTo(item, id))",
+      "expectRed": [
+        "it uses lists the own links of a table, then each link of only a row rule once, marked and sorted"
+      ]
+    }
+  ]
+}

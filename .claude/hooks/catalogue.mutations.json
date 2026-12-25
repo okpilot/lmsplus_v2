@@ -36,33 +36,42 @@
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
         "q exits 1 when nothing matches the term",
-        "q with no term or a blank term lists each category on stdout and exits 0",
+        "q with no term or a blank term lists each category, then the count of each database kind",
         "q <category> prints only its items, even when a rule of another area names its ids",
         "q <unknown> exits 1 and lists the categories on stderr",
         "q finds a rule by a word that occurs only in its Rule line",
         "q finds a check by a word that occurs only in the places it runs",
-        "q undefined finds nothing, because no item holds that word"
+        "q undefined finds nothing, because no item holds that word",
+        "q <category>, q <tag> and q <words> print a long list of rules in full",
+        "q <item> gives the rules that hold its bare name, each one time",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q <item> --all prints every member of every group and every rule id",
+        "q <item> --all <unknown group> exits 1 and names the groups of the item",
+        "a wrong command or --all before the term exits 2 and prints the usage with --all",
+        "q <unknown term> --all <group> exits 1 and lists the categories"
       ]
     },
     {
       "id": "q-no-match-exits-0",
-      "find": "  if (found.length === 0) {",
+      "find": "  if (text === null) {",
       "replace": "  if (false) {",
       "expectRed": [
         "q exits 1 when nothing matches the term",
         "q <unknown> exits 1 and lists the categories on stderr",
-        "q undefined finds nothing, because no item holds that word"
+        "q undefined finds nothing, because no item holds that word",
+        "q <item> --all <unknown group> exits 1 and names the groups of the item",
+        "q <unknown term> --all <group> exits 1 and lists the categories"
       ]
     },
     {
       "id": "q-missing-catalogue-exits-1",
-      "find": "    return 2\n  }\n  if (term",
-      "replace": "    return 1\n  }\n  if (term",
+      "find": "    return 2\n  }\n  const { cat, db }",
+      "replace": "    return 1\n  }\n  const { cat, db }",
       "expectRed": ["q exits 2 when the catalogue file is missing"]
     },
     {
       "id": "build-not-written",
-      "find": "  writeFileSync(join(root, OUT), formatJson(catalogue))\n",
+      "find": "  writeFileSync(join(root, OUT), formatJson(OUT, JSON.stringify(catalogue, null, 2)))\n",
       "replace": "",
       "expectRed": [
         "lists the lefthook hook, workflow step and settings event that run a guard",
@@ -72,17 +81,23 @@
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
         "q exits 1 when nothing matches the term",
-        "q with no term or a blank term lists each category on stdout and exits 0",
+        "q with no term or a blank term lists each category, then the count of each database kind",
         "q <category> prints only its items, even when a rule of another area names its ids",
         "q <unknown> exits 1 and lists the categories on stderr",
         "q finds a rule by a word that occurs only in its Rule line",
         "q finds a check by a word that occurs only in the places it runs",
-        "q undefined finds nothing, because no item holds that word"
+        "q undefined finds nothing, because no item holds that word",
+        "q <category>, q <tag> and q <words> print a long list of rules in full",
+        "q <item> gives the rules that hold its bare name, each one time",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q <item> --all prints every member of every group and every rule id",
+        "q <item> --all <unknown group> exits 1 and names the groups of the item",
+        "q <unknown term> --all <group> exits 1 and lists the categories"
       ]
     },
     {
       "id": "q-category-step-dropped",
-      "find": "  if (byCategory.length > 0) return byCategory\n",
+      "find": "  if (byCategory.length > 0) return { entries: blocksOf(byCategory), lines: [] }\n",
       "replace": "",
       "expectRed": [
         "q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule",
@@ -95,7 +110,12 @@
       "replace": "",
       "expectRed": [
         "q procedural finds R-MIG-05 in the repo catalogue",
-        "q finds a rule by a word that occurs only in its Rule line"
+        "q finds a rule by a word that occurs only in its Rule line",
+        "q <category>, q <tag> and q <words> print a long list of rules in full",
+        "q <item> gives the rules that hold its bare name, each one time",
+        "q <item> --all prints every member of every group and every rule id",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit"
       ]
     },
     {
@@ -106,18 +126,146 @@
     },
     {
       "id": "q-no-match-lists-no-categories",
-      "find": "    console.error(categoryList(cat))\n",
-      "replace": "",
+      "find": " : categoryList(cat)\n",
+      "replace": " : ''\n",
       "expectRed": [
         "q <unknown> exits 1 and lists the categories on stderr",
-        "q undefined finds nothing, because no item holds that word"
+        "q undefined finds nothing, because no item holds that word",
+        "q <unknown term> --all <group> exits 1 and lists the categories"
+      ]
+    },
+    {
+      "id": "q-no-term-lists-no-kinds",
+      "find": "\\n${kindCounts(db)}",
+      "replace": "",
+      "expectRed": [
+        "q with no term or a blank term lists each category, then the count of each database kind"
       ]
     },
     {
       "id": "q-no-term-lists-no-categories",
       "find": "  if (term === '') {",
       "replace": "  if (false) {",
-      "expectRed": ["q with no term or a blank term lists each category on stdout and exits 0"]
+      "expectRed": [
+        "q with no term or a blank term lists each category, then the count of each database kind"
+      ]
+    },
+    {
+      "id": "q-rule-list-cut",
+      "find": "listAnswer(entries, lines,",
+      "replace": "listAnswer([], [...entries, ...lines],",
+      "expectRed": ["q <category>, q <tag> and q <words> print a long list of rules in full"]
+    },
+    {
+      "id": "q-rules-searched-with-id",
+      "find": "const name = bareName(full)",
+      "replace": "const name = full",
+      "expectRed": [
+        "q <item> gives the rules that hold its bare name, each one time",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit"
+      ]
+    },
+    {
+      "id": "q-all-ignored",
+      "find": ", all === '')",
+      "replace": ", false)",
+      "expectRed": ["q <item> --all prints every member of every group and every rule id"]
+    },
+    {
+      "id": "q-groups-not-named",
+      "find": "items.length > 0 ? groupNames(db, items) : categoryList(cat)",
+      "replace": "categoryList(cat)",
+      "expectRed": ["q <item> --all <unknown group> exits 1 and names the groups of the item"]
+    },
+    {
+      "id": "q-all-before-term-accepted",
+      "find": "if (term !== '' || all === undefined) return",
+      "replace": "return",
+      "expectRed": [
+        "a wrong command or --all before the term exits 2 and prints the usage with --all"
+      ]
+    },
+    {
+      "id": "usage-not-printed",
+      "find": "  console.error(USAGE)\n",
+      "replace": "",
+      "expectRed": [
+        "a wrong command or --all before the term exits 2 and prints the usage with --all"
+      ]
+    },
+    {
+      "id": "q-longer-name-before",
+      "find": "(?<!\\\\w)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-longer-name-after",
+      "find": "(?!\\\\w)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-underscore-not-sure",
+      "find": "name.includes('_') || ",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit",
+        "q <item> gives the rules that hold its bare name, each one time"
+      ]
+    },
+    {
+      "id": "q-schema-not-sure",
+      "find": " || holdsName(text, full)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-backticks-not-sure",
+      "find": " || text.includes(`\\`${name}\\``)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-arguments-kept",
+      "find": "const full = id.replace(/\\(.*$/, '').toLowerCase()",
+      "replace": "const full = id.toLowerCase()",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-word-hits-dropped",
+      "find": "isSure ? 'named' : 'word'",
+      "replace": "isSure ? 'named' : null",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit"
+      ]
+    },
+    {
+      "id": "q-first-hit-taken",
+      "find": "hits.includes('named') ? 'named' : hits.find(Boolean)",
+      "replace": "hits.find(Boolean)",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "no-match-groups-of-no-item",
+      "find": "items.length > 0 ? groupNames(db, items)",
+      "replace": "all ? groupNames(db, items)",
+      "expectRed": ["q <unknown term> --all <group> exits 1 and lists the categories"]
     }
   ]
 }

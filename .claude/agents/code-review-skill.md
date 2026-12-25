@@ -42,7 +42,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - `.claude/skills/supabase-rls/record-rules.md` — R-REC rules
 - `.claude/skills/security/*.md` — R-AUTH, R-INPUT, R-ENTRY, R-ORG, R-ASSESS, R-PRIV, R-SECRET, R-HDR, R-LOG and R-REV rules
 - `.claude/skills/user-feedback/SKILL.md`, `.claude/skills/ui-ux/SKILL.md` — R-UF and R-UI rules
-- `origin/master` checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q`
+- `origin/master` rules, checks and database items: `node .claude/hooks/catalogue.mjs q`. Users of an item: `q <table or function>`.
 
 ### What to Check
 

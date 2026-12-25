@@ -197,6 +197,28 @@
       "enforces": ["R-FN-02"]
     },
     {
+      "id": "CHK-DB-13",
+      "description": "Fails CI when the committed list of tables, row rules and database functions differs from the local schema",
+      "file": ".claude/hooks/catalogue-db.mjs",
+      "kind": "guard",
+      "runs": [".github/workflows/e2e.yml job integration-tests step Database catalogue is fresh"],
+      "tests": [".claude/hooks/catalogue-db.test.mjs", ".claude/hooks/catalogue-db-read.test.mjs"],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
+      "id": "CHK-DB-14",
+      "description": "Fails CI when the links of the database catalogue differ from PostgreSQL and plpgsql_check",
+      "file": ".github/workflows/e2e.yml#job:integration-tests/step:Database catalogue — live controls",
+      "kind": "workflow-step",
+      "runs": [
+        ".github/workflows/e2e.yml#job:integration-tests/step:Database catalogue — live controls"
+      ],
+      "tests": [],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
       "id": "CHK-DOC-01",
       "description": "Blocks a file path written in prose that does not resolve",
       "file": ".claude/hooks/check-prose-paths.mjs",
@@ -387,7 +409,8 @@
       "tests": [
         ".claude/hooks/catalogue.test.mjs",
         ".claude/hooks/catalogue-sources.test.mjs",
-        ".claude/hooks/catalogue.repo.test.mjs"
+        ".claude/hooks/catalogue.repo.test.mjs",
+        ".claude/hooks/catalogue-query.test.mjs"
       ],
       "tags": ["docs"],
       "enforces": []

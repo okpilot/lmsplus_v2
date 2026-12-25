@@ -1,0 +1,596 @@
+{
+  "_": "Every expectRed set was derived by running the mutation, none is predicted.",
+  "target": ".claude/hooks/catalogue-db.mjs",
+  "suites": [".claude/hooks/catalogue-db.test.mjs"],
+  "mutations": [
+    {
+      "id": "catalogue-db-always-passes",
+      "find": "functions: functions.sort(byId), errors }",
+      "replace": "functions: functions.sort(byId), errors: [] }",
+      "expectRed": [
+        "the build fails when the query returns no table",
+        "the build fails when the query returns no function",
+        "the build fails when it finds no link",
+        "the build fails when the migration of a function does not hold its live body",
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "build exits 1, names the problem and writes nothing when the database has a problem",
+        "the build fails when a link names an id that is not an item",
+        "the build fails when a trigger on a table of another schema runs a listed function",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
+        "the build fails when a row rule on a table of another schema uses an item"
+      ]
+    },
+    {
+      "id": "catalogue-db-always-blocks",
+      "find": "functions: functions.sort(byId), errors }",
+      "replace": "functions: functions.sort(byId), errors: ['x'] }",
+      "expectRed": [
+        "a clean input builds with no error and links the function to its table",
+        "an item takes the file of the last migration that creates it",
+        "the build fails when the query returns no table",
+        "the build fails when the query returns no function",
+        "the build fails when it finds no link",
+        "a trigger function with no trigger still shows the tables it names",
+        "two versions of one function are two items, and each keeps its own links",
+        "the build fails when the migration of a function does not hold its live body",
+        "the build fails when no migration creates a table or a row rule",
+        "a quoted row rule name, IF NOT EXISTS and a materialized view are found",
+        "the storage table lists its row rules and needs no migration of its own",
+        "a row rule takes the file of the last migration that creates or alters it",
+        "a function keeps its file when a later version of it is dropped",
+        "a function that moved to the other schema takes the file that holds its body",
+        "a function takes the file of its own schema when the other schema has the same function",
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "build writes both files and exits 0 on a clean database",
+        "build exits 1, names the problem and writes nothing when the database has a problem",
+        "a table in the signature of a function is a link without a mark",
+        "the build fails when a link names an id that is not an item",
+        "a trigger that runs a function of another schema does not fail the build",
+        "the build fails when a trigger on a table of another schema runs a listed function",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
+        "a name in capital letters is the same name, in a function body and in a migration",
+        "the build fails when a row rule on a table of another schema uses an item",
+        "a variable with the type of a table or a view links the function to it",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "no-table-accepted",
+      "find": "if (rows.tables.length === 0)",
+      "replace": "if (false)",
+      "expectRed": ["the build fails when the query returns no table"]
+    },
+    {
+      "id": "no-function-accepted",
+      "find": "if (rows.functions.length === 0)",
+      "replace": "if (false)",
+      "expectRed": ["the build fails when the query returns no function"]
+    },
+    {
+      "id": "no-link-accepted",
+      "find": "if (isUnlinked)",
+      "replace": "if (false)",
+      "expectRed": [
+        "the build fails when it finds no link",
+        "build exits 1, names the problem and writes nothing when the database has a problem"
+      ]
+    },
+    {
+      "id": "stale-body-accepted",
+      "find": "(c) => c.body === fn.body",
+      "replace": "() => true",
+      "expectRed": [
+        "the build fails when the migration of a function does not hold its live body",
+        "a function keeps its file when a later version of it is dropped",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
+      ]
+    },
+    {
+      "id": "first-migration-named",
+      "find": "?.findLast(",
+      "replace": "?.find(",
+      "expectRed": ["an item takes the file of the last migration that creates it"]
+    },
+    {
+      "id": "comments-not-removed",
+      "find": "if (token.startsWith('--') || token.startsWith('/*')) return ' '",
+      "replace": "if (token.startsWith('--') || token.startsWith('/*')) return token",
+      "expectRed": [
+        "a table name in a comment is not a link",
+        "the word execute in a comment or a string does not turn a quoted name into a link",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "strings-not-removed",
+      "find": "return keepStrings || token.startsWith('\"') ? token : \"''\"",
+      "replace": "return token",
+      "expectRed": [
+        "a table name in a quoted string is not a link",
+        "a table name in an escape string is not a link",
+        "the word execute in a comment or a string does not turn a quoted name into a link",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "run-time-sql-ignored",
+      "find": "const isDynamic = /\\bexecute\\b/i.test(stripSql(fn.body, false))",
+      "replace": "const isDynamic = false",
+      "expectRed": ["a table in SQL text built at run time is a link, in both quote forms"]
+    },
+    {
+      "id": "views-not-linked",
+      "find": " || views.has(id)",
+      "replace": "",
+      "expectRed": ["a function that reads a view links to the view and to its base table"]
+    },
+    {
+      "id": "orphan-trigger-ignored",
+      "find": "(fn.result === 'trigger' && !firedFunctions.has(fn.id))",
+      "replace": "false",
+      "expectRed": ["a trigger function with no trigger still shows the tables it names"]
+    },
+    {
+      "id": "functions-not-sorted",
+      "find": "functions: functions.sort(byId)",
+      "replace": "functions",
+      "expectRed": [
+        "the order of the query rows does not change the output",
+        "a function takes the file of its own schema when the other schema has the same function"
+      ]
+    },
+    {
+      "id": "tables-not-sorted",
+      "find": "tableItems(rows, made, errors).sort(byId)",
+      "replace": "tableItems(rows, made, errors)",
+      "expectRed": [
+        "the order of the query rows does not change the output",
+        "a table says if row security is on, and a view says with whose rights it reads"
+      ]
+    },
+    {
+      "id": "row-rules-not-sorted",
+      "find": "\n      .sort((a, b) => compare(a.name, b.name))",
+      "replace": "",
+      "expectRed": [
+        "the order of the query rows does not change the output",
+        "a row rule takes the file of the last migration that creates or alters it"
+      ]
+    },
+    {
+      "id": "unreachable-database-exits-1",
+      "find": "    exit(2)\n",
+      "replace": "    exit(1)\n",
+      "expectRed": ["build stops with exit code 2 when the database cannot be reached"]
+    },
+    {
+      "id": "build-problem-exits-0",
+      "find": "    return 1\n",
+      "replace": "    return 0\n",
+      "expectRed": [
+        "build exits 1, names the problem and writes nothing when the database has a problem"
+      ]
+    },
+    {
+      "id": "missing-table-accepted",
+      "find": "    if (!file) errors.push(`${id}:",
+      "replace": "    if (false) errors.push(`${id}:",
+      "expectRed": [
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails and names the reader when a table, row rule or function is renamed"
+      ]
+    },
+    {
+      "id": "missing-row-rule-accepted",
+      "find": "    if (!file) errors.push(`${table}:",
+      "replace": "    if (false) errors.push(`${table}:",
+      "expectRed": [
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails and names the reader when a table, row rule or function is renamed"
+      ]
+    },
+    {
+      "id": "if-not-exists-not-read",
+      "find": "(?:if\\\\s+not\\\\s+exists\\\\s+)?",
+      "replace": "",
+      "expectRed": ["a quoted row rule name, IF NOT EXISTS and a materialized view are found"]
+    },
+    {
+      "id": "materialized-view-not-read",
+      "find": "(?:materialized\\\\s+)?",
+      "replace": "",
+      "expectRed": ["a quoted row rule name, IF NOT EXISTS and a materialized view are found"]
+    },
+    {
+      "id": "quoted-rule-name-not-read",
+      "find": "(?:\"([^\"]+)\"|(\\\\w+))\\\\s+on",
+      "replace": "(?:\"([^\"\\\\s]+)\"|(\\\\w+))\\\\s+on",
+      "expectRed": [
+        "a quoted row rule name, IF NOT EXISTS and a materialized view are found",
+        "a name in capital letters is the same name, in a function body and in a migration"
+      ]
+    },
+    {
+      "id": "storage-table-needs-migration",
+      "find": "if (t.schema === 'storage')",
+      "replace": "if (false)",
+      "expectRed": ["the storage table lists its row rules and needs no migration of its own"]
+    },
+    {
+      "id": "files-not-written",
+      "find": "  writeDatabase(tables, functions)\n",
+      "replace": "",
+      "expectRed": ["build writes both files and exits 0 on a clean database"]
+    },
+    {
+      "id": "wrong-command-exits-0",
+      "find": "    return 2\n",
+      "replace": "    return 0\n",
+      "expectRed": [
+        "a command other than build exits 2 and writes nothing",
+        "build with one more argument exits 2 and writes nothing"
+      ]
+    },
+    {
+      "id": "alter-policy-not-read",
+      "find": "(?:create|alter)",
+      "replace": "(?:create)",
+      "expectRed": ["a row rule takes the file of the last migration that creates or alters it"]
+    },
+    {
+      "id": "only-last-creation-read",
+      "find": "?.findLast((c) => c.body === fn.body)",
+      "replace": "?.slice(-1).find((c) => c.body === fn.body)",
+      "expectRed": [
+        "two versions of one function are two items, and each keeps its own links",
+        "a function keeps its file when a later version of it is dropped"
+      ]
+    },
+    {
+      "id": "moved-function-not-found",
+      "find": " ?? holding(other)",
+      "replace": "",
+      "expectRed": ["a function that moved to the other schema takes the file that holds its body"]
+    },
+    {
+      "id": "other-schema-read-first",
+      "find": "holding(fn.schema) ?? holding(other)",
+      "replace": "holding(other) ?? holding(fn.schema)",
+      "expectRed": [
+        "a function takes the file of its own schema when the other schema has the same function"
+      ]
+    },
+    {
+      "id": "rename-not-named",
+      "find": "`renamed or moved? ${EXTEND}`",
+      "replace": "'unknown'",
+      "expectRed": [
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
+      ]
+    },
+    {
+      "id": "version-not-known-by-name",
+      "find": "const nameOf = (id) => id.replace(/\\(.*$/, '')",
+      "replace": "const nameOf = (id) => id",
+      "expectRed": ["two versions of one function are two items, and each keeps its own links"]
+    },
+    {
+      "id": "self-link-kept",
+      "find": "  uses.delete(fn.id)\n",
+      "replace": "",
+      "expectRed": ["a function that calls itself does not list itself"]
+    },
+    {
+      "id": "name-replaces-checked",
+      "find": "if (!uses.has(id) && (",
+      "replace": "if ((",
+      "expectRed": [
+        "a checked function keeps its checked links unmarked and gets no other table by name",
+        "a table in the signature of a function is a link without a mark"
+      ]
+    },
+    {
+      "id": "checked-function-read-by-name",
+      "find": "(isDynamic || isUnchecked || views.has(id))",
+      "replace": "true",
+      "expectRed": [
+        "a checked function keeps its checked links unmarked and gets no other table by name",
+        "a trigger function with a trigger gets no table by name"
+      ]
+    },
+    {
+      "id": "bare-word-linked",
+      "find": "    if (!schema && !before && !call) continue\n",
+      "replace": "",
+      "expectRed": [
+        "a name without schema is a link after FROM or in a call, and not as a bare word"
+      ]
+    },
+    {
+      "id": "default-schema-dropped",
+      "find": "known.get(`${schema ?? 'public'}.${name}`",
+      "replace": "known.get(`${schema}.${name}`",
+      "expectRed": [
+        "a name without schema is a link after FROM or in a call, and not as a bare word",
+        "a name in quotation marks is a link, with and without its schema",
+        "a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link"
+      ]
+    },
+    {
+      "id": "call-not-read",
+      "find": "!before && !call",
+      "replace": "!before",
+      "expectRed": [
+        "a name without schema is a link after FROM or in a call, and not as a bare word"
+      ]
+    },
+    {
+      "id": "escape-string-not-read",
+      "find": "\\be'(?:\\\\.|''|[^'\\\\])*'|",
+      "replace": "",
+      "expectRed": ["a table name in an escape string is not a link"]
+    },
+    {
+      "id": "quoted-name-not-a-token",
+      "find": "|\"[^\"]*\"/gi",
+      "replace": "/gi",
+      "expectRed": ["a comment mark inside a quoted name does not hide the rest of the line"]
+    },
+    {
+      "id": "quoted-mention-not-read",
+      "find": "\\\\s+)?)?${NAME}(\\\\s*\\\\()?`",
+      "replace": "\\\\s+)?)?(?:\\\\b(\\\\w+)\\\\.)?\\\\b(\\\\w+)\\\\b(\\\\s*\\\\()?`",
+      "expectRed": ["a name in quotation marks is a link, with and without its schema"]
+    },
+    {
+      "id": "stored-function-link-dropped",
+      "find": "[...fn.uses, ...(checked",
+      "replace": "[...(checked",
+      "expectRed": [
+        "two versions of one function are two items, and each keeps its own links",
+        "a table in the signature of a function is a link without a mark",
+        "a function item holds every value that the database gives for it",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "unknown-link-accepted",
+      "find": "  errors.push(...unknownLinks(rows, tables))\n",
+      "replace": "",
+      "expectRed": ["the build fails when a link names an id that is not an item"]
+    },
+    {
+      "id": "unknown-row-link-accepted",
+      "find": "    ...[...rows.tables, ...rows.rowRules, ...rows.functions].flatMap((r) => r.uses),\n",
+      "replace": "",
+      "expectRed": ["the build fails when a link names an id that is not an item"]
+    },
+    {
+      "id": "unknown-trigger-function-accepted",
+      "find": "    ...rows.tables.flatMap((t) => t.triggers.map((g) => g.function)).filter(Boolean),\n",
+      "replace": "",
+      "expectRed": ["the build fails when a link names an id that is not an item"]
+    },
+    {
+      "id": "unknown-checked-link-accepted",
+      "find": "    ...rows.checked.flatMap((l) => [l.from, l.to]),\n",
+      "replace": "",
+      "expectRed": ["the build fails when a link names an id that is not an item"]
+    },
+    {
+      "id": "trigger-of-another-schema-refused",
+      "find": ".map((g) => g.function)).filter(Boolean)",
+      "replace": ".map((g) => g.function))",
+      "expectRed": ["a trigger that runs a function of another schema does not fail the build"]
+    },
+    {
+      "id": "table-security-dropped",
+      "find": "const head = { id, kind, rowSecurity, securityInvoker,",
+      "replace": "const head = { id, kind,",
+      "expectRed": [
+        "a table says if row security is on, and a view says with whose rights it reads",
+        "a table item holds every value that the database gives for it"
+      ]
+    },
+    {
+      "id": "storage-security-dropped",
+      "find": "return { id, kind, rowSecurity, tags",
+      "replace": "return { id, kind, tags",
+      "expectRed": [
+        "a table says if row security is on, and a view says with whose rights it reads"
+      ]
+    },
+    {
+      "id": "table-limits-dropped",
+      "find": "      constraints,\n      indexes,\n      triggers,\n      rights,\n",
+      "replace": "      triggers,\n",
+      "expectRed": ["a table item holds every value that the database gives for it"]
+    },
+    {
+      "id": "row-rule-limits-dropped",
+      "find": "tags: ['database'], restrictive, command, roles }",
+      "replace": "tags: ['database'] }",
+      "expectRed": ["a row rule holds every value that the database gives for it"]
+    },
+    {
+      "id": "row-rule-conditions-dropped",
+      "find": "{ ...item, using, check, uses:",
+      "replace": "{ ...item, uses:",
+      "expectRed": ["a row rule holds every value that the database gives for it"]
+    },
+    {
+      "id": "function-limits-dropped",
+      "find": "language, securityDefiner, settings, grants, uses }",
+      "replace": "language, uses }",
+      "expectRed": ["a function item holds every value that the database gives for it"]
+    },
+    {
+      "id": "only-read-as-a-name",
+      "find": "(?:only\\\\s+)?",
+      "replace": "",
+      "expectRed": ["a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link"]
+    },
+    {
+      "id": "outside-trigger-accepted",
+      "find": "outsideTriggerErrors(rows.outsideTriggers)",
+      "replace": "[]",
+      "expectRed": [
+        "the build fails when a trigger on a table of another schema runs a listed function"
+      ]
+    },
+    {
+      "id": "unread-body-not-named",
+      "find": "live body; ${unread} (",
+      "replace": "live body (",
+      "expectRed": [
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
+      ]
+    },
+    {
+      "id": "uses-unsorted",
+      "find": "return [...uses.values()].sort(byId)",
+      "replace": "return [...uses.values()]",
+      "expectRed": [
+        "the links of each item are in one order, whatever the order of the database rows"
+      ]
+    },
+    {
+      "id": "table-uses-unsorted",
+      "find": "[...ids].sort(compare).map",
+      "replace": "[...ids].map",
+      "expectRed": [
+        "the links of each item are in one order, whatever the order of the database rows"
+      ]
+    },
+    {
+      "id": "mention-case-kept",
+      "find": "${name}`.toLowerCase()) ?? []) found",
+      "replace": "${name}`) ?? []) found",
+      "expectRed": [
+        "a name in capital letters is the same name, in a function body and in a migration"
+      ]
+    },
+    {
+      "id": "create-case-kept",
+      "find": "${ruleTable ?? table ?? fn}`.toLowerCase()",
+      "replace": "${ruleTable ?? table ?? fn}`",
+      "expectRed": [
+        "a name in capital letters is the same name, in a function body and in a migration"
+      ]
+    },
+    {
+      "id": "execute-read-in-comment",
+      "find": "test(stripSql(fn.body, false))",
+      "replace": "test(fn.body)",
+      "expectRed": [
+        "the word execute in a comment or a string does not turn a quoted name into a link"
+      ]
+    },
+    {
+      "id": "declarations-not-read",
+      "find": "of declaredItems(fn.body, types)",
+      "replace": "of []",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "declared-replaces-checked",
+      "find": "if (!uses.has(id)) uses.set",
+      "replace": "uses.set",
+      "expectRed": ["a checked link stays unmarked when a variable also has the type of the table"]
+    },
+    {
+      "id": "column-type-not-read",
+      "find": "(?![\"\\\\w]|%type)",
+      "replace": "(?![\"\\\\w])",
+      "expectRed": [
+        "a variable with the type of a table or a view links the function to it",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "constant-type-not-read",
+      "find": "\"?\\\\s+(?:constant\\\\s+)?",
+      "replace": "\"?\\\\s+",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "type-case-kept",
+      "find": "const type = `${schema ?? 'public'}.${name}`.toLowerCase()",
+      "replace": "const type = `${schema ?? 'public'}.${name}`",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "type-schema-default-dropped",
+      "find": "const type = `${schema ?? 'public'}",
+      "replace": "const type = `${schema}",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "first-section-only",
+      "find": "of stripSql(body, false).matchAll(SECTION_RE)",
+      "replace": "of [...stripSql(body, false).matchAll(SECTION_RE)].slice(0, 1)",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "first-declaration-only",
+      "find": "section.split(';')",
+      "replace": "section.split(';').slice(0, 1)",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "variable-name-counted",
+      "find": "`^\\\\s*\"?\\\\w+\"?\\\\s+(?:constant",
+      "replace": "`^\\\\s*(?:constant",
+      "expectRed": [
+        "a variable with the type of a table or a view links the function to it",
+        "a declaration that has no type of a table gives no link"
+      ]
+    },
+    {
+      "id": "cut-type-name-read",
+      "find": "(?![\"\\\\w]|%type)",
+      "replace": "(?!%type)",
+      "expectRed": ["a variable with the type of a table or a view links the function to it"]
+    },
+    {
+      "id": "declared-function-linked",
+      "find": "  const index = { known, types,",
+      "replace": "  const index = { known, types: known,",
+      "expectRed": ["a declaration that has no type of a table gives no link"]
+    },
+    {
+      "id": "declaration-text-not-stripped",
+      "find": "stripSql(body, false).matchAll(SECTION_RE)",
+      "replace": "body.matchAll(SECTION_RE)",
+      "expectRed": ["a declaration that has no type of a table gives no link"]
+    },
+    {
+      "id": "outside-condition-not-named",
+      "find": "t.function ? `runs",
+      "replace": "true ? `runs",
+      "expectRed": [
+        "the build fails when a trigger on a table of another schema runs a listed function"
+      ]
+    },
+    {
+      "id": "outside-row-rule-accepted",
+      "find": "outsideRowRuleErrors(rows.outsideRowRules)",
+      "replace": "[]",
+      "expectRed": ["the build fails when a row rule on a table of another schema uses an item"]
+    },
+    {
+      "id": "fired-trigger-read-by-name",
+      "find": "(fn.result === 'trigger' && !firedFunctions.has(fn.id))",
+      "replace": "fn.result === 'trigger'",
+      "expectRed": ["a trigger function with a trigger gets no table by name"]
+    },
+    {
+      "id": "extra-argument-accepted",
+      "find": "args[0] !== 'build' || args.length !== 1",
+      "replace": "args[0] !== 'build'",
+      "expectRed": ["build with one more argument exits 2 and writes nothing"]
+    }
+  ]
+}

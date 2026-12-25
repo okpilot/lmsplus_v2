@@ -391,6 +391,15 @@ jobs:
       - name: Catalogue — repo test
         run: node --test .claude/hooks/catalogue.repo.test.mjs
 
+      - name: Catalogue — query test
+        run: node --test .claude/hooks/catalogue-query.test.mjs
+
+      - name: Database catalogue — unit test
+        run: node --test .claude/hooks/catalogue-db.test.mjs
+
+      - name: Database catalogue — read test
+        run: node --test .claude/hooks/catalogue-db-read.test.mjs
+
       # Mutation harness (Decision 67). Makes "N mutations run, N caught" RE-DERIVABLE: the
       # mutations are DATA in `<guard>.mutations.json`, applied at runtime to a throwaway worktree.
       # BOTH steps are needed and they cover different things. The unit suite pins the LOGIC that

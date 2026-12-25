@@ -265,8 +265,13 @@
       "suites": [
         ".claude/hooks/catalogue.test.mjs",
         ".claude/hooks/catalogue-sources.test.mjs",
-        ".claude/hooks/catalogue.repo.test.mjs"
+        ".claude/hooks/catalogue.repo.test.mjs",
+        ".claude/hooks/catalogue-query.test.mjs"
       ]
+    },
+    ".claude/hooks/catalogue-db.mjs": {
+      "base": "catalogue-db",
+      "suites": [".claude/hooks/catalogue-db.test.mjs", ".claude/hooks/catalogue-db-read.test.mjs"]
     },
     ".claude/hooks/run-mutations.mjs": {
       "exempt": "a grader, not a blocking guard"
