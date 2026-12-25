@@ -19,17 +19,25 @@
 // - browser code;
 // - 1: `Promise.allSettled`; a query that nobody awaits; a response that stays in an object or a list
 //   (`all.users.data`); an answer without `data` and `count`, such as `signOut()`; what the code does
-//   with an error that it reads or passes on;
+//   with an error that it reads or passes on; a variable that gets a second answer, when the code reads
+//   the error of one of them; an answer that can be `null` or `undefined`; an `error` that a
+//   destructuring takes and no code reads (Biome `noUnusedVariables` reports an unused name);
 // - 2: a client with a hand-written type; `.upsert(`; a write inside `Promise.all`; a write inside a
-//   database function. A review checks if a write must change a row, and if the code checks the rows;
+//   database function; an `.update(` or `.delete(` that ends in a call which changes the type of
+//   `data`, such as `.single()`, `.maybeSingle()`, `.csv()` or `.returns()`; a write that an `async`
+//   function returns without `await`. A review checks if a write must change a row, and if the code checks the rows;
 // - 3: text that goes through a variable or a template before the `return`; a caught value of the type
 //   `unknown`; `throw new Error(error.message)` in a query helper; `String(error)`, a template with
 //   the error and `JSON.stringify(error)` outside a server action and a `route.ts`;
 //   `searchParams.set('error', error.message)`; a whole response in a call that gives no `Response`,
-//   such as `JSON.stringify(r)`. A review checks that each unexpected error is logged
-//   or thrown;
+//   such as `JSON.stringify(r)`; a read by a key (`error['message']`, `r['error']`); a whole error by
+//   an index (`errors[0]`); a whole error that a call gives; whole answers that a call such as
+//   `Promise.all` takes, or that a variable holds as a list or an object; an answer that can be `null`
+//   or `undefined`; `redirect` through another variable. A review checks that each unexpected error is
+//   logged or thrown;
 // - 4: `.catch(` on a variable or with a named function; `.then(ok, onError)`; a signal inside
-//   `Promise.allSettled`; a promise that comes in as a parameter; `cookies()` and similar calls.
+//   `Promise.allSettled`; a promise that comes in as a parameter; `cookies()` and similar calls;
+//   `redirect`, `permanentRedirect` or `notFound` through another variable (`const go = redirect`).
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { examConfigWriteError } from '@/app/app/admin/exam-config/actions/exam-config-in-use'
 import { sittingFailure } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
