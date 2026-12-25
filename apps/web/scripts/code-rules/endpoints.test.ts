@@ -1,0 +1,464 @@
+// @vitest-environment node
+// R-AUTH-02, R-AUTH-03, R-ENTRY-01, R-ENTRY-02: the role check of admin and staff functions, the read
+// path of data handlers, and the identity calls keep their known form.
+// Work is a call of `from`, `rpc` or `auth.admin`. A guard is an awaited `requireAdmin`,
+// `requireStaff` or `guardRouteRequest`. `endpoint-analysis.ts` finds what a function does first.
+// Not covered:
+// - the callers of UNGUARDED_HELPERS. A review looks at them when the list changes;
+// - admin and docs pages (`apps/web/app/app/admin/admin-pages-guard.test.ts`);
+// - the role in `api/invigilation/attempt-notes` (its database function checks it);
+// - a function that comes in as a parameter, and a call that the types do not resolve to one function;
+// - a method that is taken out of its object before the call;
+// - a caller that goes on after a helper returned before its guard;
+// - a caller that goes on after a `catch` that starts with `unstable_rethrow`, or the `catch` of
+//   `gateStaff`, took a service failure of the guard;
+// - in a data handler: the order of the input check, an answer that another file or Next builds;
+// - the target of a redirect of a gate;
+// - `packages/db`.
+import { beforeAll, describe, expect, it } from 'vitest'
+import { NO_STORE } from '@/lib/auth/guard-route-request'
+import {
+  actionFormProblems,
+  appFiles,
+  createAppProgram,
+  EndpointReader,
+  isActionFile,
+  pluginSuppressions,
+} from './endpoint-analysis'
+
+const ROLE_AREAS = /^apps\/web\/(app\/app\/(admin|docs|invigilation)\/|lib\/queries\/admin-)/
+const ROUTE = /^apps\/web\/app\/.*\broute\.tsx?$/
+const NO_DATA_HANDLER = /^apps\/web\/app\/(auth|api\/version)\//
+
+// Only a helper whose every caller checks the role first may stand here. A new name needs that proof
+// in the pull request.
+const REPORT_HELPERS = 'apps/web/lib/queries/admin-report-helpers.ts'
+const ADMIN = 'apps/web/app/app/admin'
+const UNGUARDED_HELPERS = [
+  `${REPORT_HELPERS}:fetchAdminSessionForReport`,
+  `${REPORT_HELPERS}:fetchSessionAnswerRows`,
+  `${REPORT_HELPERS}:fetchPageAnswerRows`,
+  `${REPORT_HELPERS}:fetchPageQuestions`,
+  `${REPORT_HELPERS}:fetchAdminReportCorrectOptionsMap`,
+  `${REPORT_HELPERS}:fetchAdminReportAnswerKeyMap`,
+  `${ADMIN}/exam-config/actions/exam-config-readiness.ts:checkEnableReadiness`,
+  `${ADMIN}/internal-exams/actions/sitting-code-guard.ts:checkSittingCode`,
+  `${ADMIN}/internal-exams/sittings/people-lookup.ts:readUserNames`,
+  `${ADMIN}/internal-exams/sittings/people-queries.ts:candidateIds`,
+  `${ADMIN}/questions/actions/insert-question.ts:insertQuestion`,
+  `${ADMIN}/students/login-instructions-recipient.ts:getLoginInstructionsRecipient`,
+  `${ADMIN}/students/actions/deliver-login-instructions.ts:issueAndEmailSetPasswordLink`,
+  `${ADMIN}/students/actions/create-student-profile.ts:insertStudentProfile`,
+  `${ADMIN}/students/actions/set-user-courses.ts:setUserCourses`,
+  `${ADMIN}/students/actions/set-user-identity.ts:setUserIdentity`,
+  `${ADMIN}/students/actions/toggle-student-status-mutations.ts:deactivateStudent`,
+  `${ADMIN}/students/actions/toggle-student-status-mutations.ts:reactivateStudent`,
+  `${ADMIN}/syllabus/actions/check-live-parent.ts:checkLiveParent`,
+  `${ADMIN}/syllabus/actions/check-live-parent.ts:updateLiveRow`,
+]
+
+/** One line for each call. */
+const IDENTITY_CALLS = [
+  'apps/web/app/app/_hooks/use-sign-out.ts getSession',
+  'apps/web/app/app/quiz/session/_utils/classify-failure.ts getUser',
+  'apps/web/app/app/settings/gdpr-actions.ts getUser',
+  'apps/web/app/app/settings/password-actions.ts getUser',
+  'apps/web/app/auth/callback/route.ts getUser',
+  'apps/web/app/auth/login-complete/route.ts getUser',
+  'apps/web/app/auth/reset-password/actions.ts getUser',
+  'apps/web/lib/auth/require-admin.ts getUser',
+]
+
+// ---- Controls: small files that stand in the program beside the app ----
+
+type Control = [name: string, path: string, text: string, problems: string[]]
+
+const CONTROLS = '__controls__'
+const IMPORTS = `
+import { adminClient as db } from '@repo/db/admin'
+import { cache } from 'react'
+import { unstable_rethrow } from 'next/navigation'
+import { requireAdmin } from '@/lib/auth/require-admin'
+import { requireStaff } from '@/lib/auth/require-staff'
+import { gateStaff } from '@/app/app/invigilation/staff-or-load-failure'
+`
+const READ = "await db.from('users').select('id')"
+const GUARD = 'await requireAdmin()'
+const WORK_FIRST = ['run work before a role check']
+
+let controlCount = 0
+const controlPath = (dir: string, file = 'x.ts') =>
+  `apps/web/${dir}/${CONTROLS}/${controlCount++}/${file}`
+
+/** An admin action `run` with this body, after the code in `before`. */
+const action = (name: string, body: string, problems: string[], before = ''): Control => [
+  name,
+  controlPath('app/app/admin'),
+  `'use server'\n${IMPORTS}${before}\nexport async function run(flag: boolean) { ${body} }`,
+  problems,
+]
+
+const ROLE_CONTROLS: Control[] = [
+  action('no guard', 'return 1', ['run no role check']),
+  action('a guard after work', `${READ}; ${GUARD}`, WORK_FIRST),
+  action('a guard only inside an if', `if (flag) { ${GUARD} } ${READ}`, WORK_FIRST),
+  action('a guard in one case', `switch (flag) { case true: ${GUARD} } ${READ}`, WORK_FIRST),
+  action(
+    'a guard in another case',
+    `switch (flag) { case true: ${GUARD}; break; default: ${READ} }`,
+    WORK_FIRST,
+  ),
+  action('a guard after &&', `flag && (${GUARD}); ${READ}`, WORK_FIRST),
+  action('a guard after ||', `flag || (${GUARD}); ${READ}`, WORK_FIRST),
+  action('a guard after ??', `flag ?? (${GUARD}); ${READ}`, WORK_FIRST),
+  action('a guard after ?', `flag ? ${GUARD} : 0; ${READ}`, WORK_FIRST),
+  action('a guard in a loop', `while (flag) { ${GUARD} } ${READ}`, WORK_FIRST),
+  action('a guard in a callback', `[1].map(async () => { ${GUARD} }); ${READ}`, WORK_FIRST),
+  action('a guard in a catch', `try { flag } catch { ${GUARD} } ${READ}`, WORK_FIRST),
+  action('a guard without await', `requireAdmin(); ${READ}`, WORK_FIRST),
+  action('a guard in Promise.all', `await Promise.all([requireAdmin(), 1]); ${READ}`, WORK_FIRST),
+  action(
+    'a guard in a try whose catch goes on',
+    `try { ${GUARD} } catch (e) { console.error(e) } ${READ}`,
+    WORK_FIRST,
+  ),
+  action('work in the catch', `try { ${GUARD} } catch (e) { ${READ}; throw e }`, WORK_FIRST),
+  action('work in the finally', `try { ${GUARD} } finally { ${READ} }`, WORK_FIRST),
+  action('the staff guard', `await requireStaff(); ${READ}`, ['run requireStaff']),
+  action(
+    'work in a helper that it calls first',
+    `await read(); ${GUARD}`,
+    WORK_FIRST,
+    `async function read() { ${READ} }`,
+  ),
+  action(
+    'work in an overloaded helper',
+    `await read(1); ${GUARD}`,
+    WORK_FIRST,
+    `async function read(a: number): Promise<void>
+     async function read(a: unknown): Promise<void> { ${READ} }`,
+  ),
+  action(
+    'work in a cached helper',
+    `await read(); ${GUARD}`,
+    WORK_FIRST,
+    `const read = cache(async () => { ${READ} })`,
+  ),
+  action(
+    'work in a callback that is passed by name',
+    `[1].map(read); ${GUARD}`,
+    WORK_FIRST,
+    `async function read() { ${READ} }`,
+  ),
+  action('a read in a callback', `[1].map(async () => { ${READ} }); ${GUARD}`, WORK_FIRST),
+  action('a sign-in admin call', `await db.auth.admin.deleteUser(''); ${GUARD}`, WORK_FIRST),
+  action(
+    'a client with a cast type',
+    `await (db as unknown as Client).rpc('x'); ${GUARD}`,
+    WORK_FIRST,
+    'type Client = { rpc: (name: string) => Promise<void> }',
+  ),
+  action('a guard name in a comment', `/* ${GUARD} */ return 1`, ['run no role check']),
+  [
+    'another function with the name of the guard',
+    controlPath('app/app/admin'),
+    `'use server'\nasync function requireAdmin() {}\nexport async function run() { ${GUARD} }`,
+    ['run no role check'],
+  ],
+  [
+    'an exported helper with a read',
+    controlPath('app/app/admin'),
+    `${IMPORTS}export const run = async () => { ${READ} }`,
+    WORK_FIRST,
+  ],
+  [
+    'an admin query with the staff guard',
+    `apps/web/lib/queries/admin-${CONTROLS}.ts`,
+    `${IMPORTS}export async function run() { await requireStaff(); ${READ} }`,
+    ['run requireStaff'],
+  ],
+  [
+    'a staff page without a guard',
+    controlPath('app/app/invigilation', 'page.tsx'),
+    'export default async function Page() { return null }',
+    ['default no role check'],
+  ],
+  [
+    'a staff layout without a guard',
+    controlPath('app/app/invigilation', 'layout.tsx'),
+    'export default async function Layout() { return null }',
+    ['default no role check'],
+  ],
+
+  action('a guard before work', `${GUARD}; ${READ}`, []),
+  action(
+    'a guard in the first helper',
+    `await check(); ${READ}`,
+    [],
+    `async function check() { ${GUARD} }`,
+  ),
+  action(
+    'a returned helper with a guard',
+    'return check()',
+    [],
+    `async function check() { ${GUARD} }`,
+  ),
+  action(
+    'a guard in cache()',
+    `await check(); ${READ}`,
+    [],
+    `const check = cache(async () => { ${GUARD} })`,
+  ),
+  action(
+    'built-in from() before the guard',
+    `Array.from('a'); Buffer.from('a'); ${GUARD}; ${READ}`,
+    [],
+  ),
+  action(
+    'a guard in a try that rethrows a redirect',
+    `try { ${GUARD} } catch (e) { unstable_rethrow(e) } ${READ}`,
+    [],
+  ),
+  action(
+    'a guard in a try that always throws',
+    `try { ${GUARD} } catch (e) { console.error(e); throw e } ${READ}`,
+    [],
+  ),
+  [
+    'a branch with its own guard in a helper',
+    controlPath('app/app/admin'),
+    `${IMPORTS}export async function run(a: boolean) { if (a) { ${GUARD}; ${READ} } }`,
+    [],
+  ],
+  ['a helper without work', controlPath('app/app/admin'), 'export function run() { return 1 }', []],
+  [
+    'the page gate on a staff page',
+    controlPath('app/app/invigilation', 'page.tsx'),
+    `${IMPORTS}export default async function Page() { await gateStaff(); return null }`,
+    [],
+  ],
+  [
+    'the staff guard in a staff action',
+    controlPath('app/app/invigilation'),
+    `'use server'\n${IMPORTS}export async function run() { await requireStaff(); ${READ} }`,
+    [],
+  ],
+]
+
+const formControl = (name: string, text: string, problems: string[]): Control => [
+  name,
+  controlPath('app/app/admin'),
+  text,
+  problems,
+]
+const BAD_EXPORT = 'export that is no async function'
+
+const FORM_CONTROLS: Control[] = [
+  formControl('an arrow function', "'use server'\nexport const a = async () => {}", [BAD_EXPORT]),
+  formControl(
+    'a re-export',
+    "'use server'\nexport { requireAdmin } from '@/lib/auth/require-admin'",
+    [BAD_EXPORT],
+  ),
+  formControl('a default value', "'use server'\nconst a = 1\nexport default a", [BAD_EXPORT]),
+  formControl('an inline action', "export function a() { return async () => { 'use server' } }", [
+    "inline 'use server'",
+  ]),
+  formControl(
+    'async functions and types',
+    "'use server'\nexport type A = 1\nexport interface B { a: A }\nexport async function a() {}",
+    [],
+  ),
+  formControl('no action', 'export const a = 1', []),
+]
+
+const HANDLER = `
+import { createServerSupabaseClient } from '@repo/db/server'
+import { cookies } from 'next/headers'
+import { NextResponse } from 'next/server'
+import { guardRouteRequest, NO_STORE } from '@/lib/auth/guard-route-request'
+const OTHER = { 'Cache-Control': 'public' }
+export async function GET() {
+  const supabase = await createServerSupabaseClient()
+  const guard = await guardRouteRequest(supabase, await cookies())
+  if (!guard.ok) return guard.response
+  const { data } = await supabase.from('users').select('id')
+  return Response.json(data, { status: 200, headers: NO_STORE })
+}
+`
+const RESULT_LINE = '  if (!guard.ok) return guard.response\n'
+const ANSWER = 'Response.json(data, { status: 200, headers: NO_STORE })'
+const NO_HEADERS = ['answer without NO_STORE']
+
+/** The good handler with `from` replaced by `to`. */
+const handler = (name: string, from: string, to: string, problems: string[]): Control => [
+  name,
+  controlPath('app/api', 'route.ts'),
+  HANDLER.replace(from, to),
+  problems,
+]
+
+const HANDLER_CONTROLS: Control[] = [
+  handler('the fixed read path', '', '', []),
+  handler(
+    'work before the guard',
+    '  const guard',
+    "  await supabase.rpc('record_login')\n  const guard",
+    ['GET does not call the guard first'],
+  ),
+  handler('a guard without await', 'await guardRouteRequest', 'guardRouteRequest', [
+    'GET does not call the guard first',
+    'GET does not use the result of the guard',
+  ]),
+  handler('a guard whose result is not used', RESULT_LINE, '', [
+    'GET does not use the result of the guard',
+  ]),
+  handler('an answer without headers', ANSWER, 'Response.json(data)', NO_HEADERS),
+  handler(
+    'an answer with a status only',
+    ANSWER,
+    'Response.json(data, { status: 200 })',
+    NO_HEADERS,
+  ),
+  handler('headers of another constant', 'headers: NO_STORE', 'headers: OTHER', NO_HEADERS),
+  handler(
+    'a spread after the headers',
+    'headers: NO_STORE',
+    'headers: NO_STORE, ...{}',
+    NO_HEADERS,
+  ),
+  handler('a new Response without headers', ANSWER, "new Response('')", NO_HEADERS),
+  handler('a NextResponse without headers', ANSWER, 'NextResponse.json(data)', NO_HEADERS),
+  handler('a static handler', 'const OTHER', "export const dynamic = 'force-static'\nconst OTHER", [
+    'force-static',
+  ]),
+  handler('a cross-origin header', "'Cache-Control'", "'Access-Control-Allow-Origin'", [
+    'cross-origin header',
+  ]),
+]
+
+const IDENTITY_IMPORT = "import { createServerSupabaseClient } from '@repo/db/server'\n"
+const IDENTITY_CONTROLS: Control[] = [
+  [
+    'a client with another name, two times',
+    controlPath('lib'),
+    `${IDENTITY_IMPORT}const db = await createServerSupabaseClient()
+     await db.auth.getUser(); await db.auth.getUser(); await db.auth.getSession()`,
+    ['getUser', 'getUser', 'getSession'],
+  ],
+  [
+    'a method of the app with the same name',
+    controlPath('lib'),
+    'export const supabase = { auth: { getUser: () => 1 } }\nsupabase.auth.getUser()',
+    [],
+  ],
+]
+
+// ---- The program ----
+
+let files: ReturnType<typeof appFiles>
+let reader: EndpointReader
+
+beforeAll(() => {
+  const controls = [ROLE_CONTROLS, FORM_CONTROLS, HANDLER_CONTROLS, IDENTITY_CONTROLS].flat()
+  const program = createAppProgram(
+    Object.fromEntries(controls.map(([, path, text]) => [path, text])),
+  )
+  files = appFiles(program)
+  reader = new EndpointReader(program)
+}, 60_000)
+
+type SourceFile = Parameters<typeof actionFormProblems>[0]
+
+/** The real app files whose path passes `test`. */
+const filesWhere = (test: (path: string) => boolean): SourceFile[] =>
+  [...files].filter(([path]) => !path.includes(CONTROLS) && test(path)).map(([, file]) => file)
+
+const dataHandlers = () => filesWhere((path) => ROUTE.test(path) && !NO_DATA_HANDLER.test(path))
+
+/** What `read` finds in a control file, without the path. */
+const problemsOf = (path: string, read: (file: SourceFile) => string[]) =>
+  read(files.get(path)!).map((problem) => problem.slice(path.length + 1))
+
+describe('server action files', () => {
+  it('export async functions only, and no action stands inside another file', () => {
+    expect(filesWhere(() => true).flatMap(actionFormProblems)).toEqual([])
+  })
+
+  it.each(FORM_CONTROLS)('are read with %s', (_name, path, _text, problems) => {
+    expect(problemsOf(path, actionFormProblems)).toEqual(problems)
+  })
+})
+
+describe('role check of the admin, docs and invigilation areas', () => {
+  it('comes before the first work, except in the known helpers', () => {
+    const problems = filesWhere((path) => ROLE_AREAS.test(path)).flatMap((file) =>
+      reader.roleProblems(file),
+    )
+    expect(problems.sort()).toEqual(
+      UNGUARDED_HELPERS.map((name) => `${name} work before a role check`).sort(),
+    )
+  })
+
+  it('is read in every action', () => {
+    const actions = filesWhere((path) => ROLE_AREAS.test(path))
+      .filter(isActionFile)
+      .flatMap((file) => [...reader.exportsOf(file).values()].filter((fn) => fn !== undefined))
+    expect(actions.length).toBeGreaterThanOrEqual(48)
+  })
+
+  it.each(ROLE_CONTROLS)('is read with %s', (_name, path, _text, problems) => {
+    expect(problemsOf(path, (file) => reader.roleProblems(file))).toEqual(problems)
+  })
+})
+
+describe('data handlers', () => {
+  it('use the fixed read path', () => {
+    expect(dataHandlers().flatMap((file) => reader.handlerProblems(file))).toEqual([])
+  })
+
+  it('are all read', () => {
+    expect(dataHandlers().length).toBeGreaterThanOrEqual(6)
+  })
+
+  it('send answers that no cache keeps', () => {
+    expect(NO_STORE).toEqual({ 'Cache-Control': 'private, no-store' })
+  })
+
+  it.each(HANDLER_CONTROLS)('are read with %s', (_name, path, _text, problems) => {
+    expect(problemsOf(path, (file) => reader.handlerProblems(file))).toEqual(problems)
+  })
+})
+
+describe('route handlers with the lint plugin switched off', () => {
+  it('are one sign-in route', () => {
+    const found = [...files]
+      .filter(([path]) => ROUTE.test(path))
+      .map(([path, file]) => [path, pluginSuppressions(file.text)])
+      .filter(([, count]) => count !== 0)
+    expect(found).toEqual([['apps/web/app/auth/consent-refresh/route.ts', 1]])
+  })
+
+  it.each([
+    ['one line', '// biome-ignore lint/plugin: reason', 1],
+    ['a file', '// biome-ignore-all lint/plugin: reason', 1],
+    ['a range', '// biome-ignore-start lint/plugin: reason', 1],
+    ['every lint rule', '// biome-ignore lint: reason', 1],
+    ['a second category', '// biome-ignore lint/style/useConst lint/plugin: reason', 1],
+    ['two lines', '// biome-ignore lint/plugin: a\n// biome-ignore lint/plugin: b', 2],
+    ['another rule', '// biome-ignore lint/style/useConst: lint/plugin', 0],
+  ])('are read with %s', (_name, text, count) => {
+    expect(pluginSuppressions(text)).toBe(count)
+  })
+})
+
+describe('identity calls of the sign-in service', () => {
+  it('stand in the known files only', () => {
+    const calls = filesWhere(() => true).flatMap((file) => reader.identityCalls(file))
+    expect(calls.sort()).toEqual(IDENTITY_CALLS)
+  })
+
+  it.each(IDENTITY_CONTROLS)('are read with %s', (_name, path, _text, problems) => {
+    expect(problemsOf(path, (file) => reader.identityCalls(file))).toEqual(problems)
+  })
+})
