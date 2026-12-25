@@ -119,6 +119,13 @@
         ".claude/hooks/check-weak-assertions.repo.test.mjs"
       ]
     },
+    ".claude/hooks/check-privileged-queries.mjs": {
+      "base": "check-privileged-queries",
+      "suites": [
+        ".claude/hooks/check-privileged-queries.test.mjs",
+        ".claude/hooks/check-privileged-queries.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/check-prose-paths.mjs": {
       "base": "check-prose-paths",
       "suites": [

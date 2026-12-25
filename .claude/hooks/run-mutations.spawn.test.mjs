@@ -457,3 +457,100 @@ test('a dangling GROUP id committed but not on disk still stops the grading run'
     `stdout:\n${committedDanglingRun.stdout}\nstderr:\n${committedDanglingRun.stderr}`,
   )
 })
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+// One suite with two lists
+//
+// Fixture: `one` and `two` grade shared.test.mjs, `foreign` grades foreign.test.mjs. The target,
+// the suites and the lists are in the index; the target and the suites are also in HEAD.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+function withListsRepo(marker, fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'rm-lists-fixture-'))
+  const g = gitRunner(dir, process.env)
+  const writeList = (name, id) =>
+    writeFileSync(
+      join(dir, '.claude', 'hooks', `${name}.mutations.json`),
+      JSON.stringify({
+        target: 'target.mjs',
+        suites: [name === 'foreign' ? 'foreign.test.mjs' : 'shared.test.mjs'],
+        mutations: [{ id, find: 'x = 1', replace: 'x = 2', expectRed: ['reads one'] }],
+      }),
+    )
+  const suite = [
+    "import test from 'node:test'",
+    "import assert from 'node:assert/strict'",
+    "import { x } from './target.mjs'",
+    `// GROUP: ${marker}`,
+    "test('reads one', () => assert.equal(x, 1))",
+    '',
+  ].join('\n')
+  try {
+    mkdirSync(join(dir, '.claude', 'hooks'), { recursive: true })
+    writeFileSync(join(dir, 'target.mjs'), 'export const x = 1\n')
+    writeFileSync(join(dir, 'shared.test.mjs'), suite)
+    writeFileSync(join(dir, 'foreign.test.mjs'), suite)
+    g(['init', '-q', '.'])
+    g(['config', 'user.email', 'test@test'])
+    g(['config', 'user.name', 'test'])
+    g(['add', '.'])
+    g(['commit', '-q', '-m', 'init'])
+    for (const name of ['one', 'two', 'foreign']) writeList(name, `id-of-${name}`)
+    g(['add', '.'])
+    const harness = (...args) => {
+      const r = runNode(`harness ${args.join(' ')}`, [HARNESS, ...args], {
+        cwd: dir,
+        env: envWithoutTestContext,
+      })
+      return { ...r, out: `${r.stdout}\n${r.stderr}` }
+    }
+    return fn({ harness, writeList })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// GROUP: group-ids-own-list-only
+test('coverage accepts an id of another list that grades the same suite', () => {
+  withListsRepo('id-of-one, id-of-two', ({ harness }) => {
+    for (const guard of ['one', 'two']) {
+      const r = harness('--coverage', '--guard', guard)
+      assert.equal(r.status, 0, r.out)
+      assert.match(r.stdout, /named by a marker +: 1\n/)
+    }
+  })
+})
+
+// GROUP: group-ids-own-list-only
+test('a grading run accepts an id of another list that grades the same suite', () => {
+  withListsRepo('id-of-one, id-of-two', ({ harness }) => {
+    for (const guard of ['one', 'two']) {
+      const r = harness('--guard', guard)
+      assert.equal(r.status, 0, r.out)
+      assert.match(r.stdout, /1 mutations run, 1 caught/)
+    }
+  })
+})
+
+// GROUP: group-ids-every-list
+test('an id of a list that does not grade the suite is dangling', () => {
+  withListsRepo('id-of-foreign', ({ harness }) => {
+    const problem = /shared\.test\.mjs:5: GROUP id "id-of-foreign" names no mutation/
+    const coverage = harness('--coverage', '--guard', 'one')
+    assert.equal(coverage.status, 1, coverage.out)
+    assert.match(coverage.stdout, problem)
+    const grading = harness('--guard', 'one')
+    assert.equal(grading.status, 2, grading.out)
+    assert.match(grading.stderr, problem)
+  })
+})
+
+// GROUP: group-ids-staged-from-disk, group-ids-own-list-only
+test('a staged run reads the other lists of a suite from the index', () => {
+  withListsRepo('id-of-two', ({ harness, writeList }) => {
+    writeList('two', 'id-on-disk-only')
+    const r = harness('--staged', '--guard', 'one')
+    assert.equal(r.status, 0, r.out)
+    assert.match(r.stdout, /1 mutations run, 1 caught/)
+  })
+})

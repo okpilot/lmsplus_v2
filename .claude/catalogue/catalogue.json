@@ -55,6 +55,7 @@
         "R-FN-09",
         "R-MODEL-01",
         "R-MODEL-02",
+        "R-ORG-01",
         "R-ORG-03",
         "R-ORG-04",
         "R-ORG-07",
@@ -473,6 +474,19 @@
       "tests": [],
       "tags": ["security"],
       "enforces": ["R-REV-02"]
+    },
+    {
+      "id": "CHK-SEC-06",
+      "description": "Blocks a query of the privileged client that is not on the exact list",
+      "file": ".claude/hooks/check-privileged-queries.mjs",
+      "kind": "guard",
+      "runs": [".github/workflows/ci.yml job lint step Privileged-queries guard"],
+      "tests": [
+        ".claude/hooks/check-privileged-queries.test.mjs",
+        ".claude/hooks/check-privileged-queries.repo.test.mjs"
+      ],
+      "tags": ["security"],
+      "enforces": ["R-ORG-01", "R-ORG-02"]
     },
     {
       "id": "CHK-TEST-01",
@@ -1381,8 +1395,8 @@
       "rule": "Every read and write of organisation data is limited to the caller's organisation. Within that organisation, a person-owned record is read only by the user it belongs to and by staff. A path that skips row rules (the privileged key) filters by organisation, by the caller's own id, or by an id from an organisation-filtered row. Each query helper checks the caller first.",
       "file": ".claude/skills/security/organisation-rules.md",
       "line": 9,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03", "CHK-SEC-06"],
       "tags": ["personal-data", "security"]
     },
     {
@@ -1391,8 +1405,8 @@
       "rule": "In app code, the privileged key serves only user-account administration in the sign-in service. Reads and writes of organisation data go through database functions. This applies to new files now, and to older files before a second organisation goes live.",
       "file": ".claude/skills/security/organisation-rules.md",
       "line": 21,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-06"],
       "tags": ["personal-data", "security"]
     },
     {

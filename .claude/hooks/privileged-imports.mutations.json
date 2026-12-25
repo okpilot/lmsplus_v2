@@ -1,0 +1,57 @@
+{
+  "_": "Every expectRed set was read from the failing test titles of a run of the mutation.",
+  "target": "biome.json",
+  "suites": [".claude/hooks/check-privileged-queries.repo.test.mjs"],
+  "mutations": [
+    {
+      "id": "e2e-import-accepted",
+      "find": "                      \"**/e2e/**\",\n",
+      "replace": "",
+      "expectRed": [
+        "Biome refuses an import of the e2e folder in an app file and in a package file"
+      ]
+    },
+    {
+      "id": "integration-support-import-accepted",
+      "find": "                      \"**/integration-support/**\",\n",
+      "replace": "",
+      "expectRed": [
+        "Biome refuses an import of integration support in an app file and in a package file"
+      ]
+    },
+    {
+      "id": "integration-folder-import-accepted",
+      "find": "                      \"**/__integration__/**\",\n",
+      "replace": "",
+      "expectRed": [
+        "Biome refuses an import of an __integration__ folder in an app file and in a package file"
+      ]
+    },
+    {
+      "id": "test-file-import-accepted",
+      "find": "                      \"**/*.test\",\n",
+      "replace": "",
+      "expectRed": ["Biome refuses an import of a test file in an app file and in a package file"]
+    },
+    {
+      "id": "spec-file-import-accepted",
+      "find": "                      \"**/*.spec\",\n",
+      "replace": "",
+      "expectRed": ["Biome refuses an import of a spec file in an app file and in a package file"]
+    },
+    {
+      "id": "test-helpers-import-accepted",
+      "find": ",\n                      \"**/test-helpers\"\n",
+      "replace": "\n",
+      "expectRed": [
+        "Biome refuses an import of the test helpers of the database package in an app file and in a package file"
+      ]
+    },
+    {
+      "id": "test-helpers-exception-dropped",
+      "find": "\"includes\": [\"packages/db/src/test-helpers.ts\"]",
+      "replace": "\"includes\": [\"packages/db/src/none.ts\"]",
+      "expectRed": ["Biome accepts test code in a test file and in test-helpers.ts"]
+    }
+  ]
+}

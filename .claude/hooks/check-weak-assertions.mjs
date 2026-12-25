@@ -28,9 +28,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { loadTypescript } from './load-typescript.mjs'
 
 const BASELINE = '.claude/weak-assertion-baseline.json'
 const FLAGS = new Set(['--all', '--staged', '--update-baseline'])
@@ -40,28 +38,7 @@ const WEAK_WHEN_NOT = new Set(['toBeNull', 'toBeUndefined'])
 const CALLED = /^(toHaveBeenCalled|toBeCalled)(Times)?$/
 const HELPER = /^(assert|expect)/
 
-// A linked worktree has no node_modules: fall back to the main checkout's typescript.
-async function loadTypescript() {
-  try {
-    return (await import('typescript')).default
-  } catch (first) {
-    try {
-      const here = dirname(fileURLToPath(import.meta.url))
-      const common = execFileSync(
-        'git',
-        ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-        { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-      ).trim()
-      return createRequire(join(dirname(common), 'package.json'))('typescript')
-    } catch {
-      console.error(
-        `✖ weak-assertions: cannot import 'typescript' (${first.message}). Run pnpm install.`,
-      )
-      process.exit(2)
-    }
-  }
-}
-const ts = await loadTypescript()
+const ts = loadTypescript('weak-assertions')
 
 const inScope = (p) =>
   /\.test\.tsx?$/.test(p) &&

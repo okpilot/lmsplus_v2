@@ -110,6 +110,8 @@
         "--shard 1/2 of a two-mutation guard grades only the first mutation",
         "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
+        "a grading run accepts an id of another list that grades the same suite",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "reads the names of the tests that failed",
         "reports a green run as no failures rather than as unparseable",
@@ -262,6 +264,8 @@
         "--shard 1/2 of a two-mutation guard grades only the first mutation",
         "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
+        "a grading run accepts an id of another list that grades the same suite",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "accepts an anchor that occurs exactly once",
         "refuses an ambiguous anchor that occurs twice",
@@ -294,6 +298,9 @@
         "exits 2 when a batch carries both a fault and a survivor, not 1",
         "refuses to report success when there was nothing at all to grade",
         "a dangling GROUP id committed but not on disk still stops the grading run",
+        "a grading run accepts an id of another list that grades the same suite",
+        "an id of a list that does not grade the suite is dangling",
+        "a staged run reads the other lists of a suite from the index",
         "accepts --staged alone, with no mode flag",
         "a --staged run grades a file that is only staged, not committed",
         "a staged run scopes to data files that touch what is staged, not every file on disk",
@@ -338,6 +345,10 @@
         "parseArgs rejects --shard combined with --staged",
         "a dangling GROUP id makes coverage mode exit non-zero, not merely print",
         "reports the claim sites a suite carries and the entries excused from encoding",
+        "coverage accepts an id of another list that grades the same suite",
+        "a grading run accepts an id of another list that grades the same suite",
+        "an id of a list that does not grade the suite is dangling",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a --staged --guard naming a data file absent from the index refuses to run, not silently 0",
@@ -534,6 +545,8 @@
         "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades a run that finished on its own, whether it passed or failed",
         "grades every mutation after a stale-anchor fault, not just those before it",
+        "a grading run accepts an id of another list that grades the same suite",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "--update-expected rewrites a MISMATCH from the set actually observed",
         "--update-expected writes nothing for a SURVIVED entry and says why",
@@ -620,6 +633,8 @@
         "--shard 1/2 of a two-mutation guard grades only the first mutation",
         "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
+        "a grading run accepts an id of another list that grades the same suite",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "--update-expected rewrites a MISMATCH from the set actually observed",
         "--update-expected writes nothing for a SURVIVED entry and says why",
@@ -648,7 +663,8 @@
         "a CONTROL: green marker directly above a test marks it green",
         "CONTROL: and GROUP: markers stacked above one test both attach to it",
         "the marker order does not matter — GROUP above CONTROL still attaches both",
-        "reports the claim sites a suite carries and the entries excused from encoding"
+        "reports the claim sites a suite carries and the entries excused from encoding",
+        "an id of a list that does not grade the suite is dangling"
       ]
     },
     {
@@ -689,7 +705,8 @@
         "a duplicate id in one GROUP marker is attached twice and reported twice when dangling",
         "the same GROUP id named by two different tests produces two dangling-id problems",
         "a dangling GROUP id makes coverage mode exit non-zero, not merely print",
-        "a dangling GROUP id committed but not on disk still stops the grading run"
+        "a dangling GROUP id committed but not on disk still stops the grading run",
+        "an id of a list that does not grade the suite is dangling"
       ]
     },
     {
@@ -739,15 +756,40 @@
     },
     {
       "id": "run-validates-the-working-tree",
-      "find": "surveySuites(root, data, ids, readSuite).problems",
-      "replace": "surveySuites(root, data, ids).problems",
+      "find": "surveySuites(root, data, allData, readSuite).problems",
+      "replace": "surveySuites(root, data, allData).problems",
       "expectRed": ["a dangling GROUP id committed but not on disk still stops the grading run"]
     },
     {
       "id": "coverage-dangling-exits-zero",
       "find": "  return dangling === 0 ? 0 : 1",
       "replace": "  return 0",
-      "expectRed": ["a dangling GROUP id makes coverage mode exit non-zero, not merely print"]
+      "expectRed": [
+        "a dangling GROUP id makes coverage mode exit non-zero, not merely print",
+        "an id of a list that does not grade the suite is dangling"
+      ]
+    },
+    {
+      "id": "group-ids-own-list-only",
+      "find": "gradingIds(allData, suite), suite)",
+      "replace": "gradingIds([data], suite), suite)",
+      "expectRed": [
+        "coverage accepts an id of another list that grades the same suite",
+        "a grading run accepts an id of another list that grades the same suite",
+        "a staged run reads the other lists of a suite from the index"
+      ]
+    },
+    {
+      "id": "group-ids-every-list",
+      "find": "allData.filter((data) => data.suites.includes(suite))",
+      "replace": "allData",
+      "expectRed": ["an id of a list that does not grade the suite is dangling"]
+    },
+    {
+      "id": "group-ids-staged-from-disk",
+      "find": "loadAllData(root, staged ? ref : null)",
+      "replace": "loadAllData(root, null)",
+      "expectRed": ["a staged run reads the other lists of a suite from the index"]
     },
     {
       "id": "crlf-left-on-the-line",
@@ -785,6 +827,7 @@
         "--shard 1/2 of a two-mutation guard grades only the first mutation",
         "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "a dangling GROUP id committed but not on disk still stops the grading run",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
@@ -891,15 +934,16 @@
       "find": "  return loaded.filter(({ file, data }) => touchesStaged(root, file, data, staged, readAt))",
       "replace": "  return loaded.filter(({ file, data }) => !touchesStaged(root, file, data, staged, readAt))",
       "expectRed": [
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "indexCommit succeeds with no git identity configured anywhere",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",
+        "a data file on disk but absent from the index never becomes a --staged candidate",
         "a --staged run exits 0 when nothing staged is in the scope of any guard",
-        "a --staged run keeps a guard in scope when its target is renamed away",
-        "a --staged run still selects a data file deleted from the working tree but present in the index",
-        "indexCommit succeeds with no git identity configured anywhere",
-        "a data file on disk but absent from the index never becomes a --staged candidate"
+        "a --staged run keeps a guard in scope when its target is renamed away"
       ],
       "note": "Inverting the predicate excludes exactly the file that IS staged and includes the one that is not — the opposite of the scoping `--staged` promises. Both fixture repos have exactly one data file that touches what is staged, so inversion excludes it in each, reddening both end-to-end tests. WIDENED for a third fixture on the same shape (its data file also touches staged, so exclusion drops it from the run's output too), and again for the jobs.test.mjs fixtures whose single data file is likewise excluded by the inversion."
     },
@@ -947,6 +991,7 @@
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "indexCommit succeeds with no git identity configured anywhere",
         "parseArgs rejects --shard combined with --staged",
+        "a staged run reads the other lists of a suite from the index",
         "rejects --staged combined with a mode flag",
         "accepts --staged alone, with no mode flag",
         "a --staged run grades a file that is only staged, not committed",
@@ -989,14 +1034,15 @@
       "find": "  if (probe.stdout.trim() === '') return null\n",
       "replace": "  return null\n",
       "expectRed": [
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "indexCommit succeeds with no git identity configured anywhere",
         "blobAt returns a tracked file content at the ref",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",
-        "a --staged run keeps a guard in scope when its target is renamed away",
-        "a --staged run still selects a data file deleted from the working tree but present in the index",
-        "indexCommit succeeds with no git identity configured anywhere"
+        "a --staged run keeps a guard in scope when its target is renamed away"
       ]
     },
     {
@@ -1184,6 +1230,8 @@
         "--shard 1/2 of a two-mutation guard grades only the first mutation",
         "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
+        "a grading run accepts an id of another list that grades the same suite",
+        "a staged run reads the other lists of a suite from the index",
         "a --staged run grades a file that is only staged, not committed",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",

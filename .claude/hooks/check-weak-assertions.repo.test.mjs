@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
@@ -146,6 +146,7 @@ test('exits 2 when typescript cannot be loaded', () => {
   try {
     const copy = join(dir, 'check-weak-assertions.mjs')
     copyFileSync(GUARD, copy)
+    copyFileSync(join(dirname(GUARD), 'load-typescript.mjs'), join(dir, 'load-typescript.mjs'))
     withRepo((repo) => {
       repo.write(UNIT, WEAK)
       repo.git('add', '-A')

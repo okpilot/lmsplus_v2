@@ -1,11 +1,14 @@
 // App-layer integration tier (#925) — getAttemptFilterOptions through real RLS (I-AFO).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  cleanupReferenceData,
   cleanupTestData,
   createTestOrg,
   createTestUser,
   fixtureSuffix,
   getAdminClient,
+  type ReferenceIds,
+  seedReferenceData,
   signInAs,
 } from '@/lib/integration-support/harness'
 import { getAttemptFilterOptions } from './attempt-filter-options'
@@ -26,6 +29,7 @@ let cancelledSittingId: string
 let otherOrgSittingId: string
 let groupId: string
 let otherOrgGroupId: string
+const subjectRefs: ReferenceIds[] = []
 
 async function must<T>(
   p: PromiseLike<{ data: T; error: { message: string } | null }>,
@@ -64,6 +68,30 @@ async function mkGroup(org: string, name: string) {
   return row.id as string
 }
 
+async function mkSubject(label: string, sortOrder: number, deleted = false) {
+  const code = `AFO-${label}-${suffix}`
+  const refs = await seedReferenceData({
+    admin,
+    subjectCode: code,
+    subjectName: `AFO ${label} ${suffix}`,
+    topicCode: `${code}-01`,
+    topicName: `AFO topic ${label} ${suffix}`,
+  })
+  subjectRefs.push(refs)
+  await must(
+    admin
+      .from('easa_subjects')
+      .update({
+        sort_order: sortOrder,
+        ...(deleted ? { deleted_at: new Date().toISOString(), deleted_by: adminId } : {}),
+      })
+      .eq('id', refs.subjectId)
+      .select('id')
+      .single(),
+    'subject',
+  )
+}
+
 describe('getAttemptFilterOptions (app-layer integration)', () => {
   beforeAll(async () => {
     orgId = await createTestOrg({ admin, name: `int-afo ${suffix}`, slug: `int-afo-${suffix}` })
@@ -93,26 +121,40 @@ describe('getAttemptFilterOptions (app-layer integration)', () => {
     otherOrgSittingId = await mkSitting(otherOrgId, otherAdminId, 4)
     groupId = await mkGroup(orgId, `AFO group ${suffix}`)
     otherOrgGroupId = await mkGroup(otherOrgId, `AFO other ${suffix}`)
+    await mkSubject('mike', 4)
+    await mkSubject('zulu', 1)
+    await mkSubject('deleted', 2, true)
+    await mkSubject('alpha', 3)
   }, 180_000)
 
   afterAll(async () => {
-    try {
-      await cleanupTestData({ admin, orgId, userIds: [adminId, instructorId] })
-      await cleanupTestData({ admin, orgId: otherOrgId, userIds: [otherAdminId] })
-    } catch (e) {
-      throw new Error(`afterAll: ${e instanceof Error ? e.message : String(e)}`)
+    const errors: string[] = []
+    const step = async (label: string, fn: () => Promise<void>) => {
+      try {
+        await fn()
+      } catch (e) {
+        errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
+    // The other org goes first: its sitting names this org's instructor.
+    await step('other org', () =>
+      cleanupTestData({ admin, orgId: otherOrgId, userIds: [otherAdminId] }),
+    )
+    await step('org', () => cleanupTestData({ admin, orgId, userIds: [adminId, instructorId] }))
+    await step('subjects', () => cleanupReferenceData({ admin, refs: subjectRefs }))
+    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   }, 120_000)
 
-  it('lists subjects in sort_order, matching the global easa_subjects table', async () => {
+  it('lists live subjects in sort_order and leaves out a deleted one', async () => {
     await signInAs(adminEmail, password)
-    const expected = await must(
-      admin.from('easa_subjects').select('id, name').is('deleted_at', null).order('sort_order'),
-      'subjects',
-    )
+    const ownIds = subjectRefs.map((s) => s.subjectId)
+    const [mike, zulu, , alpha] = ownIds
     const r = await getAttemptFilterOptions()
-    expect(r.subjects.length).toBeGreaterThan(0)
-    expect(r.subjects).toEqual(expected.map((s) => ({ id: s.id, name: s.name })))
+    expect(r.subjects.filter((s) => ownIds.includes(s.id))).toEqual([
+      { id: zulu, name: `AFO zulu ${suffix}` },
+      { id: alpha, name: `AFO alpha ${suffix}` },
+      { id: mike, name: `AFO mike ${suffix}` },
+    ])
   })
 
   it('lists only this organization sittings, newest first', async () => {
