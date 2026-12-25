@@ -9,7 +9,6 @@
   "lint/correctness/noComponentHookFactories": 2,
   "lint/correctness/noRestrictedElements": 4,
   "lint/correctness/useExhaustiveDependencies": 15,
-  "lint/correctness/useHookAtTopLevel": 1,
   "lint/performance/noBarrelFile": 2,
   "lint/performance/noImgElement": 7,
   "lint/plugin": 1,
@@ -19,6 +18,6 @@
   "lint/suspicious/noPlaywrightWaitForTimeout": 8,
   "lint/suspicious/noSkippedTests": 16,
   "lint/suspicious/noTemplateCurlyInString": 2,
-  "lint/suspicious/noThenProperty": 101,
+  "lint/suspicious/noThenProperty": 100,
   "lint/suspicious/noUndeclaredEnvVars": 8
 }

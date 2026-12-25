@@ -39,7 +39,7 @@ function passesWithTotal(r, total) {
 // GROUP: check-suppressions-files-ts, check-suppressions-files-tsx, check-suppressions-files-mts
 // GROUP: check-suppressions-files-cts, check-suppressions-files-js, check-suppressions-files-jsx
 // GROUP: check-suppressions-files-mjs, check-suppressions-files-cjs, check-suppressions-files-css
-// GROUP: check-suppressions-filter-biome, check-suppressions-filter-typescript
+// GROUP: check-suppressions-filter-biome, check-suppressions-ts-expect-lost
 // GROUP: check-suppressions-css-ignored
 test('passes and prints one line with the total when each count equals its limit', () => {
   const tracked = {
@@ -124,15 +124,18 @@ test('writes nothing on update when a limit would have to rise or a kind be adde
 
 // GROUP: check-suppressions-always-passes, check-suppressions-filter-eslint
 // GROUP: check-suppressions-eslint-allowed, check-suppressions-nocheck-allowed
+// GROUP: check-suppressions-nocheck-line
 test('refuses a directive that switches ESLint or type checks off and names file and line', () => {
+  const code = 'export const a = 1'
   const directives = [
-    '// eslint-disable-next-line no-console',
-    '/* eslint-disable */',
-    '// @ts-nocheck',
+    [code, '// eslint-disable-next-line no-console'],
+    [code, '/* eslint-disable */'],
+    // it works before the first statement only
+    ['', '// @ts-nocheck'],
   ]
-  for (const directive of directives) {
+  for (const [before, directive] of directives) {
     const tracked = {
-      'src/alpha.ts': `export const a = 1\n\n${directive}\nexport const b = 2\n`,
+      'src/alpha.ts': `${before}\n\n${directive}\nexport const b = 2\n`,
       'src/beta.ts': ignore(),
     }
     const r = blocks(check(tracked, { [ANY]: 1 }))
@@ -140,8 +143,8 @@ test('refuses a directive that switches ESLint or type checks off and names file
   }
 })
 
-// GROUP: check-suppressions-always-blocks, check-suppressions-named-refused
-// GROUP: check-suppressions-named-type-check, check-suppressions-named-biome
+// GROUP: check-suppressions-always-blocks, check-suppressions-named-eslint
+// GROUP: check-suppressions-named-biome
 test('passes when a comment or a string only names a directive', () => {
   const tracked = {
     'src/alpha.ts': [
@@ -183,7 +186,7 @@ test('counts a file-wide and a range suppression apart from a one-line suppressi
 })
 
 // GROUP: check-suppressions-always-blocks, check-suppressions-screen-text
-// GROUP: check-suppressions-css-double-quotes, check-suppressions-css-single-quotes
+// GROUP: check-suppressions-css-double-quotes
 // GROUP: check-suppressions-css-strings-counted
 test('counts a directive in a real comment only, not in a string, pattern or screen text', () => {
   const fake = `biome-ignore ${NON_NULL}: reason`
@@ -247,7 +250,6 @@ test('reads each line of a block comment and names its line number', () => {
   assert.match(output(blocks(check(refused, {}))), /src\/alpha\.ts:3\b/)
 })
 
-// GROUP: check-suppressions-triple-slash-count, check-suppressions-triple-slash-refused
 test('reads a type check directive after three slashes', () => {
   const counted = { 'src/alpha.ts': `/// ${TS}: reason\nexport const a: string = 1\n` }
   passesWithTotal(check(counted, { [TS]: 1 }), 1)
@@ -288,11 +290,12 @@ test('refuses a range that no later end of the same rule closes', () => {
   }
 })
 
-// GROUP: check-suppressions-css-escape
+// GROUP: check-suppressions-css-escape, check-suppressions-css-single-quotes
 test('does not count a directive in a CSS string that holds an escaped quote', () => {
   const fake = `biome-ignore ${NON_NULL}: reason`
   const tracked = {
     'src/escape.css': `a::after { content: "\\" /* ${fake} */"; }\n`,
+    'src/single.css': `a::after { content: '\\' /* ${fake} */'; }\n`,
     'src/real.ts': ignore(),
   }
   passesWithTotal(check(tracked, { [ANY]: 1 }), 1)
@@ -314,6 +317,49 @@ test('reads the whole repository when it starts in a subfolder', () => {
   withRepo({ tracked, limits: { [ANY]: 2 } }, ({ dir }) =>
     passesWithTotal(run(join(dir, 'src')), 2),
   )
+})
+
+// GROUP: check-suppressions-space-needed
+test('counts a Biome directive without a space before the rule', () => {
+  const script = {
+    'src/alpha.ts': `// biome-ignore${ANY}: reason\nexport const a = 1\n// biome-ignore-all${ANY}: reason\n`,
+  }
+  passesWithTotal(check(script, { [ANY]: 1, [`-all ${ANY}`]: 1 }), 2)
+  const css = { 'src/alpha.css': `/* biome-ignore${ANY}: reason */\na { color: red; }\n` }
+  passesWithTotal(check(css, { [ANY]: 1 }), 1)
+})
+
+// GROUP: check-suppressions-check-refused
+test('refuses the directive that switches type checks off in any letter case', () => {
+  const tracked = { 'src/alpha.ts': '// @ts-NoCheck\nexport const a = 1\n' }
+  assert.match(output(blocks(check(tracked, {}))), /src\/alpha\.ts:1 @ts-nocheck/)
+  const checked = { 'src/alpha.js': `// @ts-check\n${ignore()}` }
+  passesWithTotal(check(checked, { [ANY]: 1 }), 1)
+})
+
+test('counts an expected type error after slashes inside a block comment', () => {
+  const tracked = { 'src/alpha.ts': `/*// ${TS} */\nexport const a: string = 1\n` }
+  passesWithTotal(check(tracked, { [TS]: 1 }), 1)
+})
+
+// GROUP: check-suppressions-ts-ignore-allowed, check-suppressions-type-check-line
+test('refuses an ignored type error after code, on its own line and in screen code', () => {
+  const cases = {
+    'src/after.ts': 'export const a = 1 // @ts-ignore\nexport const b: string = 1\n',
+    'src/line.ts': 'export const a = 1\n// @ts-ignore\nexport const b: string = 1\n',
+    'src/screen.tsx': 'export const A = () => <p>{/* @ts-ignore */}</p>\n',
+  }
+  const lines = { 'src/after.ts': 1, 'src/line.ts': 2, 'src/screen.tsx': 1 }
+  for (const [file, text] of Object.entries(cases))
+    names(blocks(check({ [file]: text }, {})), `${file}:${lines[file]} @ts-ignore`)
+})
+
+// GROUP: check-suppressions-type-check-twice
+test('counts an expected type error once when the parser reads its place more than once', () => {
+  const tracked = {
+    'src/alpha.ts': `export const f = (\n  // ${TS}: reason\n  a: string = 1,\n) => a\n`,
+  }
+  passesWithTotal(check(tracked, { [TS]: 1 }), 1)
 })
 
 test('passes on this repository', () => {

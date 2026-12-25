@@ -83,6 +83,15 @@ function waitForDashboardRefetch(page: Page) {
   )
 }
 
+/** Waits until the client has hydrated: the Saved Quizzes tab opens on click. */
+async function waitForHydration(page: Page) {
+  const tab = page.getByRole('tab', { name: 'Saved Quizzes' })
+  await expect(async () => {
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+}
+
 test.describe('Failed soft navigation to the dashboard', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(defineCutHelpers)
@@ -95,6 +104,7 @@ test.describe('Failed soft navigation to the dashboard', () => {
     await page.goto('/app/quiz')
     const nav = page.getByRole('navigation', { name: 'Main navigation' })
     await expect(nav).toBeVisible()
+    await waitForHydration(page)
 
     await setCutArmed(page, true)
     await nav.getByRole('link', { name: 'Dashboard' }).click()
