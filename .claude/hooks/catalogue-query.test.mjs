@@ -115,9 +115,9 @@ const big = {
 }
 const shownOf = (text, prefix) => new Set(text.match(new RegExp(`${prefix}_x+_\\d{3}`, 'g'))).size
 
-// MUTATION: the answer has no limit, or a group shows 20 names, or the words search has no
-// limit, or direct functions count as indirect, or only one step is followed
-// GROUP: answer-limit-dropped, group-cap-raised, list-limit-dropped, direct-counted-as-indirect,
+// MUTATION: the answer has no limit, or the words search has no limit, or direct functions count
+// as indirect, or only one step is followed
+// GROUP: answer-limit-dropped, list-limit-dropped, direct-counted-as-indirect,
 // indirect-not-followed
 test('a large answer stays within 6,000 characters and counts what it leaves out', () =>
   withBuilt((r) => {
@@ -142,6 +142,20 @@ test('a large answer stays within 6,000 characters and counts what it leaves out
     assert.equal(words.status, 0, words.err)
     assert.ok(words.out.length <= 6000, `words search: ${words.out.length} characters`)
   }, big))
+
+// MUTATION: a group shows 20 names, or the limit of the answer is too small for 15 names
+// GROUP: group-cap-raised, answer-limit-too-small
+test('a group of an answer far below the limit shows 15 names and counts the others', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.hub')
+      assert.equal(res.status, 0, res.err)
+      const text = section(res.out, 'columns')
+      assert.equal(shownOf(text, 'col'), 15)
+      assert.match(text, /… 15 more/)
+    },
+    { tables: [tableItem('public.hub', { columns: big.tables[0].columns.slice(0, 30) })] },
+  ))
 
 // MUTATION: --all has no limit, or direct functions count as indirect, or only one step is
 // followed
