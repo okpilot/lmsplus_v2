@@ -144,13 +144,19 @@
       "id": "tables-not-sorted",
       "find": "tableItems(rows, made, errors).sort(byId)",
       "replace": "tableItems(rows, made, errors)",
-      "expectRed": ["the order of the query rows does not change the output"]
+      "expectRed": [
+        "the order of the query rows does not change the output",
+        "a table says if row security is on, and a view says with whose rights it reads"
+      ]
     },
     {
       "id": "row-rules-not-sorted",
       "find": "\n      .sort((a, b) => compare(a.name, b.name))",
       "replace": "",
-      "expectRed": ["the order of the query rows does not change the output"]
+      "expectRed": [
+        "the order of the query rows does not change the output",
+        "a row rule takes the file of the last migration that creates or alters it"
+      ]
     },
     {
       "id": "unreachable-database-exits-1",

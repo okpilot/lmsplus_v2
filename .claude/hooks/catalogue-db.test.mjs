@@ -438,8 +438,8 @@ test('the storage table lists its row rules and needs no migration of its own', 
   )
 })
 
-// MUTATION: ALTER POLICY is not read
-// GROUP: catalogue-db-always-blocks, alter-policy-not-read
+// MUTATION: ALTER POLICY is not read, or row rules keep the query order
+// GROUP: catalogue-db-always-blocks, alter-policy-not-read, row-rules-not-sorted
 test('a row rule takes the file of the last migration that creates or alters it', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture({
@@ -732,8 +732,9 @@ test('a trigger that runs a function of another schema does not fail the build',
   assert.deepEqual((await build(parts)).errors, [])
 })
 
-// MUTATION: the row security of a table, of the storage table, or the mode of a view is left out
-// GROUP: table-security-dropped, storage-security-dropped
+// MUTATION: the row security of a table, of the storage table, or the mode of a view is left out,
+// or tables keep the query order
+// GROUP: table-security-dropped, storage-security-dropped, tables-not-sorted
 test('a table says if row security is on, and a view says with whose rights it reads', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture({
