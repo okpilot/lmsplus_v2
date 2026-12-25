@@ -1,10 +1,10 @@
 // Fixtures for the check-privileged-queries suites: a small planted repo and a CLI runner.
 //
-// The interface the suites fix (the plan leaves it open):
+// The interface that the suites use:
 //   - `node check-privileged-queries.mjs`, no arguments, cwd = the repo root.
 //   - The list file (`LIST` below) is `{ "lines": [ … ] }`.
 //   - Each line is an object with `file` (path from the repo root) and, where it needs one, `scope`
-//     (a string, as the plan writes it). The other keys are the guard's own.
+//     (a string). The other keys are the guard's own.
 //   - A message that asks for a line prints that line as JSON on ONE output line.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'

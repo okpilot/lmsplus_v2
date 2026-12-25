@@ -45,6 +45,7 @@
         "refuses a database function call on the client, whatever the list holds",
         "accepts a listed sign-in service call in each of the five sign-in files",
         "refuses the sign-in service without a direct call in a sign-in file",
+        "refuses a sign-in service function that is an argument in a sign-in file",
         "refuses a sign-in service call in a sixth file, whatever the list holds",
         "refuses a new query and prints the line that makes the list complete",
         "prints the function, table, command, columns, embeds, filters and helper of a query",
@@ -108,6 +109,7 @@
         "gives the embeds of a column list that comes from a destructured parameter",
         "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list that comes from a parameter after a spread",
+        "gives the embeds of a column list that comes from a rest parameter",
         "gives the embeds of a caller that the column list itself calls",
         "refuses, with no scope on the list, a query with a filter on an id only",
         "refuses, with no scope on the list, a query with organization_id in an update",
@@ -243,6 +245,7 @@
         "refuses a database function call on the client, whatever the list holds",
         "accepts a listed sign-in service call in each of the five sign-in files",
         "refuses the sign-in service without a direct call in a sign-in file",
+        "refuses a sign-in service function that is an argument in a sign-in file",
         "refuses a sign-in service call in a sixth file, whatever the list holds",
         "refuses a new query and prints the line that makes the list complete",
         "prints the function, table, command, columns, embeds, filters and helper of a query",
@@ -317,6 +320,7 @@
         "gives the embeds of a column list that comes from a destructured parameter",
         "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list that comes from a parameter after a spread",
+        "gives the embeds of a column list that comes from a rest parameter",
         "gives the embeds of a caller that the column list itself calls",
         "accepts, with no scope, a query with an organisation filter in its own chain",
         "accepts, with no scope, a query with an insert with a literal organization_id",
@@ -695,7 +699,16 @@
       "id": "sign-in-service-without-a-call-accepted",
       "find": "return refuse(id, 'the sign-in service is used without a direct call')",
       "replace": "return undefined",
-      "expectRed": ["refuses the sign-in service without a direct call in a sign-in file"]
+      "expectRed": [
+        "refuses the sign-in service without a direct call in a sign-in file",
+        "refuses a sign-in service function that is an argument in a sign-in file"
+      ]
+    },
+    {
+      "id": "sign-in-service-as-an-argument-accepted",
+      "find": " || call.expression !== n",
+      "replace": "",
+      "expectRed": ["refuses a sign-in service function that is an argument in a sign-in file"]
     },
     {
       "id": "default-export-not-listed",
