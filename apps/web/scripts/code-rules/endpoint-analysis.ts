@@ -105,7 +105,6 @@ const CONDITIONAL_OPERATORS = new Set([
 const isConditional = (node: ts.Node) =>
   ts.isFunctionLike(node) ||
   ts.isIfStatement(node) ||
-  ts.isSwitchStatement(node) ||
   ts.isCaseOrDefaultClause(node) ||
   ts.isConditionalExpression(node) ||
   ts.isIterationStatement(node, false) ||
