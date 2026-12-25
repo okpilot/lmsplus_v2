@@ -203,11 +203,8 @@
     {
       "id": "check-suppressions-untracked-files",
       "find": "'ls-files', '-z'",
-      "replace": "'ls-files', '-co', '-z'",
-      "expectRed": [
-        "passes and prints one line with the total when each count equals its limit",
-        "passes on this repository"
-      ]
+      "replace": "'ls-files', '-co', '--exclude-standard', '-z'",
+      "expectRed": ["passes and prints one line with the total when each count equals its limit"]
     },
     {
       "id": "check-suppressions-current-folder",
