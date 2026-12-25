@@ -19,8 +19,6 @@ import { dirname, join } from 'node:path'
 import { argv, exit } from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
-  ALL_LIMIT,
-  ANSWER_LIMIT,
   bareName,
   findItems,
   groupAnswer,
@@ -134,15 +132,31 @@ function load() {
   return { cat, db: loadDatabase(root) }
 }
 
-/** Ids of the rules and checks that hold the bare name of one of the items. */
-export function ruleIdsFor(cat, items) {
-  const names = items.map((i) => bareName(i.id).toLowerCase())
-  return itemsOf(cat)
-    .filter((i) => names.some((name) => searchText(i).includes(name)))
-    .map((i) => i.id)
+/** True when the text holds the name as a whole identifier, not as a part of a longer one. */
+const holdsName = (text, name) =>
+  new RegExp(`(?<!\\w)${name.replace(/\W/g, '\\$&')}(?!\\w)`).test(text)
+
+/** `named` when a text surely names the item, `word` when its name can be a common word there. */
+function hitOf(text, id) {
+  const full = id.replace(/\(.*$/, '').toLowerCase()
+  const name = bareName(full)
+  if (!holdsName(text, name)) return null
+  const isSure = name.includes('_') || text.includes(`\`${name}\``) || holdsName(text, full)
+  return isSure ? 'named' : 'word'
 }
 
-/** The answer text for a term, or null when nothing matches. Only a list with database items is cut. */
+/** `{ named, word }`: ids of the rules and checks that hold the bare name of one of the items. */
+export function ruleIdsFor(cat, items) {
+  const ids = { named: [], word: [] }
+  for (const rule of itemsOf(cat)) {
+    const hits = items.map((i) => hitOf(searchText(rule), i.id))
+    const hit = hits.includes('named') ? 'named' : hits.find(Boolean)
+    if (hit) ids[hit].push(rule.id)
+  }
+  return ids
+}
+
+/** The answer text for a term, or null when nothing matches. In a list only database items are cut. */
 function answer(cat, db, term, all) {
   const byId = itemsOf(cat).filter((i) => i.id.toLowerCase() === term.toLowerCase())
   if (byId.length > 0) return blocksOf(byId).join('\n')
@@ -150,10 +164,8 @@ function answer(cat, db, term, all) {
   if (items.length > 0 && all) return groupAnswer(db, items, all)
   if (items.length > 0) return itemAnswer(db, items, ruleIdsFor(cat, items), all === '')
   const { entries, lines } = matches(cat, db, term)
-  if (lines.length > 0) {
-    return listAnswer([...entries, ...lines], all === undefined ? ANSWER_LIMIT : ALL_LIMIT)
-  }
-  return entries.length > 0 ? entries.join('\n') : null
+  if (entries.length + lines.length === 0) return null
+  return listAnswer(entries, lines, all !== undefined)
 }
 
 /** The text for a term without a match: the groups of the item, else the categories. */

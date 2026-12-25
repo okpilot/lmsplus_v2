@@ -258,7 +258,7 @@ test('q <category>, q <tag> and q <words> print a long list of rules in full', (
 
 // MUTATION: the rules are searched with the schema or the arguments
 // GROUP: catalogue-always-blocks, build-not-written, q-rules-searched-with-id,
-// q-rule-text-not-searched
+// q-rule-text-not-searched, q-underscore-not-sure
 test('q <item> gives the rules that hold its bare name, each one time', () =>
   withRepo(
     (r) => {
@@ -276,6 +276,63 @@ test('q <item> gives the rules that hold its bare name, each one time', () =>
         functionItem('public.add_order(p_id text)'),
       ],
       files: { '.claude/skills/db/SKILL.md': rulesNaming('add_order', 2) },
+    },
+  ))
+
+/** One rule for each text, R-MIG-01 and up. */
+const rulesWith = (texts) =>
+  texts
+    .map((text, i) =>
+      RULE_BLOCK.replace('R-MIG-05', `R-MIG-0${i + 1}`).replace('each new function', text),
+    )
+    .join('\n')
+
+// MUTATION: a part of a longer identifier is a hit, or a form of a sure name is not read
+// GROUP: catalogue-always-blocks, build-not-written, q-longer-name-before, q-longer-name-after,
+// q-underscore-not-sure, q-schema-not-sure, q-backticks-not-sure, q-arguments-kept,
+// q-rules-searched-with-id, q-rule-text-not-searched, q-word-hits-dropped, q-first-hit-taken
+test('q <item> gives the rules that surely name it apart from the rules with a common word', () =>
+  withRepo(
+    (r) => {
+      assert.equal(r.run(['build']).status, 0)
+      const word = (name) => `rules with the word "${name}", can mean something else: `
+      const cases = {
+        'public.users': ['rules and checks: R-MIG-01, R-MIG-02', `${word('users')}R-MIG-03`],
+        'public.report': ['rules and checks: R-MIG-05'],
+        'public.quiz_session': ['rules and checks: R-MIG-06'],
+        'public.quiz_session_x': ['rules and checks: R-MIG-07'],
+        'public.twin': ['rules and checks: none found by the script', `${word('twin')}R-MIG-09`],
+        twin: ['rules and checks: R-MIG-09'],
+        'public.carts': ['rules and checks: none found by the script', `${word('carts')}R-MIG-08`],
+      }
+      for (const [term, expected] of Object.entries(cases)) {
+        const res = split(r, ['q', term])
+        assert.equal(res.status, 0, res.err)
+        assert.deepEqual(
+          lines(res.out).filter((l) => l.startsWith('rules ')),
+          expected,
+          term,
+        )
+      }
+    },
+    {
+      tables: ['users', 'quiz_session', 'quiz_session_x', 'carts', 'twin'].map((name) =>
+        tableItem(`public.${name}`),
+      ),
+      functions: [functionItem('public.report(p_id uuid)'), functionItem('private.twin')],
+      files: {
+        '.claude/skills/db/SKILL.md': rulesWith([
+          'the table public.users',
+          'the table `users`',
+          'all users',
+          'superusers, users_x and users2',
+          'public.report',
+          'quiz_session',
+          'quiz_session_x',
+          'carts',
+          'private.twin',
+        ]),
+      },
     },
   ))
 

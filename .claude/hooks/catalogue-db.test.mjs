@@ -279,6 +279,8 @@ const SECRETS = {
 }
 
 test('the committed database files hold no key, address or local path', () => {
+  const planted = `eyJ${'a'.repeat(10)}.${'b'.repeat(10)} sbp_${'c'.repeat(16)} postgres://h https://h 10.0.0.1 a@b.io /home/a`
+  for (const [what, re] of Object.entries(SECRETS)) assert.match(planted, re, what)
   for (const file of [TABLES_FILE, FUNCTIONS_FILE]) {
     assert.ok(existsSync(join(ROOT, file)), `${file} is missing`)
     const text = readFileSync(join(ROOT, file), 'utf8')
@@ -894,4 +896,54 @@ test('the build fails and names the form when a function has a BEGIN ATOMIC or a
     `public.atomic: ${reason}`,
     `public.quoted: ${reason}`,
   ])
+})
+
+// MUTATION: the links of a function, a table or a row rule keep the order of the query rows
+// GROUP: uses-unsorted, table-uses-unsorted
+test('the links of each item are in one order, whatever the order of the database rows', async () => {
+  const parts = (ids) => ({
+    tables: [table('a'), table('b'), table('c', { uses: [...ids] })],
+    rowRules: [rule('a', 'own', { uses: [...ids] })],
+    functions: [fn('stamp', 'BEGIN END')],
+    checked: ids.map((to) => ({ from: 'public.stamp', to })),
+  })
+  for (const ids of [
+    ['public.b', 'public.a'],
+    ['public.a', 'public.b'],
+  ]) {
+    const { tables, functions } = await build(parts(ids))
+    const sorted = [{ id: 'public.a' }, { id: 'public.b' }]
+    assert.deepEqual(functions[0].uses, sorted)
+    assert.deepEqual(tables[2].uses, sorted)
+    assert.deepEqual(tables[0].rowRules[0].uses, sorted)
+  }
+})
+
+// MUTATION: a name in capital letters in a function body or a migration is not read
+// GROUP: catalogue-db-always-blocks, mention-case-kept, create-case-kept
+test('a name in capital letters is the same name, in a function body and in a migration', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows } = fixture(clean())
+  rows.functions[0].body = 'SELECT * FROM PUBLIC.ORDERS'
+  const sql = [
+    'CREATE TABLE Public.Orders (id uuid);',
+    'CREATE FUNCTION Public.Read_Orders() RETURNS void LANGUAGE sql AS $$SELECT * FROM PUBLIC.ORDERS$$;',
+  ].join('\n')
+  const out = buildDatabase(rows, [{ file: 'supabase/migrations/1_a.sql', sql }])
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(usesOf(out, 'public.read_orders'), [named('public.orders')])
+})
+
+// MUTATION: the word `execute` in a comment or a string makes the strings of the body count
+// GROUP: execute-read-in-comment, comments-not-removed, strings-not-removed
+test('the word execute in a comment or a string does not turn a quoted name into a link', async () => {
+  const parts = clean()
+  parts.tables.push(table('secrets'))
+  parts.functions.push(
+    sqlFn('noted', "-- execute\nSELECT 'public.secrets' FROM public.orders"),
+    sqlFn('quoted', "SELECT 'execute', 'public.secrets' FROM public.orders"),
+  )
+  const out = await build(parts)
+  assert.deepEqual(usesOf(out, 'public.noted'), [named('public.orders')])
+  assert.deepEqual(usesOf(out, 'public.quoted'), [named('public.orders')])
 })

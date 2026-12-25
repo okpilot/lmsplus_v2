@@ -409,3 +409,20 @@ test('the build lists R-REV-01 to 10, R-OPS-01 to 07 and R-CMT-01 to 03 with the
   assert.ok(chk('CHK-SEC-04').enforces.includes('R-REV-01'), 'CHK-SEC-04 does not enforce R-REV-01')
   assert.ok(chk('CHK-SEC-05').enforces.includes('R-REV-02'), 'CHK-SEC-05 does not enforce R-REV-02')
 })
+
+// Real repo.
+// MUTATION: the rules with a common word are lost, or a name with `_` counts as a common word
+// GROUP: q-word-hits-dropped, q-underscore-not-sure, q-rule-text-not-searched,
+// q-rules-searched-with-id
+test('q on the committed items keeps each rule, in the line for its kind of hit', () => {
+  const rulesOf = (term) => {
+    const res = runNode('catalogue q', [CLI, 'q', term], { cwd: ROOT })
+    assert.equal(res.status, 0, res.stderr)
+    return res.stdout.split('\n').filter((l) => l.startsWith('rules '))
+  }
+  const [, users] = rulesOf('public.users')
+  assert.match(users, /^rules with the word "users", can mean something else: .*\bR-ACCESS-07\b/)
+  const [, courses] = rulesOf('public.courses')
+  assert.match(courses, /^rules with the word "courses", .*\bR-ACCESS-08\b/)
+  assert.match(rulesOf('is_admin')[0], /^rules and checks: .*\bR-ACCESS-03\b/)
+})

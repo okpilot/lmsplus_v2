@@ -47,7 +47,8 @@
         "the build fails when a link names an id that is not an item",
         "a trigger that runs a function of another schema does not fail the build",
         "the build fails when a trigger on a table of another schema runs a listed function",
-        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
+        "a name in capital letters is the same name, in a function body and in a migration"
       ]
     },
     {
@@ -91,7 +92,10 @@
       "id": "comments-not-removed",
       "find": "if (token.startsWith('--') || token.startsWith('/*')) return ' '",
       "replace": "if (token.startsWith('--') || token.startsWith('/*')) return token",
-      "expectRed": ["a table name in a comment is not a link"]
+      "expectRed": [
+        "a table name in a comment is not a link",
+        "the word execute in a comment or a string does not turn a quoted name into a link"
+      ]
     },
     {
       "id": "strings-not-removed",
@@ -99,7 +103,8 @@
       "replace": "return token",
       "expectRed": [
         "a table name in a quoted string is not a link",
-        "a table name in an escape string is not a link"
+        "a table name in an escape string is not a link",
+        "the word execute in a comment or a string does not turn a quoted name into a link"
       ]
     },
     {
@@ -409,6 +414,46 @@
       "replace": "live body (",
       "expectRed": [
         "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body"
+      ]
+    },
+    {
+      "id": "uses-unsorted",
+      "find": "return [...uses.values()].sort(byId)",
+      "replace": "return [...uses.values()]",
+      "expectRed": [
+        "the links of each item are in one order, whatever the order of the database rows"
+      ]
+    },
+    {
+      "id": "table-uses-unsorted",
+      "find": "[...ids].sort(compare).map",
+      "replace": "[...ids].map",
+      "expectRed": [
+        "the links of each item are in one order, whatever the order of the database rows"
+      ]
+    },
+    {
+      "id": "mention-case-kept",
+      "find": "${name}`.toLowerCase()) ?? []) found",
+      "replace": "${name}`) ?? []) found",
+      "expectRed": [
+        "a name in capital letters is the same name, in a function body and in a migration"
+      ]
+    },
+    {
+      "id": "create-case-kept",
+      "find": "${table ?? fn}`.toLowerCase()",
+      "replace": "${table ?? fn}`",
+      "expectRed": [
+        "a name in capital letters is the same name, in a function body and in a migration"
+      ]
+    },
+    {
+      "id": "execute-read-in-comment",
+      "find": "test(stripSql(fn.body, false))",
+      "replace": "test(fn.body)",
+      "expectRed": [
+        "the word execute in a comment or a string does not turn a quoted name into a link"
       ]
     }
   ]

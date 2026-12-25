@@ -23,7 +23,7 @@ import {
   tableItem,
   withRepo,
 } from './catalogue.testkit.mjs'
-import { itemAnswer, loadDatabase } from './catalogue-query.mjs'
+import { itemAnswer, listAnswer, loadDatabase } from './catalogue-query.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -375,7 +375,7 @@ test('q <item> --all gives every group up to 20,000 characters and every rule id
   ))
 
 // MUTATION: the words search has no limit, or the note does not name --all
-// GROUP: list-limit-dropped, list-note-without-all
+// GROUP: list-limit-dropped, list-note-without-all, list-hint-always, list-all-ignored
 test('a cut list names --all at the default limit, and not at the limit of --all', () =>
   withBuilt((r) => {
     const cut = q(r.dir, 'public', 'xxxx')
@@ -749,4 +749,152 @@ test('the default answer of every committed item ends with its rules line and th
     assert.match(text, /^rules and checks: \S/m, item.id)
     assert.ok(text.endsWith(end), `${item.id}: ${text.slice(-200)}`)
   }
+})
+
+// MUTATION: a view is not followed
+// GROUP: views-not-followed, indirect-not-followed
+test('a function that reads a view is an indirect user of the table of the view', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.orders')
+      assert.equal(res.status, 0, res.err)
+      assert.match(
+        section(res.out, 'indirect functions'),
+        /^indirect functions: 1\n {4}public\.count_open$/m,
+      )
+    },
+    {
+      tables: [
+        tableItem('public.orders'),
+        tableItem('public.open_orders', { kind: 'view', uses: [{ id: 'public.orders' }] }),
+      ],
+      functions: [functionItem('public.count_open', ['public.open_orders'])],
+    },
+  ))
+
+// MUTATION: a function is counted as its own user
+// GROUP: self-listed-as-user, empty-group-reads-zero
+test('a function is not listed as a user of itself', () =>
+  withBuilt((r) => {
+    const res = q(r.dir, 'public.is_owner')
+    assert.equal(res.status, 0, res.err)
+    for (const name of ['direct functions', 'indirect functions']) {
+      assert.match(section(res.out, name), /none found by the script/, name)
+    }
+  }, small))
+
+// MUTATION: a description is compared with its capital letters
+// GROUP: description-case-kept, description-not-searched
+test('q finds a description word that is written with a capital letter', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'zebrafish')
+      assert.equal(res.status, 0, res.err)
+      assert.match(res.out, /^public\.quiet \| table \|/m)
+    },
+    { tables: [tableItem('public.quiet', { description: 'Zebrafish list' })] },
+  ))
+
+// MUTATION: a text of exactly the limit is printed in full, or the limit or the hint is wrong
+// GROUP: list-limit-off-by-one, list-limit-dropped, list-note-without-all, list-hint-always,
+// list-all-ignored, answer-limit-too-small
+test('a list is complete just below the limit and cut on the limit', () => {
+  const items = (length) => ['first', 'x'.repeat(length - 'first\n'.length)]
+  for (const [all, limit, count] of [
+    [false, 6000, '… 1 more (--all)'],
+    [true, 20000, '… 1 more'],
+  ]) {
+    assert.equal(listAnswer([], items(limit - 1), all), items(limit - 1).join('\n'))
+    assert.equal(listAnswer([], items(limit), all), `first\n${count}`)
+  }
+})
+
+// MUTATION: the rules are cut, or one item stands when there is no room, or the hint is wrong
+// GROUP: list-rules-cut, list-one-item-kept, list-limit-dropped, list-note-without-all,
+// list-hint-always
+test('rules above the limit stand in full, with one whole count line for the items', () => {
+  const rules = many(3, (i) => `R-MIG-0${i} | ${'x'.repeat(8000)}\n    checks: -`)
+  const items = many(5, (i) => `public.t${i} | table`)
+  assert.equal(listAnswer(rules, items, false), [...rules, '… 5 more (--all)'].join('\n'))
+  assert.equal(listAnswer(rules, items, true), [...rules, '… 5 more'].join('\n'))
+  assert.equal(listAnswer(rules, [], false), rules.join('\n'))
+})
+
+// MUTATION: the rules are cut, or the items have no limit, or the hint is left out
+// GROUP: list-rules-cut, list-limit-dropped, list-note-without-all, answer-limit-too-small
+test('q <words> gives each rule and check in full and cuts only the database items', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'zebra')
+      assert.equal(res.status, 0, res.err)
+      assert.ok(res.out.length <= 6000, `${res.out.length} characters`)
+      const count = (re) => res.out.match(re)?.length ?? 0
+      assert.equal(count(/^R-MIG-\d{2} \|/gm), 18)
+      assert.equal(count(/^ {4}checks: CHK-DB-01 \(existing\)$/gm), 18)
+      assert.equal(count(/^ {4}enforces: R-MIG-01, .*, R-MIG-18$/gm), 1)
+      assert.equal(count(/^ {4}runs: \S/gm), 1)
+      const shown = count(/^public\.zebra_\d+ \|/gm)
+      assert.ok(shown > 0 && shown < 100, `${shown} items`)
+      assert.ok(res.out.endsWith(`\n… ${100 - shown} more (--all)\n`), res.out.slice(-200))
+    },
+    {
+      guardTail: '// Check-id: CHK-DB-01 — Blocks bad zebra migrations',
+      tables: many(100, (i) => tableItem(`public.zebra_${i}`)),
+      files: { '.claude/skills/db/SKILL.md': rulesNaming('each zebra', 18) },
+    },
+  ))
+
+// MUTATION: the function of the trigger is not read from its definition, or its state is left out
+// GROUP: trigger-function-not-read, trigger-state-not-shown
+test('a trigger that runs a function of another schema shows the function of its definition', () => {
+  const definition = (name) =>
+    `CREATE TRIGGER t BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION ${name}`
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.orders')
+      assert.equal(res.status, 0, res.err)
+      assert.equal(
+        section(res.out, 'triggers'),
+        'triggers: 2\n    a runs suppress_redundant_updates_trigger\n    b runs extensions.moddatetime (disabled)',
+      )
+      assert.doesNotMatch(res.out, /undefined/)
+    },
+    {
+      tables: [
+        tableItem('public.orders', {
+          triggers: [
+            { name: 'a', definition: definition('suppress_redundant_updates_trigger()') },
+            {
+              name: 'b',
+              definition: definition("extensions.moddatetime('updated_at')"),
+              state: 'disabled',
+            },
+          ],
+        }),
+      ],
+    },
+  )
+})
+
+// MUTATION: the rules with a common word are left out, or their line stands without a hit, or the
+// limit of names or characters is wrong
+// GROUP: word-rules-dropped, empty-word-line-kept, rule-ids-dropped, all-rule-ids-cut,
+// group-cap-raised, answer-limit-too-small
+test('the rules with a common word stand in a line of their own with the same limit', () => {
+  const db = { tables: [tableItem('public.users')], functions: [] }
+  const ids = many(20, (i) => `R-MIG-${i + 10}`)
+  const linesOf = (rules, all) =>
+    itemAnswer(db, db.tables, rules, all)
+      .split('\n')
+      .filter((l) => l.startsWith('rules '))
+  const word = 'rules with the word "users", can mean something else: '
+  assert.deepEqual(linesOf({ named: ids, word: ids }), [
+    `rules and checks: ${ids.slice(0, 15).join(', ')}, … 5 more (--all)`,
+    `${word}${ids.slice(0, 15).join(', ')}, … 5 more (--all)`,
+  ])
+  assert.deepEqual(linesOf({ named: [], word: ids }, true), [
+    'rules and checks: none found by the script',
+    `${word}${ids.join(', ')}`,
+  ])
+  assert.deepEqual(linesOf({ named: ['R-MIG-01'], word: [] }), ['rules and checks: R-MIG-01'])
 })

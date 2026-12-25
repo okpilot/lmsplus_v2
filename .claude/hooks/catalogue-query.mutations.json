@@ -16,7 +16,10 @@
       "id": "group-cap-raised",
       "find": "const NAMES_PER_GROUP = 15",
       "replace": "const NAMES_PER_GROUP = 20",
-      "expectRed": ["a group of an answer far below the limit shows 15 names and counts the others"]
+      "expectRed": [
+        "a group of an answer far below the limit shows 15 names and counts the others",
+        "the rules with a common word stand in a line of their own with the same limit"
+      ]
     },
     {
       "id": "all-limit-dropped",
@@ -28,11 +31,14 @@
     },
     {
       "id": "list-limit-dropped",
-      "find": "return fit(build, heads.length, limit)",
-      "replace": "return build(heads.length)",
+      "find": "while (cap > 0 && build(cap).length >= limit) cap -= 1",
+      "replace": "while (false) cap -= 1",
       "expectRed": [
         "a large answer stays within 6,000 characters and counts what it leaves out",
-        "a cut list names --all at the default limit, and not at the limit of --all"
+        "a cut list names --all at the default limit, and not at the limit of --all",
+        "a list is complete just below the limit and cut on the limit",
+        "rules above the limit stand in full, with one whole count line for the items",
+        "q <words> gives each rule and check in full and cuts only the database items"
       ]
     },
     {
@@ -59,7 +65,8 @@
         "q <name> answers for the item with or without its schema, direct users apart from indirect",
         "q <item> --all gives every group up to 20,000 characters and every rule id",
         "functions that reach an item only through a trigger stand in a group of their own",
-        "a function reaches nothing through a trigger that does not fire in a normal session"
+        "a function reaches nothing through a trigger that does not fire in a normal session",
+        "a function that reads a view is an indirect user of the table of the view"
       ]
     },
     {
@@ -78,7 +85,10 @@
       "id": "description-not-searched",
       "find": "`${id} ${i.description ?? ''}`",
       "replace": "`${id}`",
-      "expectRed": ["q finds a database item by a word of its description"]
+      "expectRed": [
+        "q finds a database item by a word of its description",
+        "q finds a description word that is written with a capital letter"
+      ]
     },
     {
       "id": "empty-group-reads-zero",
@@ -86,7 +96,8 @@
       "replace": "0`\n  if (cap",
       "expectRed": [
         "a group with no member reads \"none found by the script\"",
-        "a function reaches nothing through a trigger that does not fire in a normal session"
+        "a function reaches nothing through a trigger that does not fire in a normal session",
+        "a function is not listed as a user of itself"
       ]
     },
     {
@@ -97,12 +108,13 @@
     },
     {
       "id": "rule-ids-dropped",
-      "find": "const shown = all ? [...ruleIds] : ruleIds.slice(0, cap)",
+      "find": "const shown = all ? [...ids] : ids.slice(0, cap)",
       "replace": "const shown = []",
       "expectRed": [
         "q is_admin shows its functions, its row rules and the rule that names it",
         "q <name> gives the ids of the rules that name it below the item",
-        "q <item> --all gives every group up to 20,000 characters and every rule id"
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "the rules with a common word stand in a line of their own with the same limit"
       ]
     },
     {
@@ -147,15 +159,23 @@
     },
     {
       "id": "all-rule-ids-cut",
-      "find": "all ? [...ruleIds] : ruleIds.slice(0, cap)",
-      "replace": "ruleIds.slice(0, cap)",
-      "expectRed": ["q <item> --all gives every group up to 20,000 characters and every rule id"]
+      "find": "all ? [...ids] : ids.slice(0, cap)",
+      "replace": "ids.slice(0, cap)",
+      "expectRed": [
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "the rules with a common word stand in a line of their own with the same limit"
+      ]
     },
     {
       "id": "list-note-without-all",
-      "find": "limit < ALL_LIMIT ? ' (--all)' : ''",
+      "find": "all ? '' : ' (--all)'",
       "replace": "''",
-      "expectRed": ["a cut list names --all at the default limit, and not at the limit of --all"]
+      "expectRed": [
+        "a cut list names --all at the default limit, and not at the limit of --all",
+        "a list is complete just below the limit and cut on the limit",
+        "rules above the limit stand in full, with one whole count line for the items",
+        "q <words> gives each rule and check in full and cuts only the database items"
+      ]
     },
     {
       "id": "trigger-not-followed",
@@ -296,7 +316,8 @@
       "find": "(trigger.state ? ` (${trigger.state})` : '')",
       "replace": "''",
       "expectRed": [
-        "a trigger that is not in its normal state shows its state at the table and at its function"
+        "a trigger that is not in its normal state shows its state at the table and at its function",
+        "a trigger that runs a function of another schema shows the function of its definition"
       ]
     },
     {
@@ -387,8 +408,89 @@
         "a large answer stays within 6,000 characters and counts what it leaves out",
         "a group of an answer far below the limit shows 15 names and counts the others",
         "q <table> shows the column limits, a restrictive row rule and a cut description",
-        "the default answer of every committed item ends with its rules line and the whole limits text"
+        "the default answer of every committed item ends with its rules line and the whole limits text",
+        "a list is complete just below the limit and cut on the limit",
+        "q <words> gives each rule and check in full and cuts only the database items",
+        "the rules with a common word stand in a line of their own with the same limit"
       ]
+    },
+    {
+      "id": "list-limit-off-by-one",
+      "find": "build(cap).length >= limit",
+      "replace": "build(cap).length > limit",
+      "expectRed": ["a list is complete just below the limit and cut on the limit"]
+    },
+    {
+      "id": "list-hint-always",
+      "find": "all ? '' : ' (--all)'",
+      "replace": "' (--all)'",
+      "expectRed": [
+        "a list is complete just below the limit and cut on the limit",
+        "rules above the limit stand in full, with one whole count line for the items",
+        "a cut list names --all at the default limit, and not at the limit of --all"
+      ]
+    },
+    {
+      "id": "list-all-ignored",
+      "find": "const limit = all ? ALL_LIMIT : ANSWER_LIMIT",
+      "replace": "const limit = ANSWER_LIMIT",
+      "expectRed": [
+        "a list is complete just below the limit and cut on the limit",
+        "a cut list names --all at the default limit, and not at the limit of --all"
+      ]
+    },
+    {
+      "id": "list-rules-cut",
+      "find": "    return [...entries, ...lines.slice(0, cap), ...note]",
+      "replace": "    return [...entries.map((e) => e.split('\\n')[0]), ...lines.slice(0, cap), ...note]",
+      "expectRed": [
+        "rules above the limit stand in full, with one whole count line for the items",
+        "q <words> gives each rule and check in full and cuts only the database items"
+      ]
+    },
+    {
+      "id": "list-one-item-kept",
+      "find": "while (cap > 0 &&",
+      "replace": "while (cap > 1 &&",
+      "expectRed": ["rules above the limit stand in full, with one whole count line for the items"]
+    },
+    {
+      "id": "trigger-function-not-read",
+      "find": "\n  trigger.function ?? /EXECUTE FUNCTION ([^(]+)\\(/.exec(trigger.definition)?.[1]",
+      "replace": "\n  trigger.function",
+      "expectRed": [
+        "a trigger that runs a function of another schema shows the function of its definition"
+      ]
+    },
+    {
+      "id": "word-rules-dropped",
+      "find": "...(rules.word.length > 0 ?",
+      "replace": "...(false ?",
+      "expectRed": ["the rules with a common word stand in a line of their own with the same limit"]
+    },
+    {
+      "id": "empty-word-line-kept",
+      "find": "...(rules.word.length > 0 ?",
+      "replace": "...(true ?",
+      "expectRed": ["the rules with a common word stand in a line of their own with the same limit"]
+    },
+    {
+      "id": "views-not-followed",
+      "find": "const nodes = [...db.functions, ...db.tables.filter((t) => t.kind === 'view')]",
+      "replace": "const nodes = db.functions",
+      "expectRed": ["a function that reads a view is an indirect user of the table of the view"]
+    },
+    {
+      "id": "self-listed-as-user",
+      "find": "db.functions.filter((f) => f.id !== id)",
+      "replace": "db.functions",
+      "expectRed": ["a function is not listed as a user of itself"]
+    },
+    {
+      "id": "description-case-kept",
+      "find": "`${id} ${i.description ?? ''}`.toLowerCase()",
+      "replace": "`${id} ${i.description ?? ''}`",
+      "expectRed": ["q finds a description word that is written with a capital letter"]
     }
   ]
 }

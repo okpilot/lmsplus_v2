@@ -46,7 +46,8 @@
         "q <item> gives the rules that hold its bare name, each one time",
         "q <item> --all prints every member of every group and every rule id",
         "q <item> --all <unknown group> exits 1 and names the groups of the item",
-        "a wrong command or --all before the term exits 2 and prints the usage with --all"
+        "a wrong command or --all before the term exits 2 and prints the usage with --all",
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
       ]
     },
     {
@@ -87,7 +88,8 @@
         "q <category>, q <tag> and q <words> print a long list of rules in full",
         "q <item> gives the rules that hold its bare name, each one time",
         "q <item> --all prints every member of every group and every rule id",
-        "q <item> --all <unknown group> exits 1 and names the groups of the item"
+        "q <item> --all <unknown group> exits 1 and names the groups of the item",
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
       ]
     },
     {
@@ -108,7 +110,9 @@
         "q finds a rule by a word that occurs only in its Rule line",
         "q <category>, q <tag> and q <words> print a long list of rules in full",
         "q <item> gives the rules that hold its bare name, each one time",
-        "q <item> --all prints every member of every group and every rule id"
+        "q <item> --all prints every member of every group and every rule id",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit"
       ]
     },
     {
@@ -144,15 +148,19 @@
     },
     {
       "id": "q-rule-list-cut",
-      "find": "if (lines.length > 0) {",
-      "replace": "if (lines.length + entries.length > 0) {",
+      "find": "listAnswer(entries, lines,",
+      "replace": "listAnswer([], [...entries, ...lines],",
       "expectRed": ["q <category>, q <tag> and q <words> print a long list of rules in full"]
     },
     {
       "id": "q-rules-searched-with-id",
-      "find": "bareName(i.id)",
-      "replace": "i.id",
-      "expectRed": ["q <item> gives the rules that hold its bare name, each one time"]
+      "find": "const name = bareName(full)",
+      "replace": "const name = full",
+      "expectRed": [
+        "q <item> gives the rules that hold its bare name, each one time",
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit"
+      ]
     },
     {
       "id": "q-all-ignored",
@@ -180,6 +188,73 @@
       "replace": "",
       "expectRed": [
         "a wrong command or --all before the term exits 2 and prints the usage with --all"
+      ]
+    },
+    {
+      "id": "q-longer-name-before",
+      "find": "(?<!\\\\w)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-longer-name-after",
+      "find": "(?!\\\\w)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-underscore-not-sure",
+      "find": "name.includes('_') || ",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit",
+        "q <item> gives the rules that hold its bare name, each one time"
+      ]
+    },
+    {
+      "id": "q-schema-not-sure",
+      "find": " || holdsName(text, full)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-backticks-not-sure",
+      "find": " || text.includes(`\\`${name}\\``)",
+      "replace": "",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-arguments-kept",
+      "find": "const full = id.replace(/\\(.*$/, '').toLowerCase()",
+      "replace": "const full = id.toLowerCase()",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
+      ]
+    },
+    {
+      "id": "q-word-hits-dropped",
+      "find": "isSure ? 'named' : 'word'",
+      "replace": "isSure ? 'named' : null",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word",
+        "q on the committed items keeps each rule, in the line for its kind of hit"
+      ]
+    },
+    {
+      "id": "q-first-hit-taken",
+      "find": "hits.includes('named') ? 'named' : hits.find(Boolean)",
+      "replace": "hits.find(Boolean)",
+      "expectRed": [
+        "q <item> gives the rules that surely name it apart from the rules with a common word"
       ]
     }
   ]

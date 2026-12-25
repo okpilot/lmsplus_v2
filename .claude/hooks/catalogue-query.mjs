@@ -7,8 +7,8 @@ import { join } from 'node:path'
 export const TABLES_FILE = '.claude/catalogue/tables.json'
 export const FUNCTIONS_FILE = '.claude/catalogue/functions.json'
 /** Largest answer in characters, with its line end: without and with `--all`. */
-export const ANSWER_LIMIT = 6000
-export const ALL_LIMIT = 20000
+const ANSWER_LIMIT = 6000
+const ALL_LIMIT = 20000
 
 const NAMES_PER_GROUP = 15
 const TEXT_LIMIT = 300
@@ -140,6 +140,9 @@ const otherRules = (db, item) =>
     .filter(({ table, rule }) => table !== item.id && linkTo(rule, item.id))
     .map(({ table, rule }) => `${table} ${ruleText(rule)}`)
 
+/** The function that a trigger runs. One outside the items stands only in the definition. */
+const triggerFunction = (trigger) =>
+  trigger.function ?? /EXECUTE FUNCTION ([^(]+)\(/.exec(trigger.definition)?.[1]
 const stateMark = (trigger) => (trigger.state ? ` (${trigger.state})` : '')
 
 /** Groups that only a table of `public` or `private` has. `true` marks a count in the default answer. */
@@ -159,7 +162,7 @@ function tableGroups(db, item) {
   const triggers = item.triggers && [
     'triggers',
     'triggers',
-    item.triggers.map((t) => `${t.name} runs ${t.function}${stateMark(t)}`),
+    item.triggers.map((t) => `${t.name} runs ${triggerFunction(t)}${stateMark(t)}`),
   ]
   const rules = ['row-rules', 'row rules', item.rowRules.map(ruleText)]
   const others = [
@@ -233,22 +236,27 @@ function fit(build, cap, limit) {
 }
 
 /**
- * Each item with its groups, then the ids of the rules that name it. With `all`, every group up to
- * `ALL_LIMIT` and every rule id.
+ * Each item with its groups, then the ids of the rules that name it (`rules.named`) and of the rules
+ * that hold its name as a word (`rules.word`). With `all`, every group up to `ALL_LIMIT` and every
+ * rule id.
  */
-export function itemAnswer(db, items, ruleIds, all = false) {
+export function itemAnswer(db, items, rules, all = false) {
   const parts = items.map((item) => ({ head: headOf(item), groups: groupsOf(db, item) }))
   const capOf = ([, , , isCount], cap) => (isCount && !all ? 0 : cap)
-  const build = (cap) => {
-    const shown = all ? [...ruleIds] : ruleIds.slice(0, cap)
-    const rest = ruleIds.length - shown.length
+  const idsText = (ids, cap) => {
+    const shown = all ? [...ids] : ids.slice(0, cap)
+    const rest = ids.length - shown.length
     if (rest > 0) shown.push(`… ${rest} more (--all)`)
-    return [
+    return shown.join(', ')
+  }
+  const wordTitle = `rules with the word "${bareName(items[0].id)}", can mean something else`
+  const build = (cap) =>
+    [
       ...parts.flatMap((p) => [p.head, ...p.groups.map((g) => groupText(g, capOf(g, cap)))]),
-      `rules and checks: ${shown.join(', ') || 'none found by the script'}`,
+      `rules and checks: ${idsText(rules.named, cap) || 'none found by the script'}`,
+      ...(rules.word.length > 0 ? [`${wordTitle}: ${idsText(rules.word, cap)}`] : []),
       LIMITS,
     ].join('\n')
-  }
   if (!all) return fit(build, NAMES_PER_GROUP, ANSWER_LIMIT)
   const longest = Math.max(...parts.flatMap((p) => p.groups.map((g) => g[2].length)))
   return fit(build, longest, ALL_LIMIT)
@@ -277,14 +285,15 @@ export const groupNames = (db, items) =>
     )
     .join('\n')
 
-/** Blocks in one text under the limit: in full, else the first line of each, then a count. */
-export function listAnswer(blocks, limit) {
-  const full = blocks.join('\n')
-  if (full.length < limit) return full
-  const heads = blocks.map((b) => b.split('\n')[0])
-  const hint = limit < ALL_LIMIT ? ' (--all)' : ''
-  const note = (cap) =>
-    `${cap < heads.length ? `… ${heads.length - cap} more` : 'only the first line of each item'}${hint}`
-  const build = (cap) => [...heads.slice(0, cap), note(cap)].join('\n')
-  return fit(build, heads.length, limit)
+/** `entries` (rules and checks) in full, then the `lines` that fit under the limit, then a count. */
+export function listAnswer(entries, lines, all) {
+  const limit = all ? ALL_LIMIT : ANSWER_LIMIT
+  const build = (cap) => {
+    const rest = lines.length - cap
+    const note = rest > 0 ? [`… ${rest} more${all ? '' : ' (--all)'}`] : []
+    return [...entries, ...lines.slice(0, cap), ...note].join('\n')
+  }
+  let cap = lines.length
+  while (cap > 0 && build(cap).length >= limit) cap -= 1
+  return build(cap)
 }
