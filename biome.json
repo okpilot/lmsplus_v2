@@ -53,7 +53,10 @@
       },
       "suspicious": {
         "noExplicitAny": "error",
-        "noVar": "error"
+        "noVar": "error",
+        "noPlaywrightWaitForTimeout": "error",
+        "noPlaywrightNetworkidle": "error",
+        "noSkippedTests": "error"
       },
       "performance": {
         "noBarrelFile": "error"

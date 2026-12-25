@@ -139,11 +139,13 @@ test.describe('Quiz flight computer', () => {
     await startStudyQuiz(page, 10)
     const urls: string[] = []
     page.on('request', (r) => urls.push(new URL(r.url()).pathname))
+    // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
     await page.waitForTimeout(500)
     expect(urls.filter((u) => u.startsWith('/quiz-tools/fc/'))).toEqual([])
     const mark = urls.length
     await page.getByRole('button', { name: 'Flight computer' }).click()
     await expect(page.getByRole('dialog', { name: 'Flight computer' })).toBeVisible()
+    // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
     await page.waitForTimeout(1000)
     const fresh = urls.slice(mark)
     expect(fresh.filter((u) => u.startsWith('/quiz-tools/fc/')).length).toBeGreaterThan(0)

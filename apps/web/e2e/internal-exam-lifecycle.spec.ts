@@ -187,7 +187,7 @@ test.describe('internal exam — lifecycle', () => {
       const answerBtns = page.locator('button[data-testid^="option-"]')
       await answerBtns.first().click()
       await page.getByRole('button', { name: 'Confirm Answer' }).click()
-      await page.waitForTimeout(300)
+      await expect(page.getByText('Answer saved')).toBeVisible()
 
       // Open the finish dialog and submit.
       await page.getByRole('button', { name: 'Finish Internal Exam' }).click()

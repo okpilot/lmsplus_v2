@@ -321,6 +321,7 @@ test.describe('Red Team: start_internal_exam_session RPC', () => {
     // 'insufficient_questions_for_exam' before reaching the active-session
     // guard. Skip the assertion in that case (covered by SQL integration tests).
     if (first.error && /insufficient_questions/i.test(first.error.message)) {
+      // biome-ignore lint/suspicious/noSkippedTests: the test data may have too few questions for the exam (#2282)
       test.skip(
         true,
         'insufficient seeded questions for exam_config — fixture limitation; covered by SQL integration tests',
@@ -402,6 +403,7 @@ test.describe('Red Team: start_internal_exam_session RPC', () => {
     // Skip if the fixture lacks questions — the exam_config distribution check
     // fires before the overdue branch and is a separate concern.
     if (redeemErr && /insufficient_questions/i.test(redeemErr.message)) {
+      // biome-ignore lint/suspicious/noSkippedTests: the test data may have too few questions for the exam (#2282)
       test.skip(
         true,
         'insufficient seeded questions for exam_config — fixture limitation; covered by SQL integration tests',

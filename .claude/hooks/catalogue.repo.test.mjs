@@ -410,6 +410,38 @@ test('the build lists R-REV-01 to 10, R-OPS-01 to 07 and R-CMT-01 to 03 with the
   assert.ok(chk('CHK-SEC-05').enforces.includes('R-REV-02'), 'CHK-SEC-05 does not enforce R-REV-02')
 })
 
+/** Each rule id that `text` names, once. */
+const ruleIdsIn = (text) => [...new Set(text.match(/\bR-[A-Z]+-\d+/g) ?? [])]
+
+/** The rule ids that `text` names and the catalogue does not list. */
+const unknownRuleIds = (text, cat) =>
+  ruleIdsIn(text).filter((id) => !cat.rules.some((rule) => rule.id === id))
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('each rule id that a reviewer file names is in the catalogue', () => {
+  const cat = buildRepo()
+  for (const folder of ['.claude/agents', '.github/review']) {
+    const files = execFileSync('git', ['ls-files', '-z', '--', folder], { cwd: ROOT })
+      .toString()
+      .split('\0')
+      .filter(Boolean)
+    const texts = files.map((file) => [file, readFileSync(join(ROOT, file), 'utf8')])
+    assert.ok(
+      texts.some(([, text]) => ruleIdsIn(text).length > 0),
+      `no rule id in ${folder}`,
+    )
+    for (const [file, text] of texts) assert.deepEqual(unknownRuleIds(text, cat), [], file)
+  }
+})
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('a rule id that no rule file defines is reported', () => {
+  const text = 'Read R-TEST-01, R-TEST-99, R-NONE-01, R-TEST-1 and again R-TEST-99.'
+  assert.deepEqual(unknownRuleIds(text, buildRepo()), ['R-TEST-99', 'R-NONE-01', 'R-TEST-1'])
+})
+
 // Real repo.
 // MUTATION: the rules with a common word are lost, or a name with `_` counts as a common word
 // GROUP: q-word-hits-dropped, q-underscore-not-sure, q-rule-text-not-searched,

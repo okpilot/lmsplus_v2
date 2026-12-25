@@ -122,6 +122,7 @@ test.describe('Vector AM — quiz_sessions config injection (issue #554)', () =>
     // Expected skip: seed fixture too small for the exam_config distribution.
     // Any other RPC error is unexpected and falls through to the assertion below.
     if (startError && /insufficient_questions/i.test(startError.message)) {
+      // biome-ignore lint/suspicious/noSkippedTests: the test data may have too few questions for the exam (#2282)
       test.skip(
         true,
         'insufficient seeded questions for exam_config — fixture limitation; covered by SQL integration tests',

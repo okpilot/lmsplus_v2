@@ -5,7 +5,7 @@ Read this file before you review code for security, act on a security finding, o
 ### R-REV-04 Security rules are written once
 Rule: A new or moved security rule is written once, in the skill that owns its area. It has no second copy. Each security agent names the rule id and reads the rule there.
 Why: Copies drift apart, and a reviewer then checks the wrong rule.
-Check: existing check: CHK-RULE-02 finds a sentence of 10 or more words in two files of `CLAUDE.md` and `.claude/`. It does not read `docs/` or `.github/`. new check: `.claude/hooks/security-rules-mirror.test.mjs` also asserts that each rule id named in a reviewer file exists (#2313).
+Check: existing check: CHK-RULE-02 finds a sentence of 10 or more words in two files of `CLAUDE.md` and `.claude/`. It does not read `docs/` or `.github/`. CHK-RULE-03 with `.claude/hooks/catalogue.repo.test.mjs`: each rule id that a file of `.claude/agents/` or `.github/review/` names is in the catalogue. Not covered: the ids between the two ends of a range, and whether the file names every rule it needs.
 Derive: `git grep -nE 'R-[A-Z]+-[0-9]{2}' -- .claude/agents .github/review`
 Sources: Decision 349 (one copy of each rule sentence); Decision 388 (one home for security rules; the agents point to it)
 - An older copy stays until its rule moves. One pull request moves the rule and changes its copies.

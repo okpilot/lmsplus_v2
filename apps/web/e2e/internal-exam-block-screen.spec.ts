@@ -126,10 +126,13 @@ test.describe('exam block screen', () => {
     try {
       await startLiveExam(await context.newPage())
 
+      // The page starts this redirect after it is loaded. It cancels a `goto` that is still open.
       await page.goto('/app/admin')
-      await expect(page).not.toHaveURL(/exam-running/)
+      await expect(page).toHaveURL(/\/app\/admin\/dashboard$/)
+      await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
       await page.goto('/app/dashboard')
-      await expect(page).not.toHaveURL(/exam-running/)
+      await expect(page).toHaveURL(/\/app\/dashboard$/)
+      await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
     } finally {
       await context.close()
     }
@@ -192,6 +195,7 @@ test.describe('exam block screen', () => {
 
       await firstPage.goto('/app/quiz')
       await expect(firstPage).toHaveURL(EXAM_RUNNING)
+      // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
       await firstPage.waitForTimeout(1_500)
       await expect(firstPage).toHaveURL(EXAM_RUNNING)
 

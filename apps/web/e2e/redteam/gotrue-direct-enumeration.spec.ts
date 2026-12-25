@@ -48,6 +48,7 @@ test.describe('Vector FW — Auth API account enumeration', () => {
     await ensureLoginTestUser()
   })
 
+  // biome-ignore lint/suspicious/noSkippedTests: accepted behaviour of the Auth service (Decision 152)
   test.skip('/otp without sign-up answers a registered and an unregistered email the same', async ({
     request,
   }) => {
@@ -60,6 +61,7 @@ test.describe('Vector FW — Auth API account enumeration', () => {
     expect(unknown).toEqual(known)
   })
 
+  // biome-ignore lint/suspicious/noSkippedTests: accepted behaviour of the Auth service (Decision 152)
   test.skip('a repeated /recover answers a registered and an unregistered email the same', async ({
     request,
   }) => {

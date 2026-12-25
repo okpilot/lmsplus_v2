@@ -454,6 +454,7 @@ test.describe('Quiz session addressed by id', () => {
     await expect(page.getByText(/Question 1 of/)).toBeVisible({ timeout: 10_000 })
     await expect(page.getByRole('button', { name: 'Exit' })).toBeVisible()
     // Let any post-mount action fire before asserting none did.
+    // biome-ignore lint/suspicious/noPlaywrightNetworkidle: place from before R-TEST-06, it proves that nothing happens (#2282)
     await page.waitForLoadState('networkidle')
     // startStudy fires from the config page: proves the listener captures actions.
     expect(actionUrls.some((url) => /\/app\/quiz$/.test(url))).toBe(true)

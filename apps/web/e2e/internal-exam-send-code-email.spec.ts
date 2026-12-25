@@ -252,6 +252,7 @@ test.describe('internal exam — send-code-email pre-send state guard', () => {
   test('row "Send code" on a sitting emails one code, and the row then offers "Resend code" after a reload', async ({
     page: adminPage,
   }) => {
+    // biome-ignore lint/suspicious/noSkippedTests: the CI build has no email transport, so no send succeeds there
     test.skip(!!process.env.CI, 'CI runs production, where a send without a key fails')
     const { sittingId, studentName } = await seedSittingFor({
       studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,

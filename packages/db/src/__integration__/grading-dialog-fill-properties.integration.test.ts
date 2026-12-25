@@ -136,7 +136,7 @@ describe('check_non_mc_answer dialog_fill properties', () => {
     expect(error?.message).toContain('invalid_blank_index')
   })
 
-  // #2187: skipped until the grading helpers reject non-ASCII digits (today: 22P02). Un-skip in the #2187 fix PR; it must pass.
+  // biome-ignore lint/suspicious/noSkippedTests: skipped until the grading helpers refuse these digits (#2187)
   it.skip('rejects a non-ASCII digit blank_index with P0001 invalid_blank_index (#2187)', async () => {
     const { error } = await gradeBlanks([{ blank_index: '١٢', response_text: 'x' }])
     expect(error?.code).toBe('P0001')

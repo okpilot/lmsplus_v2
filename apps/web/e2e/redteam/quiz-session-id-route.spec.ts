@@ -246,12 +246,14 @@ test.describe('Red Team: quiz session read path by id (HA, HB)', () => {
           // Practice: the server load carries the feedback, so it renders with no client action.
           expect(body).toContain('correctOptionId')
           await expect(graded.first()).toBeVisible({ timeout: 10_000 })
+          // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
           await page.waitForTimeout(3_000)
           expect(requestBodies.length).toBeGreaterThan(0)
         } else {
           // Seed is present (answered question rendered above); no key token in the payload,
           // and the rendered question shows no graded option.
           for (const token of KEY_TOKENS) expect(body, token).not.toContain(token)
+          // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
           await page.waitForTimeout(3_000)
           expect(actionBodies.length).toBeGreaterThan(0)
           for (const b of actionBodies) for (const t of KEY_TOKENS) expect(b, t).not.toContain(t)

@@ -413,7 +413,7 @@
         ".claude/hooks/catalogue-query.test.mjs"
       ],
       "tags": ["docs"],
-      "enforces": []
+      "enforces": ["R-REV-04"]
     },
     {
       "id": "CHK-SEC-01",
@@ -453,7 +453,7 @@
       "runs": [".github/workflows/ci.yml#job:lint/step:Biome check (lint + format)"],
       "tests": [],
       "tags": ["security"],
-      "enforces": ["R-ASSESS-01", "R-ENTRY-02", "R-UI-01", "R-UI-07"]
+      "enforces": ["R-ASSESS-01", "R-ENTRY-02", "R-TEST-06", "R-TEST-09", "R-UI-01", "R-UI-07"]
     },
     {
       "id": "CHK-SEC-04",
@@ -463,7 +463,7 @@
       "runs": [".github/workflows/redteam.yml#job:redteam"],
       "tests": [],
       "tags": ["security"],
-      "enforces": ["R-REV-01"]
+      "enforces": ["R-REV-01", "R-TEST-09"]
     },
     {
       "id": "CHK-SEC-05",
@@ -553,6 +553,16 @@
       "tests": [],
       "tags": ["tests"],
       "enforces": ["R-AUTH-01", "R-AUTH-06", "R-SECRET-02"]
+    },
+    {
+      "id": "CHK-TEST-06",
+      "description": "Fails CI when a browser test fails or passes only on a retry",
+      "file": ".github/workflows/e2e.yml#job:e2e-tests",
+      "kind": "workflow-job",
+      "runs": [".github/workflows/e2e.yml#job:e2e-tests"],
+      "tests": [],
+      "tags": ["tests"],
+      "enforces": ["R-TEST-09"]
     },
     {
       "id": "CHK-UI-01",
@@ -1646,7 +1656,7 @@
       "file": ".claude/skills/security/review-rules.md",
       "line": 5,
       "checkStatus": "existing",
-      "checks": ["CHK-RULE-02"],
+      "checks": ["CHK-RULE-02", "CHK-RULE-03"],
       "tags": ["gate"]
     },
     {
@@ -1805,8 +1815,8 @@
       "rule": "A test waits for a visible result, never for a fixed real time or for a quiet network. A test of a timer moves a fake clock.",
       "file": ".claude/skills/code-style/testing.md",
       "line": 51,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-03"],
       "tags": ["tests"]
     },
     {
@@ -1835,8 +1845,8 @@
       "rule": "A skipped test names its reason; a temporary skip also names an open issue. A test limited to run alone is never merged. A test that passes only on a retry is repaired, or skipped with an issue.",
       "file": ".claude/skills/code-style/testing.md",
       "line": 72,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-03", "CHK-SEC-04", "CHK-TEST-06"],
       "tags": ["tests"]
     },
     {
