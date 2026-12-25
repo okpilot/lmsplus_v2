@@ -482,3 +482,76 @@ test('every link that plpgsql_check finds is in the functions file', () => {
   )
   assert.equal(leftovers(), '0|0')
 })
+
+// Columns, limits of a table, descriptions, signatures and the links of a default and a row rule.
+const PLANTED_SHAPE = `
+set local lock_timeout = '3s';
+create table public.cat2251_ref (id uuid primary key);
+create function public.cat2251_fallback() returns int language plpgsql as $$begin return 1; end$$;
+create function public.cat2251_allowed() returns boolean
+  language plpgsql as $$begin return true; end$$;
+create function public.cat2251_signature(p_id uuid, p_n int default 1) returns text
+  language plpgsql as $$begin return null; end$$;
+create table public.cat2251_shape (
+  id uuid primary key,
+  ref_id uuid references public.cat2251_ref (id),
+  label varchar(12) not null,
+  gone int,
+  amount int default public.cat2251_fallback()
+);
+alter table public.cat2251_shape drop column gone;
+create index cat2251_shape_label on public.cat2251_shape (label);
+create policy cat2251_rule on public.cat2251_shape using (public.cat2251_allowed());
+create materialized view public.cat2251_snapshot as select 1 as n;
+comment on table public.cat2251_shape is 'Shapes';
+comment on function public.cat2251_signature(uuid, int) is 'Gives a text';
+comment on policy cat2251_rule on public.cat2251_shape is 'Permitted shapes';
+`
+
+// MUTATION: the query drops or changes a column, a constraint, an index, a description, a signature,
+// the kind of a materialized view or a link of a default or a row rule, or it lists a dropped
+// column, the index of a constraint or an internal trigger
+test('the columns, limits, descriptions, signatures and links of planted items are read', () => {
+  const { tables, functions, errors } = plantedBuild(PLANTED_SHAPE)
+  assert.deepEqual(errors, [])
+  const shape = tables.find((t) => t.id === 'public.cat2251_shape')
+  assert.equal(shape.description, 'Shapes')
+  assert.deepEqual(
+    shape.columns.map((c) => [c.name, c.type, c.nullable]),
+    [
+      ['id', 'uuid', false],
+      ['ref_id', 'uuid', true],
+      ['label', 'character varying(12)', false],
+      ['amount', 'integer', true],
+    ],
+  )
+  assert.deepEqual(
+    shape.constraints.filter((c) => !c.definition.startsWith('NOT NULL')),
+    [
+      { name: 'cat2251_shape_pkey', definition: 'PRIMARY KEY (id)' },
+      {
+        name: 'cat2251_shape_ref_id_fkey',
+        definition: 'FOREIGN KEY (ref_id) REFERENCES public.cat2251_ref(id)',
+      },
+    ],
+  )
+  assert.deepEqual(shape.indexes, [
+    {
+      name: 'cat2251_shape_label',
+      definition: 'CREATE INDEX cat2251_shape_label ON public.cat2251_shape USING btree (label)',
+    },
+  ])
+  assert.deepEqual(shape.triggers, [])
+  assert.deepEqual(shape.uses, [{ id: 'public.cat2251_fallback' }, { id: 'public.cat2251_ref' }])
+  assert.deepEqual(
+    shape.rowRules.map((r) => [r.name, r.description, r.uses]),
+    [['cat2251_rule', 'Permitted shapes', [{ id: 'public.cat2251_allowed' }]]],
+  )
+  assert.equal(tables.find((t) => t.id === 'public.cat2251_snapshot').kind, 'view')
+  const signature = functions.find((f) => f.id === 'public.cat2251_signature')
+  assert.deepEqual(
+    [signature.description, signature.arguments, signature.result],
+    ['Gives a text', 'p_id uuid, p_n integer DEFAULT 1', 'text'],
+  )
+  assert.equal(leftovers(), '0|0')
+})

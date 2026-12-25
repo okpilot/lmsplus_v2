@@ -17,7 +17,7 @@ const LIMITS = [
   'not covered yet: code (actions, routes, screens) and tests that use this item',
   'not covered: which column a function uses, read or write, functions of auth and storage',
   'not followed: a path through a row rule (a function reads a table, and its row rule uses this item)',
-  '(by name): found in the text of the function; a name in SQL text built at run time can be missing',
+  '(by name): found in the text of the function; a name in SQL text built at run time, or a table or view without its schema that does not follow FROM, JOIN, INTO, UPDATE or ONLY, can be missing',
 ].join('\n')
 
 function readItems(root, file, key) {

@@ -743,7 +743,7 @@ test('the default answer of every committed item ends with its rules line and th
   const items = [...db.tables, ...db.functions]
   assert.ok(items.length > 0, 'no item')
   const end =
-    '\n(by name): found in the text of the function; a name in SQL text built at run time can be missing'
+    '\n(by name): found in the text of the function; a name in SQL text built at run time, or a table or view without its schema that does not follow FROM, JOIN, INTO, UPDATE or ONLY, can be missing'
   for (const item of items) {
     const text = itemAnswer(db, [item], ruleIdsFor(cat, [item]))
     assert.match(text, /^rules and checks: \S/m, item.id)
