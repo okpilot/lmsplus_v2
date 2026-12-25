@@ -210,7 +210,10 @@
       "id": "check-suppressions-named-type-check",
       "find": "const TS_EXPECT = /^\\/?\\s*",
       "replace": "const TS_EXPECT = /",
-      "expectRed": ["passes when a comment or a string only names a directive"]
+      "expectRed": [
+        "passes when a comment or a string only names a directive",
+        "passes on this repository"
+      ]
     },
     {
       "id": "check-suppressions-named-biome",
@@ -292,10 +295,7 @@
       "id": "check-suppressions-untracked-files",
       "find": "'ls-files', '-z'",
       "replace": "'ls-files', '-co', '-z'",
-      "expectRed": [
-        "passes and prints one line with the total when each count equals its limit",
-        "passes on this repository"
-      ]
+      "expectRed": ["passes and prints one line with the total when each count equals its limit"]
     },
     {
       "id": "check-suppressions-current-folder",
