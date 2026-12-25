@@ -5,7 +5,10 @@
 // `requireStaff` or `guardRouteRequest`. `endpoint-analysis.ts` finds what a function does first.
 // Not covered:
 // - the callers of UNGUARDED_HELPERS. A review looks at them when the list changes;
-// - admin and docs pages (`apps/web/app/app/admin/admin-pages-guard.test.ts`);
+// - an area beside `app/app`, an action in a `_` folder of `app/app` or directly in `app/app`, and a
+//   query file with a new prefix, such as `lib/queries/<role>-*`;
+// - the staff guard in a branch of admin code, a component that another component renders, an exported
+//   name or spread that stands for an object, a call at the top level of a file, a labelled block;
 // - the role in `api/invigilation/attempt-notes` (its database function checks it);
 // - a function that comes in as a parameter, and a call that the types do not resolve to one function;
 // - a method that is taken out of its object before the call;
@@ -15,7 +18,8 @@
 //   a callback, a guard in a default value or in an optional call, a `finally` that returns, and an
 //   endpoint in a `.js` file;
 // - in a data handler: the order of the input check, an answer that another file or Next builds,
-//   a header that changes after the answer is built, `Response['json']`;
+//   a header that changes after the answer is built, `Response['json']`,
+//   an answer class with another local name;
 // - the target of a redirect of a gate;
 // - `packages/db`.
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -25,11 +29,37 @@ import {
   appFiles,
   createAppProgram,
   EndpointReader,
+  type Guard,
   isActionFile,
   pluginSuppressions,
 } from './endpoint-analysis'
 
-const ROLE_AREAS = /^apps\/web\/(app\/app\/(admin|docs|invigilation)\/|lib\/queries\/admin-)/
+/**
+ * The role checks that each area folder of `apps/web/app/app` accepts. An empty list: each signed-in
+ * user. A new role has its own guard function: add it to `GUARDS` and give its folder that guard here.
+ */
+const AREA_GUARDS: Record<string, readonly Guard[]> = {
+  admin: ['requireAdmin'],
+  docs: ['requireAdmin'],
+  invigilation: ['requireStaff', 'requireAdmin'],
+  dashboard: [],
+  'exam-running': [],
+  'internal-exam': [],
+  progress: [],
+  quiz: [],
+  reports: [],
+  settings: [],
+  'vfr-rt': [],
+  'vfr-rt-exam': [],
+}
+
+const areaOf = (path: string) => /^apps\/web\/app\/app\/([^/]+)\//.exec(path)?.[1]
+
+function guardsOf(path: string): readonly Guard[] {
+  if (path.startsWith('apps/web/lib/queries/admin-')) return ['requireAdmin']
+  return AREA_GUARDS[areaOf(path) ?? ''] ?? []
+}
+
 const ROUTE = /^apps\/web\/app\/.*\broute\.tsx?$/
 const NO_DATA_HANDLER = /^apps\/web\/app\/(auth|api\/version)\//
 
@@ -58,6 +88,17 @@ const UNGUARDED_HELPERS = [
   `${ADMIN}/students/actions/toggle-student-status-mutations.ts:reactivateStudent`,
   `${ADMIN}/syllabus/actions/check-live-parent.ts:checkLiveParent`,
   `${ADMIN}/syllabus/actions/check-live-parent.ts:updateLiveRow`,
+]
+
+// A handler that gives data of other people needs a role check, in the handler or in its database
+// function. Name that check in the pull request that adds the handler.
+const DATA_HANDLERS = [
+  'apps/web/app/api/internal-exam/entry-status/route.ts',
+  'apps/web/app/api/internal-exam/session-status/route.ts',
+  'apps/web/app/api/invigilation/attempt-notes/route.ts',
+  'apps/web/app/api/quiz/comments/route.ts',
+  'apps/web/app/api/quiz/session-answer/route.ts',
+  'apps/web/app/api/quiz/topics/route.ts',
 ]
 
 /** One line for each call. */
@@ -169,6 +210,13 @@ const ROLE_CONTROLS: Control[] = [
     WORK_FIRST,
     'class LoadFailure extends Error {}',
   ),
+  action('a guard in a try with an empty catch', `try { ${GUARD} } catch {} ${READ}`, WORK_FIRST),
+  action(
+    'work in a helper that calls itself',
+    `await read(1); ${GUARD}`,
+    WORK_FIRST,
+    `async function read(n: number): Promise<void> { await read(n - 1); ${READ} }`,
+  ),
   action('work in the catch', `try { ${GUARD} } catch (e) { ${READ}; throw e }`, WORK_FIRST),
   action('work in the finally', `try { ${GUARD} } finally { ${READ} }`, WORK_FIRST),
   action('the staff guard', `await requireStaff(); ${READ}`, ['run requireStaff']),
@@ -190,6 +238,12 @@ const ROLE_CONTROLS: Control[] = [
     `await read(); ${GUARD}`,
     WORK_FIRST,
     `const read = cache(async () => { ${READ} })`,
+  ),
+  action(
+    'work in a helper in React.cache()',
+    `await read(); ${GUARD}`,
+    WORK_FIRST,
+    `const read = React.cache(async () => { ${READ} })`,
   ),
   action(
     'work in a callback that is passed by name',
@@ -266,11 +320,24 @@ const ROLE_CONTROLS: Control[] = [
     `${IMPORTS}export async function run() { await requireStaff(); ${READ} }`,
     ['run requireStaff'],
   ],
+  [
+    'an admin page without a guard',
+    controlPath('app/app/admin', 'page.tsx'),
+    'export default async function Page() { return null }',
+    ['default no role check'],
+  ],
+  [
+    'an admin page with the staff guard',
+    controlPath('app/app/admin', 'page.tsx'),
+    `${IMPORTS}export default async function Page() { await requireStaff(); return null }`,
+    ['default requireStaff'],
+  ],
   staffFile('a staff page without a guard', 'page.tsx'),
   staffFile('a staff layout without a guard', 'layout.tsx'),
   staffFile('a staff template without a guard', 'template.tsx'),
   staffFile('a staff default page without a guard', 'default.tsx'),
 
+  action('a guard in a try with a finally', `try { ${GUARD} } finally { flag } ${READ}`, []),
   action('a guard before work', `${GUARD}; ${READ}`, []),
   action(
     'a guard in the first helper',
@@ -417,6 +484,8 @@ const HANDLER_CONTROLS: Control[] = [
     'headers: NO_STORE, ...{}',
     NO_HEADERS,
   ),
+  handler('the constant under another key', 'headers: NO_STORE', 'other: NO_STORE', NO_HEADERS),
+  handler('answer options from a variable', ANSWER, 'Response.json(data, OTHER)', NO_HEADERS),
   handler('a new Response without headers', ANSWER, "new Response('')", NO_HEADERS),
   handler('a NextResponse without headers', ANSWER, 'NextResponse.json(data)', NO_HEADERS),
   handler('a new NextResponse without headers', ANSWER, "new NextResponse('')", NO_HEADERS),
@@ -463,24 +532,25 @@ beforeAll(() => {
 
 type SourceFile = Parameters<typeof actionFormProblems>[0]
 
-/** The real app files whose path passes `test`. */
-const filesWhere = (test: (path: string) => boolean): SourceFile[] =>
-  [...files].filter(([path]) => !path.includes(CONTROLS) && test(path)).map(([, file]) => file)
+/** The real app files whose path passes `test`, with their path. */
+const filesWhere = (test: (path: string) => boolean): [path: string, file: SourceFile][] =>
+  [...files].filter(([path]) => !path.includes(CONTROLS) && test(path))
 
 /** What the checks find in the real app. */
 function readApp() {
   const all = filesWhere(() => true)
-  const roleFiles = filesWhere((path) => ROLE_AREAS.test(path))
+  const roleFiles = filesWhere((path) => guardsOf(path).length > 0)
   const handlers = filesWhere((path) => ROUTE.test(path) && !NO_DATA_HANDLER.test(path))
   return {
-    formProblems: all.flatMap(actionFormProblems),
-    roleProblems: roleFiles.flatMap((file) => reader.roleProblems(file)),
+    areas: new Set(all.map(([path]) => areaOf(path)).filter((area) => area && !/^_/.test(area))),
+    formProblems: all.flatMap(([, file]) => actionFormProblems(file)),
+    roleProblems: roleFiles.flatMap(([path, file]) => reader.roleProblems(file, guardsOf(path))),
     actions: roleFiles
-      .filter(isActionFile)
-      .flatMap((file) => [...reader.exportsOf(file).values()].filter((fn) => fn !== undefined)),
-    handlers,
-    handlerProblems: handlers.flatMap((file) => reader.handlerProblems(file)),
-    identityCalls: all.flatMap((file) => reader.identityCalls(file)),
+      .filter(([, file]) => isActionFile(file))
+      .flatMap(([, file]) => [...reader.exportsOf(file).values()].filter((fn) => fn !== undefined)),
+    handlers: handlers.map(([path]) => path),
+    handlerProblems: handlers.flatMap(([, file]) => reader.handlerProblems(file)),
+    identityCalls: all.flatMap(([, file]) => reader.identityCalls(file)),
   }
 }
 
@@ -501,7 +571,11 @@ describe('server action files', () => {
   })
 })
 
-describe('role check of the admin, docs and invigilation areas', () => {
+describe('role check of the areas', () => {
+  it('is set for each area folder', () => {
+    expect([...app.areas].sort()).toEqual(Object.keys(AREA_GUARDS).sort())
+  })
+
   it('comes before the first work, except in the known helpers', () => {
     expect(app.roleProblems.sort()).toEqual(
       UNGUARDED_HELPERS.map((name) => `${name} work before a role check`).sort(),
@@ -513,7 +587,7 @@ describe('role check of the admin, docs and invigilation areas', () => {
   })
 
   it.each(ROLE_CONTROLS)('is read with %s', (_name, path, _text, problems) => {
-    expect(problemsOf(path, (file) => reader.roleProblems(file))).toEqual(problems)
+    expect(problemsOf(path, (file) => reader.roleProblems(file, guardsOf(path)))).toEqual(problems)
   })
 })
 
@@ -522,8 +596,8 @@ describe('data handlers', () => {
     expect(app.handlerProblems).toEqual([])
   })
 
-  it('are all read', () => {
-    expect(app.handlers.length).toBeGreaterThanOrEqual(6)
+  it('are the known files', () => {
+    expect(app.handlers.sort()).toEqual(DATA_HANDLERS)
   })
 
   it('send answers that no cache keeps', () => {

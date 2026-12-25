@@ -4,7 +4,6 @@ import ts from 'typescript'
 
 const REPO = join(import.meta.dirname, '../../../..')
 const WEB = 'apps/web/'
-const STAFF_AREA = 'apps/web/app/app/invigilation/'
 const ROUTE_GUARD_FILE = 'apps/web/lib/auth/guard-route-request.ts'
 const GUARDS = [
   { name: 'requireAdmin', path: 'apps/web/lib/auth/require-admin.ts' },
@@ -12,8 +11,10 @@ const GUARDS = [
   { name: 'guardRouteRequest', path: ROUTE_GUARD_FILE },
 ] as const
 
+export type Guard = (typeof GUARDS)[number]['name']
+
 /** The first thing that some code does: work, a guard, or neither of them. */
-type Effect = 'work' | (typeof GUARDS)[number]['name'] | undefined
+type Effect = 'work' | Guard | undefined
 
 const repoPath = (file: ts.SourceFile) => relative(REPO, file.fileName).split(sep).join('/')
 
@@ -130,7 +131,9 @@ function rethrows(clause: ts.CatchClause | undefined): boolean {
   const last = statements.at(-1)
   // `gateStaff`: `staffOrLoadFailure` throws a redirect on, and never as a `LoadFailure`.
   if (/^if \(!\((\w+) instanceof LoadFailure\)\) throw \1$/.test(first))
-    return repoPath(clause.getSourceFile()) === `${STAFF_AREA}staff-or-load-failure.ts`
+    return (
+      repoPath(clause.getSourceFile()) === 'apps/web/app/app/invigilation/staff-or-load-failure.ts'
+    )
   if (!last) return false
   if (/^unstable_rethrow\(\w+\)$/.test(first))
     return ts.isReturnStatement(last) || ts.isThrowStatement(last)
@@ -177,7 +180,7 @@ export class EndpointReader {
       return this.functionOf(node.initializer)
     if (ts.isExportAssignment(node)) return this.functionOf(node.expression)
     if (ts.isIdentifier(node)) return this.functionAmong(this.declarationsOf(node))
-    if (ts.isCallExpression(node) && node.expression.getText() === 'cache')
+    if (ts.isCallExpression(node) && /^(React\.)?cache$/.test(node.expression.getText()))
       return this.functionOf(node.arguments[0])
     return undefined
   }
@@ -291,18 +294,17 @@ export class EndpointReader {
   }
 
   /** The endpoints without a role check, and each exported function with work before it. */
-  roleProblems(file: ts.SourceFile): string[] {
+  roleProblems(file: ts.SourceFile, accepted: readonly Guard[]): string[] {
     const path = repoPath(file)
-    const isStaffArea = path.startsWith(STAFF_AREA)
-    const isStaffPage = isStaffArea && /\/(page|layout|template|default)\.tsx$/.test(path)
+    const isPage = /\/(page|layout|template|default)\.tsx$/.test(path)
     const effects = this.exportedSymbols(file).flatMap((item) =>
       [...this.exportEffects(item)].map((effect) => ({ name: item.name, effect })),
     )
     return effects.flatMap(({ name, effect }) => {
-      const isEndpoint = isActionFile(file) || (isStaffPage && name === 'default')
-      if (effect === 'requireAdmin' || (effect === 'requireStaff' && isStaffArea)) return []
+      const isEndpoint = isActionFile(file) || (isPage && name === 'default')
       if (effect === undefined) return isEndpoint ? [`${path}:${name} no role check`] : []
-      return [`${path}:${name} ${effect === 'work' ? 'work before a role check' : effect}`]
+      if (effect === 'work') return [`${path}:${name} work before a role check`]
+      return accepted.includes(effect) ? [] : [`${path}:${name} ${effect}`]
     })
   }
 
