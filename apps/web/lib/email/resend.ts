@@ -10,13 +10,9 @@ type SendEmailArgs = {
 type SendEmailResult = { ok: boolean; error?: string }
 
 /**
- * Sends a transactional email via Resend.
- *
- * Local-dev/test fallback: with no RESEND_API_KEY set in a non-production
- * environment, logs the intent and returns ok so the surrounding flow is
- * testable before domain verification. In production a missing key fails loudly
- * (returns ok:false, no PII logged) so the caller surfaces an error instead of a
- * false success. EMAIL_FROM is mandatory whenever a real send is attempted.
+ * Sends one email with Resend. Without RESEND_API_KEY it logs the intent and returns ok, so a flow
+ * works in development and tests. In production a missing key returns ok:false, so the caller shows
+ * an error and not a false success. With a key, EMAIL_FROM is required.
  */
 export async function sendEmail({
   to,

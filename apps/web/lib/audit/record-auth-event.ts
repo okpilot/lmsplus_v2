@@ -13,13 +13,8 @@ type RecordAuthEventOpts = {
 }
 
 /**
- * Best-effort audit write via the `record_auth_event` RPC. A failed audit is logged
- * (`[<context>] Audit event failed:`) and swallowed, so the caller's primary mutation
- * is not surfaced as failed because of an audit-log miss.
- *
- * Never throws as long as the Supabase client honours the supabase-js v2 `{ error }`
- * contract (query errors are returned, not thrown) — matching every other `.rpc()`
- * helper in `lib/`; we intentionally do not add a try/catch to diverge from that.
+ * Best-effort audit write: a failure is logged and not returned, because the change of the caller
+ * is already done. No try/catch: supabase-js returns an error of the call and does not throw it.
  */
 export async function recordAuthEvent(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,

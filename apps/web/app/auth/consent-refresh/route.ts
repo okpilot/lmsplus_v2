@@ -17,10 +17,8 @@ function isRefused(request: NextRequest, userId: string, versions: ConsentVersio
 }
 
 /**
- * Silently re-derives consent state for a request the proxy's consent gate
- * bounced here — a missing, stale-version, or another-user's cookie left on a
- * shared browser. A user who already consented in the DB is redirected on
- * with a cookie refreshed to their own id; one who hasn't goes to /consent.
+ * The proxy sends a request here when its consent cookie is missing, old or of another user. A user
+ * with consent in the database gets a new cookie and goes on; the others go to /consent.
  * With only the pair before the current one, the proxy decides once between the running exam and
  * the new notice; a request that comes back with that cookie goes to /consent.
  */
@@ -45,11 +43,9 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * The proxy's consent gate redirects with `NextResponse.redirect` (307,
- * method-preserving) — a Server Action POST hitting a stale-cookie `/app`
- * page replays here as a POST. Without this export the route 405s and the
- * action never reaches its destination; with it, the 307 back to `next`
- * replays the POST with the freshly-set cookie.
+ * The redirect of the proxy is a 307, which keeps the method: a Server Action POST from an `/app`
+ * page with an old cookie arrives here as a POST. Without this export it gets a 405. With it, the
+ * 307 back to `next` sends the POST again with the new cookie.
  */
 // biome-ignore lint/plugin: auth handler (R5 exception)
 export const POST = GET

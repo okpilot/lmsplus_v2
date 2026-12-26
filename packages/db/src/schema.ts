@@ -67,8 +67,8 @@ export const UpsertQuestionSchema = z
     question_text: z.string().trim().min(1).max(10000),
     question_image_url: z.url().nullable().optional(),
     options: z.array(OptionInputSchema).length(4),
-    // MC answer key lives in a dedicated, REVOKE-gated column (#823) — never
-    // inside options[]. The DB trigger strips any stray `correct` key on write.
+    // The MC answer key has its own column, which students cannot read; never put it in options[].
+    // A database trigger removes every option key other than id and text.
     correct_option_id: z.enum(['a', 'b', 'c', 'd']),
     explanation_text: z.string().trim().min(1).max(10000),
     explanation_image_url: z.url().nullable().optional(),
@@ -309,12 +309,10 @@ export const IssueSittingCodesSchema = z.object({
 })
 
 /**
- * Tokens the sitting RPCs themselves write to `internal_exam_codes.void_reason`; three readers key
- * on `sitting_cancelled`, so free text reaching that column through `void_sitting_code` must not
- * equal one. `void_sitting_code` and `void_internal_exam_code` refuse these tokens with
- * `invalid_input`; `checkSittingCode` pre-checks them app-side.
- * Derive: grep -rhno "void_reason = '[a-z_]*'" supabase/migrations/*.sql, plus the
- * `private.void_unused_sitting_codes` call sites. Mirrored in the RPCs' own checks (migs 20261118000300, 20261119000200, 20261130000500).
+ * Reasons that the database itself writes to `internal_exam_codes.void_reason`. Other functions
+ * read them (`pending_notice_rows` looks for `sitting_cancelled`), so a reason that a person types
+ * must not equal one. `void_sitting_code` and `void_internal_exam_code` hold the same list and
+ * refuse these with `invalid_input`; `checkSittingCode` checks first in the app.
  */
 export const RESERVED_VOID_REASONS = [
   'sitting_closed',

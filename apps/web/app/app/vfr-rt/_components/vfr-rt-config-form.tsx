@@ -52,15 +52,10 @@ function SettingsCard({
 }
 
 /**
- * Subject-locked, "Practice"-branded clone of QuizConfigForm's non-exam body.
- * Reuses the shared quiz config machinery (mode toggle, filters, topic tree,
- * count, start) via a server-built single-subject SubjectOption (see
- * VfrRtSetup) whose `id` MUST equal the real RT subject uuid — the session
- * handoff derives subjectName/subjectCode from `subjects.find(s => s.id ===
- * subjectId)` inside useQuizStart. `initialTopics` seeds the topic tree from
- * the RSC fetch — no client mount-time load.
- * Discovery is present-but-disabled. Practice Exam is enabled when the org has an
- * enabled RT exam_config; its body is VfrRtExamPanel instead of the practice filters.
+ * The setup form of VFR RT, with one fixed subject. It reuses the quiz setup hook and parts.
+ * `subjectId` must be the real id of the RT subject: the start actions send it to the database.
+ * `initialTopics` comes from the server, so the form does not load topics when it mounts.
+ * Discovery shows but is disabled. Practice Exam needs an enabled `exam_configs` row for RT.
  */
 export function VfrRtConfigForm({
   subjectId,

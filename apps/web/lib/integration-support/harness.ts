@@ -1,16 +1,9 @@
-// App-layer integration tier harness (#925).
-//
-// One import surface for integration tests: the `signInAs` helper (drives the
-// real ssr client to seat a session in the cookie jar mocked by
-// vitest.integration.setup.ts) plus the service-role seed/cleanup utilities
-// shared with the packages/db tier (via the `@repo/db/test-helpers` export).
-//
-// NOT a barrel over feature code — it aggregates test-only utilities for the
-// tier, the same way the DB tier centralizes its setup/seed/cleanup helpers.
+// The import for app-layer integration tests: `signInAs`, `clearActiveSessions`, and the seed and
+// cleanup helpers that packages/db shares.
 import { createServerSupabaseClient } from '@repo/db/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-// biome-ignore lint/performance/noBarrelFile: test-only aggregation point (#925)
+// biome-ignore lint/performance/noBarrelFile: test-only aggregation point
 export {
   cleanupReferenceData,
   cleanupTestData,
@@ -28,16 +21,11 @@ export {
 export { fixtureSuffix } from './fixture-suffix'
 
 /**
- * Authenticate the in-memory cookie jar as the given user. After this resolves,
- * any `createServerSupabaseClient()` call in the code under test runs as that
- * user under real RLS. Relies on the `next/headers` mock in
- * vitest.integration.setup.ts (the jar is reset per-test there).
+ * Signs the user in to the cookie jar that vitest.integration.setup.ts mocks: after this, each
+ * `createServerSupabaseClient()` runs as that user with real RLS.
  *
- * Call this inside each test (or in `beforeEach`), NEVER in `beforeAll`: the
- * `beforeEach` in vitest.integration.setup.ts resets the cookie jar before every
- * test, so a session created in `beforeAll` is wiped before the first test runs —
- * the code under test would then execute as anon and fail with confusing
- * RLS-empty results.
+ * Call it in the test or in `beforeEach`, NEVER in `beforeAll`: the setup file clears the jar
+ * before each test, and the code would then run as anon and read empty results.
  */
 export async function signInAs(email: string, password: string): Promise<void> {
   const supabase = await createServerSupabaseClient()
@@ -49,16 +37,10 @@ export async function signInAs(email: string, password: string): Promise<void> {
 }
 
 /**
- * Soft-delete every ACTIVE (not ended, not already deleted) quiz_sessions row
- * for the given students, via the service-role admin client. Call this in a
- * per-test hook (afterEach) for suites that start sessions directly (e.g.
- * start_exam_session): the single-active-session invariant (#1011,
- * uq_one_active_session_per_student) lets a session left active by one test
- * block the next test's start RPC with `another_session_active`.
- *
- * Zero rows is the normal case (no leftover); the `.select('id')` readback is
- * for observability only — log when something was actually cleared (code-style
- * §5). Returns the count of soft-deleted sessions.
+ * Soft-deletes the active sessions of the students and returns their number; zero is normal.
+ * Call it in `afterEach` when tests start sessions: a student can have one active session
+ * (uq_one_active_session_per_student), so a session left by one test makes the next start fail with
+ * `another_session_active`.
  */
 export async function clearActiveSessions(opts: {
   admin: SupabaseClient

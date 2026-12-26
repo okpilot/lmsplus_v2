@@ -1,24 +1,12 @@
-// Fixture-namespace generator for the app-layer integration tier.
-//
-// Its own module, deliberately: harness.ts imports @repo/db/test-helpers, which
-// needs service-role env at import time, so a helper living there cannot be unit
-// tested without a database. harness.ts re-exports this so call sites are unchanged.
+// A module of its own: harness.ts imports @repo/db/test-helpers, which needs the service-role env
+// when it loads. harness.ts exports this function too.
 import { randomUUID } from 'node:crypto'
 /**
- * Collision-resistant namespace for one test file's fixtures.
- *
- * `pool: 'forks'` runs test FILES in parallel processes against ONE shared
- * Postgres, so a namespace derived from a millisecond clock collides whenever
- * two files initialise in the same millisecond. That collision is silent, not a
- * duplicate-key error: `seedReferenceData` upserts on `code`, so both processes
- * receive the SAME subject id and each `afterAll` then deletes it out from under
- * the other.
- *
- * The timestamp half is for chronological readability when debugging leftover
- * rows; the random half carries the entropy: 8 hex chars, 2^32 values. Improbable
- * is not impossible. One draw per test file, a count that moves as files are
- * added, so derive it rather than restating it here:
- *   grep -rl 'fixtureSuffix()' apps/web --include='*.integration.test.ts' | wc -l
+ * A name suffix for the fixtures of one test file. Test files run in parallel processes on ONE
+ * database, so a suffix from the clock alone can be the same in two files. Nothing would report it:
+ * `seedReferenceData` upserts on `code`, both files get the SAME subject, and the `afterAll` of one
+ * deletes it under the other. The time makes leftover rows readable; the 8 random hex digits make
+ * it unique enough.
  */
 export function fixtureSuffix(): string {
   return `${Date.now()}-${randomUUID().slice(0, 8)}`

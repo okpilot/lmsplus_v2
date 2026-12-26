@@ -3,12 +3,8 @@ import { fetchAllRows, toPageResult } from '@/lib/supabase-paginate'
 type SessionIdRow = { session_id: string }
 
 /**
- * The minimal PostgREST query-builder surface `fetchAnsweredItemCounts` needs on
- * `quiz_session_answers`. Structural, not the real Supabase client type, so both
- * `adminClient` (service-role) and a `createServerSupabaseClient()` result
- * (RLS-scoped) can be passed — see `AnswerCountClient` below. Mirrors
- * `OffsetChainBuilder` in `apps/web/app/app/admin/internal-exams/_offset-query.ts`,
- * which exists for the same reason.
+ * The PostgREST calls that `fetchAnsweredItemCounts` needs. A structural type, so that both
+ * `adminClient` and the result of `createServerSupabaseClient()` fit.
  */
 type AnswerCountChain = {
   select: {
@@ -23,14 +19,9 @@ type AnswerCountChain = {
 export type AnswerCountClient = { from: (table: string) => AnswerCountChain }
 
 /**
- * The count half of the paged read. Its `.in()` filter MUST stay byte-identical to
- * `pageAnswerRows`' — and do NOT rely on `fetchAllRows` to catch it if they drift,
- * because it only catches ONE of the two directions. `fetchAllRows` pages
- * `[0, count)`: if the COUNT side is broader, it requests a range the page side
- * cannot fill and `checkPageCardinality` errors. If the count side is NARROWER,
- * `total` is simply too small, the page query returns exactly the `total` rows
- * asked for, the cardinality check passes, and the result is a silently truncated
- * under-count — the very failure this helper exists to prevent.
+ * The count half of the paged read. Its filter MUST equal the filter of `pageAnswerRows`.
+ * `fetchAllRows` finds only one kind of difference: a count that is too high gives a short page and
+ * an error. A count that is too low gives full pages, no error and lost rows.
  */
 function countAnswerRows(
   client: AnswerCountClient,
@@ -64,33 +55,18 @@ async function pageAnswerRows(
 }
 
 /**
- * Count answered ITEMS (quiz_session_answers rows) per quiz session, for a page
- * of sessions at once (#990). An "item" is one answer row — a dialog_fill,
- * ordering, or diagram_label question contributes one row PER BLANK/SLOT/ZONE,
- * so this is >= the distinct-question count a report-level helper would report.
- * Two admin list surfaces and the student-facing `/app/reports` list need this
- * item-level denominator; the sibling `fetchSessionAnswerRows`
- * (admin-report-helpers.ts) only fetches rows for ONE session.
+ * Counts the answered ITEMS of each session: a question gives one row per blank, slot or zone, so
+ * this can be more than the number of questions. A session without answers is not in the Map: treat
+ * a missing key as 0.
  *
- * fetchAllRows is mandatory, not optional: a plain `.in()` select truncates at
- * PostgREST's max_rows cap (POSTGREST_MAX_ROWS, 1000), and a page of 25 sessions'
- * worth of answer rows routinely exceeds that — an un-paged read would silently
- * under-count.
+ * It must page: the answers of 25 sessions can pass the `max_rows` limit of PostgREST, and one read
+ * would then count too few without an error.
  *
- * A session with zero answer rows is simply absent from the returned Map — it is
- * never pre-seeded with zeros, so callers must treat a missing key as 0.
- *
- * **The caller chooses the client — this is a security-relevant decision, not a
- * convenience default.** Admin surfaces (`.../admin/dashboard/students/[id]`,
- * `.../admin/internal-exams`) pass the service-role `adminClient`, because they
- * read across students the caller doesn't own. The student-facing `/app/reports`
- * list must pass the RLS-scoped client from `createServerSupabaseClient()` —
- * `quiz_session_answers`' `students_read_answers` policy already scopes a
- * student's own rows (`session_id IN (SELECT id FROM quiz_sessions WHERE
- * student_id = auth.uid())`), so passing the RLS-scoped client is both correct
- * and sufficient; passing `adminClient` there would bypass RLS entirely on a
- * student request path. There is deliberately no default parameter — an implicit
- * service-role fallback on a helper reachable from a student path is a footgun.
+ * **The caller chooses the client, and this is a security decision.** Admin lists pass
+ * `adminClient`, because they read the sessions of other students. The student list `/app/reports`
+ * must pass the client of `createServerSupabaseClient()`: RLS limits it to the student's own
+ * answers, and `adminClient` would bypass that. There is no default, so that a student path cannot
+ * get the service role by accident.
  */
 export async function fetchAnsweredItemCounts(
   sessionIds: string[],

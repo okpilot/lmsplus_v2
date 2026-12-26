@@ -4,8 +4,8 @@ import { isSessionOverdue } from '@/lib/session-deadline'
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 /**
- * Session id of the caller's live internal exam, or null (get_live_internal_exam, #1397).
- * With a signal, expiry is an RPC error. Fails closed: an RPC error, an unexpected payload or a row without an id throws.
+ * Session id of the caller's live internal exam, or null. When the signal aborts, that is an RPC
+ * error. Fails closed: an RPC error, an unexpected payload or a row without an id throws.
  */
 export async function getLiveInternalExamId(
   supabase: SupabaseClient,

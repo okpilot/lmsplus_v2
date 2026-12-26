@@ -11,12 +11,8 @@ import type { AnswerKeyEntry, AnswerRow, QuestionRow } from './report-question-b
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 /**
- * Fetch a quiz_sessions row scoped to the admin's organization, soft-delete
- * filtered. Every admin report entry point runs this exact shape before doing
- * anything else, differing only in the selected columns and the caller's log
- * prefix (derive the current set: grep this function's name). The `ended_at`
- * completed-session guard stays with each caller, since callers differ in what
- * they return on a not-found/not-completed session.
+ * One session for an admin report, only from the admin's organisation and not deleted. The caller
+ * checks `ended_at` itself, because callers return different results for an unfinished session.
  */
 export async function fetchAdminSessionForReport<T>(opts: {
   sessionId: string
@@ -40,23 +36,12 @@ export async function fetchAdminSessionForReport<T>(opts: {
 }
 
 /**
- * Page through ALL quiz_session_answers rows for a session, on adminClient.
- * A dialog_fill question stores one row per blank, and a session can hold up to
- * 500 questions (quick_quiz cap), so the row count is per-blank — exceeding PostgREST's
- * max_rows cap. A single .select() would silently truncate, so this pages
- * through fetchAllRows. `select`/`orderColumns` are parameters precisely so callers
- * needing different columns or sort keys share one paging implementation rather
- * than copying it.
+ * ALL answer rows of one session. A question can have one row per blank, slot or zone, and a
+ * session can have 500 questions, so one read can pass the `max_rows` limit of PostgREST and lose
+ * rows without an error. That is why this pages.
  *
- * The page closure returns through toPageResult for two reasons. A non-literal
- * `select` string defeats Supabase's column-typed select() overload, so the resolved
- * row type collapses to an opaque error-marker type and needs a cast at that boundary.
- * And a table query, while it cannot resolve a scalar or object the way an RPC can,
- * CAN resolve null — the harmful case, not a benign one: every page fetched here lies
- * within [0, total), so a null page is a count/page disagreement. fetchAllRows now
- * rejects a null page itself, but wrapping it here still earns its keep: the error
- * names this table (`quiz_session_answers: expected an array, got null`), where the
- * pager's own message can only report the page range.
+ * toPageResult does two things here. With a `select` that is not a literal, supabase-js cannot type
+ * the row, so a cast is needed. And its error for a page that is not an array names this table.
  */
 export async function fetchSessionAnswerRows<T extends { question_id: string }>(opts: {
   sessionId: string
@@ -78,7 +63,7 @@ export async function fetchSessionAnswerRows<T extends { question_id: string }>(
       for (const column of orderColumns) {
         query = query.order(column, { ascending: true })
       }
-      // Cast + non-array rejection; see this function's JSDoc for why both are needed.
+      // For the cast and the check, see the comment of this function.
       const { data, error } = await query.range(from, to)
       return toPageResult<T>(data, error, 'quiz_session_answers')
     },
@@ -107,14 +92,10 @@ export async function fetchPageAnswerRows(
 }
 
 /**
- * Fetch the question rows for one report page. options no longer carries the
- * answer key — `correct` is stripped at the DB write layer (#823), so the raw
- * `correct` boolean never reaches this query or buildReportQuestions. The
- * report's correct option comes from get_admin_report_correct_options
- * (correctOptionId). This is admin-only code (requireAdmin + is_admin RPC).
- * PRECONDITION: callers MUST verify `ended_at IS NOT NULL` on the session
- * before calling this — this function does not check session completion.
- * Omits deleted_at intentionally — historical record for completed sessions.
+ * The question rows of one report page. PRECONDITION: the caller has checked that the session has
+ * ended; this function does not. `options` holds no answer key: a database trigger removes
+ * `correct`, and the correct option comes from get_admin_report_correct_options.
+ * No `deleted_at` filter: a report keeps the questions that were deleted later.
  */
 export async function fetchPageQuestions(
   pageQuestionIds: string[],
@@ -143,11 +124,9 @@ export async function fetchAdminReportCorrectOptionsMap(
     { p_session_id: sessionId },
   )
   if (rpcError) return { data: new Map(), error: rpcError }
-  // Same disposition as fetchAllRpcRows: coercing a non-array to [] would hand the
-  // caller an empty map with error: null, i.e. a SUCCESSFUL report showing no correct
-  // answers. A set-returning RPC serializes an empty result as [], so anything else is
-  // a contract breach worth surfacing. (No paging here — one row per MC question, and
-  // the session question cap keeps that under max_rows.)
+  // An empty map without an error would be a report without correct answers, so a payload that is
+  // not an array is an error. No paging: one row per answered question, and a session has at most
+  // 500 questions.
   const parsed = toPageResult<{ question_id: string; correct_option_id: string }>(
     correctData,
     null,
@@ -163,13 +142,9 @@ export async function fetchAdminReportCorrectOptionsMap(
 }
 
 /**
- * Resolve non-MC answer keys (short_answer canonical, dialog_fill per-blank
- * canonicals, ordering per-slot canonicals, diagram_label per-zone canonicals)
- * via get_admin_report_answer_keys (migration 20260824000100). Returns zero rows
- * for all-MC sessions (e.g. internal_exam) — not an error. Routes through
- * fetchAllRpcRows, which pages past PostgREST's max_rows cap (500 questions per
- * session, each contributing one row per blank/slot/zone). Runs on the
- * auth client — adminClient has no auth.uid() context.
+ * The answer keys of the questions that are not multiple choice: one row per short answer, blank,
+ * slot or zone, so the read pages past `max_rows`. No rows for a session with only multiple choice.
+ * Uses the signed-in client: the RPC checks auth.uid(), which adminClient does not have.
  */
 export async function fetchAdminReportAnswerKeyMap(
   supabase: SupabaseClient,

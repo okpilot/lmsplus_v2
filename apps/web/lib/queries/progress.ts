@@ -7,10 +7,8 @@ export type SubjectDetail = {
   name: string
   short: string
   totalQuestions: number
-  // Counts correct responses to ALL non-deleted questions, including ones that
-  // later became draft — so it can exceed totalQuestions (active-only). Kept raw
-  // on purpose: it's the orphan-retention signal (#540). masteryPercentage is the
-  // clamped, display-safe derivative.
+  // Also counts questions that are drafts now, so it can exceed totalQuestions, which counts only
+  // active ones. masteryPercentage is clamped to 100.
   answeredCorrectly: number
   masteryPercentage: number
   topics: TopicDetail[]
@@ -70,9 +68,8 @@ export async function getProgressData(): Promise<SubjectDetail[]> {
   const subjects = (subjectsRes.data ?? []) as SubjectRow[]
   const topics = (topicsRes.data ?? []) as TopicRow[]
 
-  // Partition the aggregated rows into subject-level (topic_id === null) and
-  // topic-level (topic_id !== null) count maps. Postgres aggregates well under the
-  // 1000-row PostgREST cap, so these counts are never truncated (#540).
+  // Rows with topic_id === null are for a subject, the others for a topic. The database counts: a
+  // client read of all answers stops at the 1000-row limit of PostgREST.
   const subjectMap = new Map<string, { total: number; correct: number }>()
   const topicMap = new Map<string, { total: number; correct: number }>()
   // Wire shape is not validated by the client — guard the array per code-style §5.

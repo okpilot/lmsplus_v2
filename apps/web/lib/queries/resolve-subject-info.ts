@@ -6,12 +6,8 @@ import type { createServerSupabaseClient } from '@repo/db/server'
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 /**
- * Resolve a subject's display name + code for a report summary.
- *
- * Display-only: on a lookup error we log and return nulls rather than aborting
- * the report. Shared by getQuizReportSummary (SSR client) and
- * getAdminQuizReportSummary (admin/service-role client); `logPrefix` identifies
- * the caller in the error log.
+ * Name and code of the subject for a report summary. Only for display: a lookup error is logged and
+ * gives nulls, so the report still loads. `logPrefix` names the caller in the log.
  */
 export async function resolveSubjectInfo(
   client: SupabaseClient,

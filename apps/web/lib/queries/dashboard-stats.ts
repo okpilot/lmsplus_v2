@@ -25,9 +25,8 @@ type StreakRow = { current_streak: number | string; best_streak: number | string
 export async function getStreakData(
   supabase: SupabaseClient,
 ): Promise<{ currentStreak: number; bestStreak: number }> {
-  // Streak is computed in Postgres (get_student_streak, gaps-and-islands over DISTINCT UTC
-  // response dates). The prior client-side computeStreaks ran over a .limit(10000) read that
-  // PostgREST truncated at the 1000-row cap, undercounting streaks for high-volume students (#668).
+  // The database computes the streak: a client read of all answers stops at the 1000-row limit of
+  // PostgREST, and the streak would be too short.
   const { data, error } = await supabase.rpc('get_student_streak')
   if (error) throw new Error(`Failed to fetch streak: ${error.message}`)
   // Wire shape is not validated by the client — guard the array per code-style §5.
@@ -42,9 +41,8 @@ export async function getStreakData(
 type LastPracticedRow = { subject_id: string; last_practiced_at: string }
 
 export async function fetchLastPracticed(supabase: SupabaseClient): Promise<Map<string, string>> {
-  // Last-practiced is computed in Postgres (get_student_last_practiced, MAX(created_at) per
-  // subject over ALL responses). The prior client-side map ran over a .limit(5000) read that
-  // PostgREST truncated at the 1000-row cap, falsely NULLing subjects answered "late" (#668).
+  // The database computes the last date of each subject: a client read of all answers stops at the
+  // 1000-row limit of PostgREST, and some subjects would have no date.
   const { data, error } = await supabase.rpc('get_student_last_practiced')
   if (error) throw new Error(`Failed to fetch last-practiced: ${error.message}`)
 
