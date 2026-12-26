@@ -10,12 +10,9 @@ type LoginInstructionsInput = {
 }
 
 /**
- * Derives the state from the two columns the send flow and the password
- * writers maintain: `login_instructions_sent_at` and the pending marker
- * `temp_password_expires_at`.
- * - Marker set → `waiting` (its date is the legacy 7-day stamp, not a deadline).
- * - No marker, never sent → `not_sent`.
- * - No marker, sent → `password_set`.
+ * `record_login_instructions_sent` sets both columns. When the user sets an own password,
+ * `clearPasswordPendingMarker` clears `temp_password_expires_at`. Its date is not a deadline: only
+ * null or not null counts.
  */
 export function computeLoginInstructionsState({
   sentAt,

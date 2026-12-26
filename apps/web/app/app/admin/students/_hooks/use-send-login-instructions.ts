@@ -12,12 +12,8 @@ type UseSendLoginInstructionsOpts = {
 }
 
 /**
- * Drives the Send/Resend login-instructions action from a confirmed click.
- * `inFlight` is a synchronous one-shot lock (code-style §6): `isSending` is
- * async `useTransition` state, so two clicks in the same tick (a fast
- * double-click before React commits) would both pass an `isSending` check.
- * The lock is cleared once the transition settles either way — unlike a
- * terminal navigation, Resend is expected to fire again later.
+ * Sends the login instructions after a confirmed click. `inFlight` stops a second click before
+ * React renders again; `isSending` is state, so both clicks would read it as false.
  */
 export function useSendLoginInstructions({
   studentId,

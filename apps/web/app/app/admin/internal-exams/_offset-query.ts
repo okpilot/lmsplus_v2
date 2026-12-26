@@ -1,15 +1,7 @@
 import { adminClient } from '@repo/db/admin'
 import { isPastEndPage } from '@/lib/utils/past-end-page'
 
-/**
- * The PostgREST query-builder surface used by the admin internal-exams offset
- * queries (`listInternalExamCodes` / `listInternalExamAttempts`). Shared from one
- * module so the two callers don't each redeclare the identical chain shape — the
- * per-file copies tripped Sonar's copy-paste detector.
- *
- * `lte`/`gt` are only used by the codes query; the attempts query simply never
- * calls them, so the wider surface is harmless there.
- */
+/** The PostgREST query-builder calls that the codes list and the attempts list use. */
 export type OffsetChainBuilder = {
   select: {
     (cols: string): OffsetChainBuilder
@@ -28,12 +20,8 @@ export type OffsetChainBuilder = {
 export type OffsetClient = { from: (table: string) => OffsetChainBuilder }
 
 /**
- * adminClient cast to the offset chain surface. Both callers use the service-role
- * client because cross-row `users` embeds return null under the user-scoped client:
- * RLS applies to embedded resources too, and `users`' live SELECT policy is
- * `users_select` (`id = auth.uid()`), so a user-scoped client sees only its OWN
- * row. NOT `tenant_isolation` — that policy was dropped from `users` (migs
- * 20260311000004, 20260312000012) for infinite recursion.
+ * Service role, because both lists embed the `users` row of each student. RLS applies to embedded
+ * rows too, and `users_select` shows a user-scoped client only its own row.
  */
 export const offsetAdminClient = adminClient as unknown as OffsetClient
 

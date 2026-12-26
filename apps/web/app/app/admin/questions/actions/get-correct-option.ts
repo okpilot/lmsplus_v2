@@ -17,12 +17,9 @@ const NOT_LOADED: GetCorrectOptionResult = {
 }
 
 /**
- * Reads the REVOKE-gated MC answer key and both explanation columns for a single
- * question via the SECURITY DEFINER get_question_authoring_fields() RPC (#823,
- * #1397). A direct PostgREST SELECT on questions.correct_option_id raises 42501
- * for the `authenticated` role by design — this RPC is the only authenticated
- * read path. The admin edit dialog calls this when opening an existing question
- * so the "correct" radio and the explanation fields can be pre-seeded.
+ * Reads the MC answer key and both explanation columns of one question for the edit dialog. It uses
+ * an RPC, because the `authenticated` role has no SELECT right on these columns of `questions`: a
+ * direct read fails with 42501.
  */
 export async function getCorrectOption(p_question_id: unknown): Promise<GetCorrectOptionResult> {
   const parsed = z.uuid().safeParse(p_question_id)

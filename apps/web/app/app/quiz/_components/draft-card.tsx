@@ -8,7 +8,7 @@ import { resumeQuizSession } from '../actions/resume'
 import type { DraftData } from '../types'
 import { SavedRow } from './saved-draft-card'
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export function DraftCard({ draft }: Readonly<{ draft: DraftData }>) {
   const router = useRouter()
   const [deleting, setDeleting] = useState(false)

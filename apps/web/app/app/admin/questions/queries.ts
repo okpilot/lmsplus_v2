@@ -68,7 +68,7 @@ function countQuestions(supabase: Supabase, filters: QuestionFilters) {
 
 /**
  * The requested page is read with its exact total in one query. A page at or past the end
- * (PGRST103, or an empty page with a positive count) is snapped to the last page (#1041):
+ * (PGRST103, or an empty page with a positive count) is snapped to the last page:
  * count, clamp, read again.
  */
 async function loadQuestionsPage(supabase: Supabase, filters: QuestionFilters) {

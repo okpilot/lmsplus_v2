@@ -31,7 +31,7 @@ type FinishQuizDialogProps = {
   pendingSelection?: boolean
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export function FinishQuizDialog({
   open,
   answeredCount,

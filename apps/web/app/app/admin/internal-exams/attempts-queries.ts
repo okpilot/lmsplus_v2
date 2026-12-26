@@ -108,8 +108,7 @@ export async function listInternalExamAttempts(
     ctx,
   )
   if (result.pastEnd) {
-    // Snap-to-last-page (#1041): a page past the end returns the last page's rows instead of
-    // an empty list, matching PaginationBar's clamped display.
+    // A page past the end returns the rows of the last page, the page that PaginationBar shows.
     const countBuilder = applyAttemptFilters(
       offsetAdminClient
         .from('quiz_sessions')

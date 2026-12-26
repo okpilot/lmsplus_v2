@@ -20,7 +20,7 @@ type ShortAnswerInputProps = {
   correctAnswer?: string | null
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export function ShortAnswerInput({
   onSubmit,
   disabled,

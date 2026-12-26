@@ -28,7 +28,7 @@ const DiscardQuizInput = z.object({
   sessionId: z.uuid(),
 })
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export async function discardQuiz(raw: unknown): Promise<ActionResult> {
   try {
     const supabase = await createServerSupabaseClient()

@@ -68,7 +68,7 @@ function sessionEmbed(status: CodeFilterStatus | undefined): { split: boolean; e
  * Applies org scope, soft-delete filter, and status/student/subject predicates to a codes query builder.
  * `nowIso` is passed in (not computed here) so the count and data queries share the same instant.
  */
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 function applyCodeFilters(
   builder: OffsetChainBuilder,
   organizationId: string,
@@ -120,8 +120,8 @@ export async function listInternalExamCodes(
   if (totalCount === 0) {
     return { rows: [], totalCount }
   }
-  // Snap-to-last-page (#1041): an out-of-range page returns the last page's rows instead of
-  // an empty list, matching PaginationBar's clamped display. Count-first fetches the count before querying the effective page.
+  // A page past the end returns the rows of the last page, the page that PaginationBar shows. The
+  // count runs first, because it gives the last page.
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const effectivePage = Math.min(page, totalPages)
   const from = (effectivePage - 1) * PAGE_SIZE

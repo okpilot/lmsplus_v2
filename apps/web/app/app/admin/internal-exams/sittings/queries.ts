@@ -55,7 +55,7 @@ async function fetchSittingsPage(supabase: Supabase, scope: SittingScope, page: 
 /** Postgres `int` ceiling for `p_offset`; a larger page snaps to the last page instead of overflowing. */
 const MAX_SITTINGS_PAGE = Math.floor(2_147_483_647 / SITTINGS_PAGE_SIZE)
 
-/** An out-of-range page snaps to the last page, like the codes list (#1041). */
+/** An out-of-range page snaps to the last page, like the codes list. */
 export async function listSittings(
   scope: SittingScope,
   requestedPage = 1,
