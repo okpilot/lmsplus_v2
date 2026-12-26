@@ -50,6 +50,7 @@
         "R-ASSESS-05",
         "R-ASSESS-06",
         "R-ASSESS-07",
+        "R-ENTRY-03",
         "R-FN-02",
         "R-FN-04",
         "R-FN-05",
@@ -1019,8 +1020,8 @@
       "rule": "A read writes only idempotent housekeeping that keeps stored state in step with time. The Check lists every function that does this. New housekeeping needs the approval of the product owner.",
       "file": ".claude/skills/security/entry-rules.md",
       "line": 37,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
