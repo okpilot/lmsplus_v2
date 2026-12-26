@@ -34,6 +34,7 @@
     "next": ">=14"
   },
   "devDependencies": {
+    "@libpg-query/parser": "17.8.0",
     "@repo/typescript-config": "workspace:*",
     "@stryker-mutator/core": "^10.2.0",
     "@stryker-mutator/typescript-checker": "^10.2.0",

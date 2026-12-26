@@ -52,6 +52,7 @@
         "R-ASSESS-07",
         "R-FN-02",
         "R-FN-04",
+        "R-FN-05",
         "R-FN-09",
         "R-MODEL-01",
         "R-MODEL-02",
@@ -66,7 +67,8 @@
         "R-REC-01",
         "R-REC-02",
         "R-REC-04",
-        "R-REC-05"
+        "R-REC-05",
+        "R-REC-07"
       ]
     },
     {
@@ -1095,8 +1097,8 @@
       "rule": "Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 253,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {
@@ -1645,8 +1647,8 @@
       "rule": "A read hides deleted records, unless its purpose is on the list in `docs/security.md` §15. New: the list covers database functions and app code, and the code names the purpose in a comment. A purpose permits only the people and the organisation that its entry names. A new purpose needs the approval of the product owner.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
       "line": 94,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
