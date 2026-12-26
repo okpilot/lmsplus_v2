@@ -1,5 +1,5 @@
 // biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { insertExtraQuestion } from './finish-fixture'
 import { requireRpcResult } from './guards'
@@ -98,7 +98,7 @@ describe('check_non_mc_answer dialog_fill properties', () => {
 
   it('scores canonical and synonym answers, in any order and variant, as correct', async () => {
     await fc.assert(
-      fc.asyncProperty(correctEntries, async (entries) => {
+      fc.property(correctEntries, async (entries) => {
         const { data, error } = await gradeBlanks(entries)
         expect(error).toBeNull()
         const grade = requireRpcResult<Grade>(data, 'check_non_mc_answer')
@@ -112,7 +112,7 @@ describe('check_non_mc_answer dialog_fill properties', () => {
 
   it('scores a missing blank, a wrong blank or an empty list as incorrect', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.oneof(missing, wrong, fc.constant<Entry[]>([])), async (entries) => {
+      fc.property(fc.oneof(missing, wrong, fc.constant<Entry[]>([])), async (entries) => {
         const { data, error } = await gradeBlanks(entries)
         expect(error).toBeNull()
         expect(requireRpcResult<Grade>(data, 'check_non_mc_answer').is_correct).toBe(false)
@@ -123,7 +123,7 @@ describe('check_non_mc_answer dialog_fill properties', () => {
 
   it('never fails with anything but P0001 for junk blank answers', async () => {
     await fc.assert(
-      fc.asyncProperty(junkBlanks, async (blanks) => {
+      fc.property(junkBlanks, async (blanks) => {
         const { error } = await gradeBlanks(blanks)
         if (error) expect(error.code).toBe('P0001')
       }),

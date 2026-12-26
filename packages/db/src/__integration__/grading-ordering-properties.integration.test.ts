@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { requireRpcResult } from './guards'
 import { orderingItem } from './ordering-item-id'
@@ -76,7 +76,7 @@ describe('check_non_mc_answer ordering properties', () => {
 
   it('scores a permutation as correct only when it is the canonical order', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.shuffledSubarray(CANONICAL, {
           minLength: CANONICAL.length,
           maxLength: CANONICAL.length,
@@ -122,7 +122,7 @@ describe('check_non_mc_answer ordering properties', () => {
 
   it('scores every non-canonical string list false and still returns the canonical order', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.oneof(
           shortList,
           canonicalPrefix,
@@ -143,7 +143,7 @@ describe('check_non_mc_answer ordering properties', () => {
 
   it('rejects a list with a non-string element with P0001 only', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.nat(CANONICAL.length - 1),
         fc.constantFrom<unknown>(null, 7, true, {}, []),
         async (i, bad) => {

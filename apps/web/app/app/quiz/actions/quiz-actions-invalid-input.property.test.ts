@@ -1,5 +1,5 @@
 // biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockRpc, mockFrom, mockClient } = vi.hoisted(() => {
@@ -294,7 +294,7 @@ describe.each(Object.entries(actions))('%s with arbitrary invalid input', (name,
 
   it('resolves to a failure result and never reaches the database', async () => {
     await fc.assert(
-      fc.asyncProperty(invalidInput, async (raw) => {
+      fc.property(invalidInput, async (raw) => {
         mockRpc.mockClear()
         mockFrom.mockClear()
         const result = await action(raw)
@@ -314,7 +314,7 @@ describe.each(Object.entries(actions))('%s with arbitrary invalid input', (name,
 
   it('rejects a valid payload with one hostile field and never reaches the database', async () => {
     await fc.assert(
-      fc.asyncProperty(hostilePayloads(specs[name] as Spec), async (raw) => {
+      fc.property(hostilePayloads(specs[name] as Spec), async (raw) => {
         mockRpc.mockClear()
         mockFrom.mockClear()
         const result = await action(raw)
@@ -338,7 +338,7 @@ describe('deleteDraftAndRefresh refresh', () => {
   it('never refreshes after an invalid input', async () => {
     const spec = specs.deleteDraftAndRefresh as Spec
     await fc.assert(
-      fc.asyncProperty(fc.oneof(invalidInput, hostilePayloads(spec)), async (raw) => {
+      fc.property(fc.oneof(invalidInput, hostilePayloads(spec)), async (raw) => {
         vi.mocked(refresh).mockClear()
         const result = await deleteDraftAndRefresh(raw)
         expect(result).toEqual({ success: false })
@@ -417,7 +417,7 @@ describe('endDiscovery with arbitrary input', () => {
 
   it('rejects a present, invalid sessionId or a non-object and never reaches the database', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.oneof(badSession, nonObject), async (raw) => {
+      fc.property(fc.oneof(badSession, nonObject), async (raw) => {
         mockRpc.mockClear()
         mockFrom.mockClear()
         expect(await endDiscovery(raw)).toEqual({ success: false, error: 'Invalid input' })
@@ -430,7 +430,7 @@ describe('endDiscovery with arbitrary input', () => {
 
   it('reaches the database for an absent or valid sessionId', async () => {
     await fc.assert(
-      fc.asyncProperty(reachesDb, async (raw) => {
+      fc.property(reachesDb, async (raw) => {
         mockFrom.mockClear()
         const calls: Array<[string, unknown[]]> = []
         mockFrom.mockReturnValue(recordingChain(calls))
@@ -468,7 +468,7 @@ describe('fetchQuestionStats with arbitrary input', () => {
 
   it('rejects an invalid id and never reaches the database', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.oneof(badUuid, invalidInput), async (raw) => {
+      fc.property(fc.oneof(badUuid, invalidInput), async (raw) => {
         mockRpc.mockClear()
         mockFrom.mockClear()
         await expect(fetchQuestionStats(raw as string)).rejects.toThrow('Invalid input')
