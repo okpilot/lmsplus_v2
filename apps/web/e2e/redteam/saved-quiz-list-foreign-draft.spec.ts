@@ -99,6 +99,7 @@ test.describe('Red Team: saved quiz list and drafts of another student (TV)', ()
       expect(body).toContain(own.id)
       expect(body).not.toContain(foreign.id)
       expect(body).not.toContain(own.key)
+      expect(body).not.toContain(foreign.key)
     }
   })
 
