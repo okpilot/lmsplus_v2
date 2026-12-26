@@ -83,3 +83,45 @@ export const HOUSEKEEPING_WRITERS = [
   'public._grade_record_short_answer',
   'public._grade_session_progress',
 ]
+
+/**
+ * For each function that the housekeeping reads reach, themselves included: the functions that it
+ * calls directly and that write, themselves or through others. A new name is new housekeeping.
+ */
+export const HOUSEKEEPING_CALLS: Record<string, string[]> = {
+  'private.close_exam_sitting_core': [
+    'private.prune_passed_entries',
+    'private.settle_overdue_internal_attempts',
+    'private.void_unused_sitting_codes',
+  ],
+  'private.close_expired_sittings': ['private.close_exam_sitting_core'],
+  'private.prune_passed_entries': ['private.void_unused_sitting_codes'],
+  'private.settle_overdue_internal_attempts': ['public._grade_session_progress'],
+  'public._grade_session_progress': [
+    'public._grade_record_diagram_label',
+    'public._grade_record_dialog_fill',
+    'public._grade_record_mc',
+    'public._grade_record_ordering',
+    'public._grade_record_short_answer',
+  ],
+  'public.get_exam_sitting_summary': [
+    'private.close_exam_sitting_core',
+    'private.close_expired_sittings',
+    'private.prune_passed_entries',
+    'private.settle_overdue_internal_attempts',
+  ],
+  'public.get_invigilation_sitting': [
+    'private.close_exam_sitting_core',
+    'private.close_expired_sittings',
+    'private.prune_passed_entries',
+    'private.settle_overdue_internal_attempts',
+  ],
+  'public.list_exam_sittings': ['private.close_expired_sittings'],
+  'public.list_invigilation_roster': [
+    'private.close_exam_sitting_core',
+    'private.close_expired_sittings',
+    'private.prune_passed_entries',
+  ],
+  'public.list_my_active_internal_exam_codes': ['private.close_expired_sittings'],
+  'public.list_my_invigilation_sittings': ['private.close_expired_sittings'],
+}

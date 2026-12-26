@@ -6,10 +6,12 @@ import { CODE, linesOf, listMismatches, quoted } from './catalog-lines'
 /**
  * The event names that database functions write (R-LOG-01), and the functions and views that read the
  * event log (R-LOG-02). Both come from the text of the functions of `public` and `private` without
- * comments. An event name is a string of the form `'word.word'` in a function that inserts events.
+ * comments. An event name is a string of words with a dot between them, in a function that inserts
+ * events. A word has letters, digits, `_` and `-`.
  * Not covered for the names:
  * - Which function writes which event, and a name in such a function that it only reads.
  * - A name that is built at run time, or that one function hands to another one.
+ * - A name without a dot, or with another sign.
  * - The metadata keys.
  * Not covered for the readers:
  * - Which fields a function gives back, and to whom.
@@ -28,7 +30,7 @@ const INSERTS_EVENT = String.raw`insert\s+into\s+(public\.)?audit_events`
 const writtenEvents = (setup = '') =>
   linesOf(`${setup}${OWN}
 SELECT DISTINCT m[1] FROM own
-CROSS JOIN LATERAL regexp_matches(code, '''([a-z0-9_]+\\.[a-z0-9_]+)''', 'gi') m
+CROSS JOIN LATERAL regexp_matches(code, '''([a-z0-9_-]+(?:\\.[a-z0-9_-]+)+)''', 'gi') m
 WHERE code ~* ${quoted(INSERTS_EVENT)};`)
 
 const SECURITY = readFileSync(resolve(__dirname, '../../../../docs/security.md'), 'utf8')
@@ -60,6 +62,8 @@ describe('event names in the functions that write events', () => {
       [
         planted('new', `INSERT INTO audit_events (event_type) VALUES ('zz_log.new');`),
         planted('schema', `insert into public.audit_events (event_type) values ('ZZ_log2.New2');`),
+        planted('dots', `INSERT INTO audit_events (event_type) VALUES ('zz_log.two.dots');`),
+        planted('hyphen', `INSERT INTO audit_events (event_type) VALUES ('zz-log.with-hyphen');`),
       ].join('\n'),
     )
     const required = requiredEvents(
@@ -67,7 +71,9 @@ describe('event names in the functions that write events', () => {
     )
     expect(listMismatches(found, required)).toEqual([
       'not on the list: ZZ_log2.New2',
+      'not on the list: zz-log.with-hyphen',
       'not on the list: zz_log.new',
+      'not on the list: zz_log.two.dots',
       'on the list, but gone: zz_log.no_writer',
       ...NOT_WRITTEN_YET,
     ])
