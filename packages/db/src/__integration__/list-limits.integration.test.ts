@@ -382,6 +382,31 @@ describe('list maximums of an answer', () => {
       expect(await progressRows(f, sessionId)).toHaveLength(0)
     })
 
+    it('grades and stores a short answer whose stored form is exactly 131,072 bytes', async () => {
+      const sessionId = await start(f.shortId)
+      // {"response_text": "..."} adds 21 bytes to the text.
+      const { data, error } = await check(sessionId, f.shortId, {
+        p_response_text: 'x'.repeat(131_051),
+      })
+      expect(error).toBeNull()
+      expect(data).toMatchObject({ is_correct: false })
+      expect(await progressRows(f, sessionId)).toHaveLength(1)
+    })
+
+    it('refuses blanks for their size from 131,073 bytes and not at 131,072', async () => {
+      const sessionId = await start(f.dialogId)
+      // {"blanks": [{"blank_index": 7, "response_text": "..."}]} adds 53 bytes to the text.
+      // Blank 7 does not exist, so an answer that reaches the grading is refused for its index.
+      const send = (length: number) =>
+        check(sessionId, f.dialogId, {
+          p_blank_answers: [{ blank_index: 7, response_text: 'x'.repeat(length) }],
+        })
+
+      expect((await send(131_019)).error?.message).toBe('invalid_blank_index')
+      expect((await send(131_020)).error?.message).toBe('invalid_answer')
+      expect(await progressRows(f, sessionId)).toHaveLength(0)
+    })
+
     it('refuses long blanks for their size before it grades them', async () => {
       const sessionId = await start(f.dialogId)
       const { error } = await check(sessionId, f.dialogId, { p_blank_answers: longBlanks(7) })
