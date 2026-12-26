@@ -25,7 +25,7 @@ CREATE TEMP TABLE own ON COMMIT DROP AS
 SELECT p.pronamespace::regnamespace || '.' || p.proname AS name, ${CODE} AS code
 FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace);`
 
-const INSERTS_EVENT = String.raw`insert\s+into\s+(public\.)?audit_events`
+const INSERTS_EVENT = String.raw`insert\s+into\s+("?public"?\.)?"?audit_events`
 
 const writtenEvents = (setup = '') =>
   linesOf(`${setup}${OWN}
@@ -61,7 +61,14 @@ describe('event names in the functions that write events', () => {
     const found = writtenEvents(
       [
         planted('new', `INSERT INTO audit_events (event_type) VALUES ('zz_log.new');`),
-        planted('schema', `insert into public.audit_events (event_type) values ('ZZ_log2.New2');`),
+        planted(
+          'schema',
+          `insert\ninto\npublic.audit_events (event_type) values ('ZZ_log2.New2');`,
+        ),
+        planted(
+          'quoted',
+          `INSERT INTO "public"."audit_events" (event_type) VALUES ('zz_log.quoted');`,
+        ),
         planted('dots', `INSERT INTO audit_events (event_type) VALUES ('zz_log.two.dots');`),
         planted('hyphen', `INSERT INTO audit_events (event_type) VALUES ('zz-log.with-hyphen');`),
       ].join('\n'),
@@ -73,6 +80,7 @@ describe('event names in the functions that write events', () => {
       'not on the list: ZZ_log2.New2',
       'not on the list: zz-log.with-hyphen',
       'not on the list: zz_log.new',
+      'not on the list: zz_log.quoted',
       'not on the list: zz_log.two.dots',
       'on the list, but gone: zz_log.no_writer',
       ...NOT_WRITTEN_YET,

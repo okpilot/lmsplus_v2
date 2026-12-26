@@ -19,6 +19,7 @@ import {
  * Not covered:
  * - A new write in a function that writes already.
  * - A call in SQL that is built at run time, and a write there when the words stand apart.
+ * - A call in the default of a parameter.
  * - A change by another statement, such as CREATE, COPY or `nextval`.
  * - A write by a trigger that the write of another function starts.
  * - A statement that `plpgsql_check` cannot analyse. The database lint of CI fails on it (CHK-DB-09).
@@ -44,7 +45,7 @@ FROM own f CROSS JOIN LATERAL extensions.plpgsql_show_dependency_tb(f.oid::regpr
 WHERE f.lanname = 'plpgsql' AND NOT f.is_trigger
 UNION
 SELECT f.oid, c.oid FROM own f JOIN own c
-  ON regexp_replace(f.code, '''[^'']*''', '', 'g') ~* ('\\m' || c.proname || '\\s*\\(')
+  ON regexp_replace(f.code, '''[^'']*''', '', 'g') ~* ('\\m' || c.proname || '"?\\s*\\(')
 WHERE f.lanname = 'sql';
 CREATE TEMP TABLE reached ON COMMIT DROP AS
 WITH RECURSIVE reached AS (
@@ -151,12 +152,14 @@ describe('functions that a signed-in user can run and that write', () => {
       planted('public.zz_writes_call()', 'PERFORM private.zz_writes_helper();'),
       planted('public.zz_writes_two_deep()', 'PERFORM private.zz_writes_middle();'),
       plantedSql('public.zz_writes_from_sql()', 'SELECT private.zz_writes_helper()::text'),
+      plantedSql('public.zz_writes_from_quoted()', 'SELECT private."zz_writes_helper"()::text'),
       planted('public.zz_writes_through_sql()', 'PERFORM private.zz_writes_sql_helper();'),
     )
     expect(found).toEqual({
       ...NONE,
       callable: [
         'not on the list: public.zz_writes_call',
+        'not on the list: public.zz_writes_from_quoted',
         'not on the list: public.zz_writes_from_sql',
         'not on the list: public.zz_writes_through_sql',
         'not on the list: public.zz_writes_two_deep',

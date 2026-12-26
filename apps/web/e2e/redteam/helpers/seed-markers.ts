@@ -239,3 +239,5 @@ export const E2E_REDTEAM_TL_MARKER = 'e2e-redteam-tl-'
 export const E2E_REDTEAM_TRANSPORT_MARKER = '[E2E_REDTEAM_TRANSPORT]'
 // The same spec: user_consents.document_version, which holds at most 20 characters.
 export const E2E_REDTEAM_CONSENT_VERSION = 'redteam-transport'
+// exam-sitting-housekeeping-concurrent-reads.spec.ts (Vector TS, #2306): fixture quiz_sessions, `config.e2e_marker`.
+export const E2E_REDTEAM_HOUSEKEEPING_RACE_MARKER = '[E2E_REDTEAM_HOUSEKEEPING_RACE]'
