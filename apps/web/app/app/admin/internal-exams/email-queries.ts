@@ -56,6 +56,7 @@ function isCodeRow(value: unknown): value is CodeRowRaw {
  * shows a user-scoped client only its own `users` row. Returns null on an error, no row, a student
  * without an email address, or a deactivated student.
  * No `deleted_at` filter on `users` and `easa_subjects`: docs/security.md §15 (k) and (d)(ii).
+ * None on `exam_sittings` either: a cancelled sitting must refuse the email, §15 (g).
  */
 export async function getInternalExamCodeForEmail(
   codeId: string,
