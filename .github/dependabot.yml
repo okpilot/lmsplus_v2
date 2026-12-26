@@ -49,12 +49,15 @@ updates:
     groups:
       # Low-risk: batch into one PR meant to merge quickly.
       npm-all-minor-patch:
+        # zod has a patch for one version (#2383).
+        exclude-patterns:
+          - "zod"
         update-types:
           - minor
           - patch
       # Higher-risk: batch majors into their own PR for deliberate review /
       # migration, so they don't block the minor/patch batch above. Every
-      # update still lands in a grouped PR — never a per-package one.
+      # update still lands in a grouped PR — except zod (#2383).
       #
       # `exclude-patterns` BELOW IS THE LOAD-BEARING PIECE. Drop it and
       # typescript simply falls back into npm-all-major — a silent GROUPING
@@ -72,6 +75,8 @@ updates:
       npm-all-major:
         exclude-patterns:
           - "typescript"
+          # zod has a patch for one version (#2383).
+          - "zod"
         update-types:
           - major
       # typescript majors get their own PR because TS 7 is blocked UPSTREAM:
@@ -87,7 +92,8 @@ updates:
       # entry. Dependabot still tracks typescript and still opens a PR for
       # each new major, so we keep the signal telling us when TS7 becomes
       # viable; it just can't hold the other majors hostage. Delete this group
-      # (and the exclude-patterns above) once Next.js supports TypeScript 7.
+      # (and the `typescript` entry of exclude-patterns above) once Next.js supports
+      # TypeScript 7.
       npm-typescript-major:
         patterns:
           - "typescript"
