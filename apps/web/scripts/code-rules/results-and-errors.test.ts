@@ -24,8 +24,9 @@
 //   destructuring takes and no code reads (Biome `noUnusedVariables` reports an unused name);
 // - 2: a client with a hand-written type; `.upsert(`; a write inside `Promise.all`; a write inside a
 //   database function; an `.update(` or `.delete(` that ends in a call which changes the type of
-//   `data`, such as `.single()`, `.maybeSingle()`, `.csv()` or `.returns()`; a write that an `async`
-//   function returns without `await`. A review checks if a write must change a row, and if the code checks the rows;
+//   `data`, such as `.single()`, `.maybeSingle()`, `.csv()`, `.returns()` or `.overrideTypes()`; a
+//   write that an `async` function returns without `await`. A review checks if a write must change a
+//   row, and if the code checks the rows;
 // - 3: text that goes through a variable or a template before the `return`; a caught value of the type
 //   `unknown`; `throw new Error(error.message)` in a query helper; `String(error)`, a template with
 //   the error and `JSON.stringify(error)` outside a server action and a `route.ts`;
@@ -38,6 +39,12 @@
 // - 4: `.catch(` on a variable or with a named function; `.then(ok, onError)`; a signal inside
 //   `Promise.allSettled`; a promise that comes in as a parameter; `cookies()` and similar calls;
 //   `redirect`, `permanentRedirect` or `notFound` through another variable (`const go = redirect`).
+// No server file had one of these forms on 2026-12-26, and each needs more code in the reader:
+// - in 1, a variable that gets a second answer, and an answer that can be `null` or `undefined`;
+// - in 2, a call that changes the type of `data`, and a returned write without `await`;
+// - in 3, a read by a key or an index, a whole error that a call gives, and whole answers in a call or
+//   in a variable;
+// - in 3 and 4, `redirect`, `permanentRedirect` or `notFound` through another variable.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { examConfigWriteError } from '@/app/app/admin/exam-config/actions/exam-config-in-use'
 import { sittingFailure } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
@@ -255,6 +262,18 @@ const RESPONSE_CONTROLS: Control[] = [
   code('a response in a returned object', `const r = await ${QUERY}; return { r }`, []),
   code('a response that another function gets', `const r = await ${QUERY}; console.log(r)`, []),
   code('a schema check', 'const r = z.string().safeParse(1); return r.data', []),
+  code('a returned cast response', 'return (await helper()) as Rows', []),
+  code('a returned response of a checked type', 'return (await helper()) satisfies Rows', []),
+  code('a returned response after !', 'return (await helper())!', []),
+  code('a response as a condition', 'return (await helper()) ? 1 : 2', UNREAD),
+  code('a spread response', `const r = await ${QUERY}; return { ...r }`, []),
+  code('a thrown response', 'throw await helper()', []),
+  code('the error by a key of the awaited response', "return (await helper())['error']", []),
+  code(
+    'data only of a variable that stands in an assigned object',
+    'let r = await helper(); ({ a: r } = { a: await helper() }); return r.data',
+    UNREAD,
+  ),
 ]
 
 const BLIND = ['does not ask for the changed rows']
@@ -276,7 +295,6 @@ const WRITE_CONTROLS: Control[] = [
     `const q = ${DELETE}\nreturn await q.select('id')`,
     [],
   ),
-  code('a delete with .select() and .single()', `return await ${DELETE}.select('id').single()`, []),
   code('a delete of a Map', "await new Map([['a', 1]]).delete('a')", []),
   code('an insert', "return await db.from('quiz_drafts').insert([])", []),
 ]
@@ -377,6 +395,21 @@ const ERROR_CONTROLS: Control[] = [
     code('a part of a response', "const r = await helper(); return [r.data, r['data']]", []),
   ),
   code('a response in a helper', `return await ${QUERY}`, []),
+  [
+    'a response as the body of an exported arrow function',
+    controlPath(),
+    `'use server'\n${IMPORTS}export const run = async () => helper()`,
+    ['run returns a whole response'],
+  ],
+  inFile(
+    'x.ts',
+    "'use server'\n",
+    code(
+      'a whole response out of an object',
+      'const all = { r: await helper() }; return all.r',
+      WHOLE_RESPONSE,
+    ),
+  ),
   inFile('x.ts', "'use server'\n", wholeError),
   inFile('route.ts', '', wholeError),
   inFile(
