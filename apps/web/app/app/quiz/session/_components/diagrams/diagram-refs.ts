@@ -1,5 +1,5 @@
 // Add a ref here together with its artwork in `registry.ts`: without artwork the student sees an
-// error in place of the question.
+// error in place of the diagram.
 
 import { RWY_2709_IMAGE_REF } from './rwy-2709-layout'
 

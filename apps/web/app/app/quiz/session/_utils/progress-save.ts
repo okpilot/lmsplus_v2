@@ -79,7 +79,7 @@ export type SaveOutcome = 'saved' | 'stale' | 'rejected' | 'failed'
 /**
  * Never rejects, so callers can ignore the result.
  * - 'stale': the server has a newer answer. `onSuccess` is not called.
- * - 'rejected': final, a resend cannot change it. Mapped copy goes to `onMappedError`.
+ * - 'rejected': settled, do not send it again. Mapped copy goes to `onMappedError`.
  * - 'failed': not final. Also for a session that another device holds and for an expired sign-in.
  */
 export async function fireProgressSave(opts: {

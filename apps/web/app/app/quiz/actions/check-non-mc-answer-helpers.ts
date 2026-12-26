@@ -131,7 +131,7 @@ export function isDiagramRpcResult(value: unknown): value is DiagramRpcResult {
     v.correct_mapping.length > 0 &&
     v.correct_mapping.length <= MAX_ZONES &&
     v.correct_mapping.every(isDiagramMappingRow) &&
-    // The correct mapping uses each zone and each label once.
+    // The correct mapping names no zone and no label twice.
     new Set(v.correct_mapping.map((m) => (m as DiagramMappingRow).zone_id)).size ===
       v.correct_mapping.length &&
     new Set(v.correct_mapping.map((m) => (m as DiagramMappingRow).label_id)).size ===
