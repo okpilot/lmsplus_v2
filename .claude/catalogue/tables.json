@@ -2257,8 +2257,7 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
-        },
-        { "name": "feedback", "type": "jsonb", "nullable": true }
+        }
       ],
       "constraints": [
         {

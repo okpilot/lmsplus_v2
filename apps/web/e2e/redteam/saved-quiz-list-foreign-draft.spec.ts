@@ -1,9 +1,9 @@
 /**
  * Red Team Spec: the saved quiz list and direct draft reads — Vector TV
  *
- * TV (idor): an attacker in the victim's school opens the quiz page, also with the victim's id in
- *     the address, and reads `quiz_drafts` with four forms of a column list.
- *     The page holds no draft of the victim and no answer key, not even the attacker's own.
+ * TV (idor): an attacker in the victim's organisation opens the quiz page, also with the victim's
+ *     id in the address, and reads `quiz_drafts` with four forms of a column list.
+ *     The page holds no draft of the victim.
  *     The direct reads return no draft of the victim.
  *     CONTROL: the page holds the id of the attacker's own draft, and the direct reads return that
  *     draft.
@@ -62,29 +62,23 @@ test.describe('Red Team: saved quiz list and drafts of another student (TV)', ()
     await ctx?.close()
   })
 
-  /** A draft with a unique answer key in its feedback. */
-  const seedDraft = async (studentId: string): Promise<{ id: string; key: string }> => {
-    const questionId = randomUUID()
-    const key = randomUUID()
+  const seedDraft = async (studentId: string): Promise<string> => {
     const { data, error } = await admin
       .from('quiz_drafts')
       .insert({
         student_id: studentId,
         organization_id: orgId,
         session_config: { sessionId: randomUUID(), subjectName: E2E_REDTEAM_DRAFT_LIST_MARKER },
-        question_ids: [questionId],
+        question_ids: [randomUUID()],
         answers: {},
-        feedback: {
-          [questionId]: { questionType: 'multiple_choice', isCorrect: true, correctOptionId: key },
-        },
       })
       .select('id')
       .single()
     if (error || typeof data?.id !== 'string') throw new Error(`seedDraft: ${error?.message}`)
-    return { id: data.id, key }
+    return data.id
   }
 
-  test('the quiz page holds no draft of another student and no answer key', async () => {
+  test('the quiz page holds no draft of another student', async () => {
     const foreign = await seedDraft(victimUserId)
     const own = await seedDraft(attackerUserId)
 
@@ -96,10 +90,8 @@ test.describe('Red Team: saved quiz list and drafts of another student (TV)', ()
       expect(response.status()).toBe(200)
       const body = await response.text()
       // CONTROL: the page holds the attacker's own draft.
-      expect(body).toContain(own.id)
-      expect(body).not.toContain(foreign.id)
-      expect(body).not.toContain(own.key)
-      expect(body).not.toContain(foreign.key)
+      expect(body).toContain(own)
+      expect(body).not.toContain(foreign)
     }
   })
 
@@ -111,14 +103,13 @@ test.describe('Red Team: saved quiz list and drafts of another student (TV)', ()
       const { data, error } = await attacker
         .from('quiz_drafts')
         .select(columns)
-        .in('id', [foreign.id, own.id])
+        .in('id', [foreign, own])
       expect(error, `columns ${columns}`).toBeNull()
       expect(data, `columns ${columns}`).toHaveLength(1)
       // CONTROL: each column list returns the attacker's own draft.
       const body = JSON.stringify(data)
-      expect(body).toContain(own.id)
-      expect(body).not.toContain(foreign.id)
-      expect(body).not.toContain(foreign.key)
+      expect(body).toContain(own)
+      expect(body).not.toContain(foreign)
     }
   })
 })
