@@ -82,7 +82,7 @@ Sources: https://www.postgresql.org/docs/current/functions-matching.html (to mat
 ### R-INPUT-06 Encode output where it is inserted
 Rule: Code that builds HTML, SVG or XML text encodes each value from a caller or the database. It encodes at the place of insertion, also when today's callers are trusted.
 Why: A value without encoding becomes markup in an email or a picture, and the next caller may not be trusted.
-Check: new check: a Biome plugin that flags a `${…}` without the encoder in a template that contains markup (#2306). Tests: the test beside each email template in `apps/web/lib/email/templates/`; `apps/web/e2e/redteam/injection-xss.spec.ts` (screens only).
+Check: existing check: CHK-TEST-05 runs `apps/web/lib/email/templates/escaping.test.ts`: in the app code, only the listed template files have markup in a template literal, and each of their builders encodes a text with markup in each of its text fields. Not covered: scripts and tests; markup in a plain string; markup that is joined with `+` or read from a file; a link with a wrong address in valid text; the sign `'`. Test: `apps/web/e2e/redteam/injection-xss.spec.ts` (screens only).
 Derive: `git grep -lE "esc\(" -- apps/web/lib/email/templates ':!*.test.*'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html ("use HTML entity encoding for that variable")
 - React screens encode text by themselves, except through `dangerouslySetInnerHTML`. This rule is for text that our own code builds.

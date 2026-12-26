@@ -574,6 +574,7 @@
         "R-ENTRY-05",
         "R-ENTRY-06",
         "R-INPUT-03",
+        "R-INPUT-06",
         "R-SECRET-02"
       ]
     },
@@ -1218,8 +1219,8 @@
       "rule": "Code that builds HTML, SVG or XML text encodes each value from a caller or the database. It encodes at the place of insertion, also when today's callers are trusted.",
       "file": ".claude/skills/security/input-rules.md",
       "line": 82,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
