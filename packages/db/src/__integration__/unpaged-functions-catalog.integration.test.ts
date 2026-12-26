@@ -1,25 +1,27 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CODE, linesOf, listMismatches, OUR_FUNCTIONS, quoted } from './catalog-lines'
+import { CODE, linesOf, listMismatches, OUR_FUNCTIONS, quoted, stored } from './catalog-lines'
 import { CAP_INSIDE, FINAL_LIMIT, WITHOUT_NUMBER } from './unpaged-functions.known'
 
 /**
  * The set-returning functions of `public` without an input argument `p_limit` are exactly the lists of
  * `unpaged-functions.known.ts` (R-FN-08). A result column with that name does not count. The test reads
- * the number of each final LIMIT, and compares each number with `max_rows` of `supabase/config.toml`.
+ * the number of each final LIMIT, and finds the text of each other cap in its function. It compares each
+ * number with `max_rows` of `supabase/config.toml`.
  * Not covered:
  * - That a function uses its `p_limit` and caps it.
  * - The sort key, and its unique last key (#2293).
  * - A list inside a JSON value or an array of one row.
  * - That the caller reads page by page.
  * - A new line on a list, also under `open`. The diff shows it.
- * - A reason without a number that is not true, and the place of a cap inside the body.
+ * - A reason without a number that is not true.
+ * - That the text of a cap inside the function caps all the rows.
  * - A query that returns rows before the last one of a function with a final LIMIT.
  */
 const HAS_PAGE_SIZE = `EXISTS (
   SELECT 1 FROM unnest(p.proargnames, p.proargmodes) a(name, mode)
-  WHERE a.name = 'p_limit' AND coalesce(a.mode, 'i') IN ('i', 'b', 'v'))`
+  WHERE a.name = 'p_limit' AND coalesce(a.mode, 'i') IN ('i', 'b'))`
 
 const SET_RETURNING = `
 FROM pg_proc p
@@ -53,6 +55,33 @@ SELECT p.proname || ': ' ||
 ${SET_RETURNING} AND p.proname IN (${Object.keys(limits).map(quoted).join(', ')});`)
   return listMismatches(found, limitLines(limits))
 }
+
+/** The caps whose text is not in the function or its helper, and the helpers that are not called. */
+function capFaults(caps: typeof CAP_INSIDE, ...setup: string[]) {
+  const rows = Object.entries(caps).map(([name, { text, helper }]) => {
+    const own = `public.${name}`
+    return `(${[own, helper ?? own, text].map(quoted).join(', ')})`
+  })
+  const eachHolds = (name: string, text: string) => `coalesce((
+    SELECT bool_and(strpos(${stored(CODE)}, ${text}) > 0) FROM pg_proc p
+    WHERE p.pronamespace::regnamespace || '.' || p.proname = ${name}), false)`
+  return linesOf(`${setup.join('\n')}
+CREATE TEMP TABLE cap ON COMMIT DROP AS
+SELECT * FROM (VALUES ${rows.join(', ')}) c(name, holder, cap_text);
+SELECT name || ': no such text in ' || holder FROM cap WHERE NOT ${eachHolds('holder', 'cap_text')}
+UNION ALL
+SELECT name || ': does not call ' || holder FROM cap
+WHERE holder <> name AND NOT ${eachHolds('name', "holder || '('")};`)
+}
+
+/** The last number of each text. It is NaN when no other sign follows the number. */
+const capNumbers = (caps: typeof CAP_INSIDE) =>
+  Object.fromEntries(
+    Object.entries(caps).map(([name, { text }]) => [
+      name,
+      Number(text.match(/(\d+)\s*[^\d\s]\D*$/)?.[1]),
+    ]),
+  )
 
 const CONFIG = join(__dirname, '../../../../supabase/config.toml')
 
@@ -119,6 +148,7 @@ describe('functions that return a list and take no page size', () => {
     const found = mismatches(
       planted('public.zz_unpaged_setof_limit(p_limit int)', 'SETOF uuid'),
       planted('public.zz_unpaged_table_limit(p_limit int)', 'TABLE (id uuid)'),
+      planted('public.zz_unpaged_inout(INOUT p_limit int)', 'SETOF int'),
       planted('public.zz_unpaged_value()', 'uuid', 'RETURN NULL;'),
       planted('private.zz_unpaged_private()', 'SETOF uuid'),
     )
@@ -133,25 +163,79 @@ describe('the numbers on the lists', () => {
 
   it('are reported when the function ends in another LIMIT or in none', () => {
     const found = limitMismatches(
-      { zz_limit_same: 10, zz_limit_other: 10, zz_limit_none: 10, zz_limit_subquery: 10 },
+      {
+        zz_limit_same: 10,
+        zz_limit_other: 10,
+        zz_limit_none: 10,
+        zz_limit_subquery: 10,
+        zz_limit_first: 10,
+        zz_limit_block: 10,
+      },
       plantedList('zz_limit_same', 'SELECT id FROM users LIMIT 10 -- the cap\n'),
       plantedList('zz_limit_other', 'SELECT id FROM users LIMIT 20'),
       plantedList('zz_limit_none', 'SELECT id FROM users /* LIMIT 10; END; */'),
       plantedList('zz_limit_subquery', 'SELECT u.id FROM (SELECT id FROM users LIMIT 10) u'),
+      plantedList(
+        'zz_limit_first',
+        'SELECT id FROM users LIMIT 10; RETURN QUERY SELECT id FROM users',
+      ),
+      planted(
+        'public.zz_limit_block()',
+        'SETOF uuid',
+        `BEGIN RETURN QUERY SELECT id FROM users LIMIT 10; END;
+         RETURN QUERY SELECT id FROM users;`,
+      ),
     )
     expect(found).toEqual([
+      'not on the list: zz_limit_block: no final limit',
+      'not on the list: zz_limit_first: no final limit',
       'not on the list: zz_limit_none: no final limit',
       'not on the list: zz_limit_other: 20',
       'not on the list: zz_limit_subquery: no final limit',
       'on the list, but gone: zz_limit_other: 10',
       'on the list, but gone: zz_limit_none: 10',
       'on the list, but gone: zz_limit_subquery: 10',
+      'on the list, but gone: zz_limit_first: 10',
+      'on the list, but gone: zz_limit_block: 10',
+    ])
+  })
+
+  it('stand in the text of each function with a cap inside', () => {
+    expect(capFaults(CAP_INSIDE)).toEqual([])
+  })
+
+  it('are reported when the function, or the helper that it calls, does not have the text', () => {
+    const text = 'LIMIT 200)'
+    const query = (limit: number) => `SELECT u.id FROM (SELECT id FROM users LIMIT ${limit}) u`
+    const found = capFaults(
+      {
+        zz_cap_same: { text },
+        zz_cap_other: { text },
+        zz_cap_comment: { text },
+        zz_cap_calls: { text, helper: 'private.zz_cap_helper' },
+        zz_cap_no_call: { text, helper: 'private.zz_cap_helper' },
+        zz_cap_empty_helper: { text, helper: 'private.zz_cap_empty' },
+      },
+      plantedList('zz_cap_same', query(200)),
+      plantedList('zz_cap_other', query(2000)),
+      plantedList('zz_cap_comment', 'SELECT id FROM users /* LIMIT 200) */'),
+      planted('private.zz_cap_helper()', 'SETOF uuid', `RETURN QUERY ${query(200)};`),
+      planted('private.zz_cap_empty()', 'SETOF uuid'),
+      plantedList('zz_cap_calls', 'SELECT * FROM private.zz_cap_helper()'),
+      plantedList('zz_cap_no_call', query(200)),
+      plantedList('zz_cap_empty_helper', 'SELECT * FROM private.zz_cap_empty()'),
+    )
+    expect(found).toEqual([
+      'public.zz_cap_comment: no such text in public.zz_cap_comment',
+      'public.zz_cap_empty_helper: no such text in private.zz_cap_empty',
+      'public.zz_cap_no_call: does not call private.zz_cap_helper',
+      'public.zz_cap_other: no such text in public.zz_cap_other',
     ])
   })
 
   it('are not above the row cap of the API', () => {
     const toml = readFileSync(CONFIG, 'utf8')
-    expect(aboveRowCap({ ...FINAL_LIMIT, ...CAP_INSIDE }, toml)).toEqual([])
+    expect(aboveRowCap({ ...FINAL_LIMIT, ...capNumbers(CAP_INSIDE) }, toml)).toEqual([])
   })
 
   it('are reported above the row cap, and when the file has no row cap', () => {
@@ -160,6 +244,20 @@ describe('the numbers on the lists', () => {
     expect(aboveRowCap(limits, '[api]\n# max_rows = 200\n')).toEqual([
       'zz_on_cap: 200',
       'zz_above_cap: 201',
+    ])
+  })
+
+  it('are reported when the text of a cap has a number above the row cap, or no whole number', () => {
+    const numbers = capNumbers({
+      zz_text_on_cap: { text: 'LIMIT 200)' },
+      zz_text_above_cap: { text: 'LIMIT 1001)' },
+      zz_text_cut: { text: 'LIMIT 200' },
+      zz_text_no_number: { text: 'LIMIT v_count)' },
+    })
+    expect(aboveRowCap(numbers, 'max_rows = 1000\n')).toEqual([
+      'zz_text_above_cap: 1001',
+      'zz_text_cut: NaN',
+      'zz_text_no_number: NaN',
     ])
   })
 })

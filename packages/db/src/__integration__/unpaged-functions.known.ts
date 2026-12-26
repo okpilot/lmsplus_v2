@@ -1,6 +1,6 @@
 /**
- * The set-returning functions of `public` without an input argument `p_limit` (R-FN-08), each with the
- * reason why its rows are bounded.
+ * The set-returning functions of `public` without an input argument `p_limit` (R-FN-08). Each stands
+ * with the reason why its rows are bounded, or under `open`, where the function does not stop them.
  * A person reads the body for the reason. A reason can stand on a unique index of the table.
  */
 
@@ -12,18 +12,24 @@ export const FINAL_LIMIT: Record<string, number> = {
   list_sitting_incidents: 500,
 }
 
+type Cap = { text: string; helper?: string }
+
 /**
- * Another part of the body, or a helper that it calls, stops the rows at this number.
+ * Another part of the function, or of the helper that it calls, stops the rows. The text is the cap in
+ * the body, up to the first sign after the number. The number is the last one in the text.
  * `get_exam_sitting_issue_preview` also returns one row for each count, at most nine.
  */
-export const CAP_INSIDE: Record<string, number> = {
-  get_daily_activity: 365,
-  get_exam_sitting_issue_preview: 200,
-  get_exam_sitting_same_day_people: 500,
-  get_exam_sitting_subject_eligibility: 200,
-  get_random_question_ids: 500,
-  list_exam_sitting_removed_entries: 200,
-  list_invigilation_report_questions: 500,
+export const CAP_INSIDE: Record<string, Cap> = {
+  get_daily_activity: { text: 'p_days > 365 THEN' },
+  get_exam_sitting_issue_preview: { text: 'LIMIT 200)' },
+  get_exam_sitting_same_day_people: {
+    helper: 'private.sitting_resolve_user_ids',
+    text: 'cardinality(v_ids) > 500 THEN',
+  },
+  get_exam_sitting_subject_eligibility: { text: 'LIMIT 200)' },
+  get_random_question_ids: { text: 'LEAST(GREATEST(COALESCE(p_count, 0), 0), 500)' },
+  list_exam_sitting_removed_entries: { text: 'LIMIT 200 ) x' },
+  list_invigilation_report_questions: { text: 'cardinality(p_question_ids) > 500 THEN' },
 }
 
 type Reason = 'one row' | 'by its input' | 'one exam session' | 'open'
@@ -32,8 +38,9 @@ type Reason = 'one row' | 'by its input' | 'one exam session' | 'open'
  * - `one row`: the result has at most one row.
  * - `by its input`: at most one row for each item that the caller sends, or for each question or part
  *   of one attempt.
- * - `one exam session`: a row for each person or entry of one exam session. No number stops it, so this
- *   is a judgement.
+ * - `one exam session`: a row for each person or entry of one exam session. This is a judgement:
+ *   `get_sitting_birth_dates` has no number, and `get_pending_removal_notices` stops at 200 rows but
+ *   always gives the whole first person.
  * - `open`: the rows grow with the data, and the function does not stop them (#2293).
  */
 export const WITHOUT_NUMBER: Record<Reason, string[]> = {
