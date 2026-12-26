@@ -72,8 +72,10 @@ describe.each([
   })
 })
 
-describe('the size checks on normal values', () => {
-  const { z } = zodModule
+describe.each([
+  ['the imported zod', zodModule.z],
+  ['the required zod', requiredZod.z],
+])('the size checks on normal values, checked by %s', (_copy, z) => {
   const set = z.set(z.string()).min(1).max(2)
 
   it.each([
@@ -85,8 +87,10 @@ describe('the size checks on normal values', () => {
   })
 })
 
-describe('the length checks on normal values', () => {
-  const { z } = zodModule
+describe.each([
+  ['the imported zod', zodModule.z],
+  ['the required zod', requiredZod.z],
+])('the length checks on normal values, checked by %s', (_copy, z) => {
   const text = z.string().trim().min(1).max(5)
   const list = z.array(z.string()).min(1).max(2)
 
@@ -120,7 +124,7 @@ function typedAnswerPaths(value: unknown) {
   }
 }
 
-describe('the inputs that made the property tests fail in CI', () => {
+describe('a hostile length in the quiz input schemas', () => {
   it('refuses a typed answer only for its text, without a throw', () => {
     const ids = {
       questionId: '11111111-1111-4111-8111-111111111111',
