@@ -4,7 +4,7 @@
   "lint/a11y/noLabelWithoutControl": 2,
   "lint/a11y/noStaticElementInteractions": 5,
   "lint/a11y/useSemanticElements": 9,
-  "lint/complexity/noExcessiveLinesPerFunction": 32,
+  "lint/complexity/noExcessiveLinesPerFunction": 31,
   "lint/complexity/useMaxParams": 11,
   "lint/correctness/noComponentHookFactories": 2,
   "lint/correctness/noRestrictedElements": 4,

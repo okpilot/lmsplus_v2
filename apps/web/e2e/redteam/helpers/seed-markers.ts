@@ -243,3 +243,5 @@ export const E2E_REDTEAM_CONSENT_VERSION = 'redteam-transport'
 export const E2E_REDTEAM_HOUSEKEEPING_RACE_MARKER = '[E2E_REDTEAM_HOUSEKEEPING_RACE]'
 // list-function-row-caps.spec.ts (Vectors TT, TU, #2292): easa_subjects.code prefix and questions.question_text prefix.
 export const E2E_REDTEAM_ROW_CAP_PREFIX = 'RTCAP-'
+// saved-quiz-list-foreign-draft.spec.ts (Vector TV, #2303): quiz_drafts `session_config.subjectName`.
+export const E2E_REDTEAM_DRAFT_LIST_MARKER = '[E2E_REDTEAM_DRAFT_LIST]'

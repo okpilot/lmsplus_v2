@@ -103,11 +103,6 @@
   "apps/web/app/app/admin/questions/queries.ts": ["rows as QuestionRow[]"],
   "apps/web/app/app/admin/students/_components/students-tabs.tsx": ["v as string"],
   "apps/web/app/app/admin/students/queries.ts": ["r as RawRow", "r as RawRow"],
-  "apps/web/app/app/admin/syllabus/queries.ts": [
-    "(subjectsRes.data ?? []) as SubjectRow[]",
-    "(subtopicsRes.data ?? []) as SubtopicRow[]",
-    "(topicsRes.data ?? []) as TopicRow[]"
-  ],
   "apps/web/app/app/dashboard/_components/activity-heatmap.tsx": [
     "container.children[todayDay - 1] as HTMLElement | undefined"
   ],
@@ -161,14 +156,6 @@
     "row.mode as (typeof PRACTICE_MODES)[number]"
   ],
   "apps/web/app/app/quiz/actions/load-draft-helpers.ts": [
-    "b as Record<string, unknown>",
-    "e as Record<string, unknown>",
-    "r.blanks as DialogBlankResult[]",
-    "r.correctAnswer as string | null",
-    "r.correctOrder as string[]",
-    "r.correctOrder as string[]",
-    "r.index as number",
-    "row as unknown as { feedback?: unknown }",
     "v as DraftAnswer",
     "v as Record<string, unknown>"
   ],

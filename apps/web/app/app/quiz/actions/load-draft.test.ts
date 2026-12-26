@@ -30,13 +30,10 @@ const DRAFT_ID = 'draft-00000000-0000-4000-a000-000000000001'
 function buildDraftRow(overrides: Record<string, unknown> = {}) {
   return {
     id: DRAFT_ID,
-    student_id: USER_ID,
     session_config: { sessionId: 'sess-abc', subjectName: 'Meteorology', subjectCode: 'MET' },
     question_ids: ['q1', 'q2'],
     answers: { q1: { selectedOptionId: 'a', responseTimeMs: 4000 } },
-    current_index: 1,
     created_at: '2026-03-12T10:00:00Z',
-    updated_at: '2026-03-12T10:05:00Z',
     ...overrides,
   }
 }
@@ -98,11 +95,27 @@ describe('loadDrafts', () => {
       sessionId: 'sess-abc',
       questionIds: ['q1', 'q2'],
       answers: { q1: { selectedOptionId: 'a', responseTimeMs: 4000 } },
-      currentIndex: 1,
       subjectName: 'Meteorology',
       subjectCode: 'MET',
       createdAt: '2026-03-12T10:00:00Z',
     })
+  })
+
+  it('asks for only the draft columns that the saved quiz list needs', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
+    const chain = buildSelectChain({ data: [buildDraftRow()], error: null })
+    mockFrom.mockReturnValue(chain)
+
+    await loadDrafts()
+
+    expect(mockFrom).toHaveBeenCalledWith('quiz_drafts')
+    const [[list]] = chain.select.mock.calls as [[string | undefined]]
+    expect(
+      list
+        ?.split(',')
+        .map((column) => column.trim())
+        .sort(),
+    ).toEqual(['answers', 'created_at', 'id', 'question_ids', 'session_config'])
   })
 
   it('bounds the read to the MAX_DRAFTS cap', async () => {
@@ -115,100 +128,17 @@ describe('loadDrafts', () => {
     expect(chain.limit).toHaveBeenCalledWith(MAX_DRAFTS)
   })
 
-  it('normalizes legacy untagged MC feedback to the tagged multiple_choice variant', async () => {
+  it('gives a draft without the stored feedback, which holds the right answers', async () => {
     mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
-    // Pre-discriminant drafts persisted MC feedback with no `questionType`.
-    const feedbackData = {
-      q1: {
-        isCorrect: true,
-        correctOptionId: 'opt-a',
-        explanationText: 'Pressure altitude ignores temperature.',
-        explanationImageUrl: null,
-      },
+    const feedback = {
+      q1: { questionType: 'multiple_choice', isCorrect: true, correctOptionId: 'opt-a' },
     }
-    mockFrom.mockReturnValue(
-      buildSelectChain({ data: [buildDraftRow({ feedback: feedbackData })], error: null }),
-    )
+    mockFrom.mockReturnValue(buildSelectChain({ data: [buildDraftRow({ feedback })], error: null }))
 
     const result = await loadDrafts()
 
-    expect(result.drafts[0]!.feedback).toEqual({
-      q1: { questionType: 'multiple_choice', ...feedbackData.q1 },
-    })
-  })
-
-  it('maps tagged short_answer and dialog_fill feedback on recovery', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
-    const feedbackData = {
-      q1: {
-        questionType: 'short_answer',
-        isCorrect: true,
-        correctAnswer: 'cleared to land',
-        explanationText: null,
-        explanationImageUrl: null,
-      },
-      q2: {
-        questionType: 'dialog_fill',
-        isCorrect: false,
-        blanks: [{ index: 0, isCorrect: true, canonical: 'cleared' }],
-        explanationText: null,
-        explanationImageUrl: null,
-      },
-    }
-    mockFrom.mockReturnValue(
-      buildSelectChain({ data: [buildDraftRow({ feedback: feedbackData })], error: null }),
-    )
-
-    const result = await loadDrafts()
-
-    expect(result.drafts[0]!.feedback).toEqual(feedbackData)
-  })
-
-  it('returns feedback as undefined when the feedback column is null', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
-    mockFrom.mockReturnValue(
-      buildSelectChain({ data: [buildDraftRow({ feedback: null })], error: null }),
-    )
-
-    const result = await loadDrafts()
-
-    expect(result.drafts[0]!.feedback).toBeUndefined()
-  })
-
-  it('returns feedback as undefined when the feedback column is absent from the row', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
-    // buildDraftRow does not include feedback by default
-    mockFrom.mockReturnValue(buildSelectChain({ data: [buildDraftRow()], error: null }))
-
-    const result = await loadDrafts()
-
-    expect(result.drafts[0]!.feedback).toBeUndefined()
-  })
-
-  it('includes feedback even when session_config is malformed', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
-    const feedbackData = {
-      q1: {
-        isCorrect: false,
-        correctOptionId: 'opt-b',
-        explanationText: null,
-        explanationImageUrl: null,
-      },
-    }
-    mockFrom.mockReturnValue(
-      buildSelectChain({
-        data: [buildDraftRow({ session_config: null, feedback: feedbackData })],
-        error: null,
-      }),
-    )
-
-    const result = await loadDrafts()
-
-    expect(result.drafts[0]!.feedback).toEqual({
-      q1: { questionType: 'multiple_choice', ...feedbackData.q1 },
-    })
-    consoleSpy.mockRestore()
+    expect(result.drafts[0]!.id).toBe(DRAFT_ID)
+    expect(result.drafts[0]).not.toHaveProperty('feedback')
   })
 
   it('maps a valid draft row with no optional subject fields', async () => {
@@ -284,7 +214,7 @@ describe('loadDrafts', () => {
     mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
     mockFrom.mockReturnValue(
       buildSelectChain({
-        data: [buildDraftRow({ session_config: null, current_index: 3 })],
+        data: [buildDraftRow({ session_config: null })],
         error: null,
       }),
     )
@@ -293,7 +223,6 @@ describe('loadDrafts', () => {
 
     const draft = result.drafts[0]!
     expect(draft.id).toBe(DRAFT_ID)
-    expect(draft.currentIndex).toBe(3)
     expect(draft.questionIds).toEqual(['q1', 'q2'])
     consoleSpy.mockRestore()
   })

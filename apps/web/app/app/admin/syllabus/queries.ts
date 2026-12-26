@@ -1,10 +1,6 @@
 import { requireAdmin } from '@/lib/auth/require-admin'
 import type { SyllabusSubject, SyllabusTree } from './types'
 
-type SubjectRow = { id: string; code: string; name: string; short: string; sort_order: number }
-type TopicRow = { id: string; subject_id: string; code: string; name: string; sort_order: number }
-type SubtopicRow = { id: string; topic_id: string; code: string; name: string; sort_order: number }
-
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
 export async function getSyllabusTree(): Promise<SyllabusTree> {
   // Data-side placement of requireAdmin() (docs/security.md "Admin Route Protection");
@@ -12,9 +8,21 @@ export async function getSyllabusTree(): Promise<SyllabusTree> {
   const { supabase } = await requireAdmin()
 
   const [subjectsRes, topicsRes, subtopicsRes, countsRes] = await Promise.all([
-    supabase.from('easa_subjects').select('*').is('deleted_at', null).order('sort_order'),
-    supabase.from('easa_topics').select('*').is('deleted_at', null).order('sort_order'),
-    supabase.from('easa_subtopics').select('*').is('deleted_at', null).order('sort_order'),
+    supabase
+      .from('easa_subjects')
+      .select('id, code, name, short, sort_order')
+      .is('deleted_at', null)
+      .order('sort_order'),
+    supabase
+      .from('easa_topics')
+      .select('id, subject_id, code, name, sort_order')
+      .is('deleted_at', null)
+      .order('sort_order'),
+    supabase
+      .from('easa_subtopics')
+      .select('id, topic_id, code, name, sort_order')
+      .is('deleted_at', null)
+      .order('sort_order'),
     supabase.rpc('get_question_counts'),
   ])
 
@@ -25,9 +33,9 @@ export async function getSyllabusTree(): Promise<SyllabusTree> {
     }
   }
 
-  const subjects = (subjectsRes.data ?? []) as SubjectRow[]
-  const topics = (topicsRes.data ?? []) as TopicRow[]
-  const subtopics = (subtopicsRes.data ?? []) as SubtopicRow[]
+  const subjects = subjectsRes.data ?? []
+  const topics = topicsRes.data ?? []
+  const subtopics = subtopicsRes.data ?? []
   const countRows = countsRes.data ?? []
 
   // Sum question counts per subject/topic/subtopic (each row contributes to all three levels)
