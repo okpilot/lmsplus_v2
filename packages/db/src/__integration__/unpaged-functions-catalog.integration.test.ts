@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CODE, linesOf, listMismatches, OUR_FUNCTIONS, quoted, stored } from './catalog-lines'
+import { CODE, linesOf, listMismatches, quoted, stored } from './catalog-lines'
 import { CAP_INSIDE, FINAL_LIMIT, WITHOUT_NUMBER } from './unpaged-functions.known'
 
 /**
@@ -25,7 +25,7 @@ const HAS_PAGE_SIZE = `EXISTS (
 
 const SET_RETURNING = `
 FROM pg_proc p
-WHERE p.pronamespace = 'public'::regnamespace AND p.proretset AND ${OUR_FUNCTIONS}`
+WHERE p.pronamespace = 'public'::regnamespace AND p.proretset`
 
 /** A name with more than one set-returning function gets the number of them. */
 const UNPAGED = `
@@ -42,7 +42,7 @@ const LISTED = [
 const mismatches = (...setup: string[]) =>
   listMismatches(linesOf(`${setup.join('\n')}${UNPAGED}`), LISTED)
 
-const LAST_LIMIT = String.raw`\mLIMIT\s+(\d+)\s*;\s*END\s*;?\s*$`
+const LAST_LIMIT = String.raw`LIMIT\s+(\d+)\s*;\s*END;\s*$`
 
 const limitLines = (limits: Record<string, number>) =>
   Object.entries(limits).map(([name, limit]) => `${name}: ${limit}`)
@@ -51,7 +51,7 @@ const limitLines = (limits: Record<string, number>) =>
 function limitMismatches(limits: Record<string, number>, ...setup: string[]) {
   const found = linesOf(`${setup.join('\n')}
 SELECT p.proname || ': ' ||
-  coalesce((regexp_match(${CODE}, ${quoted(LAST_LIMIT)}, 'i'))[1], 'no final limit')
+  coalesce((regexp_match(${CODE}, ${quoted(LAST_LIMIT)}))[1], 'no final limit')
 ${SET_RETURNING} AND p.proname IN (${Object.keys(limits).map(quoted).join(', ')});`)
   return listMismatches(found, limitLines(limits))
 }
@@ -74,20 +74,17 @@ SELECT name || ': does not call ' || holder FROM cap
 WHERE holder <> name AND NOT ${eachHolds('name', "holder || '('")};`)
 }
 
-/** The last number of each text. It is NaN when no other sign follows the number. */
+/** The last number of each text. It is NaN when nothing follows the number. */
 const capNumbers = (caps: typeof CAP_INSIDE) =>
   Object.fromEntries(
-    Object.entries(caps).map(([name, { text }]) => [
-      name,
-      Number(text.match(/(\d+)\s*[^\d\s]\D*$/)?.[1]),
-    ]),
+    Object.entries(caps).map(([name, { text }]) => [name, Number(text.match(/(\d+)\D+$/)?.[1])]),
   )
 
 const CONFIG = join(__dirname, '../../../../supabase/config.toml')
 
 /** Without a row cap in the file, each number is reported. */
 function aboveRowCap(limits: Record<string, number>, toml: string) {
-  const rowCap = Number(toml.match(/^max_rows = (\d+)$/m)?.[1])
+  const rowCap = Number(toml.match(/^max_rows = (\d+)/m)?.[1])
   return limitLines(
     Object.fromEntries(Object.entries(limits).filter(([, limit]) => !(limit <= rowCap))),
   )
@@ -114,12 +111,14 @@ describe('functions that return a list and take no page size', () => {
       planted('public.zz_unpaged_table()', 'TABLE (id uuid)'),
       planted('public.zz_unpaged_setof(p_count int)', 'SETOF uuid'),
       planted('public.zz_unpaged_column(p_count int)', 'TABLE (p_limit int)'),
+      planted('public.zz_unpaged_other_name(p_time_limit int)', 'SETOF uuid'),
       planted('public.zz_unpaged_definer()', 'SETOF uuid'),
       'ALTER FUNCTION public.zz_unpaged_definer() SECURITY DEFINER;',
     )
     expect(found).toEqual([
       'not on the list: zz_unpaged_column',
       'not on the list: zz_unpaged_definer',
+      'not on the list: zz_unpaged_other_name',
       'not on the list: zz_unpaged_setof',
       'not on the list: zz_unpaged_table',
     ])
@@ -167,13 +166,15 @@ describe('the numbers on the lists', () => {
         zz_limit_same: 10,
         zz_limit_other: 10,
         zz_limit_none: 10,
+        zz_limit_offset: 10,
         zz_limit_subquery: 10,
         zz_limit_first: 10,
         zz_limit_block: 10,
       },
       plantedList('zz_limit_same', 'SELECT id FROM users LIMIT 10 -- the cap\n'),
       plantedList('zz_limit_other', 'SELECT id FROM users LIMIT 20'),
-      plantedList('zz_limit_none', 'SELECT id FROM users /* LIMIT 10; END; */'),
+      plantedList('zz_limit_none', 'SELECT id FROM users -- LIMIT 10\n'),
+      plantedList('zz_limit_offset', 'SELECT id FROM users OFFSET 10'),
       plantedList('zz_limit_subquery', 'SELECT u.id FROM (SELECT id FROM users LIMIT 10) u'),
       plantedList(
         'zz_limit_first',
@@ -190,10 +191,12 @@ describe('the numbers on the lists', () => {
       'not on the list: zz_limit_block: no final limit',
       'not on the list: zz_limit_first: no final limit',
       'not on the list: zz_limit_none: no final limit',
+      'not on the list: zz_limit_offset: no final limit',
       'not on the list: zz_limit_other: 20',
       'not on the list: zz_limit_subquery: no final limit',
       'on the list, but gone: zz_limit_other: 10',
       'on the list, but gone: zz_limit_none: 10',
+      'on the list, but gone: zz_limit_offset: 10',
       'on the list, but gone: zz_limit_subquery: 10',
       'on the list, but gone: zz_limit_first: 10',
       'on the list, but gone: zz_limit_block: 10',
@@ -215,6 +218,9 @@ describe('the numbers on the lists', () => {
         zz_cap_calls: { text, helper: 'private.zz_cap_helper' },
         zz_cap_no_call: { text, helper: 'private.zz_cap_helper' },
         zz_cap_empty_helper: { text, helper: 'private.zz_cap_empty' },
+        zz_cap_gone_helper: { text, helper: 'private.zz_cap_gone' },
+        zz_cap_two_forms: { text, helper: 'private.zz_cap_forms' },
+        zz_cap_like_name: { text, helper: 'private.zz_cap_helper' },
       },
       plantedList('zz_cap_same', query(200)),
       plantedList('zz_cap_other', query(2000)),
@@ -224,12 +230,21 @@ describe('the numbers on the lists', () => {
       plantedList('zz_cap_calls', 'SELECT * FROM private.zz_cap_helper()'),
       plantedList('zz_cap_no_call', query(200)),
       plantedList('zz_cap_empty_helper', 'SELECT * FROM private.zz_cap_empty()'),
+      plantedList('zz_cap_gone', query(200)),
+      plantedList('zz_cap_gone_helper', 'SELECT * FROM private.zz_cap_gone()'),
+      planted('private.zz_cap_forms()', 'SETOF uuid', `RETURN QUERY ${query(200)};`),
+      planted('private.zz_cap_forms(p_zz int)', 'SETOF uuid'),
+      plantedList('zz_cap_two_forms', 'SELECT * FROM private.zz_cap_forms(1)'),
+      plantedList('zz_cap_like_name', 'SELECT * FROM private.zz_cap_helper_more()'),
     )
     expect(found).toEqual([
       'public.zz_cap_comment: no such text in public.zz_cap_comment',
       'public.zz_cap_empty_helper: no such text in private.zz_cap_empty',
+      'public.zz_cap_gone_helper: no such text in private.zz_cap_gone',
+      'public.zz_cap_like_name: does not call private.zz_cap_helper',
       'public.zz_cap_no_call: does not call private.zz_cap_helper',
       'public.zz_cap_other: no such text in public.zz_cap_other',
+      'public.zz_cap_two_forms: no such text in private.zz_cap_forms',
     ])
   })
 
@@ -240,7 +255,9 @@ describe('the numbers on the lists', () => {
 
   it('are reported above the row cap, and when the file has no row cap', () => {
     const limits = { zz_on_cap: 200, zz_above_cap: 201 }
-    expect(aboveRowCap(limits, '[api]\nmax_rows = 200\n')).toEqual(['zz_above_cap: 201'])
+    expect(aboveRowCap(limits, '[api]\nport = 54321\nmax_rows = 200\n')).toEqual([
+      'zz_above_cap: 201',
+    ])
     expect(aboveRowCap(limits, '[api]\n# max_rows = 200\n')).toEqual([
       'zz_on_cap: 200',
       'zz_above_cap: 201',
@@ -251,11 +268,13 @@ describe('the numbers on the lists', () => {
     const numbers = capNumbers({
       zz_text_on_cap: { text: 'LIMIT 200)' },
       zz_text_above_cap: { text: 'LIMIT 1001)' },
+      zz_text_two_numbers: { text: 'LEAST(GREATEST(p, 0), 1001)' },
       zz_text_cut: { text: 'LIMIT 200' },
       zz_text_no_number: { text: 'LIMIT v_count)' },
     })
     expect(aboveRowCap(numbers, 'max_rows = 1000\n')).toEqual([
       'zz_text_above_cap: 1001',
+      'zz_text_two_numbers: 1001',
       'zz_text_cut: NaN',
       'zz_text_no_number: NaN',
     ])
