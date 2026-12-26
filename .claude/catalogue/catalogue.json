@@ -54,6 +54,7 @@
         "R-FN-02",
         "R-FN-04",
         "R-FN-05",
+        "R-FN-08",
         "R-FN-09",
         "R-LOG-01",
         "R-LOG-02",
@@ -1132,8 +1133,8 @@
       "rule": "A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 282,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {
