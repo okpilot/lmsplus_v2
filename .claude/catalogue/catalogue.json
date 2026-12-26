@@ -50,10 +50,13 @@
         "R-ASSESS-05",
         "R-ASSESS-06",
         "R-ASSESS-07",
+        "R-ENTRY-03",
         "R-FN-02",
         "R-FN-04",
         "R-FN-05",
         "R-FN-09",
+        "R-LOG-01",
+        "R-LOG-02",
         "R-MODEL-01",
         "R-MODEL-02",
         "R-ORG-01",
@@ -126,7 +129,7 @@
         ".claude/hooks/check-function-transitions.repo.test.mjs"
       ],
       "tags": ["database"],
-      "enforces": ["R-FN-02", "R-MIG-03"]
+      "enforces": ["R-FN-02", "R-LOG-02", "R-MIG-03"]
     },
     {
       "id": "CHK-DB-08",
@@ -1019,8 +1022,8 @@
       "rule": "A read writes only idempotent housekeeping that keeps stored state in step with time. The Check lists every function that does this. New housekeeping needs the approval of the product owner.",
       "file": ".claude/skills/security/entry-rules.md",
       "line": 37,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
@@ -1249,8 +1252,8 @@
       "rule": "A database function writes each required event. The metadata of a new event holds only ids, numbers, times, yes/no values and fixed words, never text that a person typed. No event holds an access code, a person's name or an email. The list of required events is in one place.",
       "file": ".claude/skills/security/SKILL.md",
       "line": 93,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
@@ -1259,8 +1262,8 @@
       "rule": "An admin reads the events of the own organisation. Every active user reads the own events, except the event with the result of an own voided attempt (R-ASSESS-08). Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.",
       "file": ".claude/skills/security/SKILL.md",
       "line": 110,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03", "CHK-DB-07"],
       "tags": ["security"]
     },
     {
