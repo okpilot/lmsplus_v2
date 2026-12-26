@@ -39,12 +39,6 @@
 // - 4: `.catch(` on a variable or with a named function; `.then(ok, onError)`; a signal inside
 //   `Promise.allSettled`; a promise that comes in as a parameter; `cookies()` and similar calls;
 //   `redirect`, `permanentRedirect` or `notFound` through another variable (`const go = redirect`).
-// No server file had one of these forms on 2026-12-26, and each needs more code in the reader:
-// - in 1, a variable that gets a second answer, and an answer that can be `null` or `undefined`;
-// - in 2, a call that changes the type of `data`, and a returned write without `await`;
-// - in 3, a read by a key or an index, a whole error that a call gives, and whole answers in a call or
-//   in a variable;
-// - in 3 and 4, `redirect`, `permanentRedirect` or `notFound` through another variable.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { examConfigWriteError } from '@/app/app/admin/exam-config/actions/exam-config-in-use'
 import { sittingFailure } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'

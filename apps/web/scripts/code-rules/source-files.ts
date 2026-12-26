@@ -24,7 +24,11 @@ export const parseSource = (path: string, text: string) =>
 
 /** The app files that git tracks, with their path in the repo. */
 export function readAppCode(): Map<string, ts.SourceFile> {
-  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO, encoding: 'utf8' })
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'apps/web', 'packages'], {
+    cwd: REPO,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+  })
   const paths = tracked.split('\0').filter(isAppCode)
   return new Map(
     paths.map((path) => [path, parseSource(path, readFileSync(join(REPO, path), 'utf8'))]),

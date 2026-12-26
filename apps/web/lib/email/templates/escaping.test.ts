@@ -1,14 +1,17 @@
 // @vitest-environment node
 // R-INPUT-06: each e-mail template encodes the texts that it gets.
 // 1. In the app code, only the files in TEMPLATES have markup in a template literal. App code: the
-//    files of `isAppCode` in `source-files.ts` that git tracks. Markup is `<` or `</` and a letter.
+//    files of `isAppCode` in `source-files.ts` that git tracks. Markup is `<` and then a letter,
+//    `/`, `!`, `?` or a value.
 // 2. Each function that these files export, without `esc`, gets a text with markup in each field that
-//    has no fixed set of values. In its `html`, `<`, `>`, `"` and `&` of each such text are encoded.
+//    has no fixed set of values, once for each mode. In its `html`, `<`, `>`, `"` and `&` of
+//    each such text are encoded.
 // Not covered:
 // - scripts and tests;
 // - markup in a plain string, markup that is joined with `+` or read from a file;
 // - a link with a wrong address in valid text;
 // - a text that a template makes itself, such as its fixed lines and dates;
+// - a text that shows only with an empty field, or with an equal old and new time or mode;
 // - the sign `'`, the subject line and the plain text of an e-mail.
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -40,7 +43,52 @@ const built = <Args>(
   texts: number,
 ): Case => [build.name, build(args).html, texts]
 
-/** The number is how often the `html` shows a text from the arguments. A date field shows none. */
+type CodeMode = Parameters<typeof sittingCode.sittingCodeEmail>[0]['mode']
+type NoticeMode = Parameters<typeof sittingNotice.sittingChangedEmail>[0]['newMode']
+
+const codeCase = (mode: CodeMode) =>
+  built(
+    sittingCode.sittingCodeEmail,
+    {
+      studentName: RAW,
+      subjectName: RAW,
+      code: RAW,
+      scheduledAt: RAW,
+      mode,
+      examUrl: RAW,
+    },
+    5,
+  )
+
+const changedCase = (oldMode: NoticeMode, newMode: NoticeMode) =>
+  built(
+    sittingNotice.sittingChangedEmail,
+    {
+      studentName: RAW,
+      subjects: [RAW, RAW],
+      oldAt: RAW,
+      newAt: `new ${RAW}`,
+      oldMode,
+      newMode,
+      examUrl: RAW,
+    },
+    5,
+  )
+
+// `Record` makes the type check fail when a mode is missing.
+const CODE_CASES: Record<CodeMode, Case> = {
+  remote: codeCase('remote'),
+  in_person: codeCase('in_person'),
+}
+const CHANGED_CASES: Record<NoticeMode, Case> = {
+  remote: changedCase('in_person', 'remote'),
+  in_person: changedCase('remote', 'in_person'),
+}
+
+/**
+ * The number is how often the `html` shows a text from the arguments. A date field shows none, except
+ * `expiresAt`: `formatExpiry` gives a text that is no date back.
+ */
 const CASES: Case[] = [
   built(
     internalExamCode.internalExamCodeEmail,
@@ -53,31 +101,8 @@ const CASES: Case[] = [
     5,
   ),
   built(recoveryCode.recoveryCodeEmail, { code: RAW }, 1),
-  built(
-    sittingCode.sittingCodeEmail,
-    {
-      studentName: RAW,
-      subjectName: RAW,
-      code: RAW,
-      scheduledAt: RAW,
-      mode: 'remote',
-      examUrl: RAW,
-    },
-    5,
-  ),
-  built(
-    sittingNotice.sittingChangedEmail,
-    {
-      studentName: RAW,
-      subjects: [RAW, RAW],
-      oldAt: RAW,
-      newAt: `new ${RAW}`,
-      oldMode: 'remote',
-      newMode: 'in_person',
-      examUrl: RAW,
-    },
-    5,
-  ),
+  ...Object.values(CODE_CASES),
+  ...Object.values(CHANGED_CASES),
   built(
     sittingNotice.sittingCancelledEmail,
     { studentName: RAW, subjects: [RAW, RAW], scheduledAt: RAW },
@@ -92,12 +117,14 @@ const CASES: Case[] = [
 
 /** How often a text from the arguments stands in the html, and how often it is encoded. */
 const textsIn = (html: string) => ({
-  all: html.split('img src=x').length - 1,
+  all: html.split('img').length - 1,
   encoded: html.split(ENCODED).length - 1,
 })
 
 const hasMarkup = (file: ts.SourceFile) =>
-  nodesOf(file).some((node) => ts.isTemplateLiteral(node) && /<\/?[a-z]/i.test(node.getText()))
+  nodesOf(file).some(
+    (node) => ts.isTemplateLiteral(node) && /<(?:[a-z/!?]|\$\{)/i.test(node.getText()),
+  )
 
 let files: ReturnType<typeof readAppCode>
 
@@ -119,6 +146,9 @@ describe('markup in a template literal', () => {
     ['an end tag', `\`\${a}</p>\``, true],
     ['a tag in capitals', `\`<P>\${a}\``, true],
     ['a tag and no value', `\`<br />\``, true],
+    ['a tag with a value as its name', `\`<\${tag}>\``, true],
+    ['a comment', `\`<!-- \${a} -->\``, true],
+    ['an XML line', `\`<?xml \${a}?>\``, true],
     ['a tag in JSX', `<p>{\`\${a}\`}</p>`, false],
     ['no tag', `\`\${a} < \${b}\``, false],
   ])('is read with %s', (_name, text, expected) => {
@@ -129,16 +159,18 @@ describe('markup in a template literal', () => {
 describe('e-mail templates', () => {
   it('have a case for each export', () => {
     const exported = Object.values(TEMPLATES).flatMap((module) => Object.keys(module))
-    expect(exported.sort()).toEqual(['esc', ...CASES.map(([name]) => name)].sort())
+    const names = new Set(CASES.map(([name]) => name))
+    expect(exported.sort()).toEqual(['esc', ...names].sort())
   })
 
-  it.each(CASES)('encode each text in %s', (_name, html, texts) => {
+  it.each(CASES)('encode each text in %s, case %#', (_name, html, texts) => {
     expect(textsIn(html)).toEqual({ all: texts, encoded: texts })
   })
 
   it.each([
     ['an encoded text', `<p>${ENCODED}</p>`, { all: 1, encoded: 1 }],
     ['one raw text of two', `<p>${ENCODED}</p><p>${RAW}</p>`, { all: 2, encoded: 1 }],
+    ['a raw first word', `<p>${ENCODED}</p><p><img</p>`, { all: 2, encoded: 1 }],
     ['a raw "', '&lt;img src=x&gt;"&amp;', { all: 1, encoded: 0 }],
     ['a raw &', '&lt;img src=x&gt;&quot;&', { all: 1, encoded: 0 }],
     ['a raw <', '<img src=x&gt;&quot;&amp;', { all: 1, encoded: 0 }],
