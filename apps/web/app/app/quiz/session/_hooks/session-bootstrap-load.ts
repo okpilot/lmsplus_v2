@@ -14,9 +14,7 @@ export type SessionLoadResult =
   | { success: true; questions: SessionQuestion[]; flaggedIds: string[] }
   | { success: false; error: string }
 
-// Module-level handoff cache (owned here rather than in use-session-bootstrap). It survives a
-// same-navigation remount of the session page after the handoff has been cleared from
-// sessionStorage.
+// Survives a remount in the same navigation, after the handoff has left sessionStorage.
 let cachedSession: { userId: string; session: SessionData } | null = null
 
 /** @internal Test-only reset for the module-level cache. */
@@ -40,10 +38,7 @@ export function readBootstrapSession(userId: string): SessionData | null {
 
 const TIMED_OUT: string[] = []
 
-/**
- * Fetches the student's flagged ids, bounded by FLAG_FETCH_TIMEOUT_MS via `withTimeout`.
- * Degrades to [] on rejection, `{ success: false }`, or timeout — never rejects.
- */
+/** Never rejects: a failure or a timeout gives []. */
 async function fetchFlaggedIdsBounded(questionIds: string[]): Promise<string[]> {
   const flags = getFlaggedIds({ questionIds })
     .then((r) => {
@@ -65,19 +60,8 @@ async function fetchFlaggedIdsBounded(questionIds: string[]): Promise<string[]> 
 }
 
 /**
- * Fetch path: loads a Discovery session's questions and the student's flagged question
- * ids from the server. Used when no in-memory prefetch matches (e.g. a hard reload).
- *
- * Only the questions fetch decides success/error (and stays unbounded — the
- * questions are required data). The flag fetch is individually caught and
- * time-bounded: a rejection, a `{ success: false }` result, or a hang degrades to
- * an empty flag set and never surfaces an error. A loadSessionQuestions rejection is
- * mapped to the generic load-failure message, so this function never rejects.
- *
- * The cosmetic flag fetch is started first, then the questions are awaited. A failure
- * returns immediately: loadSessionQuestions RESOLVES `{ success: false }` rather than
- * rejecting, so awaiting both together (Promise.all) would stall a known error behind
- * the flag fetch's full timeout.
+ * Never rejects. The flags are optional and the questions are not, so a failed question read returns
+ * at once and does not wait for the flags.
  */
 export async function loadSessionData(questionIds: string[]): Promise<SessionLoadResult> {
   const flagsPromise = fetchFlaggedIdsBounded(questionIds)
@@ -100,10 +84,6 @@ export function loadDiscoverySession(
   return Promise.resolve({ success: true, questions: hit.questions, flaggedIds: hit.flaggedIds })
 }
 
-/**
- * Applies a settled initial load: error → setError; success → clears the handoff and seeds
- * flags and questions (questions last — the session mounts once they are set).
- */
 export function applyInitialLoad(
   r: SessionLoadResult,
   userId: string,

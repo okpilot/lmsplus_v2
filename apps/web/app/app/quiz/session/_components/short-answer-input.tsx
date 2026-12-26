@@ -10,7 +10,7 @@ type ShortAnswerInputProps = {
   onSubmit: (text: string) => void
   /** Disabled while a session-level submit is in flight. */
   disabled: boolean
-  /** True only while this answer is being checked — drives the spinner. */
+  /** True while an answer of the session is checked, also of another question. */
   submitting?: boolean
   /** The student's already-submitted answer, if any. Presence locks the input. */
   submittedText?: string | null
@@ -20,7 +20,6 @@ type ShortAnswerInputProps = {
   correctAnswer?: string | null
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export function ShortAnswerInput({
   onSubmit,
   disabled,
@@ -45,35 +44,21 @@ export function ShortAnswerInput({
       <Input
         size="lg"
         type="text"
-        // Auto-focus on mount. The control is keyed by question.id (remounts per
-        // question), so this lands focus in the field on every new question — the
-        // student can type immediately without clicking. A locked/answered question
-        // renders the input disabled, so autoFocus is a no-op there (correct).
+        // The input mounts again for each question, so each new question gets the focus.
         autoFocus
         value={display ?? ''}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
-          // Enter during an IME composition is the candidate-commit keypress, not a submit.
-          // Calling preventDefault there cancels the composition and then submits, so a
-          // Japanese/Chinese/Korean student cannot type an answer at all. `keyCode === 229` is
-          // the legacy signal for engines that omit `isComposing`. Per CLAUDE.md's sibling-audit
-          // rule, dialog-blank.tsx carries the same guard on the same key — the DialogBlank
-          // extraction moved the handler there, and dialog-line.tsx now has no keyboard code.
+          // This Enter confirms an input-method candidate, it is not a submit. Some browsers
+          // show that only with keyCode 229.
           if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) {
             return
           }
           e.preventDefault()
           submit()
         }}
-        // Deliberately NOT `|| submitting`, unlike ordering-input and dialog-fill-input.
-        // `submitting` is `answering` — a SESSION-WIDE in-flight counter, not per-question — and
-        // `locked` already covers this question during its own check: runAttempt's setAnswers
-        // lands before setInFlightAnswers in the same synchronous block, so `submittedText` is
-        // populated on the first render where `submitting` is true. The only state `|| submitting`
-        // could add here is "a DIFFERENT question's check is in flight", which is reachable by
-        // answering and clicking Next before the round trip returns — and this is the one control
-        // with autoFocus (see above). A disabled input makes React's mount-time .focus() a no-op
-        // and nothing refocuses when the flag clears, so the student lands on an unfocused field.
+        // Not `|| submitting`: that is also true while another question is checked, and a disabled
+        // input cannot take the focus of `autoFocus`.
         disabled={disabled || locked}
         aria-label="Your answer"
         data-testid="short-answer-input"

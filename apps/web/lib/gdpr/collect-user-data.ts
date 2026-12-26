@@ -218,6 +218,7 @@ function buildPayload(
  * Collects all data associated with a user for GDPR export.
  * Works with both user-scoped (RLS) and admin (service-role) clients. `staffRecords` (admin
  * client only) adds the staff note and incident sections; without it they are never read.
+ * The read of `users` has no `deleted_at` filter: docs/security.md §15 (m) for the admin client.
  */
 export async function collectUserData(
   supabase: SupabaseClient<Database>,

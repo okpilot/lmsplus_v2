@@ -79,7 +79,7 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
 export async function resendUnsavedAnswers(opts: {
   sessionId: string
   onMappedError: (message: string) => void
-  /** Called with the question id of each re-sent answer the server rejected for good. */
+  /** Called with the question id of each re-sent answer that ends as 'rejected' (see `SaveOutcome`). */
   onRejected?: (questionId: string) => void
 }): Promise<boolean> {
   const { sessionId } = opts

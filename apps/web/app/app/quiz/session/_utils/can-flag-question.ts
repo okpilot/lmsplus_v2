@@ -1,10 +1,6 @@
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 
-/**
- * Product policy: the flag/bookmark affordance is suppressed during a live
- * internal exam (a formal assessment). Extracted so the
- * component stays render-only and the rule is unit-testable (#908).
- */
+/** Product rule: no flags during an internal exam. */
 export function canFlagQuestion(
   opts: Readonly<{ isExam: boolean; examMode?: DbQuizMode }>,
 ): boolean {

@@ -31,12 +31,7 @@ export function useAnswerHandler(opts: AnswerHandlerOpts) {
     () => initialFeedback ?? new Map(),
   )
   const [error, setError] = useState<string | null>(null)
-  // > 0 while one or more per-question check RPCs are in flight. Drives the
-  // Submit spinner AND (since #886) keeps the footer submit button mounted.
-  // A counter, not a boolean: if the user navigates mid-RPC and answers the next
-  // question before the first settles, both are in flight — the counter stays
-  // positive until the LAST settles, so the first settle can't clear the loading
-  // state early. Distinct from the session-level `submitting` from useQuizSubmit.
+  // A counter, not a boolean: the student can answer the next question while the first check runs.
   const [inFlightAnswers, setInFlightAnswers] = useState(0)
   const answering = inFlightAnswers > 0
   const lockedRef = useRef<Set<string>>(new Set())
@@ -55,8 +50,6 @@ export function useAnswerHandler(opts: AnswerHandlerOpts) {
       return next
     })
     setInFlightAnswers((n) => n + 1)
-    // finally decrements the counter on every exit path (RPC error, success, or a
-    // throw from recordAnswerFeedback), so `answering` never sticks positive.
     try {
       let result: CheckResult
       try {

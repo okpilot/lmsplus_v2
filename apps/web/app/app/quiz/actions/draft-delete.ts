@@ -17,8 +17,7 @@ function parseDraftId(raw: unknown): string | null {
   return null
 }
 
-// quiz_drafts uses real DELETE (not soft delete) — approved exception for temp storage
-// Delete by id AND student_id to prevent one student deleting another's draft
+// A real delete: docs/database.md §3 permits it for quiz_drafts.
 function deleteOwnDraft(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   draftId: string,
@@ -48,8 +47,7 @@ export async function deleteDraft(raw: unknown): Promise<{ success: boolean }> {
       return { success: false }
     }
     if (data?.length) return { success: true }
-    // Zero rows: already deleted, RLS refused a deactivated caller, or a live internal
-    // exam hides the draft (#1397).
+    // Zero rows: already deleted, RLS refused a deactivated caller, or a live internal exam hides it.
     const settled = await resolveZeroRowWrite(supabase, {
       userId: user.id,
       tag: 'deleteDraft',

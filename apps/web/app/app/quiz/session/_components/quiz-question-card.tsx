@@ -77,7 +77,6 @@ export function QuizQuestionCard({
           totalQuestions={totalQuestions}
           action={slotAction(s, activeTab)}
           canSubmit={!!pendingOptionId}
-          // #533: the spinner fires on the per-answer checkAnswer RPC (answering), not the session-level submitting.
           submitting={s.answering}
           isExam={s.isExam}
           onPrev={() => s.navigate(-1)}
