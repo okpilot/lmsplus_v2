@@ -56,8 +56,8 @@ async function probe(): Promise<Decision> {
 
 /**
  * An undecided probe (timeout, Auth 5xx, no auth client) gives 'server' when `responded`, else
- * 'offline': an answer of the server is not sent again, and SIGN_IN from the server alone does not
- * sign the student out.
+ * 'offline': a request that the server answered is not sent again, and SIGN_IN from the server alone
+ * does not sign the student out.
  * `thrown`: pass it only on the first attempts. A failed `fetch` throws a TypeError, but a bug in the
  * client can throw one too, and the resend would then never end.
  * `responded`: the server returned a value, or the error is not a TypeError.

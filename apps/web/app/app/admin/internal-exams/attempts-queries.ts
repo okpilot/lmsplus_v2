@@ -31,7 +31,8 @@ function applyAttemptFilters(
 
 // Search, group and sitting filter through inner embeds (see `attemptSelect`); users are never
 // filtered on `deleted_at`, so deactivated students stay listed (docs/security.md §15 (k)). The
-// subject name has no filter either: §15 (d)(ii).
+// subject name has no filter either: §15 (d)(ii). The code, entry and sitting embeds of this file
+// have no filter: nothing soft-deletes a code, nor a sitting or an entry with a used code.
 function applyEmbedFilters(
   builder: OffsetChainBuilder,
   organizationId: string,

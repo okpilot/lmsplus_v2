@@ -175,7 +175,8 @@ export function whenQueueIdle(): Promise<void> {
 
 /**
  * Runs one call at a time, in the order of the calls in this tab. Without a connection it sends the
- * call again until the server answers. An expired sign-in gives a SIGN_IN failure.
+ * call again until the server answers. An expired sign-in gives a SIGN_IN failure. It can also throw
+ * the error of the call (see `attempt`).
  * After ATTEMPT_TIMEOUT_MS it shows a block and waits for the SAME request: Next.js runs Server Actions
  * one at a time, so a second request could not go out earlier.
  * `hold` can ask for a resend in the same place in the queue, so later saves and Finish wait.
