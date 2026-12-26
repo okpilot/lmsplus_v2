@@ -4,7 +4,9 @@
 // App code: the files of `isAppCode` in `source-files.ts` that git tracks.
 // An assertion is `x as T` or `<T>x`, without `as const`. `x as unknown as T` is one assertion.
 // Not covered:
-// - a pull request that adds a line to the list. The reviewer flags it;
+// - scripts and tests, and files that are not `.ts` or `.tsx`;
+// - a pull request that adds a line to the list. The diff of the list shows it;
+// - a new assertion that takes the place of a removed one with the same text in the same file;
 // - a type guard that is wrong, and the non-null mark `!`;
 // - a value of the type `any` that gets another type without `as`.
 import ts from 'typescript'

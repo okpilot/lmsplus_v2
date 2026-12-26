@@ -7,7 +7,7 @@
 //    has no fixed set of values, once for each mode. In its `html`, `<`, `>`, `"` and `&` of
 //    each such text are encoded.
 // Not covered:
-// - scripts and tests;
+// - scripts and tests, and files that are not `.ts` or `.tsx`;
 // - markup in a plain string, markup that is joined with `+` or read from a file;
 // - a link with a wrong address in valid text;
 // - a text that a template makes itself, such as its fixed lines and dates;
