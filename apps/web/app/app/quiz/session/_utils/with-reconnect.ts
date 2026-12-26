@@ -174,19 +174,12 @@ export function whenQueueIdle(): Promise<void> {
 }
 
 /**
- * Runs a Server Action call, FIFO with every other call in this tab. A network failure blocks
- * (status 'offline') and the call is resent on reconnect until it lands; an expired sign-in
- * resolves to a SIGN_IN failure; any other outcome passes through unchanged (a thrown server
- * error is rethrown). A request still open after ATTEMPT_TIMEOUT_MS shows a block while the SAME
- * request keeps being awaited until it settles; it is resent only after it fails. The block is
- * 'offline' when the link is definitely down, else 'slow' ("still saving"): Next.js runs Server
- * Actions one at a time, so the wait may be time queued behind another action. A resend could
- * not go out before it anyway. A thrown TypeError is offline without a probe for a call's first TRUSTED_NETWORK_FAILS attempts,
- * then the probe decides: a flapping link failing that often and probing up rethrows.
- * An optional `hold` sees each settled result and may ask for a resend in the same queue slot,
- * so Finish and later saves wait behind it.
- * Residual: a stalled socket the browser never fails keeps the quiz blocked until the browser
- * gives up on it.
+ * Runs one call at a time, in the order of the calls in this tab. Without a connection it sends the
+ * call again until the server answers. An expired sign-in gives a SIGN_IN failure.
+ * After ATTEMPT_TIMEOUT_MS it shows a block and waits for the SAME request: Next.js runs Server Actions
+ * one at a time, so a second request could not go out earlier.
+ * `hold` can ask for a resend in the same place in the queue, so later saves and Finish wait.
+ * Known limit: a request that hangs blocks the quiz until the browser ends it.
  */
 export async function withReconnect<T extends ActionResult>(
   fn: () => Promise<T>,

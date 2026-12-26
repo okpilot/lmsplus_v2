@@ -14,8 +14,7 @@ type AppRouterInstance = ReturnType<typeof useRouter>
 /** Which finish-dialog action is currently in flight, or null when idle. */
 export type QuizPendingAction = 'submit' | 'save' | 'discard' | null
 
-/** If the post-submit soft navigation hasn't unmounted this component within this window,
- * hard-navigate to the report so the student is never stranded on "Submitting…". (#909) */
+/** The soft navigation to the report can be cancelled; after this time, a hard one follows. */
 export const NAV_FALLBACK_MS = 4000
 
 /** Deps shared by every handler builder — identity + the submitting/error/re-entry state. */
@@ -31,19 +30,13 @@ type BaseDeps = {
   dropAnswer?: (questionId: string) => void
 }
 
-/** Builds the per-action `{ router, setSubmitting, setError }` bundle handleSubmitSession /
- * handleSaveSession / handleDiscardSession expect, wiring the shared pendingAction + inFlight
- * re-entry lock. Exported standalone so its setSubmitting mapping is directly unit-testable. */
 export function buildSharedFor(deps: BaseDeps) {
   return (action: Exclude<QuizPendingAction, null>) => ({
     router: deps.router,
     setSubmitting: (v: boolean) => {
       deps.setPendingAction(v ? action : null)
-      // Reset the submit re-entry lock when the submit finishes without having
-      // succeeded (on success, onSuccess sets submitted.current = true first, so
-      // inFlight stays locked — terminal; on error, submitted is still false —
-      // retryable). Scoped to 'submit' so a save/discard completion can never
-      // reset an in-flight submit's lock (inFlight is only set by handleSubmit).
+      // After a success `submitted` is true, so the lock stays. Only a submit sets the lock, so the
+      // end of a save or a discard must not release it.
       if (!v && action === 'submit' && !deps.submitted.current) deps.inFlight.current = false
     },
     setError: deps.setError,
@@ -52,7 +45,6 @@ export function buildSharedFor(deps: BaseDeps) {
 
 type SubmitDeps = Parameters<typeof buildHandleSubmit>[0]
 
-/** Runs the submit through handleSubmitSession, which finishes the session on the server. */
 function dispatchSubmission({
   deps,
   sharedFor,
@@ -86,7 +78,7 @@ async function waitForQueuedSaves(shared: ReturnType<ReturnType<typeof buildShar
   await whenQueueIdle()
 }
 
-/** Arms a hard navigation to `url` unless the soft nav unmounts the caller first (#909). */
+/** The caller clears `timer` when it unmounts, so a soft navigation that works stops this one. */
 export function armHardNavFallback(
   timer: React.RefObject<ReturnType<typeof setTimeout> | null>,
   url: string,
@@ -94,12 +86,10 @@ export function armHardNavFallback(
 ) {
   if (timer.current) clearTimeout(timer.current)
   timer.current = setTimeout(() => {
-    // Soft nav didn't unmount us → it was cancelled. Safe even after a slow-but-successful nav.
     if (!shouldAssign || shouldAssign()) window.location.assign(url)
   }, NAV_FALLBACK_MS)
 }
 
-/** Arms the hard-navigation fallback for a soft nav that never unmounts this component. */
 function armNavFallback(deps: SubmitDeps) {
   armHardNavFallback(deps.navFallbackTimer, reportUrl(deps.examMode, deps.sessionId))
 }
@@ -136,9 +126,7 @@ export function buildHandleSubmit(
       onSuccess,
       token,
     }).finally(() => {
-      // If submit rejected/threw before any setSubmitting(false), release the re-entry lock
-      // so the student can retry. On success onSuccess set submitted.current = true first, so
-      // the lock intentionally stays engaged here (terminal — navigating to the report).
+      // A throw can come before setSubmitting(false): release the lock for a new try.
       if (!deps.submitted.current) deps.inFlight.current = false
     })
     if (deps.submitted.current) armNavFallback(deps)

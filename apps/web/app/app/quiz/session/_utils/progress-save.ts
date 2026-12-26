@@ -77,15 +77,10 @@ type SaveKind = 'answer' | 'position'
 export type SaveOutcome = 'saved' | 'stale' | 'rejected' | 'failed'
 
 /**
- * Fire-and-forget progress save. Never throws or rejects; callers may ignore the result. Resolves:
- * - 'saved': the save succeeded.
- * - 'stale': the server already held a newer answer and ignored this one; settled, onSuccess not called.
- * - 'rejected': the server refused this input for good; re-sending cannot change it. A mapped
- *   failure goes to onMappedError.
- * - 'failed': anything else (transient failure, throw, taken-over session, signed-out user). A
- *   taken-over session and a signed-out user warn nothing; other failures console.warn.
- * An answer save carries a refused-save hold (refused-save.ts): a transient failure (unmapped refusal or a thrown save) is retried or held,
- * with the save queue, until the student picks Try again or Continue without it.
+ * Never rejects, so callers can ignore the result.
+ * - 'stale': the server has a newer answer. `onSuccess` is not called.
+ * - 'rejected': final, a resend cannot change it. Mapped copy goes to `onMappedError`.
+ * - 'failed': not final. Also for a session that another device holds and for an expired sign-in.
  */
 export async function fireProgressSave(opts: {
   kind: SaveKind

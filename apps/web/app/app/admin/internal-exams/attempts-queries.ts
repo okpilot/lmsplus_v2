@@ -30,7 +30,8 @@ function applyAttemptFilters(
 }
 
 // Search, group and sitting filter through inner embeds (see `attemptSelect`); users are never
-// filtered on `deleted_at`, so deactivated students stay listed.
+// filtered on `deleted_at`, so deactivated students stay listed (docs/security.md §15 (k)). The
+// subject name has no filter either: §15 (d)(ii).
 function applyEmbedFilters(
   builder: OffsetChainBuilder,
   organizationId: string,

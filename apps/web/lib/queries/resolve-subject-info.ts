@@ -8,6 +8,7 @@ type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 /**
  * Name and code of the subject for a report summary. Only for display: a lookup error is logged and
  * gives nulls, so the report still loads. `logPrefix` names the caller in the log.
+ * No `deleted_at` filter: docs/security.md §15 (d)(ii).
  */
 export async function resolveSubjectInfo(
   client: SupabaseClient,

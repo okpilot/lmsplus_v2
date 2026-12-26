@@ -3,29 +3,20 @@ import { PRACTICE_MODES } from '@/lib/constants/exam-modes'
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
-// Single source of truth for the saved-draft cap. Enforced at TWO points that
-// must stay in sync: (1) the enforce_draft_limit DB trigger (mig 20260430000011,
-// advisory-locked — hardcodes 20), and (2) the loadDrafts read bound (load-draft.ts:
-// `.limit(MAX_DRAFTS)`). If this value changes, update the trigger migration's hardcoded 20 as well.
+// The same limit as in the database trigger check_draft_limit: change both.
 export const MAX_DRAFTS = 20
 
 /**
- * Park a saved draft's underlying practice session: soft-delete the `quiz_sessions`
- * row so it stops tripping the single-active-session guard (#1011) and the
- * "unfinished session" banner (#1085). Best-effort — a failure here only leaves the
- * pre-fix state (a lingering active session); the draft stays intact. Positive
- * practice-mode allowlist: this must NEVER soft-delete a graded exam (`internal_exam` /
- * `vfr_rt_exam` / `mock_exam`) — a student could otherwise abandon a graded exam by
- * resuming a crafted draft whose session id names one (the discard path
- * blocks this via NON_DISCARDABLE_MODES; we use a stricter positive allowlist).
+ * Soft-deletes the practice session of a saved draft, because a student can have one active
+ * session. PRACTICE_MODES limits the write: the student wrote the session id in the draft, and a
+ * graded exam must not end here.
  */
 export async function closePracticeSessionForDraft(
   supabase: SupabaseClient,
   sessionId: string,
   userId: string,
 ): Promise<void> {
-  // Fully best-effort: resume must not fail because closing the old session failed —
-  // swallow query errors and thrown exceptions, logging for observability.
+  // Best effort: a failure here must not stop the resume.
   try {
     const { data, error } = await supabase
       .from('quiz_sessions')
@@ -33,9 +24,7 @@ export async function closePracticeSessionForDraft(
       .eq('id', sessionId)
       .eq('student_id', userId)
       .is('ended_at', null)
-      // Skip already-parked sessions: makes this a true no-op on the resume auto-heal path
-      // for a post-fix draft (whose session is already soft-deleted) instead of refreshing
-      // deleted_at and logging a spurious "soft-deleted" line.
+      // A session that is already soft-deleted keeps its date.
       .is('deleted_at', null)
       .in('mode', PRACTICE_MODES as readonly string[])
       .select('id')

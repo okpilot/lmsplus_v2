@@ -7,6 +7,7 @@ import { rangeToCutoff } from '../../_lib/range-cutoff'
 import type { SessionSort, StudentDetail, StudentSession, StudentSessionFilters } from '../../types'
 import { SESSIONS_PAGE_SIZE } from '../../types'
 
+/** Also finds a deactivated student: docs/security.md §15 (k). */
 export async function getStudentDetail(studentId: string): Promise<StudentDetail | null> {
   const { organizationId } = await requireAdmin()
 
@@ -82,6 +83,7 @@ const SESSION_SORT_MAP: Record<SessionSort, string> = {
 
 export type StudentSessionsResult = { sessions: StudentSession[]; totalCount: number }
 
+// The syllabus names have no `deleted_at` filter: docs/security.md §15 (d)(ii).
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export async function getStudentSessions(
   studentId: string,

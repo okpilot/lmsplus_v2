@@ -1,31 +1,11 @@
-// Two roles for the checkAnswer Server Action: the check_quiz_answer call (which reads the
-// answer key) and a runtime guard on its result.
-// Hoisted out of check-answer.ts for code-style.md §3 (function length), not §1.
-//
-// This module must NOT carry 'use server', and the load-bearing reason is not that a sync
-// export would forbid it — that obstacle is removable, so do not rely on it. The reason is
-// that a 'use server' module publishes every async export as an endpoint, and `gradeAnswer`
-// returns `correct_option_id` — the MC answer key that docs/security.md §4 and mig 111's
-// column REVOKE exist to protect. Do not make it such a module. (It would not be a working
-// bypass today: the injected SupabaseClient is not serializable across the boundary, and the
-// RPC self-guards — migration 20261020000600. That margin is not ours to spend.)
-// `CheckAnswerRpcResult` and `isCheckAnswerRpcResult` are file-private for the same reason:
-// nothing here should widen the surface by accident.
+// No 'use server': it would publish gradeAnswer as an endpoint, and gradeAnswer returns the answer key.
 import type { createServerSupabaseClient } from '@repo/db/server'
 import type { CheckAnswerResult } from '../types'
 import { mapProgressRpcError } from './progress-error-messages'
 
-// Declared locally, as elsewhere in apps/web. Sites:
-// git grep -nE '^(export )?type \w+ = Awaited<ReturnType<typeof createServerSupabaseClient>>' -- apps/web
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
-/**
- * Calls check_quiz_answer and maps its result. Split from the action for the same reason
- * the non-MC path keeps its RPC calls in check-non-mc-answer-dispatch.ts: it leaves
- * checkAnswer a pure orchestrator inside §3's boundary.
- *
- * The `check_quiz_answer` RPC (migration 20261020000600) is the session guard.
- */
+/** The RPC is the guard: an own, active practice session that contains the question. */
 export async function gradeAnswer(
   supabase: SupabaseClient,
   opts: {
