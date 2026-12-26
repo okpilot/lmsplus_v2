@@ -1,0 +1,381 @@
+{
+  "_": "R-INPUT-03: the older type assertions of the app code. Only remove lines, never add one.",
+  "apps/web/app/app/admin/dashboard/parse-filters.ts": [
+    "DIR_VALUES as readonly string[]",
+    "SORT_VALUES as readonly string[]",
+    "STATUS_VALUES as readonly string[]",
+    "TIME_RANGE_VALUES as readonly string[]",
+    "params.dir as 'asc' | 'desc'",
+    "params.range as TimeRange",
+    "params.sort as SortKey",
+    "params.status as 'active' | 'inactive'"
+  ],
+  "apps/web/app/app/admin/dashboard/queries.ts": [
+    "(data ?? {}) as Record<string, unknown>",
+    "data as Array<{ id: string mode: string score_percentage: number | string | null ended_at: string voided_at: string | null end_reason: string | null end_actor: string | null users: { full_name: string | null } | null easa_subjects: { name: string } | null }>",
+    "data as Array<{ topic_id: string topic_name: string subject_name: string subject_short: string avg_score: number | string student_count: number | string }>",
+    "data as Row[]",
+    "ws as { avgMastery: unknown }",
+    "ws.name as string",
+    "ws.short as string"
+  ],
+  "apps/web/app/app/admin/dashboard/students/[id]/parse-filters.ts": [
+    "DIR_VALUES as readonly string[]",
+    "SORT_VALUES as readonly string[]",
+    "TIME_RANGE_VALUES as readonly string[]",
+    "params.dir as 'asc' | 'desc'",
+    "params.range as TimeRange",
+    "params.sort as SessionSort"
+  ],
+  "apps/web/app/app/admin/dashboard/students/[id]/queries.ts": [
+    "(data ?? []) as SessionRow[]",
+    "adminClient as unknown as AnswerCountClient"
+  ],
+  "apps/web/app/app/admin/internal-exams/_components/internal-exams-tabs.tsx": ["v as string"],
+  "apps/web/app/app/admin/internal-exams/_offset-query.ts": [
+    "adminClient as unknown as OffsetClient",
+    "builder as unknown as PromiseLike<{ count: number | null error: { message: string } | null }>",
+    "builder as unknown as PromiseLike<{ data: unknown count: number | null error: { message: string; code?: string } | null }>",
+    "builder as unknown as PromiseLike<{ data: unknown error: { message: string } | null }>",
+    "data as T[]",
+    "data as T[]"
+  ],
+  "apps/web/app/app/admin/internal-exams/_search-params.ts": [
+    "CODE_FILTER_STATUSES as readonly string[]",
+    "DIALOG_PARAMS as readonly string[]",
+    "value as DialogParam",
+    "value as ListCodesFilters['status']"
+  ],
+  "apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.ts": [
+    "RESERVED_VOID_REASONS as readonly string[]"
+  ],
+  "apps/web/app/app/admin/internal-exams/actions/void-code.ts": [
+    "value as Record<string, unknown>"
+  ],
+  "apps/web/app/app/admin/internal-exams/attempts-queries.ts": [
+    "adminClient as unknown as AnswerCountClient"
+  ],
+  "apps/web/app/app/admin/internal-exams/email-queries.ts": [
+    "adminClient as unknown as AnyClient",
+    "adminClient as unknown as Db",
+    "data as T[]",
+    "s.data as { status: string; scheduled_at: string; mode: SittingEmbed['mode'] } | null",
+    "value as Record<string, unknown>"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/_utils/deliver-notices.ts": [
+    "people.get(g.userId) as Recipient"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/_utils/entry-text.ts": [
+    "e.voidReason as keyof typeof VOID_REASON_LABEL"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/_utils/next-step.ts": [
+    "e.status as NeedsCodeStatus"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/_utils/scope-url.ts": [
+    "SITTING_SCOPES as readonly string[]",
+    "value as SittingScope"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/_utils/sitting-email-gate.ts": [
+    "SITTING_RPC_ERRORS.sitting_closed as SittingEmailRefusal",
+    "SITTING_RPC_ERRORS.sitting_day_ended as SittingEmailRefusal"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/actions/read-skipped.ts": [
+    "r as Record<string, unknown>"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/actions/sitting-action-result.ts": [
+    "row as Record<string, unknown>"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/actions/update-sitting.ts": [
+    "row.notify_code_ids as string[]"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/parse-sitting-params.ts": [
+    "SHOW_VALUES as [ShowValue, ...ShowValue[]]"
+  ],
+  "apps/web/app/app/admin/internal-exams/sittings/roster-queries.ts": [
+    "raw as Record<string, unknown>",
+    "status as EntryStatus"
+  ],
+  "apps/web/app/app/admin/questions/_hooks/build-initial-form-state.ts": ["null as string | null"],
+  "apps/web/app/app/admin/questions/page.tsx": [
+    "STATUS_VALUES as readonly string[]",
+    "params.status as QuestionFilters['status']"
+  ],
+  "apps/web/app/app/admin/questions/queries.ts": ["rows as QuestionRow[]"],
+  "apps/web/app/app/admin/students/_components/students-tabs.tsx": ["v as string"],
+  "apps/web/app/app/admin/students/queries.ts": ["r as RawRow", "r as RawRow"],
+  "apps/web/app/app/admin/syllabus/queries.ts": [
+    "(subjectsRes.data ?? []) as SubjectRow[]",
+    "(subtopicsRes.data ?? []) as SubtopicRow[]",
+    "(topicsRes.data ?? []) as TopicRow[]"
+  ],
+  "apps/web/app/app/dashboard/_components/activity-heatmap.tsx": [
+    "container.children[todayDay - 1] as HTMLElement | undefined"
+  ],
+  "apps/web/app/app/internal-exam/_components/internal-exam-tabs.tsx": ["v as string"],
+  "apps/web/app/app/internal-exam/actions/_active-session-row.ts": [
+    "data as unknown as ActiveRow",
+    "data.organization_id as string",
+    "row.easa_subjects as { name?: unknown; short?: unknown } | null"
+  ],
+  "apps/web/app/app/invigilation/_hooks/use-record-action.ts": ["args[0] as T"],
+  "apps/web/app/app/invigilation/report-queries.ts": [
+    "(questionsResult.data ?? []) as unknown as QuestionRow[]"
+  ],
+  "apps/web/app/app/quiz/_components/quiz-tabs.tsx": ["v as TabName"],
+  "apps/web/app/app/quiz/_hooks/study-to-session-question.ts": ["out[i] as T", "out[j] as T"],
+  "apps/web/app/app/quiz/actions/_caller-active.ts": ["opts.whenError as E"],
+  "apps/web/app/app/quiz/actions/_overdue-helpers.ts": [
+    "config as Record<string, unknown>",
+    "config as Record<string, unknown>",
+    "ids as string[]"
+  ],
+  "apps/web/app/app/quiz/actions/_study-start.ts": [
+    "data as Record<string, unknown>",
+    "data as Record<string, unknown>"
+  ],
+  "apps/web/app/app/quiz/actions/check-answer-helpers.ts": ["value as Record<string, unknown>"],
+  "apps/web/app/app/quiz/actions/check-non-mc-answer-helpers.ts": [
+    "m as DiagramMappingRow",
+    "m as DiagramMappingRow",
+    "r.index as number",
+    "r.index as number",
+    "v as Record<string, unknown>",
+    "v as Record<string, unknown>",
+    "v.correct_order as string[]",
+    "value as Record<string, unknown>",
+    "value as Record<string, unknown>",
+    "value as Record<string, unknown>",
+    "value as Record<string, unknown>"
+  ],
+  "apps/web/app/app/quiz/actions/diagram-validation.ts": [
+    "value as DiagramMappingEntry[]",
+    "value as { zoneId?: unknown; labelId?: unknown }"
+  ],
+  "apps/web/app/app/quiz/actions/draft-helpers.ts": ["PRACTICE_MODES as readonly string[]"],
+  "apps/web/app/app/quiz/actions/flag.ts": ["r.question_id as string"],
+  "apps/web/app/app/quiz/actions/get-active-exam-session.ts": [
+    "row.easa_subjects as { name?: unknown; short?: unknown } | null"
+  ],
+  "apps/web/app/app/quiz/actions/get-active-practice-session.ts": [
+    "row.easa_subjects as { name?: unknown; short?: unknown } | null",
+    "row.mode as (typeof PRACTICE_MODES)[number]"
+  ],
+  "apps/web/app/app/quiz/actions/load-draft-helpers.ts": [
+    "b as Record<string, unknown>",
+    "e as Record<string, unknown>",
+    "r.blanks as DialogBlankResult[]",
+    "r.correctAnswer as string | null",
+    "r.correctOrder as string[]",
+    "r.correctOrder as string[]",
+    "r.index as number",
+    "row as unknown as { feedback?: unknown }",
+    "v as DraftAnswer",
+    "v as Record<string, unknown>"
+  ],
+  "apps/web/app/app/quiz/actions/resume-helpers.ts": [
+    "(draft.session_config ?? {}) as RawDraftConfig",
+    "PRACTICE_MODES as readonly string[]"
+  ],
+  "apps/web/app/app/quiz/actions/resume-seed.ts": ["raw as Record<string, unknown>"],
+  "apps/web/app/app/quiz/actions/start.ts": ["data as Record<string, unknown>"],
+  "apps/web/app/app/quiz/report/_components/result-summary.tsx": ["summary.mode as QuizMode"],
+  "apps/web/app/app/quiz/session/_components/dialog-blank.tsx": [
+    "{ '--blank-w': blankWidthCh(value) } as CSSProperties"
+  ],
+  "apps/web/app/app/quiz/session/_components/lazy-answer-inputs.tsx": ["props as P"],
+  "apps/web/app/app/quiz/session/_components/tools/flight-computer/fc-disc-gesture.ts": [
+    "hit as FcDisc"
+  ],
+  "apps/web/app/app/quiz/session/_components/tools/flight-computer/fc-pencil-gesture.ts": [
+    "hit as FcDisc"
+  ],
+  "apps/web/app/app/quiz/session/_components/tools/flight-computer/flight-computer-face.tsx": [
+    "k as FcDisc",
+    "r as Partial<Record<MaskKey, number>>"
+  ],
+  "apps/web/app/app/quiz/session/_components/tools/flight-computer/flight-computer-window.tsx": [
+    "{ '--fc-size': `${size}px`, width: `calc(var(--fc-size) + ${FC_PAD}px)` } as CSSProperties"
+  ],
+  "apps/web/app/app/quiz/session/_hooks/session-bootstrap-load.ts": [
+    "[] as string[]",
+    "[] as string[]"
+  ],
+  "apps/web/app/app/quiz/session/_hooks/tools/erase-stroke.ts": [
+    "k as keyof NormRect",
+    "k as keyof NormRect"
+  ],
+  "apps/web/app/app/quiz/session/_hooks/tools/use-draw-pointer.ts": ["{} as Handlers"],
+  "apps/web/app/app/quiz/session/_hooks/use-comments.ts": ["result.comment as QuestionComment"],
+  "apps/web/app/app/quiz/session/_loaders/load-session-entry.ts": [
+    "PRACTICE_MODES as readonly string[]"
+  ],
+  "apps/web/app/app/quiz/session/_utils/parse-dialog-display.ts": [
+    "speakerMatch[1] as 'atc' | 'pilot'"
+  ],
+  "apps/web/app/app/quiz/session/_utils/quiz-session-handoff.ts": [
+    "data as Record<string, unknown>"
+  ],
+  "apps/web/app/app/quiz/session/_utils/quiz-session-storage.ts": [
+    "data as Record<string, unknown>"
+  ],
+  "apps/web/app/app/quiz/session/_utils/quiz-session-validators.ts": [
+    "EXAM_MODES as readonly string[]",
+    "b as Record<string, unknown>",
+    "b as Record<string, unknown>",
+    "b as Record<string, unknown>",
+    "b as Record<string, unknown>",
+    "b as Record<string, unknown>",
+    "r.correctOrder as string[]",
+    "r.order as string[]",
+    "r.responseTimeMs as number",
+    "r.selectedOptionId as string",
+    "v as Record<string, unknown>",
+    "v as Record<string, unknown>",
+    "v as number",
+    "v as number",
+    "v as string"
+  ],
+  "apps/web/app/app/quiz/session/_utils/session-takeover.ts": [
+    "data as { sessionId?: unknown; deviceId?: unknown }"
+  ],
+  "apps/web/app/app/quiz/session/_utils/with-reconnect.ts": [
+    "result.value as { success?: unknown } | null",
+    "value as T",
+    "value as { success?: unknown; error?: unknown }"
+  ],
+  "apps/web/app/app/reports/_components/reports-list.tsx": [
+    "value.split('-') as [SortKey, SortDir]"
+  ],
+  "apps/web/components/ui/sonner.tsx": [
+    "TOAST_CLASS_NAMES as ToastClassNames",
+    "keys as Set<keyof ToastClassNames>",
+    "theme as ToasterProps['theme']",
+    "{ '--normal-bg': 'var(--popover)', '--normal-text': 'var(--popover-foreground)', '--normal-border': 'var(--border)', '--border-radius': 'var(--radius)', } as React.CSSProperties"
+  ],
+  "apps/web/lib/auth/build-jwks.ts": [
+    "k as { kid?: unknown; kty?: unknown }",
+    "value as { keys?: unknown }",
+    "{ keys } as BuildJwks"
+  ],
+  "apps/web/lib/constants/exam-modes.ts": ["EXAM_MODES as readonly string[]", "mode as QuizMode"],
+  "apps/web/lib/deployment-version.ts": ["body as { version?: unknown } | null"],
+  "apps/web/lib/design/build-tokens-css.ts": [
+    "Object.keys(COLOURS.light) as ColourName[]",
+    "Object.keys(COLOURS.light) as ColourName[]",
+    "m[1] as string"
+  ],
+  "apps/web/lib/design/colour.ts": ["out as Palette"],
+  "apps/web/lib/design/contrast.ts": [
+    "bg[i] as number",
+    "lin.map((x, i) => toSrgb(x) * a + (bg[i] as number) * (1 - a)) as Rgb"
+  ],
+  "apps/web/lib/gdpr/collect-user-data.ts": ["null as QueryError"],
+  "apps/web/lib/history-guard.ts": [
+    "state as Record<string, unknown>",
+    "state as object | null",
+    "window.history.state as unknown"
+  ],
+  "apps/web/lib/queries/admin-quiz-report.ts": ["data as { full_name: string | null } | null"],
+  "apps/web/lib/queries/admin-report-helpers.ts": [
+    "data as AnswerRow[]",
+    "data as QuestionRow[]",
+    "data as T | null"
+  ],
+  "apps/web/lib/queries/answered-item-counts.ts": [
+    "client .from('quiz_session_answers') .select('*', { count: 'exact', head: true }) .in('session_id', sessionIds) as unknown as PromiseLike<{ count: number | null error: { message: string } | null }>",
+    "client .from('quiz_session_answers') .select('session_id') .in('session_id', sessionIds) .order('id', { ascending: true }) .range(range.from, range.to) as unknown as PromiseLike<{ data: unknown error: { message: string } | null }>"
+  ],
+  "apps/web/lib/queries/dashboard.ts": [
+    "(subjectsData ?? []) as SubjectRow[]",
+    "masteryData as MasteryRow[]",
+    "null as string | null"
+  ],
+  "apps/web/lib/queries/discovery-counts.ts": [
+    "r as { n?: unknown }",
+    "r as { subtopic_id?: unknown }",
+    "r as { topic_id?: unknown }",
+    "value as Record<string, unknown>"
+  ],
+  "apps/web/lib/queries/exam-subjects.ts": [
+    "row.easa_subjects as unknown as { id: string code: string name: string short: string }"
+  ],
+  "apps/web/lib/queries/flagged-questions.ts": ["[] as string[]", "r.question_id as string"],
+  "apps/web/lib/queries/load-saved-quizzes.ts": [
+    "config as Record<string, unknown>",
+    "row.easa_subjects as { name?: unknown; short?: unknown } | null"
+  ],
+  "apps/web/lib/queries/load-session-diagram-guards.ts": [
+    "l as { id: string }",
+    "value as Record<string, unknown>",
+    "value as Record<string, unknown>",
+    "value as Record<string, unknown>",
+    "z as { id: string }"
+  ],
+  "apps/web/lib/queries/load-session-question-row.ts": [
+    "QUESTION_TYPES as readonly string[]",
+    "q.blanks_safe as { index: number }[]",
+    "q.options as { id: string; text: string }[]",
+    "value as { id?: unknown; text?: unknown }"
+  ],
+  "apps/web/lib/queries/my-courses.ts": ["data as unknown as EnrolmentRow[]"],
+  "apps/web/lib/queries/progress.ts": [
+    "(subjectsRes.data ?? []) as SubjectRow[]",
+    "(topicsRes.data ?? []) as TopicRow[]"
+  ],
+  "apps/web/lib/queries/quiz-question-counts.ts": ["value as Record<string, unknown>"],
+  "apps/web/lib/queries/quiz-report-questions.ts": [
+    "answersResult.data as AnswerRow[]",
+    "questionsResult.data as PageQuestionRow[]"
+  ],
+  "apps/web/lib/queries/quiz-report-session.ts": ["data as ReportSessionRow | null"],
+  "apps/web/lib/queries/quiz-session-seed.ts": ["a.order as string[]"],
+  "apps/web/lib/queries/quiz-subject-queries.ts": [
+    "(subjectsRes.data ?? []) as SubjectRow[]",
+    "(subtopicsRes.data ?? []) as SubtopicRow[]",
+    "(topicsRes.data ?? []) as TopicRow[]"
+  ],
+  "apps/web/lib/queries/quiz-topic-trees.ts": [
+    "(subtopicsRes.data ?? []) as TopicTreeSubtopicRow[]",
+    "(topicsRes.data ?? []) as (TopicTreeTopicRow & { subject_id: string })[]"
+  ],
+  "apps/web/lib/queries/reports.ts": ["supabase as unknown as AnswerCountClient"],
+  "apps/web/lib/queries/resolve-subject-info.ts": [
+    "data as { name: unknown; code: unknown } | null"
+  ],
+  "apps/web/lib/queries/restored-feedback-map.ts": ["element as Record<string, unknown>"],
+  "apps/web/lib/queries/restored-feedback.ts": [
+    "element as { question_id?: unknown } | null",
+    "v as { feedback?: unknown }",
+    "{} as RestoredFeedback",
+    "{} as RestoredFeedback"
+  ],
+  "apps/web/lib/queries/study-queries.ts": [
+    "o as { id?: unknown; text?: unknown }",
+    "r as { correct_option_id?: unknown }",
+    "r as { id?: unknown }"
+  ],
+  "apps/web/lib/quiz-tools/mark-hit.ts": ["pts[i] as Pt"],
+  "apps/web/lib/quiz-tools/tools-state.ts": [
+    "{ ...mark, id: s.nextId } as Mark",
+    "{ ...mark, id: s.nextId } as PencilMark"
+  ],
+  "apps/web/lib/stale-deployment.ts": ["error as { name?: unknown; message?: unknown }"],
+  "apps/web/lib/supabase-paginate.ts": ["pageData as T[]"],
+  "apps/web/lib/translator-dom-guard.ts": [
+    "insertBefore.apply(this, args) as T",
+    "insertBefore.apply(this, args) as T",
+    "insertBefore.call(ref.parentNode, node, ref) as T",
+    "insertBefore.call(this, node, anchor) as T",
+    "node as Element",
+    "removeChild.apply(this, args) as T",
+    "removeChild.apply(this, args) as T"
+  ],
+  "apps/web/proxy.ts": [
+    "request as unknown as Parameters<typeof createMiddlewareSupabaseClient>[0]"
+  ],
+  "apps/web/sentry-document-timing.ts": ["entry as PerformanceNavigationTiming | undefined"],
+  "apps/web/sentry-token-scrub.ts": ["walk(value, new WeakMap()) as T"],
+  "packages/db/src/admin.ts": ["globalThis as Record<string, unknown>"],
+  "packages/db/src/enrol-students.ts": ["data.organization_id as string", "r.course_id as string"],
+  "packages/db/src/schema.ts": ["RESERVED_VOID_REASONS as readonly string[]"]
+}

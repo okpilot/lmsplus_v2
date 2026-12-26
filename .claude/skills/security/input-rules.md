@@ -31,7 +31,7 @@ Sources: https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resou
 ### R-INPUT-03 No type assertions on data
 Rule: New code never asserts a value to another type. A schema or a runtime guard checks data from outside the code. `as const` on a literal is allowed. The count of older assertions never goes up.
 Why: The compiler removes an assertion, so wrong data fails later and far away.
-Check: existing check: CHK-TEST-01 blocks, in integration and e2e tests, an assertion on `.rpc()` data with no guard before it. Not covered yet (#2306): app code. The new check is a Biome plugin that blocks `as X` and allows `as const`, with a counter that can only go down.
+Check: existing check: CHK-TEST-01 blocks, in integration and e2e tests, an assertion on `.rpc()` data with no guard before it. CHK-TEST-05 runs `apps/web/scripts/code-rules/type-assertions.test.ts`: the assertions of the app code are exactly the list in `older-assertions.known.json`, so one more assertion, or another text, fails. Not covered: scripts and tests; files that are not `.ts` or `.tsx`; a pull request that adds a line to the list (the diff of the list shows it); a new assertion that takes the place of a removed one with the same text in the same file; a wrong type guard; the non-null mark `!`; a value of the type `any` that gets another type without `as`.
 Derive: none
 Sources: https://www.typescriptlang.org/docs/handbook/2/everyday-types.html ("type assertions are removed by the compiler and won't affect the runtime behavior of your code"); Decision 368
 - Until an older assertion is removed, a runtime guard (`Array.isArray`, `typeof`) stands before the first use of the data.
@@ -82,7 +82,7 @@ Sources: https://www.postgresql.org/docs/current/functions-matching.html (to mat
 ### R-INPUT-06 Encode output where it is inserted
 Rule: Code that builds HTML, SVG or XML text encodes each value from a caller or the database. It encodes at the place of insertion, also when today's callers are trusted.
 Why: A value without encoding becomes markup in an email or a picture, and the next caller may not be trusted.
-Check: new check: a Biome plugin that flags a `${…}` without the encoder in a template that contains markup (#2306). Tests: the test beside each email template in `apps/web/lib/email/templates/`; `apps/web/e2e/redteam/injection-xss.spec.ts` (screens only).
+Check: existing check: CHK-TEST-05 runs `apps/web/lib/email/templates/escaping.test.ts`: in the app code, only the listed template files have markup in a template literal, and each of their builders encodes a text with markup in each of its text fields, in each mode. Not covered: scripts and tests; markup in a plain string; markup that is joined with `+` or read from a file; a link with a wrong address in valid text; a text that shows only with an empty field, or with an equal old and new time or mode; a text that a template makes itself; the subject line and the plain text of an e-mail; files that are not `.ts` or `.tsx`; the sign `'`. Test: `apps/web/e2e/redteam/injection-xss.spec.ts` (screens only).
 Derive: `git grep -lE "esc\(" -- apps/web/lib/email/templates ':!*.test.*'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html ("use HTML entity encoding for that variable")
 - React screens encode text by themselves, except through `dangerouslySetInnerHTML`. This rule is for text that our own code builds.
