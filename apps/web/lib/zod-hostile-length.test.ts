@@ -1,6 +1,7 @@
-// zod 4.6.7 runs the length checks also after the type check failed. A `length`
-// that has no primitive value then makes `safeParse` throw. The repo patches zod
-// for this. Remove the patch when a zod version passes this file without it (#2383).
+// zod 4.6.7 runs the length or size checks also after the type check failed. A
+// `length` or `size` that has no primitive value then makes `safeParse` throw. The
+// repo patches zod for this. Remove the patch when a zod version passes this file
+// without it (#2383).
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import * as zodModule from 'zod'
@@ -13,6 +14,12 @@ const HOSTILE_VALUES: unknown[] = [
   { length: Object.create(null) },
   { length: [Object.create(null)] },
   JSON.parse('{"length":[{"toString":1,"valueOf":1}]}'),
+]
+
+const HOSTILE_SIZE_VALUES: unknown[] = [
+  { size: Object.create(null) },
+  { size: [Object.create(null)] },
+  JSON.parse('{"size":[{"toString":1,"valueOf":1}]}'),
 ]
 
 // A throw becomes a result, so that the test fails on the comparison.
@@ -46,6 +53,38 @@ describe.each([
   })
 })
 
+describe.each([
+  ['the imported zod', zodModule.z],
+  ['the required zod', requiredZod.z],
+])('a value with a hostile size, checked by %s', (_copy, z) => {
+  it.each([
+    ['a set with a minimum size', z.set(z.string()).min(1)],
+    ['a set with a maximum size', z.set(z.string()).max(5)],
+    ['a set with an exact size', z.set(z.string()).size(3)],
+    ['a map with a minimum size', z.map(z.string(), z.string()).min(1)],
+    ['a file with a maximum size', z.file().max(5)],
+  ])('is refused as the wrong type for %s', (_kind, schema) => {
+    expect(HOSTILE_SIZE_VALUES.map((value) => outcome(schema, value))).toEqual([
+      { codes: ['invalid_type'] },
+      { codes: ['invalid_type'] },
+      { codes: ['invalid_type'] },
+    ])
+  })
+})
+
+describe('the size checks on normal values', () => {
+  const { z } = zodModule
+  const set = z.set(z.string()).min(1).max(2)
+
+  it.each([
+    ['accepts a set with one item', new Set(['a']), { data: new Set(['a']) }],
+    ['refuses an empty set as too small', new Set(), { codes: ['too_small'] }],
+    ['refuses a set with three items as too big', new Set(['a', 'b', 'c']), { codes: ['too_big'] }],
+  ])('%s', (_name, value, expected) => {
+    expect(outcome(set, value)).toEqual(expected)
+  })
+})
+
 describe('the length checks on normal values', () => {
   const { z } = zodModule
   const text = z.string().trim().min(1).max(5)
@@ -70,12 +109,32 @@ describe('the length checks on normal values', () => {
   })
 })
 
+// The paths that the typed-answer branch of the union refuses.
+function typedAnswerPaths(value: unknown) {
+  try {
+    const issue = CheckNonMcAnswerSchema.safeParse(value).error?.issues[0]
+    if (issue?.code !== 'invalid_union') return { issue }
+    return issue.errors[0]?.map((inner) => inner.path.join('.'))
+  } catch (error) {
+    return { thrown: String(error) }
+  }
+}
+
 describe('the inputs that made the property tests fail in CI', () => {
-  it.each([
-    ['a typed answer', CheckNonMcAnswerSchema, { responseText: { length: Object.create(null) } }],
-    ['a diagram id', diagramIdSchema, { length: [Object.create(null)] }],
-  ])('refuses the input for %s without a throw', (_name, schema, value) => {
-    expect(() => schema.safeParse(value)).not.toThrow()
-    expect(schema.safeParse(value).success).toBe(false)
+  it('refuses a typed answer only for its text, without a throw', () => {
+    const ids = {
+      questionId: '11111111-1111-4111-8111-111111111111',
+      sessionId: '22222222-2222-4222-8222-222222222222',
+    }
+    expect(CheckNonMcAnswerSchema.safeParse({ ...ids, responseText: 'lift' }).success).toBe(true)
+    expect(typedAnswerPaths({ ...ids, responseText: { length: Object.create(null) } })).toEqual([
+      'responseText',
+    ])
+  })
+
+  it('refuses a diagram id without a throw', () => {
+    const value = { length: [Object.create(null)] }
+    expect(() => diagramIdSchema.safeParse(value)).not.toThrow()
+    expect(diagramIdSchema.safeParse(value).success).toBe(false)
   })
 })

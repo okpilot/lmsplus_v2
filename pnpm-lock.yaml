@@ -18,7 +18,7 @@ overrides:
 
 patchedDependencies:
   zod@4.6.7:
-    hash: bias2s4azqh4z5a2aznrvvaa5u
+    hash: kkccdrtbygxiokx5ukaz7iqkvi
     path: patches/zod@4.6.7.patch
 
 importers:
@@ -27,7 +27,7 @@ importers:
     dependencies:
       zod:
         specifier: ^4.6.6
-        version: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+        version: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.6.11
@@ -130,7 +130,7 @@ importers:
         version: 1.5.0
       zod:
         specifier: ^4.6.6
-        version: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+        version: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
     devDependencies:
       '@playwright/test':
         specifier: ^1.66.1
@@ -218,7 +218,7 @@ importers:
         version: 6.0.3
       zod:
         specifier: ^4.6.6
-        version: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+        version: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
     devDependencies:
       '@libpg-query/parser':
         specifier: 17.8.0
@@ -6129,13 +6129,13 @@ snapshots:
 
   '@modelcontextprotocol/core@2.5.0':
     dependencies:
-      zod: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+      zod: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
 
   '@modelcontextprotocol/server@2.5.0':
     dependencies:
       '@modelcontextprotocol/core': 2.5.0
       '@opentelemetry/api': 1.9.1
-      zod: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+      zod: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
 
   '@mswjs/interceptors@0.41.9':
     dependencies:
@@ -6757,7 +6757,7 @@ snapshots:
       tsconfig-paths: 4.2.0
       type-fest: 4.41.0
       undici: 7.30.5
-      zod: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+      zod: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
     transitivePeerDependencies:
       - supports-color
 
@@ -7766,7 +7766,7 @@ snapshots:
       package-manager-detector: 1.10.0
       parse-standard-args: 0.3.0
       tinyexec: 1.6.0
-      zod: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+      zod: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
     transitivePeerDependencies:
       - '@clack/prompts'
 
@@ -8649,7 +8649,7 @@ snapshots:
 
   mutation-server-protocol@0.4.1:
     dependencies:
-      zod: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+      zod: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
 
   mutation-testing-elements@3.8.4: {}
 
@@ -9191,7 +9191,7 @@ snapshots:
       tsconfig-paths: 4.2.0
       undici: 7.30.5
       validate-npm-package-name: 7.0.2
-      zod: 4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u)
+      zod: 4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi)
     transitivePeerDependencies:
       - babel-plugin-macros
       - supports-color
@@ -9773,6 +9773,6 @@ snapshots:
 
   yoctocolors@2.2.0: {}
 
-  zod@4.6.7(patch_hash=bias2s4azqh4z5a2aznrvvaa5u): {}
+  zod@4.6.7(patch_hash=kkccdrtbygxiokx5ukaz7iqkvi): {}
 
   zwitch@2.0.4: {}
