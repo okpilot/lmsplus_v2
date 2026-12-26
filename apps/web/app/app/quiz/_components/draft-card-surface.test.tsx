@@ -16,7 +16,6 @@ describe('DraftCard surface', () => {
           sessionId: 's1',
           questionIds: ['q1', 'q2'],
           answers: {},
-          currentIndex: 0,
           subjectName: 'Meteorology',
           subjectCode: 'MET',
           createdAt: '2026-03-12T10:00:00Z',

@@ -38,7 +38,6 @@ const DRAFT: DraftData = {
     q1: { selectedOptionId: 'opt-a', responseTimeMs: 2000 },
     q2: { selectedOptionId: 'opt-b', responseTimeMs: 1500 },
   },
-  currentIndex: 2,
   subjectName: 'Meteorology',
   subjectCode: 'MET',
   createdAt: '2026-03-12T10:00:00Z',

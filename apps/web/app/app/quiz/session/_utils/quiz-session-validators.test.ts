@@ -387,8 +387,8 @@ describe('isValidFeedbackEntry', () => {
   })
 
   it('rejects an ordering feedback entry with only one item in correctOrder (min 2 required)', () => {
-    // An ordering question always has ≥2 items — four-way parity with the save schema
-    // (.min(2)), the RPC guard, and the DB-load path. A single-item array is corrupt.
+    // An ordering question always has ≥2 items — parity with the save schema
+    // (.min(2)) and the RPC guard. A single-item array is corrupt.
     expect(
       isValidFeedbackEntry({
         questionType: 'ordering',

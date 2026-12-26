@@ -110,15 +110,15 @@ export function isOrderingRpcResult(value: unknown): value is OrderingRpcResult 
     // CHECK enforces `>= 2` items), so a correct_order shorter than 2 is a
     // malformed RPC result — reject it rather than returning success.
     v.correct_order.length >= MIN_ORDER_ITEMS &&
-    // Upper-bound parity with the three sibling ordering validators (submit
-    // OrderingInput, draft `order`, draft `correctOrder` feedback) — all `.max(50)`.
+    // Upper-bound parity with the other ordering validators (submit OrderingInput,
+    // isValidDraftAnswer, isValidFeedbackEntry) — all cap at 50.
     // The 50 cap is the Zod submit schema (OrderingInput.order.max(50)); the DB CHECK
     // (mig 143's ordering column-population CHECK) enforces only a `>= 2` floor, so a
     // >50 result is data no submittable answer can produce — treat it as corrupt RPC
     // data (#998 CR).
     v.correct_order.length <= MAX_ORDER_ITEMS &&
-    // Non-blank strings — four-way parity with isValidFeedbackEntry (rehydrate)
-    // and toFeedbackEntry (DB-load), which both require s.trim().length > 0.
+    // Non-blank strings — parity with isValidFeedbackEntry (rehydrate), which also
+    // requires s.trim().length > 0.
     v.correct_order.every((s) => typeof s === 'string' && s.trim().length > 0) &&
     // A canonical order is a permutation — duplicate ids mean a malformed RPC result.
     isUniquePermutation(v.correct_order as string[]) &&
@@ -130,8 +130,8 @@ export function isOrderingRpcResult(value: unknown): value is OrderingRpcResult 
 function isDiagramMappingRow(v: unknown): v is DiagramMappingRow {
   if (typeof v !== 'object' || v === null) return false
   const r = v as Record<string, unknown>
-  // Non-blank ids — parity with the diagram save/runtime/DB-load validators
-  // (diagramIdSchema `.trim().min(1)`, isDiagramMappingEntry, toFeedbackEntry),
+  // Non-blank ids — parity with the diagram save/runtime validators
+  // (diagramIdSchema `.trim().min(1)`, isDiagramMappingEntry),
   // matching the trim-reject applied to isOrderingRpcResult above.
   return (
     typeof r.zone_id === 'string' &&

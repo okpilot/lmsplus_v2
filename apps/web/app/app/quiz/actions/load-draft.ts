@@ -14,7 +14,7 @@ export async function loadDrafts(): Promise<LoadDraftsResult> {
 
     const { data, error } = await supabase
       .from('quiz_drafts')
-      .select('*')
+      .select('id, session_config, question_ids, answers, created_at')
       .eq('student_id', user.id)
       .order('updated_at', { ascending: false })
       // Deliberate bound matching the insert-time cap enforced by the enforce_draft_limit

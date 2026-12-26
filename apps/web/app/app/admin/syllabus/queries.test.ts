@@ -18,7 +18,7 @@ import { getSyllabusTree } from './queries'
 // ---- Helpers ---------------------------------------------------------------
 
 /**
- * For the three queries that end in .select('*').order('sort_order').
+ * For the three queries that end in .order('sort_order').
  * select() returns the chain, order() resolves the promise.
  */
 function makeOrderedChain(data: unknown[]) {
@@ -54,6 +54,15 @@ function mockAllFrom(
   })
 }
 
+/** The columns of the one `select` call, in alphabetical order. */
+function columnsOf(select: ReturnType<typeof vi.fn>) {
+  const [[list]] = select.mock.calls as [[string | undefined]]
+  return list
+    ?.split(',')
+    .map((column) => column.trim())
+    .sort()
+}
+
 // ---- Tests ----------------------------------------------------------------
 
 beforeEach(() => {
@@ -67,6 +76,26 @@ describe('getSyllabusTree', () => {
     const tree = await getSyllabusTree()
 
     expect(tree).toEqual([])
+  })
+
+  it('asks for only the columns of a subject, a topic and a subtopic', async () => {
+    const chains = [makeOrderedChain([]), makeOrderedChain([]), makeOrderedChain([])]
+    for (const chain of chains) mockFrom.mockReturnValueOnce(chain)
+    mockRpc.mockResolvedValue({ data: [], error: null })
+    mockRequireAdmin.mockResolvedValue({
+      supabase: { from: mockFrom, rpc: mockRpc },
+      userId: 'admin-1',
+      organizationId: 'org-1',
+    })
+
+    await getSyllabusTree()
+
+    expect(mockFrom.mock.calls).toEqual([['easa_subjects'], ['easa_topics'], ['easa_subtopics']])
+    expect(chains.map((chain) => columnsOf(chain.select))).toEqual([
+      ['code', 'id', 'name', 'short', 'sort_order'],
+      ['code', 'id', 'name', 'sort_order', 'subject_id'],
+      ['code', 'id', 'name', 'sort_order', 'topic_id'],
+    ])
   })
 
   it('builds a nested tree with correct question counts', async () => {

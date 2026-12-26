@@ -26,10 +26,6 @@ export type DialogBlankResult = {
 // Discriminated on `questionType` (camelCase TS-layer tag). The question ROW
 // keeps snake_case `question_type` — this asymmetry is intentional: the row is
 // the DB contract, the feedback union is the client contract.
-//
-// The multiple_choice variant's shape is byte-identical to the legacy
-// AnswerFeedback (only the discriminant is added) so existing MC consumers and
-// persisted localStorage/draft rows keep working.
 export type AnswerFeedback =
   | {
       questionType: 'multiple_choice'
@@ -122,8 +118,6 @@ export type DraftData = {
   sessionId: string
   questionIds: string[]
   answers: Record<string, DraftAnswer>
-  feedback?: Record<string, AnswerFeedback>
-  currentIndex: number
   subjectName?: string
   subjectCode?: string
   createdAt?: string

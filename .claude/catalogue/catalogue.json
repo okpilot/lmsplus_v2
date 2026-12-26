@@ -568,6 +568,7 @@
       "tests": [],
       "tags": ["tests"],
       "enforces": [
+        "R-ACCESS-10",
         "R-AUTH-01",
         "R-AUTH-02",
         "R-AUTH-03",
@@ -714,7 +715,7 @@
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 122,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-03"],
+      "checks": ["CHK-DB-03", "CHK-TEST-05"],
       "tags": ["security"]
     },
     {
