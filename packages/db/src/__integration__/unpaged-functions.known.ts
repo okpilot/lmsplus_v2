@@ -37,7 +37,8 @@ type Reason = 'one row' | 'by its input' | 'one exam session' | 'open'
 /**
  * - `one row`: the result has at most one row.
  * - `by its input`: at most one row for each item that the caller sends, or for each question or part
- *   of one attempt.
+ *   of one attempt. With a row for each part, one attempt can pass `max_rows`, so the caller reads
+ *   page by page.
  * - `one exam session`: a row for each person or entry of one exam session. This is a judgement:
  *   `get_sitting_birth_dates` has no number, and `get_pending_removal_notices` stops at 200 rows but
  *   always gives the whole first person.
