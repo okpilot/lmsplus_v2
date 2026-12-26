@@ -65,7 +65,7 @@ jobs:
       - name: Review
         id: review
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        uses: anthropics/claude-code-action@578801c3ce6861e02f029cd4c73504d2f8e47014 # main, bundles Claude Code 2.1.356 (accepts claude-opus-5-6)
+        uses: anthropics/claude-code-action@a1c1ca95b1c7d4bc259239f197fef687e3c00ebf # main, bundles Claude Code 2.1.356 (accepts claude-opus-5-6)
         with:
           claude_code_oauth_token: ${{ env.CLAUDE_CODE_OAUTH_TOKEN }}
           # Without this the action falls back to an OIDC exchange and throws on the missing
