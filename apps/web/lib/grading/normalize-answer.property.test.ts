@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { normalizeAnswer } from './normalize-answer'
 
@@ -18,8 +18,8 @@ const punctuatedUnit = fc.oneof(
 const punctuatedText = fc.string({ unit: punctuatedUnit, maxLength: MAX_LENGTH, size: 'max' })
 
 describe('normalizeAnswer properties', () => {
-  it('returns a string for any input without throwing', () => {
-    fc.assert(
+  it('returns a string for any input without throwing', async () => {
+    await fc.assert(
       fc.property(anyText, (s) => {
         expect(typeof normalizeAnswer(s)).toBe('string')
       }),
@@ -27,8 +27,8 @@ describe('normalizeAnswer properties', () => {
     )
   })
 
-  it('is idempotent', () => {
-    fc.assert(
+  it('is idempotent', async () => {
+    await fc.assert(
       fc.property(fc.oneof(anyText, punctuatedText), (s) => {
         const once = normalizeAnswer(s)
         expect(normalizeAnswer(once)).toBe(once)
@@ -37,8 +37,8 @@ describe('normalizeAnswer properties', () => {
     )
   })
 
-  it('leaves no edge space, no space run and none of the stripped punctuation', () => {
-    fc.assert(
+  it('leaves no edge space, no space run and none of the stripped punctuation', async () => {
+    await fc.assert(
       fc.property(fc.oneof(anyText, punctuatedText), (s) => {
         const out = normalizeAnswer(s)
         expect(out).toBe(out.trim())
