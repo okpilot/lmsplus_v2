@@ -31,7 +31,7 @@ Sources: https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resou
 ### R-INPUT-03 No type assertions on data
 Rule: New code never asserts a value to another type. A schema or a runtime guard checks data from outside the code. `as const` on a literal is allowed. The count of older assertions never goes up.
 Why: The compiler removes an assertion, so wrong data fails later and far away.
-Check: existing check: CHK-TEST-01 blocks, in integration and e2e tests, an assertion on `.rpc()` data with no guard before it. Not covered yet (#2306): app code. The new check is a Biome plugin that blocks `as X` and allows `as const`, with a counter that can only go down.
+Check: existing check: CHK-TEST-01 blocks, in integration and e2e tests, an assertion on `.rpc()` data with no guard before it. CHK-TEST-05 runs `apps/web/scripts/code-rules/type-assertions.test.ts`: the assertions of the app code are exactly the list in `older-assertions.known.json`, so a new one fails. Not covered: a pull request that adds a line to the list (the reviewer flags it); a wrong type guard; the non-null mark `!`; a value of the type `any` that gets another type without `as`.
 Derive: none
 Sources: https://www.typescriptlang.org/docs/handbook/2/everyday-types.html ("type assertions are removed by the compiler and won't affect the runtime behavior of your code"); Decision 368
 - Until an older assertion is removed, a runtime guard (`Array.isArray`, `typeof`) stands before the first use of the data.

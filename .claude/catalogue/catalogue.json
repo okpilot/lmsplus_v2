@@ -573,6 +573,7 @@
         "R-ENTRY-04",
         "R-ENTRY-05",
         "R-ENTRY-06",
+        "R-INPUT-03",
         "R-SECRET-02"
       ]
     },
@@ -1188,7 +1189,7 @@
       "file": ".claude/skills/security/input-rules.md",
       "line": 31,
       "checkStatus": "existing",
-      "checks": ["CHK-TEST-01"],
+      "checks": ["CHK-TEST-01", "CHK-TEST-05"],
       "tags": ["security"]
     },
     {
