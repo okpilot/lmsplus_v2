@@ -1,21 +1,9 @@
-// App-layer integration fixture helpers (#925) — session-dependent test data.
+// Session fixtures for the app-layer integration tests. They call the real RPCs as the signed-in
+// student: use the client of getAuthenticatedClient(). The service-role client has no auth.uid(),
+// so the RPCs refuse it.
 //
-// These helpers drive the REAL SECURITY DEFINER RPC chain (start_quiz_session →
-// save_quiz_answer × N → finish_quiz_session) AS THE AUTHENTICATED STUDENT.
-// The service-role admin client has auth.uid() = null, so calling RPCs via it
-// would cause every SECURITY DEFINER RPC to raise "user not found or inactive".
-// Every call here must use the studentClient returned by getAuthenticatedClient().
-//
-// No standalone unit test exists for this file — it is integration-only
-// infrastructure: its only valid execution path is against a real Postgres
-// instance with real RLS active. It is fully covered by its five integration
-// callers (progress, profile, quiz-report, quiz-report-questions, reports),
-// the same way seedQuestions / seedReferenceData have no unit tests of their own.
-//
-// CONTRACT: when subjectId / topicId are non-null, the caller MUST have seeded
-// questionIds under that exact subject + topic, or start_quiz_session raises
-// invalid_question_ids. Pass null/null for subject/topic when seeding across
-// unrelated question pools.
+// With a subjectId or topicId, the questions must be seeded under that subject and topic, or
+// start_quiz_session raises invalid_question_ids. Pass null for questions of different subjects.
 import type { getAuthenticatedClient } from '@/lib/integration-support/harness'
 
 type StudentClient = Awaited<ReturnType<typeof getAuthenticatedClient>>
@@ -46,15 +34,9 @@ async function saveAnswerSequence(opts: {
 }
 
 /**
- * Drive the real RPC chain as the authenticated student to produce one
- * completed quiz session.
- *
- * - start_quiz_session   → session id (scalar)
- * - save_quiz_answer × totalCount   ('b' for correct, 'a' for wrong)
- * - finish_quiz_session → object with total_questions, correct_count, score_percentage
- *
- * Returns the DB-rounded scorePercentage so callers build expectations from the
- * actual stored value rather than a JS recomputation that may differ by rounding.
+ * Produces one finished quiz session with the real RPCs: start, one save per question, finish.
+ * `scorePercentage` is the value from the database: a value computed in JavaScript can round
+ * differently.
  */
 export async function seedCompletedSession(opts: {
   studentClient: StudentClient
@@ -144,15 +126,10 @@ export async function seedOpenSession(opts: {
   const subjectId = opts.subjectId ?? null
   const topicId = opts.topicId ?? null
 
-  // Single-active-session invariant (#1011, uq_one_active_session_per_student): a
-  // student may hold at most one active session across all modes, so this
-  // start_quiz_session raises `another_session_active` if the student already has
-  // an active session. This helper does NOT auto-clear leftover active sessions:
-  // a hidden clear would silently mask a test meant to hit `another_session_active`
-  // (or one that resumes an existing session). Callers that reuse a student across
-  // tests must clear active sessions EXPLICITLY via clearActiveSessions (harness.ts) —
-  // typically in an afterEach, the same explicit-call-site pattern
-  // start-exam.integration.test.ts uses.
+  // A student can have one active session (uq_one_active_session_per_student), so a second start
+  // raises `another_session_active`. This helper does not clear an old session: that would hide a
+  // test that expects the error. A test file that uses one student again calls clearActiveSessions
+  // (harness.ts) itself.
   const { data: sessionId, error: startErr } = await studentClient.rpc('start_quiz_session', {
     p_mode: 'quick_quiz',
     p_subject_id: subjectId,
@@ -170,12 +147,9 @@ export async function seedOpenSession(opts: {
 }
 
 /**
- * Seed multiple completed sessions for the same student, using the same
- * question pool. Returns session IDs in creation order.
- *
- * correctCounts, when provided, must have length === count and overrides the
- * per-session correct answer count so callers can vary scores across sessions.
- * Default: all sessions answer every question correctly.
+ * Produces finished sessions for one student on the same questions, and returns their ids in the
+ * order of creation. `correctCounts` sets the number of correct answers of each session; its length
+ * must equal `count`. Without it all answers are correct.
  */
 export async function seedCompletedSessions(opts: {
   studentClient: StudentClient

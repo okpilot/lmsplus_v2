@@ -9,14 +9,12 @@ type AuthClient = {
 }
 
 /**
- * The caller's identity. `getClaims()` reads the cookie session (refreshing an expiring token),
- * then verifies its access token: for an asymmetric signing key it checks signature + expiry
- * locally against the JWKS inlined at build when present (no `/user` call, no JWKS fetch). A `kid`
- * absent from it falls back to the cached JWKS (fetched on a miss or after 10 min). For a
- * symmetric or missing `alg`, a header without `kid`, a `kid` absent from every JWKS, or no
- * WebCrypto, getClaims itself calls `getUser`. Session revocation is therefore bounded by the
- * access-token lifetime; signing-key revocation by the next deploy. Returns null when there is no
- * valid session.
+ * The caller's identity, or null without a valid session. `getClaims()` reads the cookie session
+ * and refreshes an expiring token. For an asymmetric signing key it checks the signature locally:
+ * with the JWKS from the build, else with a JWKS that it fetches and keeps for 10 minutes. In all
+ * other cases (symmetric key, unknown `kid`, no WebCrypto) it calls `getUser`.
+ * A local check does not see a revoked session until the access token expires. It does not see a
+ * revoked signing key of the build JWKS until the next deploy.
  */
 export async function verifySessionUser(supabase: AuthClient): Promise<SessionUser | null> {
   try {

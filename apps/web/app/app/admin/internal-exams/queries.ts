@@ -11,10 +11,11 @@ import type { CodeFilterStatus, InternalExamCodeRow, ListCodesFilters } from './
 
 // The sitting embeds carry no `deleted_at IS NULL`: docs/security.md §15 (g) for `exam_sittings`
 // (cancel soft-deletes it, and the row still names the sitting this code belonged to). The
-// `exam_sitting_entries` hop is outside (g) and PostgREST can only filter it by promoting the embed
-// to an inner join, which would drop every legacy code (they have no entry). `deriveStatus` ranks
-// `voided` above the embed, and removal and cancel both
+// `exam_sitting_entries` hop is outside (g): the code of a removed entry still names its sitting.
+// `deriveStatus` ranks `voided` above the embed, and removal and cancel both
 // void first (`private.void_unused_sitting_codes`), so no status reads a soft-deleted row.
+// Also without the filter: `users` (§15 (k)), `easa_subjects` (§15 (d)(ii)) and the state of a
+// discarded `quiz_sessions` row (§15 (n)).
 const CODE_COLS_BASE = `id, code, subject_id, student_id, issued_by, issued_at, expires_at,
        consumed_at, consumed_session_id, voided_at, voided_by, void_reason, emailed_at, sitting_entry_id,
        exam_sitting_entries!internal_exam_codes_sitting_entry_fkey(sitting_id, exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey(status)),
@@ -68,7 +69,7 @@ function sessionEmbed(status: CodeFilterStatus | undefined): { split: boolean; e
  * Applies org scope, soft-delete filter, and status/student/subject predicates to a codes query builder.
  * `nowIso` is passed in (not computed here) so the count and data queries share the same instant.
  */
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 function applyCodeFilters(
   builder: OffsetChainBuilder,
   organizationId: string,
@@ -120,8 +121,8 @@ export async function listInternalExamCodes(
   if (totalCount === 0) {
     return { rows: [], totalCount }
   }
-  // Snap-to-last-page (#1041): an out-of-range page returns the last page's rows instead of
-  // an empty list, matching PaginationBar's clamped display. Count-first fetches the count before querying the effective page.
+  // A page past the end returns the rows of the last page, the page that PaginationBar shows. The
+  // count runs first, because it gives the last page.
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
   const effectivePage = Math.min(page, totalPages)
   const from = (effectivePage - 1) * PAGE_SIZE

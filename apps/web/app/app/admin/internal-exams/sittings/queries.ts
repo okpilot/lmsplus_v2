@@ -55,7 +55,7 @@ async function fetchSittingsPage(supabase: Supabase, scope: SittingScope, page: 
 /** Postgres `int` ceiling for `p_offset`; a larger page snaps to the last page instead of overflowing. */
 const MAX_SITTINGS_PAGE = Math.floor(2_147_483_647 / SITTINGS_PAGE_SIZE)
 
-/** An out-of-range page snaps to the last page, like the codes list (#1041). */
+/** An out-of-range page snaps to the last page, like the codes list. */
 export async function listSittings(
   scope: SittingScope,
   requestedPage = 1,
@@ -107,7 +107,8 @@ export async function getSummary(sittingId: string): Promise<SittingSummary | nu
 /**
  * Sitting row by id and org (cancelled included). Counts come from getSummary.
  * Read with the caller's client under RLS, filtered by `organization_id` and `id`; no `deleted_at`
- * filter, so cancelled sittings are returned (`status` is generated from `deleted_at`).
+ * filter, so cancelled sittings are returned (`status` is generated from `deleted_at`):
+ * docs/security.md §15 (g).
  */
 export async function getSitting(id: string): Promise<SittingRow | null> {
   const { supabase, organizationId } = await requireAdmin()

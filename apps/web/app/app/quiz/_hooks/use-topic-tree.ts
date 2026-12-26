@@ -4,14 +4,7 @@ import { createTopicTreeActions } from './topic-tree-actions'
 import { deriveTopicStats } from './topic-tree-helpers'
 import { useTopicTreeState } from './use-topic-tree-state'
 
-/**
- * @param initialTopics Server-fetched topics to seed the tree with (e.g. a
- * subject-locked form like VFR RT, where the RSC fetches topics up front).
- * All topics/subtopics start checked, mirroring what `loadTopics` sets after
- * a client fetch. Omit for the ordinary quiz-picker path, which starts empty
- * and populates via `loadTopics` on subject change.
- * @param initialFailed Seeds `topicsFailed` when the server-side topics read failed.
- */
+/** `initialTopics` start with each topic and subtopic checked, as after `loadTopics`. */
 export function useTopicTree(initialTopics?: TopicWithSubtopics[], initialFailed = false) {
   const state = useTopicTreeState(initialTopics, initialFailed)
   const [isPending, startTransition] = useTransition()

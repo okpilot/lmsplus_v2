@@ -66,17 +66,11 @@ function groupAnswersByQuestion(answers: AnswerRow[]): {
 }
 
 /**
- * Group the session's answer rows by question and project each into the
- * discriminated QuizReportQuestion variant. ONE report entry per question:
- *  - multiple_choice / short_answer: a single answer row.
- *  - dialog_fill: N rows (one per blank) collapsed into a single entry with
- *    a per-blank results array sorted by blank_index ascending.
- *
- * A row with no question_type defaults to 'multiple_choice' — a defensive
- * default, not a documented contract any caller may rely on. Questions with zero answer
- * rows do not appear — by design; the summary's Skipped count conveys them.
+ * Builds ONE report entry per question. A question with one row per blank, slot or zone becomes one
+ * entry with a list of results. A question without a type counts as multiple choice. A question
+ * without answer rows has no entry; the Skipped count of the summary shows it.
  */
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 export function buildReportQuestions(
   answers: AnswerRow[],
   questionMap: Map<string, QuestionRow>,
@@ -149,17 +143,12 @@ function buildDialogFill(
   const canonicalByIndex =
     key?.type === 'dialog_fill' ? key.canonicalByIndex : new Map<number, string>()
   const rowByIndex = new Map(rows.map((r) => [r.blank_index ?? 0, r]))
-  // Drive the blank set from the question's full config — get_report_answer_keys
-  // (mig 133) returns every blanks_config entry — so an omitted blank still renders
-  // as unanswered (responseText null, isCorrect false). This matches _score_graded_session,
-  // which scores dialog questions against the config's total_blanks, NOT the
-  // submitted-row count; building from rows alone would show "2/2" for a 2-of-3 dialog
-  // and wrongly flip isCorrect to true. Fall back to the submitted rows only when no
-  // answer keys are present (all-MC session, or a keyless race) — preserves prior behavior.
-  // Staleness boundary: if blanks_config is edited AFTER the student answered, this follows
-  // the CURRENT config while the stored score reflects the answer-time config, so a submitted
-  // answer to a since-removed blank is dropped here. Live config edits to answered dialog
-  // questions are not a supported flow (same answer-time-vs-current skew the score already has).
+  // The blanks come from the answer keys, which hold every blank of the question. A blank without
+  // an answer then shows as unanswered and wrong. From the rows alone, 2 answers in a dialog with 3
+  // blanks would show "2/2" and correct, but _score_graded_session scores against all blanks. The
+  // submitted rows are used only when there are no keys.
+  // The keys follow the CURRENT question, and the stored score follows the question at the finish
+  // of the session: an answer to a blank that was removed later does not show here.
   const indices =
     canonicalByIndex.size > 0
       ? [...canonicalByIndex.keys()].sort((a, b) => a - b)

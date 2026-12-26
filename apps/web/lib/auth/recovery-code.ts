@@ -1,20 +1,15 @@
 import { adminClient } from '@repo/db/admin'
 import { escapeLike } from '@/lib/utils/escape-like'
 
-/** Decision 103: throttle state lives in Auth `app_metadata` (service-role write only). */
+/** The send times are in Auth `app_metadata`, which only the service role can write. */
 export const MAX_RECOVERY_CODES_PER_HOUR = 3
 const RECOVERY_WINDOW_MS = 60 * 60 * 1000
 
 /**
- * Finds the active (non-soft-deleted) user id for an email via the
- * service-role client. Returns null on no match, a query error, or an email containing
- * `*` — the caller treats all as "no account", preserving the neutral response the
- * forgot-password flow always shows (no account enumeration).
- *
- * Looks up case-insensitively (`ilike`, escaped so the input can't inject a
- * wildcard): Auth stores addresses lowercased, but `users.email` keeps
- * whatever casing the admin typed when the account was created, so a
- * case-sensitive `eq` can miss an existing account.
+ * The id of the live user with this email, or null. No match, a query error and an email with `*`
+ * all give null, so the caller answers the same and does not show which accounts exist.
+ * `ilike`, because Auth stores addresses in lower case and `users.email` keeps the case that the
+ * admin typed. The input is escaped, so it cannot add a wildcard.
  */
 export async function findActiveUserIdByEmail(email: string): Promise<string | null> {
   // escapeLike maps `*` to `_`, so an exact lookup could match another account.
@@ -53,16 +48,12 @@ function readTimestamps(appMetadata: Record<string, unknown>, key: string): stri
 }
 
 /**
- * Reads, prunes, and — if under the per-hour cap — appends a send timestamp
- * to the Auth user's `app_metadata` (service-role only; never user-writable,
- * per Decision 103). Returns `allowed: false` without writing when the cap is
- * already reached, or when the read/write itself fails — read-then-write, no
- * lock, so a concurrent burst can exceed the cap by the burst size (accepted).
+ * Records one more send in the user's `app_metadata` if the hourly limit allows it. `allowed` is
+ * false at the limit and when the read or the write fails. Read, then write, without a lock: calls
+ * at the same moment can exceed the limit (accepted).
  *
- * Writes only the `recovery_code_sent_at` key — GoTrue's admin update MERGES
- * `app_metadata` by top-level key, so spreading `existing` back in is
- * unnecessary and would re-write another GoTrue-managed key (e.g. `provider`)
- * from this stale read, clobbering a concurrent write to that other key.
+ * Sends only its own key: Auth merges `app_metadata` by top-level key. Sending the keys from this
+ * read too would undo a change that Auth made to them in between.
  */
 export async function claimRecoverySlot(userId: string): Promise<{ allowed: boolean }> {
   const { data, error } = await adminClient.auth.admin.getUserById(userId)

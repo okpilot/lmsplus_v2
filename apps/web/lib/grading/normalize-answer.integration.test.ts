@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { normalizeAnswer } from './normalize-answer'
 
@@ -100,7 +100,7 @@ const parityText = fc
 describe('normalize_answer SQL vs normalizeAnswer over the scripts answers use', () => {
   it('returns the same text for any answer text', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(parityText, { minLength: 1, maxLength: 40 }), async (strings) => {
+      fc.property(fc.array(parityText, { minLength: 1, maxLength: 40 }), async (strings) => {
         const sql = await Promise.all(strings.map(normalizeSql))
         expect(sql).toEqual(strings.map(normalizeAnswer))
       }),

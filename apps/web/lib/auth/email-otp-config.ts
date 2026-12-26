@@ -1,10 +1,6 @@
 /**
- * Lifetime of a Supabase email OTP / recovery token. Local value is
- * `supabase/config.toml` `otp_expiry` (pinned by the test); the production
- * value is `mailer_otp_exp` in the Dashboard, read via the Management API on
- * 2026-10-18 and equal to this. Codes are 8 digits in production
- * (`mailer_otp_length`, Management API read 2026-10-25) and locally
- * (`supabase/config.toml` `[auth.email]` `otp_length`).
+ * Lifetime of an emailed code or link. It must equal `otp_expiry` in `supabase/config.toml` (a
+ * test compares them) and `mailer_otp_exp` in the production Dashboard (equal on 2026-10-18).
  */
 export const EMAIL_OTP_EXPIRY_SECONDS = 3600
 

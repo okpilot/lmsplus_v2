@@ -25,10 +25,8 @@ import { SECTION_FAILED_MESSAGE } from './section-failed-message'
 import type { GdprExportPayload, GdprExportWarning } from './types'
 
 /**
- * Logs each failed sub-read server-side and returns a machine-readable warning per
- * failure. A failed read yields an EMPTY section (fetchAllRows discards partial pages on
- * error), so without a warning the export would look complete while silently missing a
- * section — the #668 failure mode, which for a legal GDPR export is unacceptable.
+ * Logs each failed read and returns one warning for it. A failed read gives an EMPTY section, so
+ * without a warning a legal export would look complete while a section is missing.
  */
 function collectSectionWarnings(
   results: ReadonlyArray<readonly [string, { error: { message: string } | null }]>,
@@ -100,10 +98,9 @@ async function fetchSessionScopedSections(
   return { answers: await fetchUserSessionAnswers(supabase, sessionIds) }
 }
 
-// View columns are typed nullable (Postgres view artifact); the backing table enforces NOT NULL,
-// so this filter drops nothing in practice. If a future view change (e.g. a LEFT JOIN) introduces
-// nulls, the dropped rows would silently shorten a legal export — the #668 failure mode — so log
-// the count when it happens rather than returning a short section that looks complete.
+// The types of a view are nullable, but the table has NOT NULL on both columns, so this filter
+// drops nothing. If a changed view gives nulls, the log shows it: a legal export must not lose rows
+// in silence.
 function keepCompleteFlags(
   rows: ReadonlyArray<{ question_id: string | null; flagged_at: string | null }>,
 ) {
@@ -146,9 +143,8 @@ function staffPayload(staff: StaffSections | null) {
 type Primary = Awaited<ReturnType<typeof fetchPrimarySections>>
 type Scoped = Awaited<ReturnType<typeof fetchSessionScopedSections>>
 
-// A failed read returns an EMPTY section (fetchAllRows discards partial pages on error); the
-// export still returns rather than hard-failing so a transient outage never denies the data
-// subject access. Each failure is logged AND recorded in `warnings` (#668).
+// A failed read gives an EMPTY section, and the export still returns: a short outage must not deny
+// a person their data. Each failure is logged AND recorded in `warnings`.
 function buildWarnings(r: Primary, scoped: Scoped, staff: StaffSections | null) {
   const warnings = collectSectionWarnings([
     ['identity_changes', r.identity],
@@ -222,6 +218,7 @@ function buildPayload(
  * Collects all data associated with a user for GDPR export.
  * Works with both user-scoped (RLS) and admin (service-role) clients. `staffRecords` (admin
  * client only) adds the staff note and incident sections; without it they are never read.
+ * The read of `users` has no `deleted_at` filter: docs/security.md §15 (m) for the admin client.
  */
 export async function collectUserData(
   supabase: SupabaseClient<Database>,

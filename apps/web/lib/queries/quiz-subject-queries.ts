@@ -37,14 +37,11 @@ export const getSubjectsWithCounts = cache(async (): Promise<SubjectOption[]> =>
     countMap.set(row.subject_id, (countMap.get(row.subject_id) ?? 0) + Number(row.n))
   }
 
-  // The `code !== 'RT'` filter below is picker-only BY DESIGN (R1.3), and R1.4 requires it
-  // stay a SINGLE centralized filter. One sibling: getMockExamSubjects (exam-subjects.ts), because
-  // the VFR RT exam is started only from /app/vfr-rt. RT is
-  // deliberately still listed by dashboard.ts and progress.ts; that asymmetry reads like a
-  // parity gap and is not one. KPI consequences accepted (2026-08-11): VFR RT is a required part
-  // of the Slovenia PPL(A) path, so an unpractised RT subject is a real gap; weakestSubject
-  // normally reads RT, examReadyStudents reads 0 until RT is practised, and avgMastery falls.
-  // (R1.3/R1.4: `git show 417b825a:.spec-workflow/specs/vfr-rt-training/design.md`)
+  // Only this picker and getMockExamSubjects (exam-subjects.ts) hide RT, because VFR RT starts from
+  // /app/vfr-rt. Do not hide it anywhere else: dashboard.ts and progress.ts list RT on purpose.
+  // VFR RT is a required part of the Slovenian PPL(A) path, so an RT subject without practice is a
+  // real gap. The effect on the admin KPIs (weakestSubject, examReadyStudents, avgMastery) is
+  // accepted.
   return subjects
     .map((s) => ({
       id: s.id,

@@ -1,7 +1,7 @@
 import { requireAdmin } from '@/lib/auth/require-admin'
 import type { SyllabusSubject, SyllabusTree } from './types'
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export async function getSyllabusTree(): Promise<SyllabusTree> {
   // Data-side placement of requireAdmin() (docs/security.md "Admin Route Protection");
   // covers a page that omits its call.

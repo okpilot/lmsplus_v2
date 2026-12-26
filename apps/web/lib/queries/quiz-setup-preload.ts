@@ -30,12 +30,11 @@ function pick<T>(source: Record<string, T>, ids: ReadonlySet<string>): Record<st
 }
 
 /**
- * Everything the setup form can show without a request: topic trees and Discovery counts
- * of the subjects the picker lists. A failed read is logged and left empty, so the form falls
- * back to the per-subject actions. The topic-tree read is reported here; the subjects read by
- * `SubjectsSection`; the counts read's own RPC failure is reported in
- * `fetchDiscoveryRows`; any other counts rejection is logged here and not reported.
- * Argument-free and `cache()`d so the page's warm-up and `SubjectsSection` share one invocation.
+ * The topic trees and Discovery counts of the subjects in the picker, so the setup form can show
+ * them without a request. A failed read stays empty and the form uses the per-subject actions.
+ * `report: false` stops a second Sentry report: `SubjectsSection` reports the subjects read, and
+ * `fetchDiscoveryRows` its own failure. Any other failure of the counts is only logged.
+ * No argument and `cache()`, so that the warm-up of the page and `SubjectsSection` share one call.
  * Rejects only with a Next control-flow error.
  */
 export const loadQuizSetupPreload = cache(async (): Promise<QuizSetupPreload> => {

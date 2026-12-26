@@ -1,5 +1,3 @@
-// Pure/DB helpers for the resumeQuizSession Server Action, hoisted out of resume.ts.
-// No `'use server'` — these are invoked by the action.
 import type { createServerSupabaseClient } from '@repo/db/server'
 import { z } from 'zod'
 import { PRACTICE_MODES } from '@/lib/constants/exam-modes'
@@ -23,23 +21,14 @@ export type ResumeContext = {
 
 type ContextResult = { ok: true; ctx: ResumeContext } | { ok: false; error: string }
 
-/**
- * Validate that the original session can be recreated via start_quiz_session: practice
- * mode only, and a quick_quiz must carry a subject. Returns a user-facing error string,
- * or null when the session is resumable.
- */
 function validateSessionForResume(session: {
   mode: string
   subject_id: string | null
 }): string | null {
-  // Only practice sessions can be recreated; refuse anything else with clean copy rather
-  // than leaking a raw `mode_not_allowed` RPC error.
   if (!(PRACTICE_MODES as readonly string[]).includes(session.mode)) {
     return 'This saved quiz can’t be resumed.'
   }
-  // quick_quiz always carries a subject; smart_review may be cross-subject (NULL subject_id),
-  // which start_quiz_session accepts. Only quick_quiz is reachable today, but reject a
-  // NULL-subject quick_quiz rather than pass a bad arg to the RPC.
+  // A smart_review can have no subject; start_quiz_session accepts that.
   if (session.mode === 'quick_quiz' && !session.subject_id) {
     return 'The original session for this saved quiz is missing its subject.'
   }
@@ -75,12 +64,7 @@ function toResumeDraft(
   }
 }
 
-/**
- * Fetch + validate the draft row: its question_ids and the ORIGINAL session id/labels
- * from session_config. Split out of loadResumeContext to keep both under the §3
- * 30-line rule. Sources labels from the draft JSONB (write-once at save) but the
- * session id is re-validated against the session row by the caller.
- */
+/** The session id is from the draft: the caller checks it against the session row. */
 async function loadDraftForResume(
   supabase: SupabaseClient,
   draftId: string,
@@ -97,7 +81,7 @@ async function loadDraftForResume(
     return { ok: false, error: 'Failed to resume this saved quiz.' }
   }
   if (!draft) {
-    // A live internal exam hides the draft (#1397).
+    // A live internal exam hides the draft.
     if (await hasLiveInternalExam(supabase)) {
       return { ok: false, error: LIVE_EXAM_IN_PROGRESS }
     }
@@ -118,10 +102,8 @@ type OriginalSession = { mode: string; subject_id: string | null; topic_id: stri
 type SessionLoadResult = { ok: true; session: OriginalSession } | { ok: false; error: string }
 
 /**
- * Read the draft's ORIGINAL session row (scoped to the caller) and confirm it is
- * resume-eligible (practice mode + subject present). The session row survives the
- * save-time soft-delete because RLS `students_select_sessions` is student_id-only with no
- * deleted_at filter. Split out of loadResumeContext to keep it under the §3 30-line rule.
+ * No `deleted_at` filter: the owner resumes a soft-deleted session (docs/security.md §15
+ * exception (l)).
  */
 async function loadOriginalSession(
   supabase: SupabaseClient,
@@ -146,12 +128,7 @@ async function loadOriginalSession(
   return { ok: true, session }
 }
 
-/**
- * Load everything resume needs: the draft's question_ids + the ORIGINAL session's
- * mode/subject/topic. Sourcing mode/subject from the session row — not the client-written
- * JSONB — avoids trusting unvalidated client state and the multi-topic topic_id=NULL edge
- * case. Orchestrates loadDraftForResume + loadOriginalSession.
- */
+/** Mode, subject and topic come from the session row, because the student wrote the draft. */
 export async function loadResumeContext(
   supabase: SupabaseClient,
   draftId: string,

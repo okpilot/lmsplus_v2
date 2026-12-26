@@ -1,14 +1,17 @@
 /**
- * Back/Forward interception by history index, after LayerXcom/next-navigation-guard. Every entry is
- * stamped with a per-tab token and its index; an armed popstate is cancelled by `history.go` back
- * by the distance travelled. Installed before Next's patch and popstate listener (see HistoryGuard),
- * so `stopImmediatePropagation` keeps Next from traversing. Every popstate is measured against the
- * unchanged rendered index, so no "revert pending" state exists to get stuck. `onAttempt` may fire
- * once per burst event (callers are idempotent). After MAX_REVERTS self-issued `go` calls without
- * reaching the rendered entry (delta 0), further events are swallowed, not answered with `go`; once
- * the queue is quiet for SETTLE_MS one `go` returns to the rendered entry. An armed guard never
- * accepts a same-token entry. Writes made off the rendered entry wait: written on return to it,
- * dropped on a move elsewhere. Known limit: a held write lacking `__NA` copies the earlier state.
+ * Catches Back/Forward by history index, after LayerXcom/next-navigation-guard.
+ * - Each entry that this tab writes carries a token of the tab and an index.
+ * - It is installed before Next's history patch and popstate listener (see HistoryGuard), so
+ *   `stopImmediatePropagation` keeps Next from traversing.
+ * - An armed guard answers a move with `history.go` back by the distance travelled. The distance
+ *   counts from the rendered index, which does not change, so no "revert pending" state can get
+ *   stuck.
+ * - After MAX_REVERTS such calls without a return to the rendered entry, it only swallows events.
+ *   When they stop for SETTLE_MS, one `go` returns to the rendered entry.
+ * - `onAttempt` can run for each event of a burst, so it must be idempotent.
+ * - A write made away from the rendered entry waits: it runs on the return, and a move elsewhere
+ *   drops it. Known limit: Next copies its own state into a write without `__NA` at the call, so a
+ *   held write carries the state of the entry that the browser was on then.
  */
 const TOKEN_KEY = '__lms_nav_tok'
 const INDEX_KEY = '__lms_nav_idx'

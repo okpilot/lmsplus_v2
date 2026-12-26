@@ -89,10 +89,9 @@ export function PaginationBar({
   )
 }
 
-// Snap-to-last-page policy (#1041): an out-of-range `page` (e.g. a stale ?page=99 deep
-// link) renders as the last page with data — range text, highlight, and prev/next all use
-// the clamped value. Display-only: the query layer snaps its rows the same way; the URL is
-// NOT rewritten. Identity for in-range pages.
+// A `page` past the end (an old deep link) shows as the last page: the range text, the highlight
+// and the buttons all use the clamped value. Display only: the query layer snaps its rows the same
+// way, and the URL stays as it is.
 export function computePaginationDisplay(opts: {
   page: number
   totalPages: number

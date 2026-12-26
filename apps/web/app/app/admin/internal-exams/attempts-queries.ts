@@ -30,7 +30,9 @@ function applyAttemptFilters(
 }
 
 // Search, group and sitting filter through inner embeds (see `attemptSelect`); users are never
-// filtered on `deleted_at`, so deactivated students stay listed.
+// filtered on `deleted_at`, so deactivated students stay listed (docs/security.md §15 (k)). The
+// subject name has no filter either: §15 (d)(ii). The code, entry and sitting embeds of this file
+// have no filter: nothing soft-deletes a code, nor a sitting or an entry with a used code.
 function applyEmbedFilters(
   builder: OffsetChainBuilder,
   organizationId: string,
@@ -108,8 +110,7 @@ export async function listInternalExamAttempts(
     ctx,
   )
   if (result.pastEnd) {
-    // Snap-to-last-page (#1041): a page past the end returns the last page's rows instead of
-    // an empty list, matching PaginationBar's clamped display.
+    // A page past the end returns the rows of the last page, the page that PaginationBar shows.
     const countBuilder = applyAttemptFilters(
       offsetAdminClient
         .from('quiz_sessions')

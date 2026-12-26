@@ -14,10 +14,9 @@ export type VoidPolicyInput = {
 }
 
 /**
- * Decision 264: a sitting code is voided from its sitting, not the codes tab. The exception is a
- * consumed code whose attempt is still running — the sitting page offers Void only for a waiting or
- * ready entry, so the codes tab is its only stop button. A legacy code (no sitting entry) is always
- * voidable here.
+ * A sitting code is voided from its sitting, not the codes tab. The exception is a consumed code
+ * whose attempt still runs: `void_sitting_code` refuses it (`code_in_use`), and
+ * `void_internal_exam_code` accepts it. A legacy code (no sitting entry) is always voidable here.
  */
 export function sittingCodeVoidable(input: VoidPolicyInput): boolean {
   if (input.sittingEntryId === null) return true
@@ -70,12 +69,9 @@ export function codeDisplayStatus(
 }
 
 /**
- * `void_internal_exam_code` locks a consumed code's session with a `deleted_at IS NULL` filter, so
- * the two states raise different tokens: a DELETED session (ended or not) is not found and raises
- * `session_state_changed`; an ENDED, still-live session raises `cannot_void_finished_attempt`.
- * Deleted wins over ended, matching `codeDisplayStatus` above.
- * Which codes reach this at all is `codeRowVoidable`'s business, not this function's — two earlier
- * versions of this block stated that scope and both got it wrong.
+ * `void_internal_exam_code` refuses a consumed code when its attempt was deleted
+ * (`session_state_changed`) or ended (`cannot_void_finished_attempt`). `codeRowVoidable` decides
+ * which rows offer Void at all.
  */
 export function codeVoidDisabled(
   row: Readonly<{

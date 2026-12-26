@@ -13,9 +13,6 @@ const FilteredCountSchema = z.object({
   filters: z.array(z.enum(['all', 'unseen', 'incorrect', 'flagged'])).default(['all']),
   calcMode: z.enum(['all', 'only', 'exclude']).default('all'),
   imageMode: z.enum(['all', 'only', 'exclude']).default('all'),
-  // Study/Discovery counts only multiple_choice questions so the slider max /
-  // Start-button / count badge match the MC-only fetch (startStudy). Omitted on
-  // the quiz/exam count paths → omitted = no type restriction (#1008).
   questionType: z.enum(['multiple_choice']).optional(),
 })
 
@@ -27,9 +24,7 @@ async function countFromRpc(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   p: z.infer<typeof FilteredCountSchema>,
 ): Promise<FilteredCountResult> {
-  // undefined → null to RPC = unconstrained (whole subject pool); [] → empty array = match nothing (topic_id = ANY('{}') is always false).
-  // p_calc_mode / p_has_image are literal enums the RPC reads directly ('all' = unrestricted via CASE ELSE) — pass them through without stripping.
-  // p_question_type: 'multiple_choice' on the Study/Discovery path, omitted (SQL DEFAULT NULL, no restriction) on the quiz/exam paths (#1008).
+  // Both id lists null: the whole subject. An empty list matches nothing.
   const { data, error } = await supabase.rpc('get_filtered_question_counts', {
     p_subject_id: p.subjectId,
     p_topic_ids: p.topicIds ?? null,

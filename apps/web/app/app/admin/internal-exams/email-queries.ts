@@ -52,13 +52,11 @@ function isCodeRow(value: unknown): value is CodeRowRaw {
 }
 
 /**
- * Fetches the single internal exam code's email payload, scoped to the admin's
- * organization. Uses adminClient (service role) because cross-row reads on
- * `users` are impossible under its live policy `users_select` (`id = auth.uid()`),
- * which returns only the caller's own row — `users` carries no `tenant_isolation`
- * policy (dropped, migs 20260311000004/20260312000012). Mirrors queries.ts.
- * Returns null on error, no row, a row missing a recipient email, or a
- * soft-deleted (deactivated) student — never email a deactivated student.
+ * The email data of one code in the admin's organisation. Service role, because `users_select`
+ * shows a user-scoped client only its own `users` row. Returns null on an error, no row, a student
+ * without an email address, or a deactivated student.
+ * No `deleted_at` filter on `users` and `easa_subjects`: docs/security.md §15 (k) and (d)(ii).
+ * None on `exam_sittings` either: a cancelled sitting must refuse the email, §15 (g).
  */
 export async function getInternalExamCodeForEmail(
   codeId: string,
@@ -168,6 +166,7 @@ async function readAll<T extends { id: string }>(
 
 type Db = { from: (t: string) => Q }
 
+// No `deleted_at` filter on `users` and `easa_subjects`: docs/security.md §15 (k) and (d)(ii).
 function unemailedCodes(db: Db, orgId: string, sittingId: string) {
   return readAll<SittingCodeRaw>((lastId) => {
     const q = db

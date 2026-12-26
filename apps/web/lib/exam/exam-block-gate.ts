@@ -19,13 +19,11 @@ function isExempt(pathname: string): boolean {
 }
 
 /**
- * Sends a student with a live internal exam from any `/app` page to `/app/exam-running`
- * (#1397). Not the security boundary: the database closes the reads.
+ * Sends a student with a live internal exam from any `/app` page to `/app/exam-running`. Returns
+ * the redirect, or `null` to go on. Not the security boundary: the database closes the reads.
  *
- * Only GET and HEAD are redirected: a redirected Server Action POST re-sends an action id the
- * target does not have. A lookup error or timeout is logged and the request passes.
- *
- * Returns a Response to return from the proxy, or `null` to fall through.
+ * Only GET and HEAD: a redirected Server Action POST sends an action id that the target does not
+ * have. A lookup error or timeout is logged and the request passes.
  */
 export async function checkExamBlockGate(opts: {
   method: string

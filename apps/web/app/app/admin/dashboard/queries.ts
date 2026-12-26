@@ -48,9 +48,8 @@ export async function getDashboardKpis(range: TimeRange): Promise<DashboardKpis>
   }
 }
 
-// Single SECURITY DEFINER RPC (get_admin_dashboard_students) does the join + filter +
-// sort + paginate + count entirely in Postgres, so no client read is capped at
-// PostgREST's max_rows=1000 (#682/#668). Org is derived from auth.uid() in the RPC.
+// The RPC filters, sorts, counts and pages in Postgres: a client read of all rows would stop at
+// PostgREST's max_rows (1000). It takes the organisation from auth.uid().
 export async function getDashboardStudents(
   filters: DashboardFilters,
 ): Promise<{ students: DashboardStudent[]; totalCount: number }> {
@@ -129,6 +128,8 @@ export async function getWeakTopics(): Promise<WeakTopic[]> {
   }))
 }
 
+// The names have no `deleted_at` filter: docs/security.md §15 (k) for `users`, (d)(ii) for
+// `easa_subjects`.
 export async function getRecentSessions(range: TimeRange): Promise<RecentSession[]> {
   const { organizationId } = await requireAdmin()
 

@@ -96,9 +96,8 @@ function toSubjectProgress(
     short: s.short,
     totalQuestions: total,
     answeredCorrectly: correct,
-    // correct counts correct responses to non-deleted questions of any status,
-    // so it can exceed total (active-only) when the student answered a now-draft
-    // question (#540/#664). Clamp the displayed percentage to 100.
+    // correct also counts questions that are drafts now, and total counts only active ones, so
+    // correct can exceed total. Clamp the percentage to 100.
     masteryPercentage: total > 0 ? Math.min(Math.round((correct / total) * 100), 100) : 0,
     lastPracticedAt: null as string | null,
   }
@@ -108,9 +107,8 @@ async function getSubjectProgress(
   supabase: SupabaseClient,
   courseId: string | null,
 ): Promise<SubjectProgress[]> {
-  // Per-subject mastery counts aggregated in Postgres (#540): the prior client-side
-  // numerator/denominator reads truncated at the PostgREST 1000-row cap. The RPC returns
-  // both subject-level (topic_id === null) and topic-level rows; we use the subject rows.
+  // The database counts: a client read of all answers stops at the 1000-row limit of PostgREST.
+  // The RPC returns subject rows (topic_id === null) and topic rows; this uses the subject rows.
   const subjectsQuery = supabase
     .from('easa_subjects')
     .select('id, code, name, short, sort_order')

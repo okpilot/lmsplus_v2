@@ -38,7 +38,7 @@ export function calcSelectedCount(
   }, 0)
 }
 
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 export function computeToggleTopic(
   topicId: string,
   topics: TopicWithSubtopics[],
@@ -55,7 +55,7 @@ export function computeToggleTopic(
   return { topics: newTopics, subtopics: newSubtopics }
 }
 
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 export function computeToggleSubtopic(
   subtopicId: string,
   topicId: string,
@@ -73,7 +73,7 @@ export function computeToggleSubtopic(
   return { topics: newTopics, subtopics: newSubtopics }
 }
 
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 export function calcFilteredAvailable(
   topics: TopicWithSubtopics[],
   checkedTopics: Set<string>,
@@ -96,8 +96,7 @@ export function calcFilteredAvailable(
 
 export function computeAvailableCount(opts: {
   hasActiveFilters: boolean
-  // Discovery forces the MC-aware filtered counts even with no active filter, so the
-  // slider max / Start button never overstate the MC-only pool on a mixed subject (#1008).
+  // Discovery sets this: it counts only multiple-choice questions, also without a filter.
   preferFiltered?: boolean
   filteredByTopic: Record<string, number> | null
   filteredBySubtopic: Record<string, number> | null
@@ -110,9 +109,7 @@ export function computeAvailableCount(opts: {
     return opts.selectedQuestionCount
   }
   if (!opts.filteredByTopic || !opts.filteredBySubtopic) {
-    // Filtered maps not loaded yet. On the Discovery (preferFiltered) path fall back to
-    // 0 — never show the type-agnostic topic-tree total as the MC-only max; the
-    // active-filter path keeps the topic-tree fallback during the brief pending window.
+    // Not loaded yet. Discovery shows 0: the topic-tree total counts all question types.
     return opts.preferFiltered ? 0 : opts.selectedQuestionCount
   }
   return calcFilteredAvailable(

@@ -82,12 +82,13 @@ function guardInsert(insertBefore: Node['insertBefore'], report: Report) {
 }
 
 /**
- * Browser translators wrap React-owned text nodes in <font><font>, or replace them, so React's later
- * removeChild/insertBefore hits a node that is no longer where it left it and throws.
- * Tolerated: a node wrapped only in <font> layers (removal drops it and any layer left empty; an
- * insert goes before the wrapper, or inside it when the node is not first there), and a
- * detached text node (removal is a no-op and leaves the translated text; an insert appends).
- * Every other mismatch throws natively. `onFallback` hears about each tolerated kind once per install.
+ * A browser translator wraps text nodes of React in <font><font>, or replaces them. A later
+ * removeChild or insertBefore of React then does not find the node in its place and throws.
+ * This guard accepts two cases; every other mismatch still throws:
+ * - A node wrapped only in <font> layers. A removal takes out the node and each layer left empty.
+ *   An insert goes before the wrapper, or inside it when the node is not first there.
+ * - A detached text node. A removal does nothing and the translated text stays; an insert appends.
+ * `onFallback` gets each kind once per install.
  */
 export function installTranslatorDomGuard(onFallback?: Report): () => void {
   if (activeUninstall) return activeUninstall

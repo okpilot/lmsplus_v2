@@ -1,20 +1,10 @@
-// Pure placement helpers for DiagramLabelInput. Hoisted out of
-// diagram-label-input.tsx to keep the component render-focused (logic lives
-// elsewhere) — mirrors the role ordering-input-helpers.ts plays for OrderingInput.
-
 import { isDiagramMappingArray } from '../../actions/diagram-validation'
 
 export type DiagramZoneData = { id: string; x: number; y: number; w: number; h: number }
 export type DiagramLabelChipData = { id: string; text: string }
 export type DiagramMapping = { zoneId: string; labelId: string }
 
-/**
- * Places `labelId` into `zoneId`. Consume-on-place: if the label was already
- * placed in a different zone, it is removed from there first (a move, not a
- * duplicate placement). Setting a zone that already holds a different label
- * overwrites it — the displaced label implicitly returns to the pool (the
- * pool is derived as "every label not currently a value in the map").
- */
+/** A label can be in one zone only, so this moves it. A replaced label returns to the pool. */
 export function placeLabel(
   placement: Map<string, string>,
   zoneId: string,
@@ -28,7 +18,6 @@ export function placeLabel(
   return next
 }
 
-/** Removes `labelId` from wherever it is currently placed, returning it to the pool. */
 export function unplaceLabel(placement: Map<string, string>, labelId: string): Map<string, string> {
   const next = new Map(placement)
   for (const [z, l] of next) {
@@ -40,7 +29,6 @@ export function unplaceLabel(placement: Map<string, string>, labelId: string): M
   return next
 }
 
-/** Labels not currently placed in any zone — the chips still available to drag. */
 export function poolLabels(
   labels: DiagramLabelChipData[],
   placement: Map<string, string>,
@@ -49,19 +37,12 @@ export function poolLabels(
   return labels.filter((l) => !placed.has(l.id))
 }
 
-/** Serializes the placement map to the wire {zoneId,labelId}[] shape submitted to the server. */
 export function serializeMapping(placement: Map<string, string>): DiagramMapping[] {
   return Array.from(placement.entries()).map(([zoneId, labelId]) => ({ zoneId, labelId }))
 }
 
-/**
- * Restores the student's submitted placement (by zone/label id) when
- * revisiting an answered question; otherwise starts with an empty pool.
- * Falls back to empty unless every entry references a real zone AND a real
- * label — a tampered or corrupt persisted mapping must not render a
- * dangling/mismatched placement.
- */
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+/** Empty when one entry names an unknown zone or label: a saved mapping can be corrupt. */
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 export function placementFromSubmitted(
   zones: DiagramZoneData[],
   labels: DiagramLabelChipData[],
@@ -89,7 +70,6 @@ export function zoneResult(
   return placement.get(zoneId) === correctLabelId ? 'correct' : 'incorrect'
 }
 
-/** True only when every zone in the canonical mapping is placed with its correct label. */
 export function allPlacementsCorrect(
   placement: Map<string, string>,
   correctMapping: DiagramMapping[],
@@ -97,11 +77,6 @@ export function allPlacementsCorrect(
   return correctMapping.every((m) => placement.get(m.zoneId) === m.labelId)
 }
 
-/**
- * The canonical (correct) label text for a zone, once graded. Undefined
- * before grading data arrives, when the zone has no canonical mapping entry,
- * or when the mapped label id does not resolve to a known label.
- */
 export function canonicalTextFor(
   zoneId: string,
   labels: DiagramLabelChipData[],

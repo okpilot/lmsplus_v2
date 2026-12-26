@@ -10,29 +10,12 @@ type AdminAuth = {
 }
 
 /**
- * Resolve the calling admin's identity, org and Supabase client, or redirect.
+ * The calling admin's identity, organisation and Supabase client, or a redirect.
  *
- * Wrapped in React `cache()` for per-request memoization (#1169). A single admin
- * render consults this gate repeatedly — measured 2026-08-20, before
- * `app/app/admin/layout.tsx` existed: `/app/admin/internal-exams` called it 5 times
- * and `/app/admin/dashboard` 4 times via its four Suspense children. Both routes have
- * been reworked since; derive the current shape with
- * `grep -rn 'requireAdmin()' apps/web/app/app/admin/<route>`. Each call re-ran the whole body:
- * build a client, await `getUser()`, await the `users` SELECT
- * (`getCallerProfile`, shared with the `/app` layout's `loadShellUser` read in the same
- * render). Measured 2026-08-20 on Next 16.3.0 (dev server): body executions per
- * render fall 5 -> 1 and 4 -> 1.
- *
- * What this does NOT save is HTTP round trips. Measured the same day at the API
- * gateway, the `/auth/v1/user` and `/rest/v1/users` counts are identical with and
- * without the wrap: Next already dedupes identical GETs within one render. So the
- * saving is redundant work and allocation, not network traffic — #1169's premise
- * that "every call performs a real network round-trip" does not hold as written.
- *
- * Scope, precisely, because this is an authorization gate: one RSC render runs the
- * body once (layout and page share it), and React never shares the memo across
- * server requests (https://react.dev/reference/react/cache). Inside a Server Action do
- * not rely on the memo: every admin action calls `requireAdmin()` itself.
+ * `cache()` runs the body once per render, for the layout, the page and their children. It saves
+ * repeated work, not requests: Next.js already merges equal GET requests in one render. React
+ * clears the memo for each server request (https://react.dev/reference/react/cache).
+ * A Server Action must not rely on it: each admin action calls `requireAdmin()` itself.
  * `require-admin-cache.test.ts` pins the `cache()` wrap.
  */
 export const requireAdmin = cache(async (): Promise<AdminAuth> => {
@@ -43,10 +26,7 @@ export const requireAdmin = cache(async (): Promise<AdminAuth> => {
   } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    // `/` is the login page: it renders `app/_components/login-form.tsx`, and
-    // `proxy.ts` sends unauthenticated `/app/*` traffic here too. The previous
-    // target `/auth/login` is not a route at all — there is no `login/` directory
-    // under `app/auth/` — so this redirect used to land on a 404.
+    // `/` is the login page.
     redirect('/')
   }
 
@@ -58,9 +38,6 @@ export const requireAdmin = cache(async (): Promise<AdminAuth> => {
   }
 
   if (profile?.role !== 'admin') {
-    // `/app/dashboard`, not `/app`: since #1170 `/app` is itself only a redirect
-    // to `/app/dashboard`, so bouncing there would add a hop for the same
-    // destination.
     redirect('/app/dashboard')
   }
 

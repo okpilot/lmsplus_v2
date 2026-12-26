@@ -35,7 +35,6 @@ export type QuizStateOpts = {
 }
 
 export type QuizSessionProps = QuizStateOpts & {
-  /** Server-fetched flag seed for useFlaggedQuestions (#1010). */
   initialFlaggedIds?: readonly string[]
 }
 
@@ -94,8 +93,6 @@ export type FilteredCountState = {
     filters: QuestionFilterValue[],
     calcMode?: CalcMode,
     imageMode?: ImageMode,
-    // Study/Discovery passes 'multiple_choice' so the count matches the MC-only
-    // fetch; the quiz/exam paths omit it (type-agnostic count) (#1008).
     questionType?: 'multiple_choice',
   ) => void
   reset: () => void

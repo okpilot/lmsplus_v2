@@ -1,9 +1,8 @@
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
 
-// App-layer DB integration tier (#925): runs real apps/web query code + Server
-// Actions against a real local Postgres (no Supabase mocking). Node environment,
-// separate file glob from the unit suite so the two never overlap.
+// App-layer integration tests: real apps/web queries and Server Actions on a real local Postgres,
+// without a Supabase mock. The unit suite excludes these files.
 export default defineConfig({
   test: {
     expect: { requireAssertions: true },
@@ -12,10 +11,8 @@ export default defineConfig({
     globalSetup: [
       path.resolve(__dirname, '../../packages/db/src/__integration__/require-local-database.ts'),
     ],
-    // Restore every vi.spyOn spy to its original before each test, mirroring the
-    // unit config — closes the assertion-throw spy-leak class here too (#929).
-    // Does not touch the vi.mock() module mocks below (those mock factories are
-    // unaffected by restoreMocks, which only restores spies).
+    // Restores every vi.spyOn spy before each test, as in the unit config. It does not touch the
+    // vi.mock() modules of the setup file.
     restoreMocks: true,
     include: ['**/*.integration.test.ts'],
     exclude: ['node_modules', '.next'],

@@ -1,14 +1,7 @@
 import { isSessionOverdue } from '@/lib/session-deadline'
 
-// Helpers and bounds for the active-exam-session reads (mock_exam +
-// internal_exam). Extracted from the actions after Layer 1 partitioning.
-
-// Deliberate read bound for getActiveExamSession / getActiveInternalExamSession
-// (#668 instance #9). Active (ended_at IS NULL) exam sessions per student are
-// structurally ~0–2; >this signals data corruption, not normal usage. The cap
-// makes the bound explicit instead of relying on PostgREST's implicit max_rows
-// (1000) silent truncation, and bounds the per-row complete_overdue_exam_session
-// RPC loop in both readers. 50 ≫ any real count, ≪ 1000.
+// A student has at most one active session (uq_one_active_session_per_student). This limit only
+// makes the bound of the read explicit.
 export const MAX_ACTIVE_EXAM_SESSIONS = 50
 
 export function extractQuestionIds(config: unknown): string[] | null {
@@ -19,8 +12,7 @@ export function extractQuestionIds(config: unknown): string[] | null {
   return ids as string[]
 }
 
-// DB CHECK: pass_mark > 0 AND pass_mark <= 100. Session-storage validator enforces
-// the same range — both must agree to avoid a server-accepts / client-rejects split.
+// The same range as the CHECK on exam_configs.pass_mark.
 export function extractPassMark(config: unknown): number | null {
   if (typeof config !== 'object' || config === null) return null
   const pm = (config as Record<string, unknown>).pass_mark
@@ -28,7 +20,6 @@ export function extractPassMark(config: unknown): number | null {
   return pm
 }
 
-// Grace window and extra_seconds live in lib/session-deadline.ts (mirrors private.session_deadline).
 export function isExamOverdue(
   startedAt: string,
   timeLimitSeconds: number,

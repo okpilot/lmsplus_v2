@@ -9,17 +9,7 @@ import { useTopicTree } from './use-topic-tree'
 
 type StudyConfigOptions = { userId: string; subjects: SubjectOption[]; preload?: PreloadPromise }
 
-/**
- * Discovery-mode config orchestration. Mirrors useQuizConfig's quiz branch (minus
- * exam mode): like "New Quiz" it NAVIGATES to /app/quiz/session on start (use-study-
- * start writes the pre-marked handoff and reuses the real session runner).
- *
- * The discovery FETCH is MC-only (`start_discovery` draws MC only), so the count path
- * matches: `useFilteredCountSync` fires with `questionType: 'multiple_choice'` even with no other active filter, and
- * `useAvailableCount` is given `preferFiltered: true` so the slider max / Start
- * button / count badge always reflect the real MC pool on a mixed subject (#1008).
- */
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export function useStudyConfig({ userId, subjects, preload }: StudyConfigOptions) {
   const topicTree = useTopicTree()
   const fc = useFilteredCount(preload)
@@ -27,7 +17,6 @@ export function useStudyConfig({ userId, subjects, preload }: StudyConfigOptions
 
   const availableCount = useAvailableCount({
     hasActiveFilters: st.hasActiveFilters,
-    // Discovery counts the MC-only pool regardless of other filters (#1008).
     preferFiltered: true,
     filteredByTopic: fc.filteredByTopic,
     filteredBySubtopic: fc.filteredBySubtopic,
@@ -54,8 +43,7 @@ export function useStudyConfig({ userId, subjects, preload }: StudyConfigOptions
     imageMode: st.imageMode,
     topicTree,
     fc,
-    // Discovery fetches MC-only (startStudy) — count the same pool so the slider
-    // max / Start button / count badge match the real fetchable set (#1008).
+    // start_discovery draws only multiple-choice questions, so the counts must too.
     questionType: 'multiple_choice',
   })
 

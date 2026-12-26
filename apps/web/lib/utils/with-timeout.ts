@@ -1,11 +1,6 @@
 /**
- * Races `promise` against a timer. If the timer fires first, `fallback` is
- * returned instead of waiting forever — #911 use: a hung Server Component
- * query resolves to a failure-shaped fallback so the caller's existing error
- * path renders instead of streaming the skeleton indefinitely.
- *
- * The timer is cleared when `promise` settles first, so no dangling timer
- * keeps the process alive.
+ * Resolves with `fallback` when `promise` takes longer than `ms`, so that a query that hangs does
+ * not leave the skeleton on the screen for ever.
  */
 export function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   let timerId: ReturnType<typeof setTimeout>

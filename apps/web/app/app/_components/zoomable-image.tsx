@@ -1,12 +1,6 @@
 /**
- * Renders an image that opens its full-resolution source in a new browser tab
- * when activated. Implemented as a real anchor, so it is keyboard-focusable and
- * Enter-activates; `rel="noopener noreferrer"` prevents tab-nabbing / opener
- * leaks on the Supabase Storage URLs.
- *
- * Named `ZoomableImage` for historical reasons — it previously opened an in-page
- * zoom overlay; #863 switched it to open in a new tab instead. The name and
- * props are kept so existing call sites are unchanged.
+ * An image that opens its full-size file in a new tab; there is no zoom overlay. `noopener` keeps
+ * the opened page away from `window.opener`.
  */
 type ZoomableImageProps = {
   src: string

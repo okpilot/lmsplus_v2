@@ -29,7 +29,7 @@ export type GetActiveExamSessionResult =
     }
   | { success: false; error: string }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export async function getActiveExamSession(): Promise<GetActiveExamSessionResult> {
   try {
     const supabase = await createServerSupabaseClient()
@@ -44,7 +44,7 @@ export async function getActiveExamSession(): Promise<GetActiveExamSessionResult
       .is('deleted_at', null)
       .eq('mode', 'mock_exam')
       .order('started_at', { ascending: false })
-      // Deliberate bound — active sessions are structurally ~0–2; see MAX_ACTIVE_EXAM_SESSIONS.
+      // Deliberate bound; see MAX_ACTIVE_EXAM_SESSIONS.
       .limit(MAX_ACTIVE_EXAM_SESSIONS)
 
     if (error) {

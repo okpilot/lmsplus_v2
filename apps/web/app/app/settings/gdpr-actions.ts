@@ -17,7 +17,7 @@ export async function exportMyData(): Promise<ExportResult> {
   if (authError || !user) return { success: false, error: 'Not authenticated' }
 
   try {
-    // No partial export: a live internal exam closes the history the export reads (#1397).
+    // No partial export: a live internal exam closes the history that the export reads.
     if (await hasLiveInternalExam(supabase)) {
       return {
         success: false,

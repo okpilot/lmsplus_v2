@@ -8,10 +8,8 @@ export default defineConfig({
     expect: { requireAssertions: true },
     environment: 'jsdom',
     globals: true,
-    // Restore every vi.spyOn spy to its original before each test. A per-test
-    // spy.mockRestore() is skipped when an earlier expect() throws, leaking the
-    // spy (installed on a prototype/global) into later tests; this flag closes
-    // that leak class globally so no per-file afterEach net is needed (#929).
+    // Restores every vi.spyOn spy before each test. A spy.mockRestore() in the test does not run
+    // when an expect() before it throws, and the spy would then stay for later tests.
     restoreMocks: true,
     setupFiles: ['./vitest.setup.ts'],
     include: ['**/*.test.{ts,tsx}'],

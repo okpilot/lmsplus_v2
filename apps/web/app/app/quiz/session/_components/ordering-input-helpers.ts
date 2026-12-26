@@ -1,7 +1,3 @@
-// Pure restore helper for OrderingInput. Hoisted out of ordering-input.tsx to keep
-// the component render-focused (logic lives elsewhere). Also holds the useOrderingInput
-// hook's public opts/result types — the runtime logic stays in use-ordering-input.ts.
-
 import type { DragEndEvent, SensorDescriptor, SensorOptions } from '@dnd-kit/core'
 
 export type OrderingItem = { id: string; text: string }
@@ -12,7 +8,7 @@ export type UseOrderingInputOpts = {
   onSubmit: (order: string[]) => void
   /** Disabled while a session-level submit is in flight. */
   disabled: boolean
-  /** True only while this answer is being checked — drives the spinner. */
+  /** True while an answer of the session is checked, also of another question. */
   submitting: boolean
   /** Whether an answer has been submitted (locks dragging + drives reveal). */
   submitted: boolean
@@ -36,20 +32,13 @@ export type UseOrderingInputResult = {
   slotResult: (index: number) => 'correct' | 'incorrect' | undefined
 }
 
-/** Restore the student's submitted sequence (by id) when revisiting an answered
- *  question; otherwise show the delivered order. Falls back to delivery order unless
- *  `submittedOrder` is a full permutation of the delivered items — wrong length, a
- *  duplicate id, or an id that doesn't resolve all void the restore (a tampered or
- *  corrupt persisted order must not render a duplicated row and silently drop an item). */
+/** The delivered order, unless `submittedOrder` has each delivered item once: it can be corrupt. */
 export function orderFromSubmitted(
   items: OrderingItem[],
   submitted: boolean,
   submittedOrder?: string[],
 ): OrderingItem[] {
   if (!submitted || !submittedOrder || submittedOrder.length !== items.length) return items
-  // A valid restore is a permutation — reject duplicate ids before resolving, so a
-  // sequence like ['a','a','b'] falls back to the delivered order instead of mapping
-  // the repeated id twice and dropping the missing item.
   if (new Set(submittedOrder).size !== items.length) return items
   const byId = new Map(items.map((it) => [it.id, it]))
   const restored = submittedOrder

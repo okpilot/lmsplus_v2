@@ -9,16 +9,9 @@ import {
 } from '@/components/ui/empty'
 
 /**
- * 404 boundary for the admin segment.
- *
- * Unlike the root boundary this renders INSIDE the app shell, and it is what
- * `notFound()` resolves to for any route segment under `/app/admin` that calls it
- * (derive the current set with `grep -rn "notFound()" apps/web/app/app/admin`). Without this
- * file those calls fall back to the root boundary, which carries no shell and whose
- * escape link sends an admin to the STUDENT dashboard.
- *
- * It does NOT cover mistyped admin urls: an unmatched path always resolves to the
- * root boundary, never to a nested one.
+ * Renders inside the app shell when a page under `/app/admin` calls `notFound()`. Without this file
+ * the root boundary renders: it has no shell, and its link leads to the student dashboard.
+ * A mistyped admin URL still gets the root boundary: Next.js sends each unmatched URL there.
  */
 export default function AdminNotFound() {
   return (

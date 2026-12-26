@@ -19,13 +19,12 @@ export function selectPageAnswers(
     .order('id')
 }
 
-// Precondition: the caller has passed the session ownership + ended_at guard
-// (loadReportSession); without it this direct SELECT would expose options mid-session.
-// options carries no answer key — `correct` is stripped at the DB
-// write layer (#823); the report's correct option comes from get_report_correct_options.
-// The explanation columns are not selected: they come from get_report_explanations (#1397).
-// No deleted_at filter here: the tenant_isolation SELECT policy on questions (RLS)
-// already excludes soft-deleted rows, so a soft-deleted question is absent from the report.
+// PRECONDITION: the caller has passed the owner and ended_at check of loadReportSession; without it
+// this read would show the options during a session.
+// `options` holds no answer key: a database trigger removes `correct`. The correct option comes
+// from get_report_correct_options, and the explanations from get_report_explanations.
+// No deleted_at filter: the RLS policy tenant_isolation already hides deleted questions. The report
+// then lists such a question without text and options, as not answered.
 export function selectPageQuestions(supabase: SupabaseClient, questionIds: string[]) {
   return supabase
     .from('questions')
@@ -39,11 +38,9 @@ export function fetchExplanations(supabase: SupabaseClient, sessionId: string) {
   return supabase.rpc('get_report_explanations', { p_session_id: sessionId })
 }
 
-// Non-MC answer keys (short_answer canonical, dialog_fill per-blank, ordering
-// per-slot, diagram_label per-zone). Zero rows for an all-MC session (e.g.
-// internal_exam) — not an error. fetchAllRpcRows pages past PostgREST's
-// max_rows cap, which one session can exceed at 500 questions each contributing
-// one row per blank/slot/zone; see its docblock in lib/supabase-rpc.ts.
+// Answer keys of the questions that are not multiple choice: one row per short answer, blank, slot
+// or zone. No rows for a session with only multiple choice. One session can pass the `max_rows`
+// limit of PostgREST, so fetchAllRpcRows pages.
 export function fetchAnswerKeys(supabase: SupabaseClient, sessionId: string) {
   return fetchAllRpcRows({
     supabase,

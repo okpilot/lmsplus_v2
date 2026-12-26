@@ -1,10 +1,8 @@
 import type { QuizMode } from '@/lib/constants/exam-modes'
 
-// VFR RT Practice sessions are ordinary quiz_sessions rows scoped to the 'RT' subject
-// and started via /app/vfr-rt, which mints mode='quick_quiz'. RT_SUBJECT_CODE is easa_subjects.code.
-// NB: we check quick_quiz specifically rather than PRACTICE_MODES.includes(mode) because
-// the other PRACTICE_MODES entry, 'smart_review', is dead FSRS plumbing (removed from the
-// product; cleanup tracked in #1104) — quick_quiz is the only reachable RT practice mode.
+// VFR RT practice is a normal quiz session on the subject with this `easa_subjects.code`.
+// The check below names `quick_quiz` and not PRACTICE_MODES: no screen starts a `smart_review`
+// session, and #1104 removes that mode.
 const RT_SUBJECT_CODE = 'RT'
 
 // True for VFR RT practice sessions specifically.

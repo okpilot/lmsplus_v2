@@ -16,9 +16,7 @@ export const RWY_2709_IMAGE_REF = 'rwy-2709-lh-pattern'
 export const RWY_2709_VBW = 160
 export const RWY_2709_VBH = 90
 
-/** Runway centerline, as fractions of the [0,1] artwork/zone coordinate space.
- *  The runway sits near the TOP of the canvas and the circuit hangs down from
- *  it, so the pattern fills the square artwork vertically (minimal whitespace). */
+/** Runway centerline, as fractions of the [0,1] artwork/zone coordinate space. */
 export const RWY_2709_RUNWAY = {
   xThreshold09: 0.4,
   xThreshold27: 0.6,
@@ -27,12 +25,8 @@ export const RWY_2709_RUNWAY = {
 }
 
 /**
- * The 4 corners of the rectangular left-hand circuit (fractions 0..1), in flight
- * order: crosswind-turn -> downwind-turn -> base-turn -> final-turn. Upwind and
- * final extend from the runway thresholds to the first/last corner along the
- * SAME extended centerline (y = RWY_2709_RUNWAY.y) — a real left-hand-pattern
- * property (all 4 turns verified left-turns via heading math), not a drawing
- * simplification.
+ * The corners of the left-hand circuit in flight order, as fractions 0..1. The first and the last
+ * have the `y` of the runway, because upwind and final are on its extended centerline.
  */
 export const RWY_2709_PATH_POINTS: readonly [
   PatternPoint,
