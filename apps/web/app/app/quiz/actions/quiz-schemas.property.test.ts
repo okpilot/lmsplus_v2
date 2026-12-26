@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   BlankAnswersField,
@@ -73,8 +73,8 @@ const shapedInput = fc.record(
 )
 
 describe.each(Object.entries(schemas))('%s safeParse', (_name, schema) => {
-  it('returns a result for arbitrary values without throwing', () => {
-    fc.assert(
+  it('returns a result for arbitrary values without throwing', async () => {
+    await fc.assert(
       fc.property(anyValue, (v) => {
         expect(typeof schema.safeParse(v).success).toBe('boolean')
       }),
@@ -82,8 +82,8 @@ describe.each(Object.entries(schemas))('%s safeParse', (_name, schema) => {
     )
   })
 
-  it('returns a result for payload-shaped objects with hostile leaves without throwing', () => {
-    fc.assert(
+  it('returns a result for payload-shaped objects with hostile leaves without throwing', async () => {
+    await fc.assert(
       fc.property(shapedInput, (v) => {
         expect(typeof schema.safeParse(v).success).toBe('boolean')
       }),
@@ -93,13 +93,13 @@ describe.each(Object.entries(schemas))('%s safeParse', (_name, schema) => {
 })
 
 describe('accepted values keep their documented bounds', () => {
-  it('TimeSpentMs accepts only integers from 0 to 24 h', () => {
+  it('TimeSpentMs accepts only integers from 0 to 24 h', async () => {
     const times = fc.oneof(
       anyValue,
       fc.double({ noNaN: false }),
       fc.integer({ min: -10, max: 90_000_000 }),
     )
-    fc.assert(
+    await fc.assert(
       fc.property(times, (v) => {
         const r = TimeSpentMs.safeParse(v)
         const ok = !r.success || (Number.isInteger(r.data) && r.data >= 0 && r.data <= 86_400_000)
@@ -109,8 +109,8 @@ describe('accepted values keep their documented bounds', () => {
     )
   })
 
-  it('ResponseTextField accepts only trimmed text of 1 to 500 characters', () => {
-    fc.assert(
+  it('ResponseTextField accepts only trimmed text of 1 to 500 characters', async () => {
+    await fc.assert(
       fc.property(fc.oneof(anyValue, longText, aroundLimit), (v) => {
         const r = ResponseTextField.safeParse(v)
         const ok =
@@ -122,8 +122,8 @@ describe('accepted values keep their documented bounds', () => {
     )
   })
 
-  it('ResponseTextField accepts text exactly when its trimmed length is 1 to 500 characters', () => {
-    fc.assert(
+  it('ResponseTextField accepts text exactly when its trimmed length is 1 to 500 characters', async () => {
+    await fc.assert(
       fc.property(fc.oneof(longText, aroundLimit), (v) => {
         const length = codePoints(v.trim())
         expect(ResponseTextField.safeParse(v).success).toBe(length >= 1 && length <= 500)
@@ -132,8 +132,8 @@ describe('accepted values keep their documented bounds', () => {
     )
   })
 
-  it('OrderField accepts only duplicate-free id lists', () => {
-    fc.assert(
+  it('OrderField accepts only duplicate-free id lists', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.string({ maxLength: 4 }), { maxLength: 12 }), (ids) => {
         const r = OrderField.safeParse(ids)
         const ok = !r.success || new Set(r.data).size === r.data.length

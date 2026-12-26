@@ -315,6 +315,20 @@
       }
     },
     {
+      "includes": [
+        "**/*.property.test.ts",
+        "**/*-properties.integration.test.ts",
+        "apps/web/lib/grading/normalize-answer.integration.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noFloatingPromises": "error"
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/web/**/*.tsx", "!**/*.test.tsx", "!**/*.spec.tsx"],
       "plugins": ["./biome-plugins/readonly-props.grit"]
     },

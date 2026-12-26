@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { psql } from './psql'
 
@@ -67,8 +67,8 @@ const anyUnit = fc.oneof(
 const anyText = fc.string({ unit: anyUnit, maxLength: 60 }).filter(noNul)
 
 describe('normalize_answer properties', () => {
-  it('is idempotent in SQL for any text', () => {
-    fc.assert(
+  it('is idempotent in SQL for any text', async () => {
+    await fc.assert(
       fc.property(fc.array(anyText, BATCH), (strings) => {
         const once = mapStrings('public.normalize_answer(e)', strings)
         expect(mapStrings('public.normalize_answer(e)', once as string[])).toEqual(once)
@@ -119,8 +119,8 @@ const digitPair = fc
   .map((c) => ({ ...c, other: (c.digit + c.shift) % 10 }))
 
 describe('answer_matches properties', () => {
-  it('matches a canonical answer against itself exactly when it normalises to non-empty text', () => {
-    fc.assert(
+  it('matches a canonical answer against itself exactly when it normalises to non-empty text', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.oneof(anyText, alphabetText), BATCH), (strings) => {
         const rows = mapStrings(
           `jsonb_build_array(public.answer_matches(e, e), public.normalize_answer(e) <> '', public.answer_matches(e, public.normalize_answer(e)))`,
@@ -136,8 +136,8 @@ describe('answer_matches properties', () => {
     )
   })
 
-  it('returns true or false, never NULL, and never throws, for edited and arbitrary pairs', () => {
-    fc.assert(
+  it('returns true or false, never NULL, and never throws, for edited and arbitrary pairs', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.oneof(pair, rawPair), BATCH), (pairs) => {
         const out = mapJson("public.answer_matches(e->>'a', e->>'b')", pairs)
         expect(out).toHaveLength(pairs.length)
@@ -147,8 +147,8 @@ describe('answer_matches properties', () => {
     )
   })
 
-  it('never fuzzy-matches words of five or more characters that differ in one digit', () => {
-    fc.assert(
+  it('never fuzzy-matches words of five or more characters that differ in one digit', async () => {
+    await fc.assert(
       fc.property(fc.array(digitPair, BATCH), (cases) => {
         const withDigit = cases.map(({ prefix, suffix, digit, other }) => ({
           a: `${prefix}${digit}${suffix}`,
@@ -208,8 +208,8 @@ const anyAnswerCase = fc.record({
 })
 
 describe('_validate_progress_answer properties', () => {
-  it('returns true or false, never NULL, and never throws, for arbitrary JSON and any question type', () => {
-    fc.assert(
+  it('returns true or false, never NULL, and never throws, for arbitrary JSON and any question type', async () => {
+    await fc.assert(
       fc.property(fc.array(anyAnswerCase, BATCH), (cases) => {
         const out = mapJson("public._validate_progress_answer(e->'a', e->>'t')", cases)
         expect(out).toHaveLength(cases.length)
@@ -219,8 +219,8 @@ describe('_validate_progress_answer properties', () => {
     )
   })
 
-  it('accepts every answer of the documented shape for its question type', () => {
-    fc.assert(
+  it('accepts every answer of the documented shape for its question type', async () => {
+    await fc.assert(
       fc.property(fc.array(validAnswer, BATCH), (cases) => {
         const out = mapJson("public._validate_progress_answer(e->'a', e->>'t')", cases)
         expect(out.every((v) => v === true)).toBe(true)
@@ -229,8 +229,8 @@ describe('_validate_progress_answer properties', () => {
     )
   })
 
-  it('rejects the documented shape of one type when checked against another type', () => {
-    fc.assert(
+  it('rejects the documented shape of one type when checked against another type', async () => {
+    await fc.assert(
       fc.property(fc.array(validAnswer, BATCH), (cases) => {
         const other = (t: string) =>
           QUESTION_TYPES[(QUESTION_TYPES.indexOf(t as (typeof QUESTION_TYPES)[number]) + 1) % 5]
