@@ -1,0 +1,26 @@
+diff --git a/v4/core/checks.cjs b/v4/core/checks.cjs
+index b457efb619ddea6ca6136482d98d39c8657b581e..7e2c189eeac4398bba640176af5862a1ec5a2bbe 100644
+--- a/v4/core/checks.cjs
++++ b/v4/core/checks.cjs
+@@ -42,7 +42,7 @@ const _whenHasSize = (payload) => {
+ /** Default `when` for length-based checks: run only on non-nullish values with a `length`. */
+ const _whenHasLength = (payload) => {
+     const val = payload.value;
+-    return !util.nullish(val) && val.length !== undefined;
++    return !util.nullish(val) && typeof val.length === "number";
+ };
+ const numericOriginMap = {
+     number: "number",
+diff --git a/v4/core/checks.js b/v4/core/checks.js
+index 6bd3531478ce3596bad135f182f54727667dd839..8740d2afafeeccdc58b66f0c19b428707dffa268 100644
+--- a/v4/core/checks.js
++++ b/v4/core/checks.js
+@@ -16,7 +16,7 @@ const _whenHasSize = (payload) => {
+ /** Default `when` for length-based checks: run only on non-nullish values with a `length`. */
+ const _whenHasLength = (payload) => {
+     const val = payload.value;
+-    return !util.nullish(val) && val.length !== undefined;
++    return !util.nullish(val) && typeof val.length === "number";
+ };
+ const numericOriginMap = {
+     number: "number",

@@ -70,9 +70,8 @@ export function countLines(content) {
  *
  * A line-start anchor is not enough, and the two steps of getting here are worth keeping.
  * An UNANCHORED search matches the text DENYING the directive: `load-draft-helpers.ts` carries
- * "No `'use server'` — these are pure transforms" and `resume-helpers.ts` carries
- * "No `'use server'` — these are invoked by the action". Those two files exist precisely because
- * someone split a file to obey this very rule; misreading them as Server Actions inverts the
+ * "No `'use server'` — these are pure transforms". That file exists precisely because
+ * someone split a file to obey this very rule; misreading it as a Server Action inverts the
  * finding. Anchoring fixed that but left `/m`, which matches any line of a BLOCK COMMENT that
  * happens to begin with the quoted directive — handing a plain helper the 100-line Server
  * Action cap. Cloud CodeRabbit found that one; no tracked file trips it today.

@@ -49,6 +49,9 @@ updates:
     groups:
       # Low-risk: batch into one PR meant to merge quickly.
       npm-all-minor-patch:
+        # zod has a patch for one version (#2383).
+        exclude-patterns:
+          - "zod"
         update-types:
           - minor
           - patch
@@ -72,6 +75,8 @@ updates:
       npm-all-major:
         exclude-patterns:
           - "typescript"
+          # zod has a patch for one version (#2383).
+          - "zod"
         update-types:
           - major
       # typescript majors get their own PR because TS 7 is blocked UPSTREAM:

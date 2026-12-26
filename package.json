@@ -51,6 +51,9 @@
         "GHSA-vfj7-8cjw-p6xm",
         "GHSA-fc5q-39xc-vjpf"
       ]
+    },
+    "patchedDependencies": {
+      "zod@4.6.7": "patches/zod@4.6.7.patch"
     }
   },
   "packageManager": "pnpm@9.15.0",
