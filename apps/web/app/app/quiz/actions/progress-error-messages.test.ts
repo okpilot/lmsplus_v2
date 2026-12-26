@@ -99,6 +99,12 @@ describe('mapProgressRpcError', () => {
     )
   })
 
+  it('tells the student to reload when a save holds too many pinned questions', () => {
+    expect(mapProgressRpcError('too_many_questions', 'fallback')).toBe(
+      'Your progress could not be saved. Reload the page and try again.',
+    )
+  })
+
   it.each(Object.keys(PROGRESS_ERROR_MESSAGES))('maps %s to its own copy', (key) => {
     expect(mapProgressRpcError(key, 'fb')).toBe(PROGRESS_ERROR_MESSAGES[key])
   })

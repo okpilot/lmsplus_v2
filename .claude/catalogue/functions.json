@@ -2422,7 +2422,7 @@
     },
     {
       "id": "public.record_auth_event",
-      "file": "supabase/migrations/20260606000009_record_auth_event_rpc.sql",
+      "file": "supabase/migrations/20261226000600_auth_event_metadata.sql",
       "tags": ["database"],
       "arguments": "p_event_type text, p_resource_id uuid, p_metadata jsonb DEFAULT '{}'::jsonb",
       "result": "void",

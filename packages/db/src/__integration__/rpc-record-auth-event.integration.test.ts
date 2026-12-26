@@ -245,4 +245,54 @@ describe('RPC: record_auth_event', () => {
     // The row lives in the ACTOR's org, never the resource's org — no cross-org write.
     expect(rows![0]!.organization_id).toBe(orgId)
   })
+
+  // ── Metadata: an event never holds text of the caller ──────────────────────
+
+  async function ownPasswordEvents(): Promise<Array<{ metadata: unknown }>> {
+    const { data, error } = await admin
+      .from('audit_events')
+      .select('metadata')
+      .eq('actor_id', studentId)
+      .eq('event_type', 'user.password_changed')
+      .order('created_at', { ascending: false })
+    expect(error).toBeNull()
+    return data ?? []
+  }
+
+  const recordOwn = (extra: { p_metadata?: unknown }) =>
+    studentClient.rpc('record_auth_event', {
+      p_event_type: 'user.password_changed',
+      p_resource_id: studentId,
+      ...extra,
+    })
+
+  it.each([
+    ['an object with a field', { note: 'x' }],
+    ['a list', [1]],
+    ['a long text', 'x'.repeat(100_000)],
+  ])('refuses metadata that is %s and stores no event', async (_label, metadata) => {
+    expect((await recordOwn({})).error).toBeNull()
+    const before = (await ownPasswordEvents()).length
+    expect(before).toBeGreaterThan(0)
+
+    const { error } = await recordOwn({ p_metadata: metadata })
+
+    expect(error?.message).toBe('invalid_input')
+    expect(await ownPasswordEvents()).toHaveLength(before)
+  })
+
+  it.each([
+    ['empty metadata', { p_metadata: {} }],
+    ['null metadata', { p_metadata: null }],
+    ['no metadata', {}],
+  ])('stores one event with empty metadata for %s', async (_label, extra) => {
+    const before = (await ownPasswordEvents()).length
+
+    const { error } = await recordOwn(extra)
+
+    expect(error).toBeNull()
+    const after = await ownPasswordEvents()
+    expect(after).toHaveLength(before + 1)
+    expect(after[0]?.metadata).toEqual({})
+  })
 })

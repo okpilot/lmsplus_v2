@@ -355,6 +355,48 @@ describe('list maximums of an answer', () => {
     expect(error?.message).toBe('invalid_answer')
   })
 
+  describe('the size of an answer that is checked', () => {
+    const longBlanks = (index: number) =>
+      times(50, { blank_index: index, response_text: 'x'.repeat(3000) })
+
+    it('refuses a short answer of 140,000 characters, stores nothing, and grades 500', async () => {
+      const sessionId = await start(f.shortId)
+      const refused = await check(sessionId, f.shortId, { p_response_text: 'x'.repeat(140_000) })
+      expect(refused.error?.message).toBe('invalid_answer')
+      expect(refused.data).toBeNull()
+      expect(await progressRows(f, sessionId)).toHaveLength(0)
+
+      const graded = await check(sessionId, f.shortId, { p_response_text: 'x'.repeat(500) })
+      expect(graded.error).toBeNull()
+      expect(graded.data).toMatchObject({ is_correct: false })
+      expect(await progressRows(f, sessionId)).toHaveLength(1)
+    })
+
+    it('refuses 50 blanks of 3,000 characters each and stores nothing', async () => {
+      const sessionId = await start(f.dialogId)
+      const { data, error } = await check(sessionId, f.dialogId, {
+        p_blank_answers: longBlanks(0),
+      })
+      expect(error?.message).toBe('invalid_answer')
+      expect(data).toBeNull()
+      expect(await progressRows(f, sessionId)).toHaveLength(0)
+    })
+
+    it('refuses long blanks for their size before it grades them', async () => {
+      const sessionId = await start(f.dialogId)
+      const { error } = await check(sessionId, f.dialogId, { p_blank_answers: longBlanks(7) })
+      expect(error?.message).toBe('invalid_answer')
+      expect(await progressRows(f, sessionId)).toHaveLength(0)
+    })
+  })
+
+  it('check_non_mc_answer refuses 51 mapping items that are no objects for their number', async () => {
+    const sessionId = await start(f.diagramId)
+    const { error } = await check(sessionId, f.diagramId, { p_mapping: times(51, 1) })
+    expect(error?.message).toBe('invalid_answer')
+    expect(await progressRows(f, sessionId)).toHaveLength(0)
+  })
+
   it('save_quiz_answer refuses blanks that are no list', async () => {
     const sessionId = await start(f.dialogId)
     const { error } = await save(sessionId, f.dialogId, { blanks: 1 })

@@ -179,6 +179,11 @@ BEGIN
     WHEN 'diagram_label' THEN jsonb_build_object('mapping', p_mapping)
   END;
 
+  -- The grading must not read a longer answer. _save_progress_row has the same limit.
+  IF octet_length(v_answer::text) > 131072 THEN
+    RAISE EXCEPTION 'invalid_answer';
+  END IF;
+
   v_result := _answer_feedback(v_q, v_answer);
 
   -- A raise rolls back the whole call, so a refused save never returns a graded result.
