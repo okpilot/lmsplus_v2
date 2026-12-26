@@ -13,6 +13,7 @@ import {
 /**
  * Renders in the root layout, without the app shell, for each unmatched URL. That includes a
  * mistyped `/app/admin/*` path: `app/app/admin/not-found.tsx` serves only `notFound()` calls.
+ * This file also renders for a `notFound()` call without a nearer `not-found.tsx`.
  * The link goes to `/`, because a visitor can be signed out here. `proxy.ts` sends a signed-in
  * visitor from `/` to `/app/dashboard`.
  */

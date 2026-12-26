@@ -24,7 +24,7 @@ export function selectPageAnswers(
 // `options` holds no answer key: a database trigger removes `correct`. The correct option comes
 // from get_report_correct_options, and the explanations from get_report_explanations.
 // No deleted_at filter: the RLS policy tenant_isolation already hides deleted questions. The report
-// then shows the answer of such a question with an empty question text.
+// then lists such a question without text and options, as not answered.
 export function selectPageQuestions(supabase: SupabaseClient, questionIds: string[]) {
   return supabase
     .from('questions')
