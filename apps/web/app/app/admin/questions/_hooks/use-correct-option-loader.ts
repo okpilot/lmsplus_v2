@@ -18,18 +18,15 @@ type Args = {
    * hook's `open` — can supply it without a render-order cycle.
    */
   getSetCorrectOptionId: () => (value: CorrectOptionId) => void
-  /** Seeds both explanation fields the same way (#1397). */
+  /** Seeds both explanation fields the same way. */
   getSetExplanation: () => (text: string, imageUrl: string | null) => void
 }
 
 /**
- * Manages the edit dialog's open state plus the on-demand fetch of the
- * REVOKE-gated MC answer key (#823) and both explanation columns (#1397). They are
- * absent from the list query, so they are fetched in the open transition (trigger
- * click) — NOT useEffect — and seeded BEFORE opening so the radio renders
- * already-selected (no unselected flash). New questions open instantly with no
- * fetch. A failed load does not open the dialog: a save would overwrite the
- * stored explanation with the empty fields.
+ * Open state of the question dialog. The list query cannot read the answer key and the explanation
+ * columns, so a click on the trigger loads them first and then opens the dialog with the correct
+ * answer already selected. A failed load does not open the dialog: a save from it would replace the
+ * stored explanation image with null.
  */
 export function useCorrectOptionLoader({
   questionId,

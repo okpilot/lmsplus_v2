@@ -26,7 +26,7 @@ type Props = Readonly<{
   filters: DashboardFilters
 }>
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export function StudentTableShell({ students, totalCount, filters }: Readonly<Props>) {
   const router = useRouter()
   const updateParams = useUpdateSearchParams()

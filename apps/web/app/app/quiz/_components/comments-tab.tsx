@@ -18,7 +18,7 @@ type CommentsTabProps = {
   currentUserId: string
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export function CommentsTab({ comments: state, currentUserId }: Readonly<CommentsTabProps>) {
   const { comments, isLoading, error, addComment, removeComment } = state
   const [body, setBody] = useState('')

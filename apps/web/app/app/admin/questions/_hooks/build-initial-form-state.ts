@@ -10,10 +10,8 @@ export const EMPTY_OPTIONS: QuestionOption[] = [
 ]
 
 /**
- * Maps a question row (or undefined, for the "new question" case) plus the
- * separately-fetched MC answer key into the editor's initial field values. The
- * explanation fields start empty: the open-time call seeds them (#1397).
- * Used both to seed the form's useState calls and to reset it on dialog close.
+ * The first field values of the editor, for a stored question or a new one (`undefined`). The
+ * explanation fields start empty: `useCorrectOptionLoader` seeds them when the dialog opens.
  */
 export function buildInitialFormState(
   question: QuestionRow | undefined,

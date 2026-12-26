@@ -6,7 +6,10 @@ export function readScopeParam(value: string | string[] | null | undefined): Sit
     : 'upcoming'
 }
 
-/** The list scope a sitting appears in; a day-ended sitting is listed by its effective status (`list_exam_sittings`, Decision 258). */
+/**
+ * The list scope a sitting appears in. `list_exam_sittings` lists a day-ended sitting by its
+ * effective status.
+ */
 export function sittingListScope(status: SittingStatus, dayEnded: boolean): SittingScope {
   if (status === 'scheduled') return dayEnded ? 'cancelled' : 'upcoming'
   if (status === 'open') return dayEnded ? 'past' : 'open'

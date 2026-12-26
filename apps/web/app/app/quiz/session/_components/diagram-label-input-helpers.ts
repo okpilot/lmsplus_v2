@@ -61,7 +61,7 @@ export function serializeMapping(placement: Map<string, string>): DiagramMapping
  * label — a tampered or corrupt persisted mapping must not render a
  * dangling/mismatched placement.
  */
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
 export function placementFromSubmitted(
   zones: DiagramZoneData[],
   labels: DiagramLabelChipData[],
