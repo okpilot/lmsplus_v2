@@ -52,6 +52,7 @@
         "GHSA-fc5q-39xc-vjpf"
       ]
     },
+    "allowNonAppliedPatches": true,
     "patchedDependencies": {
       "zod@4.6.7": "patches/zod@4.6.7.patch"
     }
