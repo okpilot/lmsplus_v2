@@ -2,14 +2,9 @@ import type { QuizReportQuestion, QuizReportQuestionCommon } from './quiz-report
 import type { DiagramZoneResult } from './quiz-report-diagram-types'
 import type { AnswerKeyEntry, AnswerRow } from './report-question-builder'
 
-// Resolve the zone order to render. Drive the zone set from the question's full
-// diagram_config.zones — get_report_answer_keys (mig 156) returns every zone —
-// so an omitted zone still renders as unplaced (placedLabel null, isCorrect
-// false). This matches _score_graded_session, which scores diagram_label
-// questions against the config's total zone count, NOT the submitted-row
-// count. Fall back to the submitted rows only when no answer keys are present
-// (an all-MC session, or a keyless race) — preserves prior behavior (mirrors
-// resolveSlotIndices in report-ordering-helpers.ts).
+// The zones come from the answer keys, which hold every zone of the question. A zone without an
+// answer then shows as not placed and wrong, and the result agrees with _score_graded_session,
+// which scores against all zones. The submitted rows are used only when there are no keys.
 function resolveZoneIndices(
   correctLabelByZone: Map<number, string>,
   rowByZone: Map<number, AnswerRow>,
@@ -26,12 +21,8 @@ export function buildDiagram(
 ): QuizReportQuestion {
   const correctLabelByZone =
     key?.type === 'diagram_label' ? key.correctLabelByZone : new Map<number, string>()
-  // diagram_label rows always carry a non-null blank_index — the derived zone
-  // ordinal from _grade_record_diagram_label (mig 154), the SAME index
-  // get_report_answer_keys (mig 156) uses. Filter any null-index row out
-  // rather than coercing it to zone 0 — a stray row must not overwrite the
-  // real first zone; the canonical path below still renders the missing zone
-  // as unplaced.
+  // blank_index is the position of the zone, the same as in the answer keys. Leave a row without it
+  // out: as zone 0 it would replace the real first zone.
   const rowByZone = new Map(
     rows
       .filter((r): r is AnswerRow & { blank_index: number } => r.blank_index != null)
@@ -42,7 +33,7 @@ export function buildDiagram(
     const row = rowByZone.get(blankIndex)
     return {
       blankIndex,
-      // response_text stores the placed LABEL TEXT (mig 154), not a zone/label id.
+      // response_text holds the placed LABEL TEXT, not a zone or label id.
       placedLabel: row?.response_text ?? null,
       correctLabel: correctLabelByZone.get(blankIndex) ?? '',
       isCorrect: row?.is_correct ?? false,

@@ -4,13 +4,9 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useCallback } from 'react'
 
 /**
- * Returns a stable callback that reads the live URL (`window.location.search`)
- * at call time rather than from a React `useSearchParams()` snapshot.
- *
- * This prevents stale-snapshot races when multiple sibling components update
- * URL params in quick succession before React re-renders.
- *
- * Pass `null` as a value to delete a param.
+ * Returns a stable callback that changes URL params; `null` deletes a param. It reads
+ * `window.location.search` at the call, not a `useSearchParams()` snapshot: a snapshot is out of
+ * date when two components change params before React renders again.
  */
 export function useUpdateSearchParams() {
   const router = useRouter()

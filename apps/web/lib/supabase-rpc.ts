@@ -14,15 +14,8 @@ type ArgsField<F extends SetofFn> = [RpcArgs<F>] extends [never]
 type RpcRow<F extends SetofFn> = Functions[F]['Returns'][number]
 
 /**
- * Count-only probe for the paged fallback.
- *
- * A null count (a count-only response with no parseable Content-Range) is never a
- * legitimate "0 rows" — fetchAllRows itself now rejects a null count too, so this check
- * is defence in depth rather than the only guard. It still earns its keep: this probe runs
- * ONLY because the first unpaged call came back at the cap, and its error names the RPC
- * (`${fn}: count query returned no exact count`), where fetchAllRows can only report its own
- * generic message. An error is returned as-is, so a real count-query failure surfaces its
- * own message rather than being relabelled as a missing count.
+ * The exact number of rows of an RPC, for paging. fetchAllRows also refuses a null count, but the
+ * error here names the RPC.
  */
 async function fetchExactCount<F extends SetofFn>(
   supabase: SupabaseClient,
@@ -38,26 +31,16 @@ async function fetchExactCount<F extends SetofFn>(
 }
 
 /**
- * Fetch ALL rows from a set-returning RPC that would otherwise silently truncate at
- * PostgREST's `max_rows` cap (`POSTGREST_MAX_ROWS`) — e.g. an answer-key RPC returning one row per
- * blank/slot/zone across a whole session.
+ * Fetches ALL rows of a set-returning RPC that can pass the `max_rows` limit of PostgREST, for
+ * example an answer-key RPC with one row per blank, slot or zone.
  *
- * Unlike every other `fetchAllRows` caller, this tries ONE unpaged call first instead of
- * always counting-then-paging: the overwhelmingly common case is well under the cap, and
- * a single call keeps the common path one request. Only when that call returns EXACTLY
- * `POSTGREST_MAX_ROWS` rows — indistinguishable from a truncated result — do we fall back to
- * counting + paging via `fetchAllRows`.
+ * It first tries ONE call without paging, because most results are far below the limit. Exactly
+ * `POSTGREST_MAX_ROWS` rows can be a cut result, so it then counts and pages.
+ * It does NOT use the first rows as page 0: that call has no `ORDER BY`, so together with ordered
+ * pages it could repeat or lose rows.
  *
- * The exactly-`POSTGREST_MAX_ROWS` result is DISCARDED rather than reused as page 0: the first call
- * carries no `ORDER BY`, so splicing its rows with ordered, ranged pages could duplicate or
- * drop rows. A legitimate exactly-at-cap result therefore costs one wasteful but CORRECT
- * extra round trip — an acceptable trade for keeping the common path a single request.
- *
- * The first call's payload goes through toPageResult for the same reason its pages do:
- * silently coercing a non-array to [] hands the caller a SUCCESSFUL report with no answer
- * keys — the silent-wrong-result class this helper exists to close. A set-returning RPC
- * serializes an empty result as [], never null or a scalar, so anything else is a contract
- * breach worth surfacing.
+ * A payload that is not an array is an error: as `[]` it would give a report without answer keys
+ * and without an error.
  */
 export async function fetchAllRpcRows<F extends SetofFn>(
   opts: { supabase: SupabaseClient; fn: F; orderColumns: string[] } & ArgsField<F>,

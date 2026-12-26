@@ -22,15 +22,11 @@ function failed(message: string, detail: string): Failure {
   return LOAD_FAILED
 }
 
-// Paginate by QUESTION, not by answer row. A dialog_fill question has N answer
-// rows (one per blank); a .range() over rows would split a question across page
-// boundaries and emit a duplicate questionId on two pages. So the session's
-// DISTINCT question_ids are resolved in display order (answered_at — the order
-// the report has always used), sliced to the page window, then ALL answer rows
-// for those questions are fetched. totalCount = distinct question count.
-// page < 1 would make `from` negative and slice the tail — reject it like an
-// out-of-range page. Callers route through parsePageParam (clamps ≥1), so this
-// is defense-in-depth for direct/library callers.
+// Pages by QUESTION, not by answer row: a question can have one row per blank, slot or zone, and a
+// .range() over rows would split it over two pages. The caller gives the distinct question ids in
+// the order of the answers.
+// A page below 1 would slice from the end, so it counts as out of range. parsePageParam already
+// gives 1 or more; this protects against a direct call.
 function pageWindow(orderedIds: string[], page: number): string[] | null {
   const totalPages = Math.max(1, Math.ceil(orderedIds.length / PAGE_SIZE))
   if (page < 1 || orderedIds.length === 0 || page > totalPages) return null

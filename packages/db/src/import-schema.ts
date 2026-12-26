@@ -27,7 +27,7 @@ export const ImportQuestionSchema = z
     // guard would reject every real import. See apps/web/scripts/import-questions.ts (uploadImage).
     question_image_url: z.string().nullable(),
     options: z.array(OptionSchema).length(4),
-    // MC answer key (#823) — carried as a top-level column, never in options[].
+    // MC answer key: a column of its own, never in options[].
     correct_option_id: z.enum(['a', 'b', 'c', 'd']),
     explanation_text: z.string().trim().min(1).max(10000),
     explanation_image_url: z.string().nullable(),

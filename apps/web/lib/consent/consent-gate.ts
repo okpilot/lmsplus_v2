@@ -2,20 +2,15 @@ import { buildConsentCookieValue, isPreviousConsentValue } from '@/lib/consent/c
 import { EXAM_RUNNING_PATH, isLiveSessionPath, isSupervisionPath } from '@/lib/live-session-path'
 
 /**
- * Runs the consent gate for an authenticated `/app` request. Extracted out of
- * `proxy.ts` — pure gate logic, no
- * proxy-specific cookie/header plumbing.
+ * The consent gate of the proxy for a signed-in `/app` request. Returns the redirect, or `null` to
+ * go on to the next gate.
  *
- * A cookie not bound to THIS user's id (missing, stale version, or another
- * user's cookie left on a shared browser) is sent to `/auth/consent-refresh`,
- * which re-derives from DB state instead of always showing `/consent` again.
+ * A cookie that is missing, old or of another user goes to `/auth/consent-refresh`, which reads the
+ * consent from the database before it shows `/consent`.
  *
- * The value of the version before passes on the page of a running quiz or exam, on
- * `/app/exam-running` and on the page of one exam session that staff supervise, for each method:
- * a new notice does not interrupt them.
- *
- * Returns a Response to return immediately from the proxy, or `null` to fall
- * through to the next gate.
+ * The cookie of the version before still passes, for each method, on the page of a running quiz or
+ * exam, on `/app/exam-running` and on the page of one exam session that staff supervise: a new
+ * notice does not interrupt them.
  */
 export function checkConsentGate(opts: {
   userId: string

@@ -1,5 +1,2 @@
-/**
- * Standard discriminated-union result returned by Server Actions.
- * Canonical definition — consolidated from duplicated local copies (#797).
- */
+/** The result of a Server Action that returns no data. */
 export type ActionResult = { success: true } | { success: false; error: string }

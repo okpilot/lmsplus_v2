@@ -5,9 +5,8 @@ import { listAvailableInternalExams, listMyInternalExamHistory } from '../querie
 import { InternalExamTabs } from './internal-exam-tabs'
 import { RecoveryBanner } from './recovery-banner'
 
-// #911: guards against a hung query streaming the Suspense skeleton forever —
-// a timeout resolves to a failure-shaped fallback so the existing loadFailed
-// banner renders instead.
+// A query that hangs must not show the skeleton for ever: after this time the fallback counts as a
+// failed load, and the error banner renders.
 export const INTERNAL_EXAM_LOAD_TIMEOUT_MS = 10_000
 
 export async function InternalExamContent() {

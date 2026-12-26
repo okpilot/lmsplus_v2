@@ -139,14 +139,13 @@ async function fetchDiscoveryRows(): Promise<DiscoveryCountRow[] | null> {
 }
 
 /**
- * Discovery's multiple-choice count for every pickable subject under each filter set the UI
- * can produce (see `PRELOADED_FILTER_SETS`), keyed by subject id then `filterSetKey`, so
- * the setup form needs no request on subject change or filter toggle. Argument-free on
- * purpose: `cache()` keys by argument reference, and the subject ids come from the
- * already-cached `getSubjectsWithCounts()`. One `get_discovery_counts` read (paged past the
- * row cap); a failed `get_discovery_counts` read or any malformed row is reported to Sentry and
- * returns `{}` (the client uses the per-subject action); a failed subject or topic-tree read,
- * or a Next control-flow error, rejects.
+ * Discovery's multiple-choice counts, by subject id and then `filterSetKey`, for each filter set
+ * that the UI can produce (`PRELOADED_FILTER_SETS`). With them the setup form needs no request when
+ * the subject or a filter changes.
+ * No argument, on purpose: `cache()` compares an array argument by reference.
+ * A failed count read or a malformed row goes to Sentry and gives `{}`, and the client then uses
+ * the per-subject action. A failed subject or topic-tree read, or a Next control-flow error,
+ * rejects.
  */
 export const getDiscoveryCounts = cache(
   async (): Promise<Record<string, Record<string, FilteredCounts>>> => {

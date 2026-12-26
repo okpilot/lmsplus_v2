@@ -4,12 +4,9 @@ import { FLAG_FETCH_TIMEOUT_MS } from '@/lib/constants/flag-fetch-timeout'
 import { withTimeout } from '@/lib/utils/with-timeout'
 
 /**
- * Reads which of the given question IDs the current student has actively flagged.
- *
- * A query error or a missing user degrades to []. Client creation (missing env,
- * `cookies()`) can still reject; callers that must not fail use
- * getFlaggedQuestionIdsBounded. Scoped to `auth.uid()` via the
- * `active_flagged_questions` security_invoker view.
+ * Which of these questions the current student has flagged. A query error or a missing user gives
+ * []. It can still reject when the client cannot be created (missing env, `cookies()`); a caller
+ * that must not fail uses getFlaggedQuestionIdsBounded.
  */
 export async function getFlaggedQuestionIds(questionIds: string[]): Promise<string[]> {
   if (questionIds.length === 0) return []

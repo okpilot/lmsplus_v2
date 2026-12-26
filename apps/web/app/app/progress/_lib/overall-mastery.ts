@@ -9,8 +9,8 @@ export type OverallMastery = {
 export function getOverallMastery(subjects: ReadonlyArray<SubjectTotals>): OverallMastery {
   const totalQuestions = subjects.reduce((sum, s) => sum + s.totalQuestions, 0)
   const totalCorrect = subjects.reduce((sum, s) => sum + s.answeredCorrectly, 0)
-  // totalCorrect counts orphan (now-draft) responses too, so it can exceed
-  // totalQuestions — clamp both the bar percentage and the displayed count (#664).
+  // totalCorrect also counts questions that are drafts now, so it can exceed totalQuestions. Clamp
+  // both the percentage and the shown count.
   const percentage =
     totalQuestions > 0 ? Math.min(Math.round((totalCorrect / totalQuestions) * 100), 100) : 0
   return { percentage, masteredCount: Math.min(totalCorrect, totalQuestions), totalQuestions }

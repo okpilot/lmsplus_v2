@@ -57,11 +57,9 @@ type LoadedQuestion = {
 export type LoadResult =
   { success: true; questions: LoadedQuestion[] } | { success: false; error: string }
 
-// Element-level guard for the ordering_items_shuffled RPC payload (#998 CR). Array.isArray
-// alone would admit a malformed array whose elements lack string id/text and pass it through
-// as trusted ordering items; this narrows the cast per code-style §5 (pair a cast with a
-// runtime guard). CHECK-enforced server-side (mig 143; since #1045, mig 20260928000100 also
-// requires id = ordering_item_id(text)), so this is defense-in-depth against future RPC drift.
+// Checks each element, because Array.isArray alone lets an element without a string id or text pass
+// as a trusted item. A CHECK in the database already requires both, and
+// id = ordering_item_id(text); this protects against a change of the RPC.
 function isOrderingItem(value: unknown): value is { id: string; text: string } {
   if (typeof value !== 'object' || value === null) return false
   const { id, text } = value as { id?: unknown; text?: unknown }

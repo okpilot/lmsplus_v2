@@ -17,13 +17,8 @@ type LoadingButtonProps = ComponentProps<typeof Button> & {
 }
 
 /**
- * Button with a built-in loading state: shows a spinner and disables itself
- * while an async action is in flight. The spinner is aria-hidden so the
- * accessible name stays equal to `loadingText ?? children`.
- *
- * @remarks The `render` prop (from Base UI) is forwarded unchanged; non-button
- * elements (e.g. an `<a>`) do not honour the `disabled` attribute, so the
- * loading guard is a no-op in that case.
+ * Button that shows a spinner and disables itself while an action runs. The spinner is
+ * aria-hidden, so the accessible name stays `loadingText ?? children`.
  */
 function LoadingButton({
   loading = false,

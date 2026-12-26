@@ -1,18 +1,10 @@
-// App-layer integration tier setup (#925).
+// Setup of the app-layer integration tests. `createServerSupabaseClient()` runs for real on the
+// local Postgres; only the Next modules around it are mocked:
+// - `next/headers`: `cookies()` is an in-memory jar. `signInAs` (harness.ts) puts a real session in
+//   it, and each later client reads it and runs with real RLS.
+// - `next/cache` and `next/navigation`: `revalidatePath` and `redirect` do not work outside Next.
 //
-// The whole point of this tier is that `createServerSupabaseClient()`
-// (packages/db/src/server.ts) runs FOR REAL against local Postgres. Its only
-// non-DB dependency is `next/headers` `cookies()`, so we replace that with an
-// in-memory cookie jar: signing in once (via the harness `signInAs`) drives the
-// real @supabase/ssr client to persist a real session into the jar, and every
-// subsequent `createServerSupabaseClient()` reads the same jar — authenticated,
-// under real RLS. No Supabase client, query helper, or RPC wrapper is mocked.
-//
-// `next/cache` + `next/navigation` are stubbed so Server Actions that call
-// `revalidatePath`/`redirect` don't blow up in the node test env.
-//
-// The factory references a module-scoped function (hoisted) and keeps the jar on
-// `globalThis`, so the `vi.mock` hoist has nothing to capture from imports.
+// The jar is on `globalThis`, because vi.mock factories are hoisted above the imports.
 import { beforeEach, vi } from 'vitest'
 
 type CookieJar = Map<string, string>
