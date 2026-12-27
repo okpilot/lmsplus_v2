@@ -104,10 +104,7 @@ async function retryUntilSettled<T>(fn: () => Promise<T>): Promise<Attempt<T>> {
     if (getConnectionStatus() === 'signed-out') return { kind: 'signed-out' }
     if (!linkUp) await waitForRetry(waits++)
     const result = await attempt(fn, waits < TRUSTED_NETWORK_FAILS)
-    if (result.kind !== 'offline') {
-      markAnswered()
-      return result
-    }
+    if (result.kind !== 'offline') return result
     markOffline()
   }
 }
@@ -119,14 +116,15 @@ function settle<T>(result: Attempt<T>): T | SignedOutResult {
 }
 
 async function settleWithHold<T>(fn: () => Promise<T>, hold?: Hold<T>): Promise<Attempt<T>> {
-  let result = await retryUntilSettled(fn)
-  while (hold && result.kind !== 'signed-out') {
+  for (;;) {
+    const result = await retryUntilSettled(fn)
+    // No `await` between this and `hold`: a hold that sets `slow` again leaves no render between.
+    markAnswered()
+    if (!hold || result.kind === 'signed-out') return result
     const outcome =
       result.kind === 'done' ? { kind: 'value' as const, value: result.value } : THROWN
-    if ((await hold(outcome)) !== 'retry') break
-    result = await retryUntilSettled(fn)
+    if ((await hold(outcome)) !== 'retry') return result
   }
-  return result
 }
 
 async function runJob<T>(fn: () => Promise<T>, hold?: Hold<T>): Promise<T | SignedOutResult> {

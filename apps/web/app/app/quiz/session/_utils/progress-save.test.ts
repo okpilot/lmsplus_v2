@@ -27,7 +27,7 @@ import {
   clampTimeSpent,
   fireProgressSave,
 } from './progress-save'
-import { _resetRefusedSave, retryRefusedSave, skipRefusedSave } from './refused-save'
+import { _resetRefusedSave } from './refused-save'
 import { _resetSessionTakeover, markTakenOver } from './session-takeover'
 import { _resetWithReconnect } from './with-reconnect'
 
@@ -190,32 +190,6 @@ describe('fireProgressSave on a held answer save', () => {
     await vi.advanceTimersByTimeAsync(0)
     await expect(outcome).resolves.toEqual({ outcome: 'refused' })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
-  })
-
-  it('settles as refused when the student continues without a persistent transient failure', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSaveAnswer.mockResolvedValue({ success: false, error: 'Could not save progress' })
-    const outcome = fire()
-    await vi.advanceTimersByTimeAsync(2000)
-    await vi.advanceTimersByTimeAsync(4000)
-    expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
-    skipRefusedSave()
-    await expect(outcome).resolves.toEqual({ outcome: 'refused' })
-    expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
-  })
-
-  it('resends a held answer on Try again and reports saved once it lands', async () => {
-    mockSaveAnswer
-      .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
-      .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
-      .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
-      .mockResolvedValueOnce({ success: true })
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const outcome = fire()
-    await vi.advanceTimersByTimeAsync(6000)
-    retryRefusedSave()
-    await expect(outcome).resolves.toEqual({ outcome: 'saved' })
-    expect(mockSaveAnswer).toHaveBeenCalledTimes(4)
   })
 
   it('retries a held answer with the same input and so the same sequence', async () => {

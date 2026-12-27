@@ -27,14 +27,13 @@ const WAITING = {
   },
 }
 
-function unsavedText(status: 'offline' | 'slow', { unsaved, isExam }: SaveLineInput): string[] {
+function unsavedText({ unsaved, isExam }: SaveLineInput): string[] {
   if (unsaved === 0) return []
   const one = unsaved === 1
   const count = one ? '1 answer is not saved yet.' : `${unsaved} answers are not saved yet.`
   if (!isExam) return [count]
-  const saved = one ? 'it is saved' : 'they are saved'
-  const condition = status === 'offline' ? 'the connection is back' : saved
-  return [count, `${one ? 'It counts' : 'They count'} only if ${condition} before the time ends.`]
+  const condition = one ? 'It counts only if it is' : 'They count only if they are'
+  return [count, `${condition} saved before the time ends.`]
 }
 
 function refusedText(numbers: number[]): string {
@@ -48,7 +47,7 @@ export function saveLineText(input: SaveLineInput): { problem: boolean; text: st
   const { status, timeOver, unsaved, refusedNumbers, hasAnswers } = input
   if (isWaiting(status)) {
     const { start, timeOver: submitted } = WAITING[status]
-    const middle = timeOver ? [submitted] : ['You can continue.', ...unsavedText(status, input)]
+    const middle = timeOver ? [submitted] : ['You can continue.', ...unsavedText(input)]
     return { problem: true, text: [start, ...middle, KEEP_OPEN].join(' ') }
   }
   if (refusedNumbers.length > 0) return { problem: true, text: refusedText(refusedNumbers) }

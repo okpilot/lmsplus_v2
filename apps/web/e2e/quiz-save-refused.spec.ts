@@ -9,8 +9,8 @@ import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
 
-// Two automatic resends (2s, then 4s) run before the student is asked.
-const AUTO_RETRY_WINDOW_MS = 20_000
+// A save is sent again for about one minute, then the answer is refused.
+const FAULT_MINUTE_MS = 90_000
 
 const SESSION_URL = /\/app\/quiz\/session\/[0-9a-f-]+$/
 
@@ -53,7 +53,10 @@ async function failAnswerSaves(page: Page) {
   return { state, heal: () => (state.failing = false) }
 }
 
-test.describe('Quiz answer save refused by the server', () => {
+const slowLine = (page: Page) =>
+  page.getByRole('alert').filter({ hasText: 'Saving takes longer than usual.' })
+
+test.describe('Quiz answer save while the server has a fault', () => {
   test.beforeEach(async () => {
     await cleanupStudentActiveSessions(TEST_EMAIL)
   })
@@ -65,87 +68,46 @@ test.describe('Quiz answer save refused by the server', () => {
     await cleanupStudentActiveSessions(TEST_EMAIL)
   })
 
-  test('asks the student after the automatic resends fail and saves the answer on Try again', async ({
+  test('the exam goes on without a dialog and the answer is saved after the fault', async ({
     page,
   }) => {
     test.setTimeout(90_000)
     await startPracticeExam(page)
-    const sessionUrl = page.url()
     const failing = await failAnswerSaves(page)
 
     await confirmFirstOption(page)
-
-    const overlay = page.getByRole('alertdialog')
-    await expect(overlay.getByText('Your answer was not saved')).toBeVisible({
-      timeout: AUTO_RETRY_WINDOW_MS,
-    })
-    expect(failing.state.failedPosts).toBeGreaterThanOrEqual(3)
-    expect(await readServerAnsweredCount()).toBe(0)
-
-    // Try again while the server still refuses: the student is asked again.
-    await overlay.getByRole('button', { name: 'Try again' }).click()
-    await expect(overlay.getByText('Your answer was not saved')).toBeVisible({ timeout: 10_000 })
-
-    // Reload mid-flow once the server is back: the unsent answer is gone, the session resumes on the same URL.
-    await page.unrouteAll({ behavior: 'ignoreErrors' })
-    await page.reload()
-    await expect(page).toHaveURL(sessionUrl)
-    await expect(page.getByText(/Question \d+/).first()).toBeVisible({ timeout: 10_000 })
-    expect(await readServerAnsweredCount()).toBe(0)
-
-    await confirmFirstOption(page)
-    await expect.poll(readServerAnsweredCount, { timeout: 15_000 }).toBe(1)
-    await expect(overlay).toHaveCount(0)
-  })
-
-  test('Try again after the server recovers closes the prompt and saves the held answer', async ({
-    page,
-  }) => {
-    await startPracticeExam(page)
-    const failing = await failAnswerSaves(page)
-
-    await confirmFirstOption(page)
-    const overlay = page.getByRole('alertdialog')
-    await expect(overlay.getByText('Your answer was not saved')).toBeVisible({
-      timeout: AUTO_RETRY_WINDOW_MS,
-    })
+    await expect
+      .poll(() => failing.state.failedPosts, { timeout: 20_000 })
+      .toBeGreaterThanOrEqual(3)
+    await expect(slowLine(page)).toContainText('1 answer is not saved yet.')
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Next ›' }).click()
+    await expect(page.getByText('Question 2 of')).toBeVisible()
 
     failing.heal()
-    await overlay.getByRole('button', { name: 'Try again' }).click()
-    await expect(overlay).toBeHidden({ timeout: 15_000 })
+    await expect(page.getByRole('status').filter({ hasText: 'All answers saved' })).toBeVisible({
+      timeout: 20_000,
+    })
     await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(1)
     await expect(page).toHaveURL(SESSION_URL)
   })
 
-  test('Continue without it closes the prompt, drops the answer and lets the quiz go on', async ({
-    page,
-  }) => {
+  test('a long fault names the question and an answer given again is saved', async ({ page }) => {
+    test.setTimeout(180_000)
     await startPracticeExam(page)
-    const sessionUrl = page.url()
-    await failAnswerSaves(page)
+    const failing = await failAnswerSaves(page)
 
     await confirmFirstOption(page)
-    const overlay = page.getByRole('alertdialog')
-    await expect(overlay.getByText('Your answer was not saved')).toBeVisible({
-      timeout: AUTO_RETRY_WINDOW_MS,
-    })
-    await overlay.getByRole('button', { name: 'Continue without it' }).click()
-    await expect(overlay).toBeHidden({ timeout: 10_000 })
-
-    // The dropped answer leaves no Next button: use the navigator square.
-    await page.locator('[data-testid="grid-btn-1"]:visible').first().click()
-    await expect(page.getByText('Question 2 of')).toBeVisible()
-    await expect(page).toHaveURL(sessionUrl)
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Question 1 was not saved. Open it to see why.' }),
+    ).toBeVisible({ timeout: FAULT_MINUTE_MS })
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(page.getByText('This answer was not saved. Answer again.')).toBeVisible()
     expect(await readServerAnsweredCount()).toBe(0)
 
-    // The line names the question until it is answered again.
-    await expect(page.getByText('Question 1 was not saved. Open it to see why.')).toBeVisible()
-
-    // The dropped answer is unlocked: Question 1 can be answered again.
-    await page.getByRole('button', { name: '‹ Previous' }).click()
-    await expect(page.getByText('Question 1 of')).toBeVisible()
-    const options = page.locator('button[data-testid^="option-"]')
-    await expect(options.first()).toBeEnabled()
-    await expect(page.locator('[data-selected="true"]')).toHaveCount(0)
+    failing.heal()
+    await confirmFirstOption(page)
+    await expect.poll(readServerAnsweredCount, { timeout: 15_000 }).toBe(1)
+    await expect(page.getByText('This answer was not saved. Answer again.')).toHaveCount(0)
   })
 })

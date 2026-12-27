@@ -200,7 +200,7 @@ afterEach(async () => {
 })
 
 const OFFLINE_EXAM = (count: number) =>
-  `No internet. You can continue. ${count} answers are not saved yet. They count only if the connection is back before the time ends. Keep this page open.`
+  `No internet. You can continue. ${count} answers are not saved yet. They count only if they are saved before the time ends. Keep this page open.`
 const NOT_SAVED_1 = 'Question 1 was not saved. Open it to see why.'
 
 describe('a quiz without internet: answering', () => {
@@ -324,19 +324,6 @@ describe('a quiz without internet: answering', () => {
     net.check.mockImplementation(() => CHECKED)
     await answer(1)
     expect(bodyText()).toContain('Your answer, correct')
-  })
-
-  it('asks in a dialog what to do when an exam answer still fails after two resends', async () => {
-    net.save.mockImplementation(() => {
-      throw new Error('500')
-    })
-    mount(EXAM)
-    await answer(1)
-    await pass(10_000)
-
-    const prompt = screen.getByRole('alertdialog')
-    expect(within(prompt).getByText('Your answer was not saved')).toBeInTheDocument()
-    expect(net.save).toHaveBeenCalledTimes(3)
   })
 
   it('does not send an old unsaved answer again when the quiz is opened here again and submitted', async () => {

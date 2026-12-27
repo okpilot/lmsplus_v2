@@ -12,6 +12,14 @@ import type {
 // so it is a valid SessionMode. It is never written to localStorage.
 export type SessionMode = QuizMode
 
+/**
+ * Asks the server if the time of the exam is over. `token` is the runner that submits (`runnerToken`).
+ * It rejects when the server gives no usable answer.
+ */
+export type ConfirmTimeOver = (
+  token: number,
+) => Promise<'over' | 'running' | 'ended' | 'signed-out'>
+
 export type QuizStateOpts = {
   userId: string
   sessionId: string
@@ -31,6 +39,8 @@ export type QuizStateOpts = {
   startedAt?: string
   /** Mapped error copy from the on-load claim (quiz-progress claim), shown until a save succeeds. */
   initialSaveError?: string | null
+  /** Internal exams only: runs before an automatic submit. */
+  confirmTimeOver?: ConfirmTimeOver
 }
 
 export type QuizSessionProps = QuizStateOpts & {
