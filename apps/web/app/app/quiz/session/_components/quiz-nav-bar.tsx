@@ -35,7 +35,7 @@ function ActionSlot({
     )
   }
   const skip = (
-    <Button type="button" variant="ghost" onClick={onNext} disabled={isLast || submitting}>
+    <Button type="button" variant="ghost" onClick={onNext} disabled={isLast}>
       Next &rsaquo;
     </Button>
   )

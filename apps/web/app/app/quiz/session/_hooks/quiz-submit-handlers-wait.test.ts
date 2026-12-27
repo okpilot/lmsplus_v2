@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockRouter } from '@/lib/test-support/mock-router'
-import type { DraftAnswer } from '../../types'
 
 const { mockSubmit, mockSave, mockDiscard, mockWhenQueueIdle } = vi.hoisted(() => ({
   mockSubmit: vi.fn(),
@@ -37,13 +36,13 @@ function baseDeps() {
     setError: vi.fn(),
     submitted: { current: false },
     inFlight: { current: false },
+    storeRef: { current: { answers: new Map(), refusals: new Map() } },
   }
 }
 
 function submitDeps() {
   return {
     ...baseDeps(),
-    answersRef: { current: new Map<string, DraftAnswer>() },
     navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
     setShowFinishDialog: vi.fn(),
   }

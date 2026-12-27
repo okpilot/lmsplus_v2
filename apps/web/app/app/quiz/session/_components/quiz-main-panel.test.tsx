@@ -541,7 +541,7 @@ describe('QuizMainPanel', () => {
           ],
           diagram_config: null,
         },
-        existingAnswer: { order: ['a', 'b'], responseTimeMs: 700 },
+        existingAnswer: { order: ['a', 'b'], responseTimeMs: 700, state: 'saved' },
         handleOrderingAnswer,
       } as Partial<QuizState>)
       render(
@@ -689,7 +689,7 @@ describe('QuizMainPanel', () => {
           ordering_items: null,
           diagram_config: null,
         },
-        existingAnswer: { responseText: 'cleared', responseTimeMs: 400 },
+        existingAnswer: { responseText: 'cleared', responseTimeMs: 400, state: 'saved' },
         currentFeedback: {
           questionType: 'short_answer',
           isCorrect: false,
@@ -784,6 +784,7 @@ describe('QuizMainPanel', () => {
         existingAnswer: {
           blankAnswers: [{ index: 0, text: 'alpha' }],
           responseTimeMs: 600,
+          state: 'saved',
         },
       } as Partial<QuizState>)
       render(

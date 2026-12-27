@@ -12,6 +12,8 @@ type ConfirmPanelProps = {
   submitting: boolean
   /** True only while THIS panel's own action runs — drives aria-busy. */
   busy: boolean
+  /** Id of the text that says why the action is not available. Set only while it is not. */
+  unavailableId?: string
   variant: 'warning' | 'destructive'
 }
 
@@ -24,6 +26,7 @@ export function ConfirmPanel({
   onCancel,
   submitting,
   busy,
+  unavailableId,
   variant,
 }: Readonly<ConfirmPanelProps>) {
   const isWarn = variant === 'warning'
@@ -35,7 +38,10 @@ export function ConfirmPanel({
           type="button"
           variant={isWarn ? 'caution' : 'destructive'}
           onClick={onConfirm}
-          disabled={submitting}
+          disabled={submitting || !!unavailableId}
+          focusableWhenDisabled={!!unavailableId}
+          aria-describedby={unavailableId}
+          className="aria-disabled:opacity-disabled"
           aria-busy={busy || undefined}
         >
           {confirmLabel}

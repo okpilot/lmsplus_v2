@@ -26,21 +26,16 @@ export function useQuizState(opts: QuizStateOpts) {
     // No answer key during an exam (R-ASSESS-04).
     initialFeedback: isExam ? undefined : opts.initialFeedback,
   })
-  const { answersRef, dropAnswer } = engine
   const submit = useQuizSubmit({
     userId,
     sessionId,
-    answersRef,
+    storeRef: engine.storeRef,
     router,
     isExam,
     examMode,
-    dropAnswer,
   })
   const clearErrorsBefore = (move: (n: number) => void) => (n: number) => {
-    if (!isExam) {
-      engine.clearError()
-      submit.clearError()
-    }
+    if (!isExam) submit.clearError()
     move(n)
   }
   const questionIds = useMemo(() => opts.questions.map((q) => q.id), [opts.questions])
@@ -49,8 +44,6 @@ export function useQuizState(opts: QuizStateOpts) {
     nav,
     question,
     questionId,
-    answers: engine.answers,
-    feedback: engine.feedback,
     questionIds,
     pinnedQuestions: sync.pinnedQuestions,
     togglePin: () => sync.togglePin(questionId),
@@ -58,11 +51,11 @@ export function useQuizState(opts: QuizStateOpts) {
     p: {
       ...engine,
       ...submit,
-      error: submit.error ?? engine.error,
       navigateTo: clearErrorsBefore(nav.navigateTo),
       navigate: clearErrorsBefore(nav.navigate),
     },
     isExam,
+    isDiscovery: opts.mode === 'discovery',
     examMode,
   })
 }

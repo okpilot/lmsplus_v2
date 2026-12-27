@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mapProgressRpcError } from '../../actions/progress-error-messages'
-import { _resetConnectionState, getConnectionStatus, setConnectionStatus } from './connection-state'
+import { _resetConnectionState, getConnectionStatus } from './connection-state'
 import {
   _resetRefusedSave,
   isTransientRefusal,
@@ -87,7 +87,6 @@ describe('refusedAnswerHold', () => {
     const hold = refusedAnswerHold()
     await expect(hold(value(refusal('invalid_answer')))).resolves.toBe('done')
     expect(getConnectionStatus()).toBe('ok')
-    expect(hold.skipped).toBe(false)
   })
 
   it('retries a thrown save after 2 s and 4 s, then holds', async () => {
@@ -103,7 +102,6 @@ describe('refusedAnswerHold', () => {
     expect(getConnectionStatus()).toBe('save-failed')
     skipRefusedSave()
     await expect(third).resolves.toBe('done')
-    expect(hold.skipped).toBe(true)
   })
 
   it('holds one choice at a time when two saves are held in turn', async () => {
@@ -125,27 +123,16 @@ describe('refusedAnswerHold', () => {
     expect(getConnectionStatus()).toBe('save-failed')
     retryRefusedSave()
     await expect(b).resolves.toBe('retry')
-    expect(holdA.skipped).toBe(true)
-    expect(holdB.skipped).toBe(false)
   })
 
-  it('shows Still saving while resending after the student chooses Try again', async () => {
+  it('clears the block for the resend after the student chooses Try again', async () => {
     const hold = refusedAnswerHold()
     await exhaustRetries(hold)
     const pending = hold(value(refusal('x')))
     await vi.advanceTimersByTimeAsync(0)
     retryRefusedSave()
     await expect(pending).resolves.toBe('retry')
-    expect(getConnectionStatus()).toBe('slow')
-  })
-
-  it('replaces a stale offline banner with Still saving while an automatic resend waits', async () => {
-    setConnectionStatus('offline')
-    const pending = refusedAnswerHold()({ kind: 'thrown' })
-    await vi.advanceTimersByTimeAsync(0)
-    expect(getConnectionStatus()).toBe('slow')
-    await vi.advanceTimersByTimeAsync(2000)
-    await expect(pending).resolves.toBe('retry')
+    expect(getConnectionStatus()).toBe('ok')
   })
 
   it('leaves a clear status alone while an automatic resend waits', async () => {
@@ -182,29 +169,6 @@ describe('refusedAnswerHold', () => {
     expect(getConnectionStatus()).toBe('save-failed')
     skipRefusedSave()
     await expect(again).resolves.toBe('done')
-  })
-
-  it('records that the student continued without a held save', async () => {
-    const hold = refusedAnswerHold()
-    expect(hold.skipped).toBe(false)
-    await exhaustRetries(hold)
-    const pending = hold(value(refusal('x')))
-    await vi.advanceTimersByTimeAsync(0)
-    skipRefusedSave()
-    await pending
-    expect(hold.skipped).toBe(true)
-  })
-
-  it('does not record a skip for Try again, a session-wide refusal or a saved answer', async () => {
-    const hold = refusedAnswerHold()
-    await exhaustRetries(hold)
-    const held = hold(value(refusal('x')))
-    await vi.advanceTimersByTimeAsync(0)
-    retryRefusedSave()
-    await held
-    await hold(value(refusal('session_ended')))
-    await hold(value({ success: true }))
-    expect(hold.skipped).toBe(false)
   })
 
   it('ignores retry and skip when nothing is held', () => {

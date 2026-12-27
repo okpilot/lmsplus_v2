@@ -8,6 +8,7 @@ import { AnswerDock } from './answer-dock'
 import { AnswerInput } from './answer-input'
 import { AnswerSavedCue } from './answer-saved-cue'
 import { QuizTabContent } from './quiz-tab-content'
+import { ProblemAlert } from './save-line'
 
 type QuizMainPanelProps = {
   s: QuizState
@@ -60,7 +61,8 @@ export function QuizMainPanel({
           onOpenFigure={canOpenFigure(s.question) ? onOpenFigure : undefined}
         />
       )}
-      {s.error && (
+      {s.refusal && <ProblemAlert>{s.refusal}</ProblemAlert>}
+      {!s.refusal && s.error && (
         <Alert role="alert" tone="danger" size="compact">
           <AlertDescription>{s.error}</AlertDescription>
         </Alert>

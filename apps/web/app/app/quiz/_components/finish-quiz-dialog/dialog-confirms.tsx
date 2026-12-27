@@ -17,6 +17,7 @@ type SubmitConfirmProps = {
   pendingAction?: QuizPendingAction
   onSubmit: () => void
   onCancel: () => void
+  unavailableId?: string
 }
 
 export function SubmitConfirm({
@@ -28,6 +29,7 @@ export function SubmitConfirm({
   pendingAction,
   onSubmit,
   onCancel,
+  unavailableId,
 }: Readonly<SubmitConfirmProps>) {
   if (!isSubmitWarningShown({ confirmingSubmit: confirming, unanswered, timeExpired })) return null
   return (
@@ -36,6 +38,7 @@ export function SubmitConfirm({
       confirmLabel={pendingAction === 'submit' ? 'Submitting...' : 'Submit anyway'}
       onConfirm={onSubmit}
       onCancel={onCancel}
+      unavailableId={unavailableId}
       submitting={submitting}
       busy={pendingAction === 'submit'}
       variant="warning"
@@ -51,6 +54,7 @@ type DiscardConfirmProps = {
   pendingAction?: QuizPendingAction
   onDiscard: () => void
   onCancel: () => void
+  unavailableId?: string
 }
 
 export function DiscardConfirm({
@@ -61,6 +65,7 @@ export function DiscardConfirm({
   pendingAction,
   onDiscard,
   onCancel,
+  unavailableId,
 }: Readonly<DiscardConfirmProps>) {
   if (!confirming || !canDiscard) return null
   return (
@@ -69,6 +74,7 @@ export function DiscardConfirm({
       confirmLabel={pendingAction === 'discard' ? 'Discarding...' : 'Yes, discard'}
       onConfirm={onDiscard}
       onCancel={onCancel}
+      unavailableId={unavailableId}
       submitting={submitting}
       busy={pendingAction === 'discard'}
       variant="destructive"

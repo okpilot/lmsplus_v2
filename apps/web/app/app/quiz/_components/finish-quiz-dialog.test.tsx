@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinishQuizDialog } from './finish-quiz-dialog'
 
 const { mockBlocked } = vi.hoisted(() => ({ mockBlocked: vi.fn() }))
-vi.mock('../session/_hooks/use-connection-state', () => ({ useConnectionBlocked: mockBlocked }))
+vi.mock('../session/_hooks/use-connection-state', () => ({
+  useConnectionBlocked: mockBlocked,
+  useConnectionState: () => ({ status: 'ok' }),
+}))
 
 // ---- Helpers --------------------------------------------------------------
 

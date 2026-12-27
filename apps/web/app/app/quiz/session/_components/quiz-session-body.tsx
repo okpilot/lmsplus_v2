@@ -7,6 +7,7 @@ import { AnswerDockProvider } from './answer-dock'
 import { QuizQuestionCard } from './quiz-question-card'
 import { QuizSessionGrid } from './quiz-session-grid'
 import { QuizSessionLayout } from './quiz-session-layout'
+import { SaveLine } from './save-line'
 import { FigureViewerHost } from './tools/figure-viewer/figure-viewer-host'
 import { QuizToolsHost } from './tools/quiz-tools-host'
 import { QuizToolbox } from './tools/toolbox'
@@ -41,22 +42,25 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
             )
           }
           question={
-            <QuizQuestionCard
-              s={s}
-              activeTab={ui.effectiveTab}
-              comments={ui.comments}
-              userId={props.userId}
-              totalQuestions={total}
-              examMode={props.examMode}
-              isFlagged={flags.isFlagged(s.questionId)}
-              flagLoading={flags.isToggling(s.questionId)}
-              onToggleFlag={() => flags.toggleFlag(s.questionId)}
-              pendingOptionId={ui.pendingOptionId}
-              onSelectionChange={ui.handleSelectionChange}
-              keyboardHighlightedId={highlightedOptionId}
-              toolbox={<QuizToolbox tools={tools} />}
-              onOpenFigure={session.viewerAllowed ? tools.openViewer : undefined}
-            />
+            <>
+              <SaveLine s={s} timeOver={timer.timeExpired} />
+              <QuizQuestionCard
+                s={s}
+                activeTab={ui.effectiveTab}
+                comments={ui.comments}
+                userId={props.userId}
+                totalQuestions={total}
+                examMode={props.examMode}
+                isFlagged={flags.isFlagged(s.questionId)}
+                flagLoading={flags.isToggling(s.questionId)}
+                onToggleFlag={() => flags.toggleFlag(s.questionId)}
+                pendingOptionId={ui.pendingOptionId}
+                onSelectionChange={ui.handleSelectionChange}
+                keyboardHighlightedId={highlightedOptionId}
+                toolbox={<QuizToolbox tools={tools} />}
+                onOpenFigure={session.viewerAllowed ? tools.openViewer : undefined}
+              />
+            </>
           }
           panel={
             <QuizSessionGrid

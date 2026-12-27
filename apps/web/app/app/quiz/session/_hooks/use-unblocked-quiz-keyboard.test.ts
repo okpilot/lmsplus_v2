@@ -37,7 +37,7 @@ describe('useUnblockedQuizKeyboard', () => {
   it('ignores keys while the connection overlay blocks and resumes after', () => {
     const o = opts()
     renderHook(() => useUnblockedQuizKeyboard(o))
-    act(() => setConnectionStatus('offline'))
+    act(() => setConnectionStatus('save-failed'))
     press('ArrowRight')
     expect(o.onNavigate).not.toHaveBeenCalled()
     act(() => setConnectionStatus('ok'))

@@ -13,12 +13,10 @@ export function useConnectionState(): ConnectionSnapshot {
 /** Non-reactive read of the connection overlay's blocking predicate. */
 export function isConnectionBlocked(): boolean {
   const status = getConnectionStatus()
-  return (
-    status === 'offline' || status === 'slow' || status === 'signed-out' || status === 'save-failed'
-  )
+  return status === 'signed-out' || status === 'save-failed'
 }
 
-/** True while the connection overlay blocks the quiz (offline, slow, signed out or an answer save held). */
+/** True while the connection overlay blocks the quiz (signed out or an answer save held). */
 export function useConnectionBlocked(): boolean {
   return useSyncExternalStore(subscribeConnection, isConnectionBlocked, isConnectionBlocked)
 }

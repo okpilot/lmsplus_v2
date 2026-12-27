@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockRouter } from '@/lib/test-support/mock-router'
-import type { DraftAnswer } from '../../types'
 
 const { mockFinishQuizSession } = vi.hoisted(() => ({ mockFinishQuizSession: vi.fn() }))
 
@@ -11,9 +10,6 @@ vi.mock('../../actions/saved-quiz', () => ({ saveQuizForLater: vi.fn() }))
 vi.mock('../../actions/discard', () => ({ discardQuiz: vi.fn() }))
 vi.mock('../_utils/quiz-device-id', () => ({ getQuizDeviceId: () => 'device-1' }))
 vi.mock('../_utils/quiz-session-storage', () => ({ clearActiveSessionIfCurrent: vi.fn() }))
-vi.mock('../_utils/progress-sync-saves', () => ({
-  resendUnsavedAnswers: vi.fn().mockResolvedValue(true),
-}))
 vi.mock('../_utils/with-reconnect', () => ({ whenQueueIdle: () => Promise.resolve() }))
 
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -41,7 +37,7 @@ describe('auto-submit on an already-ended internal exam session', () => {
       setError: vi.fn(),
       submitted,
       inFlight: { current: false },
-      answersRef: { current: new Map<string, DraftAnswer>() },
+      storeRef: { current: { answers: new Map(), refusals: new Map() } },
       navFallbackTimer: { current: null },
       setShowFinishDialog,
       isExam: true,

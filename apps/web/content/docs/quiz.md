@@ -8,6 +8,14 @@ The Calculator and Flight computer buttons in the question card header open and 
 
 If the questions do not load, select **Try again**. Your saved answers are kept.
 
+## If the internet stops
+
+A line on the page says "No internet." You can continue with the next questions. The line shows how many answers are not saved yet. Keep the page open. The app sends your answers when the connection is back.
+
+You cannot submit, save for later or discard a quiz without a connection. These buttons work again when the connection is back.
+
+In a timed exam, the time does not stop. Your answers count only if they arrive before the time ends.
+
 ## Figure viewer
 
 Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. Zoom with the mouse wheel, a two-finger pinch or the + and − buttons. The keys + - 0 also zoom and fit. Drag to move the figure when Draw is off. The Fit button shows the whole figure again. The Calculator button in the viewer opens the calculator over the figure. The Protractor and Dividers buttons in the viewer show and hide a protractor and a pair of dividers on the figure; click again to hide. They stay on the chart when you zoom or move it. Drag the centre or the frosted edge of the protractor to move it and the red N to turn it. Drag each tip of the dividers, the hinge to move both, the red knob to turn them. With Draw on, dragging a tool moves the tool and dragging the empty chart draws. Press Esc to close the calculator, then Esc again to close the viewer. The Question button in the viewer shows a small card with the question and its answers. Drag the card by its title; the minus button folds it to its title bar; answer and press Submit there. On a phone the card opens full screen. The Draw button turns drawing on. Choose pen, line, rectangle or ellipse and a colour, then drag on the figure. Eraser removes a mark you touch; Undo, Redo and the bin (clear all) change your marks. The D key turns Draw on or off; Ctrl+Z undoes and Ctrl+Shift+Z redoes. The mouse wheel and a two-finger pinch zoom the figure while Draw is on. Marks stay until you reload the page or finish the quiz; they are not saved.

@@ -83,9 +83,9 @@ describe('QuizNavBar', () => {
     expect(screen.queryByRole('button', { name: /submit|confirm/i })).toBeNull()
   })
 
-  it('disables the ghost Next while the answer is in flight (AC6)', () => {
+  it('keeps the ghost Next available while the answer is in flight', () => {
     renderNavBar({ action: 'submit', canSubmit: true, submitting: true })
-    expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /next/i })).toBeEnabled()
   })
 
   it('submits the picked option from the slot', () => {

@@ -15,15 +15,22 @@ const ATTEMPT_TIMEOUT_MS = 15_000
 const STALL_ESCAPE_MS = 60_000
 const AUTH_USER_URL = '**/auth/v1/user'
 
-/** Holds every Server Action POST until `release()`; counts them. */
-async function holdActionPosts(page: Page) {
+/** The answer call only: the claim and position calls carry no chosen option. */
+function isAnswerPost(request: import('@playwright/test').Request): boolean {
+  return (
+    isServerActionPost(request) && (request.postData()?.includes('"selectedOptionId"') ?? false)
+  )
+}
+
+/** Holds each answer call until `release()`; counts them. Claim and position calls go through. */
+async function holdAnswerPosts(page: Page) {
   let release: () => void = () => {}
   const gate = new Promise<void>((resolve) => {
     release = resolve
   })
   const state = { posts: 0, release: () => release() }
   const handler = async (route: import('@playwright/test').Route) => {
-    if (!isServerActionPost(route.request())) return route.fallback()
+    if (!isAnswerPost(route.request())) return route.fallback()
     state.posts += 1
     await gate
     return route.continue()
@@ -32,7 +39,11 @@ async function holdActionPosts(page: Page) {
   return { state, stop: () => page.unroute('**/app/quiz/session**', handler) }
 }
 
-test.describe('Quiz connection block: failures that are not a dropped link', () => {
+const offlineLine = (page: Page) => page.getByRole('alert').filter({ hasText: 'No internet.' })
+const slowLine = (page: Page) =>
+  page.getByRole('alert').filter({ hasText: 'Saving takes longer than usual.' })
+
+test.describe('A quiz with a slow or failing server', () => {
   test.beforeEach(async () => {
     await cleanupStudentActiveSessions(TEST_EMAIL)
   })
@@ -44,38 +55,26 @@ test.describe('Quiz connection block: failures that are not a dropped link', () 
     await cleanupStudentActiveSessions(TEST_EMAIL)
   })
 
-  test('a slow save with the link up shows still saving, sends the answer once and saves it', async ({
-    page,
-  }) => {
+  test('a slow save shows a line, sends the answer once and saves it', async ({ page }) => {
     await page.clock.install()
     await startStudyQuiz(page)
-    const held = await holdActionPosts(page)
+    const held = await holdAnswerPosts(page)
 
     await submitFirstOption(page)
     await expect.poll(() => held.state.posts).toBe(1)
     await page.clock.fastForward(ATTEMPT_TIMEOUT_MS + 1000)
 
-    const overlay = page.getByRole('alertdialog')
-    await expect(overlay.getByText('Still saving…')).toBeVisible({ timeout: 10_000 })
+    await expect(slowLine(page)).toContainText('1 answer is not saved yet.', { timeout: 10_000 })
+    await expect(slowLine(page)).not.toContainText(/internet/i)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(await readServerAnsweredCount()).toBe(0)
 
-    // The closing overlay must not flash the connection-lost copy: the link never dropped.
-    await page.evaluate(() => {
-      const w = window as unknown as { __connectionLostShown?: boolean }
-      w.__connectionLostShown = false
-      new MutationObserver(() => {
-        if (document.body.textContent?.includes('Connection lost')) w.__connectionLostShown = true
-      }).observe(document.body, { childList: true, subtree: true, characterData: true })
-    })
     held.state.release()
-    await expect(overlay).toBeHidden({ timeout: 15_000 })
-    await expect(page.getByText('Saved ✓')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('status').filter({ hasText: 'All answers saved' })).toBeVisible({
+      timeout: 15_000,
+    })
     await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(1)
     expect(held.state.posts).toBe(1)
-    const shown = await page.evaluate(
-      () => (window as unknown as { __connectionLostShown?: boolean }).__connectionLostShown,
-    )
-    expect(shown).toBe(false)
     await held.stop()
   })
 
@@ -85,7 +84,7 @@ test.describe('Quiz connection block: failures that are not a dropped link', () 
     await startStudyQuiz(page)
     let failed = false
     await page.route('**/app/quiz/session**', async (route) => {
-      if (!isServerActionPost(route.request()) || failed) return route.fallback()
+      if (!isAnswerPost(route.request()) || failed) return route.fallback()
       failed = true
       return route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' })
     })
@@ -115,7 +114,7 @@ test.describe('Quiz connection block: failures that are not a dropped link', () 
       return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
     })
     await page.route('**/app/quiz/session**', (route) => {
-      if (!isServerActionPost(route.request())) return route.fallback()
+      if (!isAnswerPost(route.request())) return route.fallback()
       return route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' })
     })
 
@@ -130,7 +129,7 @@ test.describe('Quiz connection block: failures that are not a dropped link', () 
   })
 })
 
-test.describe('Quiz connection block: sign-in expiry, finishing and leaving', () => {
+test.describe('A quiz: sign-in expiry, finishing and leaving', () => {
   test.beforeEach(async () => {
     await cleanupStudentActiveSessions(TEST_EMAIL)
   })
@@ -205,7 +204,7 @@ test.describe('Quiz connection block: sign-in expiry, finishing and leaving', ()
     page,
   }) => {
     const total = await startStudyQuiz(page)
-    const held = await holdActionPosts(page)
+    const held = await holdAnswerPosts(page)
 
     await submitFirstOption(page)
     await expect.poll(() => held.state.posts).toBe(1)
@@ -230,39 +229,48 @@ test.describe('Quiz connection block: sign-in expiry, finishing and leaving', ()
     await held.stop()
   })
 
-  test('finishing behind a stalled answer save shows still saving, offers a reload, and finishes once the save lands', async ({
+  test('a stalled save stops a waiting Submit, offers a reload, and Submit works once the save lands', async ({
     page,
   }) => {
     await page.clock.install()
     await startStudyQuiz(page)
-    const held = await holdActionPosts(page)
+    const held = await holdAnswerPosts(page)
 
     await submitFirstOption(page)
     await expect.poll(() => held.state.posts).toBe(1)
     await page.getByRole('button', { name: 'Finish Test' }).click()
     await page.getByRole('button', { name: 'Submit Quiz' }).click()
     await page.getByRole('button', { name: 'Submit anyway' }).click()
-
-    const overlay = page.getByRole('alertdialog')
     await page.clock.fastForward(ATTEMPT_TIMEOUT_MS + 1000)
-    await expect(overlay.getByText('Still saving…')).toBeVisible({ timeout: 10_000 })
-    await expect(overlay.getByRole('button', { name: 'Reload page' })).toHaveCount(0)
+
+    const dialog = page.getByRole('dialog', { name: 'Finish quiz' })
+    // "Submit Quiz" is back after "Go back"; until then its place has "Submit anyway".
+    for (const name of ['Submit anyway', 'Submit Quiz', 'Save for Later', 'Discard Quiz']) {
+      if (name === 'Submit Quiz') await dialog.getByRole('button', { name: 'Go back' }).click()
+      const button = dialog.getByRole('button', { name })
+      await expect(button).toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 })
+      await expect(button).toHaveAccessibleDescription('Not available: saving is not finished.')
+      await button.focus()
+      await expect(button).toBeFocused()
+    }
+    await expect(page.getByRole('button', { name: 'Reload page' })).toHaveCount(0)
 
     await page.clock.fastForward(STALL_ESCAPE_MS + 1000)
-    await expect(
-      overlay.getByText('Still waiting? Reloading loses answers not yet sent.'),
-    ).toBeVisible()
-    await expect(overlay.getByRole('button', { name: 'Reload page' })).toBeVisible()
+    await expect(dialog.getByText('Reloading loses answers that are not saved.')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Reload page' })).toBeVisible()
     expect(held.state.posts).toBe(1)
-    await expect(page).toHaveURL(SESSION_ID_URL)
 
     held.state.release()
+    await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(1)
+    await expect(page).toHaveURL(SESSION_ID_URL)
+    await dialog.getByRole('button', { name: 'Submit Quiz' }).click()
+    await page.getByRole('button', { name: 'Submit anyway' }).click()
     await page.waitForURL('**/app/quiz/report**', { timeout: 20_000 })
     await expect(page.getByText('1 question', { exact: true })).toBeVisible()
     await held.stop()
   })
 
-  test('after a minute offline the quiz offers a reload with a warning about unsent answers', async ({
+  test('after a minute offline the line offers a reload with a warning about unsaved answers', async ({
     page,
     context,
   }) => {
@@ -271,21 +279,16 @@ test.describe('Quiz connection block: sign-in expiry, finishing and leaving', ()
     await context.setOffline(true)
     await submitFirstOption(page)
 
-    const overlay = page.getByRole('alertdialog')
-    await expect(overlay.getByText('Connection lost — reconnecting…')).toBeVisible({
-      timeout: 10_000,
-    })
-    await expect(overlay.getByRole('button', { name: 'Reload page' })).toHaveCount(0)
+    await expect(offlineLine(page)).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('button', { name: 'Reload page' })).toHaveCount(0)
 
     await page.clock.fastForward(STALL_ESCAPE_MS + 1000)
-    await expect(
-      overlay.getByText('Still waiting? Reloading loses answers not yet sent.'),
-    ).toBeVisible()
-    await expect(overlay.getByRole('button', { name: 'Reload page' })).toBeVisible()
+    await expect(page.getByText('Reloading loses answers that are not saved.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible()
 
     await context.setOffline(false)
     await page.clock.fastForward(15_000)
-    await expect(overlay).toBeHidden({ timeout: 20_000 })
+    await expect(offlineLine(page)).toHaveCount(0, { timeout: 20_000 })
     await expect.poll(readServerAnsweredCount, { timeout: 15_000 }).toBe(1)
   })
 
@@ -296,7 +299,7 @@ test.describe('Quiz connection block: sign-in expiry, finishing and leaving', ()
     await startStudyQuiz(page)
     await context.setOffline(true)
     await submitFirstOption(page)
-    await expect(page.getByRole('alertdialog')).toBeVisible({ timeout: 10_000 })
+    await expect(offlineLine(page)).toBeVisible({ timeout: 10_000 })
 
     const dialogPromise = page.waitForEvent('dialog', { timeout: 10_000 })
     await page.close({ runBeforeUnload: true })

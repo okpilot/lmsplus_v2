@@ -1,7 +1,6 @@
 import type { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
-import type { DraftAnswer } from '../../types'
 import {
   buildHandleDiscard,
   buildHandleSave,
@@ -9,6 +8,7 @@ import {
   NAV_FALLBACK_MS,
   type QuizPendingAction,
 } from './quiz-submit-handlers'
+import type { AnswerStore } from './use-answer-engine'
 
 type AppRouterInstance = ReturnType<typeof useRouter>
 
@@ -18,11 +18,10 @@ export { NAV_FALLBACK_MS }
 export function useQuizSubmit(opts: {
   userId: string
   sessionId: string
-  answersRef: React.RefObject<Map<string, DraftAnswer>>
+  storeRef: React.RefObject<AnswerStore>
   router: AppRouterInstance
   isExam?: boolean
   examMode?: DbQuizMode
-  dropAnswer?: (questionId: string) => void
 }) {
   const submitted = useRef(false)
   // Synchronous one-shot re-entry guard for handleSubmit (multi-source: timer/click/keyboard).

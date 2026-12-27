@@ -24,6 +24,8 @@ type DialogFooterProps = {
   onSave: () => void
   onDiscardOpen: () => void
   onClose: () => void
+  /** Id of the text that says why the action is not available. Set only while it is not. */
+  unavailableId?: string
 }
 
 type FooterButtonProps = {
@@ -31,18 +33,28 @@ type FooterButtonProps = {
   onClick: () => void
   disabled: boolean
   busy?: boolean
+  unavailableId?: string
   children: React.ReactNode
 }
 
-function FooterButton({ variant, onClick, disabled, busy, children }: Readonly<FooterButtonProps>) {
+function FooterButton({
+  variant,
+  onClick,
+  disabled,
+  busy,
+  unavailableId,
+  children,
+}: Readonly<FooterButtonProps>) {
   return (
     <Button
       type="button"
       variant={variant}
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || !!unavailableId}
+      focusableWhenDisabled={!!unavailableId}
+      aria-describedby={unavailableId}
       aria-busy={busy || undefined}
-      className="w-full"
+      className="w-full aria-disabled:opacity-disabled"
     >
       {busy === undefined ? (
         children
@@ -71,6 +83,7 @@ export function DialogFooter({
   onSave,
   onDiscardOpen,
   onClose,
+  unavailableId,
 }: Readonly<DialogFooterProps>) {
   const isSubmitting = pendingAction === 'submit'
   const isSaving = pendingAction === 'save'
@@ -82,17 +95,29 @@ export function DialogFooter({
           onClick={onSubmitClick}
           disabled={submitting || (answeredCount === 0 && !timeExpired)}
           busy={isSubmitting}
+          unavailableId={unavailableId}
         >
           {submitLabel}
         </FooterButton>
       )}
       {!isExam && (
-        <FooterButton variant="outline" onClick={onSave} disabled={submitting} busy={isSaving}>
+        <FooterButton
+          variant="outline"
+          onClick={onSave}
+          disabled={submitting}
+          busy={isSaving}
+          unavailableId={unavailableId}
+        >
           {getSaveButtonLabel({ isSaving })}
         </FooterButton>
       )}
       {canDiscard && (
-        <FooterButton variant="destructive" onClick={onDiscardOpen} disabled={submitting}>
+        <FooterButton
+          variant="destructive"
+          onClick={onDiscardOpen}
+          disabled={submitting}
+          unavailableId={unavailableId}
+        >
           {getDiscardButtonLabel({ isExam, examLabel })}
         </FooterButton>
       )}

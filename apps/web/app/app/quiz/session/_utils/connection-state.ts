@@ -1,28 +1,32 @@
-export type ConnectionStatus = 'ok' | 'offline' | 'slow' | 'signed-out' | 'saved' | 'save-failed'
-export type ConnectionSnapshot = { status: ConnectionStatus; pending: number }
-
-const SAVED_VISIBLE_MS = 1500
-
-let snapshot: ConnectionSnapshot = { status: 'ok', pending: 0 }
-let savedTimer: ReturnType<typeof setTimeout> | null = null
-const listeners = new Set<() => void>()
-
-function clearSavedTimer() {
-  if (savedTimer) clearTimeout(savedTimer)
-  savedTimer = null
+export type ConnectionStatus = 'ok' | 'offline' | 'slow' | 'signed-out' | 'save-failed'
+export type ConnectionSnapshot = {
+  status: ConnectionStatus
+  pending: number
+  /** When the calls began to wait. A change between `offline` and `slow` keeps it. */
+  waitingSince: number | null
 }
 
-function update(next: Partial<ConnectionSnapshot>) {
-  const merged = { ...snapshot, ...next }
-  if (merged.status === snapshot.status && merged.pending === snapshot.pending) return
-  snapshot = merged
+const START: ConnectionSnapshot = { status: 'ok', pending: 0, waitingSince: null }
+
+let snapshot = START
+const listeners = new Set<() => void>()
+
+/** True while a call waits for the connection or for a slow answer. */
+export function isWaiting(status: ConnectionStatus): status is 'offline' | 'slow' {
+  return status === 'offline' || status === 'slow'
+}
+
+function update(next: Partial<Pick<ConnectionSnapshot, 'status' | 'pending'>>) {
+  const { status, pending } = { ...snapshot, ...next }
+  if (status === snapshot.status && pending === snapshot.pending) return
+  const waitingSince = isWaiting(status) ? (snapshot.waitingSince ?? Date.now()) : null
+  snapshot = { status, pending, waitingSince }
   for (const listener of [...listeners]) listener()
 }
 
 /** @internal Test-only reset for the module-level state. */
 export function _resetConnectionState() {
-  clearSavedTimer()
-  snapshot = { status: 'ok', pending: 0 }
+  snapshot = START
   listeners.clear()
 }
 
@@ -42,19 +46,9 @@ export function subscribeConnection(listener: () => void): () => void {
 }
 
 export function setConnectionStatus(status: ConnectionStatus): void {
-  clearSavedTimer()
   update({ status })
 }
 
 export function adjustPending(delta: number): void {
   update({ pending: Math.max(0, snapshot.pending + delta) })
-}
-
-/** Shows 'saved' briefly, then returns to 'ok' unless something else changed the status. */
-export function markSaved(): void {
-  setConnectionStatus('saved')
-  savedTimer = setTimeout(() => {
-    savedTimer = null
-    if (snapshot.status === 'saved') update({ status: 'ok' })
-  }, SAVED_VISIBLE_MS)
 }

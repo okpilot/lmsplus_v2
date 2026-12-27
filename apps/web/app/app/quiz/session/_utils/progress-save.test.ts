@@ -109,173 +109,72 @@ describe('buildPositionInput', () => {
   })
 })
 
+const fire = (kind: 'answer' | 'position' = 'answer', input: unknown = {}) =>
+  fireProgressSave({ kind, sessionId: 's', input })
+
 describe('fireProgressSave', () => {
-  const handlers = () => ({ onSuccess: vi.fn(), onMappedError: vi.fn() })
-  const settle = () => new Promise((r) => setTimeout(r, 0))
-
-  it('routes an answer save to saveQuizAnswer and reports success', async () => {
-    mockSaveAnswer.mockResolvedValue({ success: true })
-    const h = handlers()
-    fireProgressSave({ kind: 'answer', sessionId: 's', input: { a: 1 }, ...h })
-    await settle()
+  it('routes an answer save to saveQuizAnswer and reports saved', async () => {
+    mockSaveAnswer.mockResolvedValue({ success: true, stale: false })
+    await expect(fire('answer', { a: 1 })).resolves.toEqual({ outcome: 'saved' })
     expect(mockSaveAnswer).toHaveBeenCalledWith({ a: 1 })
-    expect(h.onSuccess).toHaveBeenCalledTimes(1)
-  })
-
-  it('sends nothing once the session was taken over', async () => {
-    markTakenOver('s')
-    const h = handlers()
-    fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h })
-    fireProgressSave({ kind: 'position', sessionId: 's', input: {}, ...h })
-    await settle()
-    expect(mockSaveAnswer).not.toHaveBeenCalled()
     expect(mockSavePosition).not.toHaveBeenCalled()
-    expect(h.onSuccess).not.toHaveBeenCalled()
   })
 
   it('routes a position save to saveQuizPosition', async () => {
     mockSavePosition.mockResolvedValue({ success: true })
-    fireProgressSave({ kind: 'position', sessionId: 's', input: { p: 1 }, ...handlers() })
-    await settle()
+    await expect(fire('position', { p: 1 })).resolves.toEqual({ outcome: 'saved' })
     expect(mockSavePosition).toHaveBeenCalledWith({ p: 1 })
     expect(mockSaveAnswer).not.toHaveBeenCalled()
   })
 
-  it('shows mapped failure copy to the student', async () => {
-    mockSavePosition.mockResolvedValue({ success: false, error: MAPPED })
-    const h = handlers()
-    fireProgressSave({ kind: 'position', sessionId: 's', input: {}, ...h })
-    await settle()
-    expect(h.onMappedError).toHaveBeenCalledWith(MAPPED)
-  })
-
-  it('only warns for an unmapped failure', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSavePosition.mockResolvedValue({ success: false, error: 'Could not save progress' })
-    const h = handlers()
-    fireProgressSave({ kind: 'position', sessionId: 's', input: {}, ...h })
-    await settle()
-    expect(h.onMappedError).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalled()
-  })
-
-  it('only warns when the network call rejects', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSavePosition.mockRejectedValue(new Error('offline'))
-    const h = handlers()
-    fireProgressSave({ kind: 'position', sessionId: 's', input: {}, ...h })
-    await settle()
-    expect(h.onMappedError).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalled()
-  })
-
-  it('does not throw when the action throws synchronously', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSaveAnswer.mockImplementation(() => {
-      throw new Error('boom')
-    })
-    expect(() =>
-      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...handlers() }),
-    ).not.toThrow()
-  })
-
-  const fire = () => fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...handlers() })
-
-  const firePosition = () =>
-    fireProgressSave({ kind: 'position', sessionId: 's', input: {}, ...handlers() })
-
-  it('reports saved when the save succeeded', async () => {
-    mockSaveAnswer.mockResolvedValue({ success: true })
-    await expect(fire()).resolves.toBe('saved')
-  })
-
-  it('reports stale without calling onSuccess when the server ignored an older save', async () => {
+  it('reports stale when the server ignored an older save', async () => {
     mockSaveAnswer.mockResolvedValue({ success: true, stale: true })
-    const h = handlers()
-    await expect(
-      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h }),
-    ).resolves.toBe('stale')
-    expect(h.onSuccess).not.toHaveBeenCalled()
-    expect(h.onMappedError).not.toHaveBeenCalled()
+    await expect(fire()).resolves.toEqual({ outcome: 'stale' })
   })
 
-  it('reports saved and calls onSuccess when the answer save was applied', async () => {
-    mockSaveAnswer.mockResolvedValue({ success: true, stale: false })
-    const h = handlers()
-    await expect(
-      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h }),
-    ).resolves.toBe('saved')
-    expect(h.onSuccess).toHaveBeenCalledTimes(1)
-  })
-
-  it('reports rejected and shows the copy when the server refuses with a mapped message', async () => {
+  it('gives the mapped message of the server with the refusal', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: MAPPED })
-    const h = handlers()
-    await expect(
-      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h }),
-    ).resolves.toBe('rejected')
-    expect(h.onMappedError).toHaveBeenCalledWith(MAPPED)
+    await expect(fire()).resolves.toEqual({ outcome: 'refused', message: MAPPED })
   })
 
-  it('reports rejected when the server refuses the input as invalid', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSavePosition.mockResolvedValue({ success: false, error: INVALID_INPUT })
-    await expect(firePosition()).resolves.toBe('rejected')
+  it.each([
+    ['refuses the input as invalid', async () => ({ success: false, error: INVALID_INPUT })],
+    ['has no mapped message', async () => ({ success: false, error: 'Could not save progress' })],
+    ['cannot be reached', () => Promise.reject(new Error('offline'))],
+    [
+      'call throws at once',
+      () => {
+        throw new Error('boom')
+      },
+    ],
+  ])('only warns, and reports refused without a message, when the server %s', async (_l, call) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mockSavePosition.mockImplementation(call)
+    await expect(fire('position')).resolves.toEqual({ outcome: 'refused' })
+    expect(warn).toHaveBeenCalled()
   })
 
-  it('reports failed for an unmapped failure', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSavePosition.mockResolvedValue({ success: false, error: 'Could not save progress' })
-    await expect(firePosition()).resolves.toBe('failed')
-  })
+  it.each(['answer', 'position'] as const)(
+    'sends no %s once the session was taken over',
+    async (kind) => {
+      markTakenOver('s')
+      await expect(fire(kind)).resolves.toEqual({ outcome: 'refused' })
+      expect(mockSaveAnswer).not.toHaveBeenCalled()
+      expect(mockSavePosition).not.toHaveBeenCalled()
+    },
+  )
 
-  it('reports failed when a position save throws', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSavePosition.mockImplementation(() => {
-      throw new Error('boom')
-    })
-    await expect(firePosition()).resolves.toBe('failed')
-  })
-
-  it('reports failed without sending once the session was taken over', async () => {
-    markTakenOver('s')
-    await expect(fire()).resolves.toBe('failed')
-    expect(mockSaveAnswer).not.toHaveBeenCalled()
-  })
-
-  it('reports failed and shows nothing when the server reports a takeover', async () => {
-    mockSaveAnswer.mockResolvedValue({
-      success: false,
-      error: PROGRESS_ERROR_MESSAGES.session_taken_over,
-    })
-    const h = handlers()
-    await expect(
-      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h }),
-    ).resolves.toBe('failed')
-    expect(h.onMappedError).not.toHaveBeenCalled()
-  })
-
-  it('reports failed and shows nothing when the sign-in expired', async () => {
-    mockClassify.mockResolvedValue('signed-out')
-    mockSaveAnswer.mockResolvedValue({ success: false, error: SIGN_IN })
-    const h = handlers()
-    await expect(
-      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h }),
-    ).resolves.toBe('failed')
-    expect(h.onMappedError).not.toHaveBeenCalled()
+  it.each([
+    ['reports a takeover', 'server', PROGRESS_ERROR_MESSAGES.session_taken_over],
+    ['finds the sign-in expired', 'signed-out', SIGN_IN],
+  ])('gives no message when the server %s', async (_l, why, error) => {
+    mockClassify.mockResolvedValue(why)
+    mockSaveAnswer.mockResolvedValue({ success: false, error })
+    await expect(fire()).resolves.toEqual({ outcome: 'refused' })
   })
 })
 
 describe('fireProgressSave on a held answer save', () => {
-  const fireAnswer = () =>
-    fireProgressSave({
-      kind: 'answer',
-      sessionId: 's',
-      input: {},
-      onSuccess: vi.fn(),
-      onMappedError: vi.fn(),
-    })
-
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -284,24 +183,24 @@ describe('fireProgressSave on a held answer save', () => {
     vi.useRealTimers()
   })
 
-  it('shows a failed input parse inline instead of holding the answer', async () => {
+  it('does not hold an answer whose input is invalid', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: INVALID_INPUT })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const outcome = fireAnswer()
+    const outcome = fire()
     await vi.advanceTimersByTimeAsync(0)
-    await expect(outcome).resolves.toBe('rejected')
+    await expect(outcome).resolves.toEqual({ outcome: 'refused' })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
   })
 
-  it('settles as rejected when the student continues without a persistent transient failure', async () => {
+  it('settles as refused when the student continues without a persistent transient failure', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockSaveAnswer.mockResolvedValue({ success: false, error: 'Could not save progress' })
-    const outcome = fireAnswer()
+    const outcome = fire()
     await vi.advanceTimersByTimeAsync(2000)
     await vi.advanceTimersByTimeAsync(4000)
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
     skipRefusedSave()
-    await expect(outcome).resolves.toBe('rejected')
+    await expect(outcome).resolves.toEqual({ outcome: 'refused' })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
   })
 
@@ -312,10 +211,10 @@ describe('fireProgressSave on a held answer save', () => {
       .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
       .mockResolvedValueOnce({ success: true })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const outcome = fireAnswer()
+    const outcome = fire()
     await vi.advanceTimersByTimeAsync(6000)
     retryRefusedSave()
-    await expect(outcome).resolves.toBe('saved')
+    await expect(outcome).resolves.toEqual({ outcome: 'saved' })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(4)
   })
 
@@ -333,15 +232,9 @@ describe('fireProgressSave on a held answer save', () => {
       .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
       .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
       .mockResolvedValueOnce({ success: true, stale: false })
-    const outcome = fireProgressSave({
-      kind: 'answer',
-      sessionId: 's',
-      input,
-      onSuccess: vi.fn(),
-      onMappedError: vi.fn(),
-    })
+    const outcome = fire('answer', input)
     await vi.advanceTimersByTimeAsync(6000)
-    await expect(outcome).resolves.toBe('saved')
+    await expect(outcome).resolves.toEqual({ outcome: 'saved' })
     const sent = mockSaveAnswer.mock.calls.map((c) => (c[0] as { seq: number }).seq)
     expect(sent).toEqual([3, 3, 3])
   })

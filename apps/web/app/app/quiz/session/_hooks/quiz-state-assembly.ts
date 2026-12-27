@@ -1,10 +1,9 @@
 import type { SessionQuestion } from '@/app/app/_types/session'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
-import type { AnswerFeedback, DraftAnswer } from '../../types'
 import type { useAnswerEngine } from './use-answer-engine'
 import type { useQuizSubmit } from './use-quiz-submit'
 
-/** The answer engine, the submit controls, and navigation that clears their errors in practice. */
+/** The answer engine, the submit controls, and navigation that clears the submit error in practice. */
 type Pipeline = ReturnType<typeof useAnswerEngine> &
   ReturnType<typeof useQuizSubmit> & {
     navigateTo: (index: number) => void
@@ -15,14 +14,13 @@ export type AssembleQuizStateInput = {
   nav: { currentIndex: number; seenIndices: Set<number> }
   question: SessionQuestion | undefined
   questionId: string
-  answers: Map<string, DraftAnswer>
   questionIds: string[]
   pinnedQuestions: Set<string>
   togglePin: () => void
   saveError?: string | null
-  feedback: Map<string, AnswerFeedback>
   p: Pipeline
   isExam: boolean
+  isDiscovery: boolean
   examMode?: DbQuizMode
 }
 
@@ -49,10 +47,20 @@ function submitControls(p: Pipeline) {
   }
 }
 
+/** What the save line says about the answers. Discovery saves none. */
+function answerSaves({ p, questionIds, isDiscovery }: AssembleQuizStateInput) {
+  return {
+    unsaved: [...p.answers.values()].filter((a) => a.state === 'sending').length,
+    refusedNumbers: questionIds.flatMap((id, i) => (p.refusals.has(id) ? [i + 1] : [])),
+    hasAnswers: p.answers.size > 0 && !isDiscovery,
+  }
+}
+
 /** Pure assembly of the useQuizState() return shape from already-computed values.
  * No hook calls — every input is a value or a callback the caller derived via hooks. */
 export function assembleQuizState(input: AssembleQuizStateInput) {
-  const { nav, question, questionId, answers, pinnedQuestions, p } = input
+  const { nav, question, questionId, pinnedQuestions, p } = input
+  const { answers, feedback } = p
   return {
     currentIndex: nav.currentIndex,
     seenIndices: nav.seenIndices,
@@ -60,10 +68,10 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     questionId,
     answeredCount: answers.size,
     existingAnswer: answers.get(questionId),
-    currentFeedback: input.feedback.get(questionId) ?? null,
+    currentFeedback: feedback.get(questionId) ?? null,
     questionIds: input.questionIds,
     answeredIds: new Set(answers.keys()),
-    feedback: input.feedback,
+    feedback,
     pinnedQuestions,
     isPinned: pinnedQuestions.has(questionId),
     ...answerHandlers(p),
@@ -71,10 +79,12 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     navigate: p.navigate,
     togglePin: input.togglePin,
     error: p.error ?? input.saveError ?? null,
-    // The finish dialog reports submit/check failures only, never a background save or claim error.
-    submitError: p.error ?? null,
+    refusal: p.refusals.get(questionId) ?? null,
+    answerSaves: answerSaves(input),
+    // The finish dialog reports submit failures only, never a background save or claim error.
+    submitError: p.error,
     isExam: input.isExam,
-    answerSaved: input.isExam && p.savedIds.has(questionId),
+    answerSaved: input.isExam && answers.get(questionId)?.state === 'saved',
     examMode: input.examMode,
     submitting: p.submitting,
     pendingAction: p.pendingAction,

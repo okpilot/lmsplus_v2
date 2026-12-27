@@ -2,12 +2,12 @@ import type { useRouter } from 'next/navigation'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import { reportUrl } from '@/lib/constants/report-paths'
 import type { DraftAnswer } from '../../types'
-import { getConnectionStatus } from '../_utils/connection-state'
-import { resendUnsavedAnswers } from '../_utils/progress-sync-saves'
+import { getConnectionStatus, isWaiting, subscribeConnection } from '../_utils/connection-state'
 import { runnerToken } from '../_utils/runner-exit'
 import { isTakenOver } from '../_utils/session-takeover'
 import { whenQueueIdle } from '../_utils/with-reconnect'
 import { handleDiscardSession, handleSaveSession, handleSubmitSession } from './quiz-submit'
+import type { AnswerStore } from './use-answer-engine'
 
 type AppRouterInstance = ReturnType<typeof useRouter>
 
@@ -26,9 +26,9 @@ type BaseDeps = {
   setError: (e: string | null) => void
   submitted: React.RefObject<boolean>
   inFlight: React.RefObject<boolean>
-  /** Removes an answer that the server rejected at the resend. */
-  dropAnswer?: (questionId: string) => void
 }
+
+type AnswerDeps = BaseDeps & { storeRef: React.RefObject<AnswerStore> }
 
 export function buildSharedFor(deps: BaseDeps) {
   return (action: Exclude<QuizPendingAction, null>) => ({
@@ -70,12 +70,52 @@ function dispatchSubmission({
   })
 }
 
-/** Shows the action as in flight, then waits for every queued save to settle, so the action
- * cannot reach Next.js's action queue ahead of them. */
-async function waitForQueuedSaves(shared: ReturnType<ReturnType<typeof buildSharedFor>>) {
+/** Resolves true once every queued save has settled, or false as soon as the calls must wait. */
+function queueIdleBeforeOutage(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const end = (idle: boolean) => {
+      unsubscribe()
+      resolve(idle)
+    }
+    const check = () => {
+      if (isWaiting(getConnectionStatus())) end(false)
+    }
+    const unsubscribe = subscribeConnection(check)
+    check()
+    void whenQueueIdle().then(() => end(true))
+  })
+}
+
+type Shared = ReturnType<ReturnType<typeof buildSharedFor>>
+
+/**
+ * Shows the action as in flight, then waits for every queued save to settle, so the action cannot
+ * reach Next.js's action queue ahead of them. False: the action stopped, because the connection is
+ * lost or slow. A submit after the time is over never stops for that.
+ */
+async function waitForQueuedSaves(shared: Shared, timeOver = false): Promise<boolean> {
   shared.setSubmitting(true)
   shared.setError(null)
-  await whenQueueIdle()
+  if (timeOver) await whenQueueIdle()
+  else if (!(await queueIdleBeforeOutage())) {
+    shared.setSubmitting(false)
+    return false
+  }
+  return true
+}
+
+/**
+ * `waitForQueuedSaves` for an action that needs the answers. It also stops when the session is taken
+ * over or signed out, and when an answer was refused during the wait. The screen shows each cause.
+ */
+async function waitForAnswers(deps: AnswerDeps, shared: Shared, timeOver = false) {
+  const refusedBefore = deps.storeRef.current.refusals.size
+  if (!(await waitForQueuedSaves(shared, timeOver))) return false
+  const refused = !timeOver && deps.storeRef.current.refusals.size > refusedBefore
+  const ended = isTakenOver(deps.sessionId) || getConnectionStatus() === 'signed-out'
+  if (!refused && !ended) return true
+  shared.setSubmitting(false)
+  return false
 }
 
 /** The caller clears `timer` when it unmounts, so a soft navigation that works stops this one. */
@@ -95,8 +135,7 @@ function armNavFallback(deps: SubmitDeps) {
 }
 
 export function buildHandleSubmit(
-  deps: BaseDeps & {
-    answersRef: React.RefObject<Map<string, DraftAnswer>>
+  deps: AnswerDeps & {
     navFallbackTimer: React.RefObject<ReturnType<typeof setTimeout> | null>
     setShowFinishDialog: (v: boolean) => void
     isExam?: boolean
@@ -104,7 +143,7 @@ export function buildHandleSubmit(
   },
 ) {
   const sharedFor = buildSharedFor(deps)
-  return async function handleSubmit() {
+  return async function handleSubmit(timeOver = false) {
     if (deps.inFlight.current || deps.submitted.current) return
     deps.inFlight.current = true
     // Taken at press: a runner that unmounts during the waits below must not navigate.
@@ -113,16 +152,11 @@ export function buildHandleSubmit(
       deps.submitted.current = true
       deps.setShowFinishDialog(false)
     }
-    const shared = sharedFor('submit')
-    await waitForQueuedSaves(shared)
-    if (!(await resendOrStop(deps, shared))) {
-      deps.inFlight.current = false
-      return
-    }
+    if (!(await waitForAnswers(deps, sharedFor('submit'), timeOver))) return
     await dispatchSubmission({
       deps,
       sharedFor,
-      answers: deps.answersRef.current,
+      answers: deps.storeRef.current.answers,
       onSuccess,
       token,
     }).finally(() => {
@@ -133,35 +167,12 @@ export function buildHandleSubmit(
   }
 }
 
-const UNSAVED_ANSWERS_ERROR =
-  'Some answers have not saved yet. Check your connection and try again.'
-
-/** Re-sends failed answer saves; stops the save when one still fails or the server sent a message. */
-async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof buildSharedFor>>) {
-  let mapped: string | null = null
-  const saved = await resendUnsavedAnswers({
-    sessionId: deps.sessionId,
-    onMappedError: (m) => {
-      mapped = m
-    },
-    onRejected: deps.dropAnswer,
-  })
-  if (saved && mapped === null) return true
-  // The takeover and sign-in overlays already explain why; no message behind them.
-  if (!isTakenOver(deps.sessionId) && getConnectionStatus() !== 'signed-out') {
-    shared.setError(mapped ?? UNSAVED_ANSWERS_ERROR)
-  }
-  shared.setSubmitting(false)
-  return false
-}
-
-export function buildHandleSave(deps: BaseDeps) {
+export function buildHandleSave(deps: AnswerDeps) {
   const sharedFor = buildSharedFor(deps)
   return async function handleSave() {
     const token = runnerToken()
     const shared = sharedFor('save')
-    await waitForQueuedSaves(shared)
-    if (!(await resendOrStop(deps, shared))) return
+    if (!(await waitForAnswers(deps, shared))) return
     return handleSaveSession({ userId: deps.userId, sessionId: deps.sessionId, token, ...shared })
   }
 }
@@ -170,7 +181,7 @@ export function buildHandleDiscard(deps: BaseDeps) {
   const sharedFor = buildSharedFor(deps)
   return async function handleDiscard() {
     const token = runnerToken()
-    await waitForQueuedSaves(sharedFor('discard'))
+    if (!(await waitForQueuedSaves(sharedFor('discard')))) return
     return handleDiscardSession({
       userId: deps.userId,
       sessionId: deps.sessionId,
