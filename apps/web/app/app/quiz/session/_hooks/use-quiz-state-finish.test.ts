@@ -1,4 +1,4 @@
-// Finish and error messages of the quiz state with the real submit path (#2225 step 1).
+// Finish and the error messages of the quiz state, with the real submit path.
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -114,7 +114,7 @@ describe('moving to another question', () => {
   it.each([
     ['practice', { mode: 'study' }],
     ['an exam', { mode: 'exam', examMode: 'mock_exam' }],
-  ] as const)('clears the message of a failed Finish in %s', async (_l, opts) => {
+  ] as const)('keeps the message of a failed Finish in %s', async (_l, opts) => {
     mockFinish.mockResolvedValue({ success: false, error: 'Finish failed.' })
     const { result } = mount({
       ...opts,
@@ -125,7 +125,22 @@ describe('moving to another question', () => {
     })
     expect(result.current.error).toBe('Finish failed.')
     act(() => result.current.navigateTo(1))
-    expect(result.current.error).toBeNull()
+    expect(result.current.currentIndex).toBe(1)
+    expect(result.current.error).toBe('Finish failed.')
+  })
+
+  it.each([
+    ['first', 0, -1],
+    ['last', 1, 1],
+  ])('keeps the message of a failed check at the %s question', async (_l, initialIndex, delta) => {
+    mockCheck.mockResolvedValue({ success: false, error: ENDED })
+    const { result } = mount({ initialIndex })
+    await act(async () => {
+      await result.current.handleSelectAnswer('opt-a')
+    })
+    act(() => result.current.navigate(delta))
+    expect(result.current.currentIndex).toBe(initialIndex)
+    expect(result.current.error).toBe(ENDED)
   })
 
   it('keeps the message of a failed background save', async () => {
@@ -138,6 +153,49 @@ describe('moving to another question', () => {
     expect(result.current.error).toBe(BAD_ANSWER)
     act(() => result.current.navigateTo(1))
     expect(result.current.error).toBe(BAD_ANSWER)
+  })
+})
+
+describe('the message of a failed Finish', () => {
+  const ANSWERED = { [Q1]: { selectedOptionId: 'opt-a', responseTimeMs: 5 } }
+
+  async function failFinish(over: Parameters<typeof mount>[0]) {
+    mockFinish.mockResolvedValue({ success: false, error: 'Finish failed.' })
+    const { result } = mount({ ...over, initialAnswers: ANSWERED, initialIndex: 1 })
+    await act(async () => {
+      await result.current.handleSubmit()
+    })
+    expect(result.current.error).toBe('Finish failed.')
+    return result
+  }
+
+  it.each([
+    ['a failed check', { mode: 'study' }, ENDED],
+    ['a refused save', { mode: 'exam', examMode: 'mock_exam' }, BAD_ANSWER],
+  ] as const)('gives way to %s and comes back after it', async (_l, opts, newer) => {
+    const result = await failFinish(opts)
+    mockCheck.mockResolvedValue({ success: false, error: newer })
+    mockSave.mockResolvedValue({ success: false, error: newer })
+    await act(async () => {
+      await result.current.handleSelectAnswer('opt-a')
+    })
+    await settle()
+    expect(result.current.error).toBe(newer)
+    expect(result.current.submitError).toBe('Finish failed.')
+
+    act(() => result.current.navigateTo(0))
+    await settle()
+    expect(result.current.error).toBe('Finish failed.')
+  })
+
+  it('is replaced by the message of the next Finish', async () => {
+    const result = await failFinish({ mode: 'study' })
+    mockFinish.mockResolvedValue({ success: false, error: 'Second failure.' })
+    await act(async () => {
+      await result.current.handleSubmit()
+    })
+    expect(result.current.error).toBe('Second failure.')
+    expect(result.current.submitError).toBe('Second failure.')
   })
 })
 

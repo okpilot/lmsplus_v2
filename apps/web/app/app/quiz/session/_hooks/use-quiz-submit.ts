@@ -56,7 +56,6 @@ export function useQuizSubmit(opts: {
     submitting,
     pendingAction,
     error,
-    clearError: () => setError(null),
     handleSubmit,
     handleSave,
     handleDiscard,

@@ -4,9 +4,9 @@ import type { AnswerFeedback, DraftAnswer } from '../../types'
 import type { useAnswerEngine } from './use-answer-engine'
 import type { useQuizSubmit } from './use-quiz-submit'
 
-/** The answer engine, the submit controls and the navigation that clears their errors. */
+/** The answer engine with its error, the submit controls, and navigation that clears that error. */
 type Pipeline = ReturnType<typeof useAnswerEngine> &
-  ReturnType<typeof useQuizSubmit> & {
+  Omit<ReturnType<typeof useQuizSubmit>, 'error'> & {
     navigateTo: (index: number) => void
     navigate: (delta: number) => void
   }
@@ -20,6 +20,7 @@ export type AssembleQuizStateInput = {
   pinnedQuestions: Set<string>
   togglePin: () => void
   saveError?: string | null
+  finishError?: string | null
   feedback: Map<string, AnswerFeedback>
   p: Pipeline
   isExam: boolean
@@ -70,9 +71,9 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     navigateTo: p.navigateTo,
     navigate: p.navigate,
     togglePin: input.togglePin,
-    error: p.error ?? input.saveError ?? null,
+    error: p.error ?? input.saveError ?? input.finishError ?? null,
     // The finish dialog reports submit/check failures only, never a background save or claim error.
-    submitError: p.error ?? null,
+    submitError: input.finishError ?? p.error ?? null,
     isExam: input.isExam,
     answerSaved: input.isExam && p.savedIds.has(questionId),
     examMode: input.examMode,

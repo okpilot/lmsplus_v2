@@ -37,8 +37,8 @@ export function useQuizState(opts: QuizStateOpts) {
     dropAnswer,
   })
   const navigateTo = (index: number) => {
+    if (index < 0 || index >= opts.questions.length) return
     engine.clearError()
-    submit.clearError()
     nav.navigateTo(index)
   }
   const questionIds = useMemo(() => opts.questions.map((q) => q.id), [opts.questions])
@@ -53,10 +53,10 @@ export function useQuizState(opts: QuizStateOpts) {
     pinnedQuestions: sync.pinnedQuestions,
     togglePin: () => sync.togglePin(questionId),
     saveError: sync.saveError,
+    finishError: submit.error,
     p: {
-      ...engine,
       ...submit,
-      error: submit.error ?? engine.error,
+      ...engine,
       navigateTo,
       navigate: (delta: number) => navigateTo(nav.currentIndex + delta),
     },

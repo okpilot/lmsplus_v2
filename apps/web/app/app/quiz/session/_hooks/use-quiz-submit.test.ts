@@ -159,16 +159,6 @@ describe('useQuizSubmit — handleDiscard', () => {
   })
 })
 
-// ---- clearError ----------------------------------------------------------
-
-describe('useQuizSubmit — clearError', () => {
-  it('is exposed as a callable function', () => {
-    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts()))
-    expect(typeof result.current.clearError).toBe('function')
-    expect(() => act(() => result.current.clearError())).not.toThrow()
-  })
-})
-
 // ---- Synchronous re-entry guard for handleSubmit --------------------------
 
 describe('useQuizSubmit — handleSubmit re-entry guard', () => {

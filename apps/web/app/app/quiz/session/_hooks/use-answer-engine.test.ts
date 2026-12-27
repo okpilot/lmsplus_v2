@@ -1,5 +1,5 @@
-// The answer engine, driven through the quiz state: the only user of the engine, with a shape
-// that the refactor keeps (#2225 step 1). Only the Server Actions and the failure probe are fake.
+// The answer engine, driven through the quiz state, its only user. Fake here: the Server Actions,
+// the failure probe, the router and the pinned questions.
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -197,7 +197,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-  vi.restoreAllMocks()
 })
 
 describe('an answer goes in once', () => {
@@ -357,6 +356,21 @@ describe('exam answers', () => {
       expect(mockCheckNonMc).not.toHaveBeenCalled()
     },
   )
+
+  it('go out before a move that follows in the same moment', async () => {
+    const { result } = exam()
+    await act(async () => {
+      void result.current.handleSelectAnswer('opt-a')
+      result.current.navigateTo(1)
+    })
+    await settle()
+    expect(mockSave).toHaveBeenCalledTimes(1)
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ questionId: Q1 }))
+    expect(mockPosition).toHaveBeenCalledTimes(1)
+    expect(mockSave.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPosition.mock.invocationCallOrder[0]!,
+    )
+  })
 
   it('marks only the saved question as saved, also after the student moved on', async () => {
     const gate = deferred<object>()
