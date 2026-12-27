@@ -61,7 +61,7 @@ State what is true. Delete the rest.
 - **NEVER** create `__tests__/` folders — co-locate tests with source
 
 ## NEVER DO — Workflow hard stops
-- Every non-trivial change follows the `review-gate` skill pipeline — load the `review-gate` skill before planning any change other than a single-file edit under 10 lines that is not a fixup after a review round, dispatching any gate agent, triaging findings, or editing a rule or its mirrors.
+- Every non-trivial change follows the `review-gate` skill pipeline — load the `review-gate` skill before planning any change, opening a ticket, dispatching any gate agent, triaging findings, or editing a rule or its mirrors.
 - Orchestrator plans/reviews — does NOT write code directly unless < 10 lines, single file.
 - **NEVER** plan, build or open a ticket before Think First (`.claude/skills/review-gate/agent-workflow.md` § Think First). No size is exempt.
 - **NEVER** skip plan + plan-critic — every change except a single-file edit under 10 lines (fixup after a review round: always)
