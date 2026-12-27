@@ -585,7 +585,6 @@ Next.js `headers()` covers routed responses only. `apps/web/proxy.ts` sets the h
 **Rules:** R-INPUT-01 to R-INPUT-08, `.claude/skills/security/input-rules.md`.
 
 - **`start_quiz_session.p_question_ids` array cap** — `start_quiz_session` enforces a 500-element cap at the DB layer (`too_many_questions`, mig 086 / #275).
-- Other list and size maximums: `docs/database.md`, at each function.
 
 ### Route Handler reads
 
