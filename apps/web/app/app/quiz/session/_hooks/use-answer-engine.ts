@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
+import { putUnsent, readUnsent, removeUnsent } from '../_utils/unsent-answers'
 import type { Answer, AnswerSender, AnswerToSend, SendOutcome } from './answer-senders'
 
 export type RecordedAnswer = DraftAnswer & { state: 'sending' | 'saved' | 'stale' }
@@ -59,7 +60,36 @@ function useAnswerStore({ initialAnswers, initialFeedback }: StartValues) {
   return { ...store, storeRef, feedback, record, applyOutcome }
 }
 
-type EngineOpts = StartValues & {
+type UnsentOpts = Pick<StartValues, 'initialAnswers'> & {
+  questionIds: string[]
+  /** Where the answers wait until their outcome is final. Without it nothing is stored. */
+  storageKey?: string
+}
+
+/** Sends the answers that an earlier page stored, one time per mount. The server's answer wins. */
+function useStoredAnswers(
+  { initialAnswers = {}, questionIds, storageKey }: UnsentOpts,
+  send: (input: AnswerToSend) => Promise<unknown>,
+) {
+  const sent = useRef(false)
+  const sendStored = useEffectEvent(() => {
+    if (!storageKey) return
+    for (const [questionId, stored] of Object.entries(readUnsent(storageKey))) {
+      if (initialAnswers[questionId] || !questionIds.includes(questionId)) {
+        removeUnsent(storageKey, questionId)
+      } else void send({ ...stored, questionId })
+    }
+  })
+  // Not a layout effect: the claim of the device goes out in one, and it must be first.
+  useEffect(() => {
+    if (sent.current) return
+    sent.current = true
+    sendStored()
+  }, [])
+}
+
+type EngineOpts = UnsentOpts & {
+  initialFeedback?: StartValues['initialFeedback']
   questionId: string
   visitStartedAt: React.RefObject<number>
   sender: AnswerSender
@@ -68,19 +98,27 @@ type EngineOpts = StartValues & {
 /** Records each answer once, sends it, and applies the outcome to the question that was answered. */
 export function useAnswerEngine({ questionId, visitStartedAt, sender, ...start }: EngineOpts) {
   const { record, applyOutcome, ...state } = useAnswerStore(start)
+  const { storageKey } = start
+
+  /** Resolves true when the server checked the answer. */
+  async function sendAnswer(input: AnswerToSend) {
+    const draft = { ...input.answer, responseTimeMs: input.responseTimeMs }
+    record(input.questionId, { ...draft, state: 'sending' })
+    const outcome = await sender.send(input)
+    const final = outcome.kind !== 'refused' || outcome.final
+    if (storageKey && final) removeUnsent(storageKey, input.questionId)
+    applyOutcome(input.questionId, draft, outcome)
+    return outcome.kind === 'checked'
+  }
+  useStoredAnswers(start, sendAnswer)
 
   /** Resolves true when the answer is accepted: after the check, or at once without a wait. */
   async function recordAnswer(questionType: AnswerToSend['questionType'], answer: Answer) {
     if (state.storeRef.current.answers.has(questionId)) return false
     const responseTimeMs = Date.now() - visitStartedAt.current
-    const draft = { ...answer, responseTimeMs }
-    record(questionId, { ...draft, state: 'sending' })
-    const accepted = sender
-      .send({ questionId, questionType, answer, responseTimeMs })
-      .then((outcome) => {
-        applyOutcome(questionId, draft, outcome)
-        return outcome.kind === 'checked'
-      })
+    const unsent = { questionType, answer, responseTimeMs }
+    if (storageKey) putUnsent(storageKey, questionId, unsent)
+    const accepted = sendAnswer({ ...unsent, questionId })
     return sender.waits ? accepted : true
   }
 

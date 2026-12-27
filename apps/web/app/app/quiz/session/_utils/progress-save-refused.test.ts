@@ -36,7 +36,7 @@ describe('fireProgressSave with a refused save', () => {
   it('gives the reason of a refused answer without blocking the quiz', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: BAD_ANSWER })
     const outcome = await fireProgressSave({ kind: 'answer', sessionId: 's', input: {} })
-    expect(outcome).toEqual({ outcome: 'refused', message: BAD_ANSWER })
+    expect(outcome).toEqual({ outcome: 'refused', message: BAD_ANSWER, final: true })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
     expect(getConnectionStatus()).toBe('ok')
   })
@@ -45,6 +45,6 @@ describe('fireProgressSave with a refused save', () => {
     mockSavePosition.mockResolvedValue({ success: false, error: BAD_ANSWER })
     const outcome = await fireProgressSave({ kind: 'position', sessionId: 's', input: {} })
     expect(getConnectionStatus()).toBe('ok')
-    expect(outcome).toEqual({ outcome: 'refused', message: BAD_ANSWER })
+    expect(outcome).toEqual({ outcome: 'refused', message: BAD_ANSWER, final: true })
   })
 })

@@ -430,7 +430,7 @@ describe('a quiz without internet: the rest of the screen', () => {
     ).toBe(true)
   })
 
-  it('offers a reload after 60 s, counted from the first of slow and offline, with no word of the internet while slow', async () => {
+  it('offers a reload after 60 s of a slow server, with no word of the internet', async () => {
     mount()
     net.hold = true
     await answer(1)
@@ -440,14 +440,12 @@ describe('a quiz without internet: the rest of the screen', () => {
     await pass(29_000)
     expect(screen.queryByRole('button', { name: 'Reload page' })).not.toBeInTheDocument()
 
-    disconnect()
-    net.hold = false
-    await release()
-    expect(bodyText()).toContain('No internet.')
     await pass(32_000)
 
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
-    const warning = screen.getByText('Reloading loses answers that are not saved.')
+    const warning = screen.getByText(
+      'Answers that are not saved yet are sent again after the reload.',
+    )
     expect(warning.closest('[role="alert"]')).toBeNull()
   })
 

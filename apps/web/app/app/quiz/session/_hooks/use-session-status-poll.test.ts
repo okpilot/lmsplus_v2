@@ -623,3 +623,18 @@ describe('useSessionStatusPoll', () => {
     })
   })
 })
+
+describe('the stored answers when the attempt has ended', () => {
+  it('stay while the attempt runs and are removed when the server says it ended', async () => {
+    const key = `quiz-unsent:${USER}:${SESSION}`
+    sessionStorage.setItem(key, '{}')
+    mountPoll()
+    await tick()
+    expect(sessionStorage.getItem(key)).toBe('{}')
+
+    mockFetch.mockResolvedValue(OK(0, true))
+    await tick()
+
+    expect(sessionStorage.getItem(key)).toBeNull()
+  })
+})

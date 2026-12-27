@@ -3,7 +3,7 @@ import { saveQuizAnswer, saveQuizPosition } from '../../actions/quiz-progress'
 import type { DraftAnswer } from '../../types'
 import { withTakeoverCheck } from './claim-quiz-device'
 import { getConnectionStatus } from './connection-state'
-import { saveHold } from './refused-save'
+import { isFinalRefusal, saveHold } from './refused-save'
 import { isTakenOver } from './session-takeover'
 import { withReconnect } from './with-reconnect'
 
@@ -74,8 +74,12 @@ export function buildPositionInput(opts: PositionInputOpts) {
 
 type SaveKind = 'answer' | 'position'
 
-/** `stale`: the server has a newer answer. `message`: the reason that the server gave. */
-export type SaveResult = { outcome: 'saved' | 'stale' | 'refused'; message?: string }
+/**
+ * `stale`: the server has a newer answer. `message`: the reason that the server gave.
+ * `final`: false when a later send of the same answer can succeed.
+ */
+export type SaveResult =
+  { outcome: 'saved' | 'stale' } | { outcome: 'refused'; message?: string; final: boolean }
 
 /** Never rejects. A refusal without a message is explained by a dialog, or its cause is only logged. */
 export async function fireProgressSave(opts: {
@@ -83,7 +87,7 @@ export async function fireProgressSave(opts: {
   sessionId: string
   input: unknown
 }): Promise<SaveResult> {
-  if (isTakenOver(opts.sessionId)) return { outcome: 'refused' }
+  if (isTakenOver(opts.sessionId)) return { outcome: 'refused', final: false }
   const save = opts.kind === 'answer' ? saveQuizAnswer : saveQuizPosition
   const hold = opts.kind === 'answer' ? saveHold() : undefined
   try {
@@ -92,12 +96,14 @@ export async function fireProgressSave(opts: {
     )
     if (r.success) return { outcome: 'stale' in r && r.stale ? 'stale' : 'saved' }
     if (isTakenOver(opts.sessionId) || getConnectionStatus() === 'signed-out') {
-      return { outcome: 'refused' }
+      return { outcome: 'refused', final: false }
     }
-    if (isDisplayableProgressError(r.error)) return { outcome: 'refused', message: r.error }
+    const final = isFinalRefusal(r.error)
+    if (isDisplayableProgressError(r.error)) return { outcome: 'refused', message: r.error, final }
     console.warn(`[progress-save] ${opts.kind} save failed (best-effort):`, r.error)
+    return { outcome: 'refused', final }
   } catch (err) {
     console.warn(`[progress-save] ${opts.kind} save failed (best-effort):`, err)
+    return { outcome: 'refused', final: false }
   }
-  return { outcome: 'refused' }
 }

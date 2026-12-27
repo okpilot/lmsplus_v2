@@ -134,31 +134,39 @@ describe('fireProgressSave', () => {
 
   it('gives the mapped message of the server with the refusal', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: MAPPED })
-    await expect(fire()).resolves.toEqual({ outcome: 'refused', message: MAPPED })
+    await expect(fire()).resolves.toEqual({ outcome: 'refused', message: MAPPED, final: true })
   })
 
   it.each([
-    ['refuses the input as invalid', async () => ({ success: false, error: INVALID_INPUT })],
-    ['has no mapped message', async () => ({ success: false, error: 'Could not save progress' })],
-    ['cannot be reached', () => Promise.reject(new Error('offline'))],
+    ['refuses the input as invalid', async () => ({ success: false, error: INVALID_INPUT }), true],
+    [
+      'has no mapped message',
+      async () => ({ success: false, error: 'Could not save progress' }),
+      false,
+    ],
+    ['cannot be reached', () => Promise.reject(new Error('offline')), false],
     [
       'call throws at once',
       () => {
         throw new Error('boom')
       },
+      false,
     ],
-  ])('only warns, and reports refused without a message, when the server %s', async (_l, call) => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    mockSavePosition.mockImplementation(call)
-    await expect(fire('position')).resolves.toEqual({ outcome: 'refused' })
-    expect(warn).toHaveBeenCalled()
-  })
+  ])(
+    'only warns, and reports refused without a message, when the server %s',
+    async (_l, call, final) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      mockSavePosition.mockImplementation(call)
+      await expect(fire('position')).resolves.toEqual({ outcome: 'refused', final })
+      expect(warn).toHaveBeenCalled()
+    },
+  )
 
   it.each(['answer', 'position'] as const)(
     'sends no %s once the session was taken over',
     async (kind) => {
       markTakenOver('s')
-      await expect(fire(kind)).resolves.toEqual({ outcome: 'refused' })
+      await expect(fire(kind)).resolves.toEqual({ outcome: 'refused', final: false })
       expect(mockSaveAnswer).not.toHaveBeenCalled()
       expect(mockSavePosition).not.toHaveBeenCalled()
     },
@@ -170,7 +178,7 @@ describe('fireProgressSave', () => {
   ])('gives no message when the server %s', async (_l, why, error) => {
     mockClassify.mockResolvedValue(why)
     mockSaveAnswer.mockResolvedValue({ success: false, error })
-    await expect(fire()).resolves.toEqual({ outcome: 'refused' })
+    await expect(fire()).resolves.toEqual({ outcome: 'refused', final: false })
   })
 })
 
@@ -188,7 +196,7 @@ describe('fireProgressSave on a held answer save', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const outcome = fire()
     await vi.advanceTimersByTimeAsync(0)
-    await expect(outcome).resolves.toEqual({ outcome: 'refused' })
+    await expect(outcome).resolves.toEqual({ outcome: 'refused', final: true })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
   })
 

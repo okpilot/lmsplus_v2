@@ -36,9 +36,9 @@ export function sendPositionSave(opts: PositionSaveOpts): void {
         timeSpentMs: Date.now() - leaving.startedAt,
       },
     }),
-  }).then(({ outcome, message }) => {
-    if (outcome === 'saved') opts.onSuccess()
-    if (message) opts.onMappedError(message)
+  }).then((r) => {
+    if (r.outcome === 'saved') opts.onSuccess()
+    if (r.outcome === 'refused' && r.message) opts.onMappedError(r.message)
   })
 }
 
@@ -87,14 +87,18 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         leaving && left ? { questionId: left.id, startedAt: visitStartedAt() } : undefined
       sendPositionSave({ ...base, target, pins, leaving: visit })
     },
-    saveAnswer(draft: Omit<DraftAnswer, 'responseTimeMs'>): Promise<SaveResult | undefined> {
-      const question = currentQuestion()
-      if (!enabled || !question) return Promise.resolve(undefined)
+    /** `recorded`: the question of the answer and the time spent on it. Default: the question on screen. */
+    saveAnswer(
+      draft: Omit<DraftAnswer, 'responseTimeMs'>,
+      recorded?: { questionId: string; responseTimeMs: number },
+    ): Promise<SaveResult | undefined> {
+      const questionId = recorded?.questionId ?? currentQuestion()?.id
+      if (!enabled || !questionId) return Promise.resolve(undefined)
       return sendAnswerSave({
         ...base,
-        questionId: question.id,
+        questionId,
         draft,
-        startedAt: visitStartedAt(),
+        startedAt: recorded ? Date.now() - recorded.responseTimeMs : visitStartedAt(),
       })
     },
   }

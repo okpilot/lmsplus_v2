@@ -13,6 +13,7 @@ import { getQuizDeviceId } from '../_utils/quiz-device-id'
 import { clearActiveSessionIfCurrent } from '../_utils/quiz-session-storage'
 import { submitHold } from '../_utils/refused-save'
 import { isCurrentRunner, markRunnerExiting, runnerToken } from '../_utils/runner-exit'
+import { clearUnsent } from '../_utils/unsent-answers-clear'
 import { withReconnect } from '../_utils/with-reconnect'
 
 type AppRouterInstance = ReturnType<typeof useRouter>
@@ -60,6 +61,7 @@ export async function submitQuizSession(
     if (!result.success) return { success: false, error: result.error }
     if (result.timeLeft) return result
     clearActiveSessionIfCurrent(userId, sessionId)
+    clearUnsent(userId, sessionId)
     return { success: true }
   } catch (err) {
     return { success: false, error: brokenCallText(err) }
@@ -89,6 +91,7 @@ async function discardWithToken({
   try {
     const result = await discardQuiz({ sessionId })
     if (!result.success) return result
+    clearUnsent(userId, sessionId)
     if (!isCurrentRunner(token)) return { success: true }
     markRunnerExiting()
     router.replace('/app/quiz')
