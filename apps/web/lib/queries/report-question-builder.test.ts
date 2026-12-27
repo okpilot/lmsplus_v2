@@ -44,7 +44,7 @@ describe('buildReportQuestions', () => {
 
     const correctMap = new Map([['q1', 'o1']])
 
-    const result = buildReportQuestions(answers, questionMap, correctMap)
+    const result = buildReportQuestions({ answers, questionMap, correctMap })
 
     expect(result).toHaveLength(1)
     expect(asMc(result[0])).toEqual({
@@ -85,7 +85,11 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map([['q1', 'o1']]))
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map([['q1', 'o1']]),
+    })
     expect(asMc(result[0]).questionType).toBe('multiple_choice')
   })
 
@@ -114,7 +118,11 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map([['q1', 'o1']]))
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map([['q1', 'o1']]),
+    })
 
     const options = asMc(result[0]).options
     expect(options).toHaveLength(2)
@@ -144,7 +152,11 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map([['q1', 'o1']]))
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map([['q1', 'o1']]),
+    })
 
     expect(result[0]?.questionImageUrl).toBe('https://example.com/q-img.png')
   })
@@ -169,32 +181,122 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map())
+    const result = buildReportQuestions({ answers, questionMap, correctMap: new Map() })
 
     expect(asMc(result[0]).selectedOptionId).toBeNull()
   })
 
-  it('handles a missing question gracefully as the MC default variant', () => {
-    const answers: AnswerRow[] = [
-      {
-        question_id: 'missing',
-        selected_option_id: 'o1',
-        is_correct: true,
-        response_time_ms: 3000,
-      },
-    ]
-    const questionMap = new Map<string, QuestionRow>()
-    const correctMap = new Map<string, string>()
+  const answerRow = (over: Partial<AnswerRow>): AnswerRow => ({
+    question_id: 'gone',
+    selected_option_id: null,
+    is_correct: true,
+    response_time_ms: 3000,
+    ...over,
+  })
+  const slotRows = [0, 1].map((i) => answerRow({ blank_index: i, response_text: `word ${i}` }))
+  const twoEntries = new Map([
+    [0, 'word 0'],
+    [1, 'word 1'],
+  ])
+  const threeEntries = new Map([...twoEntries, [2, 'word 2']])
 
-    const result = buildReportQuestions(answers, questionMap, correctMap)
+  it.each<
+    [string, AnswerRow[], AnswerKeyEntry | null, boolean, { correct: number; total: number } | null]
+  >([
+    ['right multiple choice', [answerRow({ selected_option_id: 'o1' })], null, true, null],
+    [
+      'wrong multiple choice',
+      [answerRow({ selected_option_id: 'o2', is_correct: false })],
+      null,
+      false,
+      null,
+    ],
+    [
+      'short answer',
+      [answerRow({ response_text: 'roger' })],
+      { type: 'short_answer', canonical: 'roger' },
+      true,
+      null,
+    ],
+    [
+      'dialog',
+      slotRows,
+      { type: 'dialog_fill', canonicalByIndex: twoEntries },
+      true,
+      { correct: 2, total: 2 },
+    ],
+    [
+      'ordering',
+      slotRows,
+      { type: 'ordering', canonicalBySlot: twoEntries },
+      true,
+      { correct: 2, total: 2 },
+    ],
+    [
+      'diagram',
+      slotRows,
+      { type: 'diagram_label', correctLabelByZone: twoEntries },
+      true,
+      { correct: 2, total: 2 },
+    ],
+  ])(
+    'shows an answered %s question that can no longer be read as unavailable',
+    (_, answers, key, isCorrect, parts) => {
+      const answerKeyMap = new Map<string, AnswerKeyEntry>(key ? [['gone', key]] : [])
 
-    expect(asMc(result[0])).toMatchObject({
-      questionId: 'missing',
-      questionText: '',
-      questionNumber: null,
-      correctOptionId: '',
-      options: [],
+      const result = buildReportQuestions({
+        answers,
+        questionMap: new Map(),
+        correctMap: new Map(),
+        answerKeyMap,
+      })
+
+      expect(result).toEqual([
+        {
+          questionId: 'gone',
+          questionText: '',
+          questionNumber: null,
+          questionType: 'unavailable',
+          isCorrect,
+          parts,
+          explanationText: null,
+          explanationImageUrl: null,
+          questionImageUrl: null,
+          responseTimeMs: 3000,
+        },
+      ])
+    },
+  )
+
+  it.each<[string, AnswerKeyEntry]>([
+    ['dialog', { type: 'dialog_fill', canonicalByIndex: threeEntries }],
+    ['ordering', { type: 'ordering', canonicalBySlot: threeEntries }],
+    ['diagram', { type: 'diagram_label', correctLabelByZone: threeEntries }],
+  ])('counts an unavailable %s question with a missing part as not correct', (_, key) => {
+    const result = buildReportQuestions({
+      answers: slotRows,
+      questionMap: new Map(),
+      correctMap: new Map(),
+      answerKeyMap: new Map([['gone', key]]),
     })
+
+    expect(result).toMatchObject([
+      { questionType: 'unavailable', isCorrect: false, parts: { correct: 2, total: 3 } },
+    ])
+  })
+
+  it('counts an unavailable question without a key as not correct when a later row is wrong', () => {
+    const result = buildReportQuestions({
+      answers: [
+        answerRow({ blank_index: 0, response_text: 'word 0', is_correct: true }),
+        answerRow({ blank_index: 1, response_text: 'word 1', is_correct: false }),
+      ],
+      questionMap: new Map(),
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
+
+    expect(result).toMatchObject([{ questionType: 'unavailable', isCorrect: false, parts: null }])
   })
 
   it('projects a short-answer row with its canonical answer', () => {
@@ -226,7 +328,12 @@ describe('buildReportQuestions', () => {
       ['q1', { type: 'short_answer', canonical: 'cleared for takeoff' }],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map(),
+      answerKeyMap,
+    })
 
     const sa = asShortAnswer(result[0])
     expect(sa.responseText).toBe('cleared for takeoff')
@@ -261,7 +368,12 @@ describe('buildReportQuestions', () => {
     ])
     // Empty answerKeyMap — simulates an all-MC session where get_report_answer_keys
     // returns zero rows, or a race where the RPC omits a question's key.
-    const result = buildReportQuestions(answers, questionMap, new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const sa = asShortAnswer(result[0])
     expect(sa.canonicalAnswer).toBeNull()
     expect(sa.isCorrect).toBe(false)
@@ -293,7 +405,12 @@ describe('buildReportQuestions', () => {
         },
       ],
     ])
-    const result = buildReportQuestions(answers, questionMap, new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const sa = asShortAnswer(result[0])
     expect(sa.responseText).toBeNull()
   })
@@ -355,7 +472,12 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map(),
+      answerKeyMap,
+    })
 
     // The key safety guarantee: one entry per question, not per row.
     expect(result).toHaveLength(1)
@@ -403,7 +525,12 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const df = asDialog(result[0])
     expect(df.blanks.map((b) => b.index)).toEqual([0, 2])
   })
@@ -443,7 +570,12 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const df = asDialog(result[0])
     expect(df.correctCount).toBe(2)
     expect(df.isCorrect).toBe(true)
@@ -501,7 +633,12 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map(),
+      answerKeyMap,
+    })
     const df = asDialog(result[0])
     expect(df.totalBlanks).toBe(3)
     expect(df.correctCount).toBe(2)
@@ -553,7 +690,12 @@ describe('buildReportQuestions', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, questionMap, new Map([['qB', 'o1']]), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap,
+      correctMap: new Map([['qB', 'o1']]),
+      answerKeyMap: new Map(),
+    })
     expect(result.map((q) => q.questionId)).toEqual(['qB', 'qA'])
   })
 })

@@ -286,7 +286,7 @@ describe('getQuizReportQuestions', () => {
     expect(asMc(result.questions[0]).correctOptionId).toBe('')
   })
 
-  it('handles missing question data gracefully with fallback values', async () => {
+  it('shows an answered question that can no longer be read as unavailable', async () => {
     mockFromSequence(
       { data: { id: 'sess-1', ended_at: sessionRow.ended_at } },
       { data: [answersData[0]] },
@@ -298,11 +298,11 @@ describe('getQuizReportQuestions', () => {
     const result = await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    const q = asMc(result.questions[0])
-    expect(q.questionText).toBe('')
-    expect(q.questionNumber).toBeNull()
-    expect(q.correctOptionId).toBe('')
-    expect(q.options).toEqual([])
+    expect(result.questions[0]).toMatchObject({
+      questionId: 'q1',
+      questionType: 'unavailable',
+      isCorrect: true,
+    })
   })
 
   it('passes response time through to the result', async () => {

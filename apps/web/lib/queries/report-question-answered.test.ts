@@ -137,4 +137,20 @@ describe('isQuestionAnswered', () => {
     }
     expect(isQuestionAnswered(empty)).toBe(false)
   })
+
+  it('treats a question that is no longer available as answered', () => {
+    const unavailable: QuizReportQuestion = {
+      questionId: 'q6',
+      questionText: '',
+      questionNumber: null,
+      questionType: 'unavailable',
+      isCorrect: false,
+      parts: null,
+      explanationText: null,
+      explanationImageUrl: null,
+      questionImageUrl: null,
+      responseTimeMs: 1000,
+    }
+    expect(isQuestionAnswered(unavailable)).toBe(true)
+  })
 })
