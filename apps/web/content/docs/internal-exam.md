@@ -18,4 +18,4 @@ If the questions do not load, select Try again. Your saved answers are kept. If 
 
 A line on the page says "No internet." You can continue with the next questions. The line shows how many answers are not saved yet. Keep the page open. The app sends your answers when the connection is back.
 
-The exam time does not stop. Your answers count only if they arrive before the time ends. You cannot submit without a connection. Submit works again when the connection is back.
+The exam time does not stop. Your answers count only if they arrive before the time ends. You cannot submit until the connection is back and saving is finished.
