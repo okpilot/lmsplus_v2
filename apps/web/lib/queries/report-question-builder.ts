@@ -65,74 +65,96 @@ function groupAnswersByQuestion(answers: AnswerRow[]): {
   return { grouped, order }
 }
 
+function toCommon(
+  questionId: string,
+  rows: AnswerRow[],
+  question: QuestionRow | undefined,
+): QuizReportQuestionCommon {
+  return {
+    questionId,
+    questionText: question?.question_text ?? '',
+    questionNumber: question?.question_number ?? null,
+    explanationText: question?.explanation_text ?? null,
+    explanationImageUrl: question?.explanation_image_url ?? null,
+    questionImageUrl: question?.question_image_url ?? null,
+    // dialog_fill rows share one response time per blank; take the first row's.
+    responseTimeMs: rows[0]?.response_time_ms ?? 0,
+  }
+}
+
 /**
  * Builds ONE report entry per question. A question with one row per blank, slot or zone becomes one
- * entry with a list of results. A question without a type counts as multiple choice. A question
- * without answer rows has no entry; the Skipped count of the summary shows it.
+ * entry with a list of results. A question that is not in `questionMap` is unavailable. A question
+ * without a type counts as multiple choice. A question without answer rows has no entry; the Skipped
+ * count of the summary shows it.
  */
-// biome-ignore lint/complexity/useMaxParams: pre-existing; split when next edited (#1619)
-export function buildReportQuestions(
-  answers: AnswerRow[],
-  questionMap: Map<string, QuestionRow>,
-  correctMap: Map<string, string>,
-  answerKeyMap: Map<string, AnswerKeyEntry> = new Map(),
-): QuizReportQuestion[] {
+export function buildReportQuestions({
+  answers,
+  questionMap,
+  correctMap,
+  answerKeyMap = new Map(),
+}: {
+  answers: AnswerRow[]
+  questionMap: Map<string, QuestionRow>
+  correctMap: Map<string, string>
+  answerKeyMap?: Map<string, AnswerKeyEntry>
+}): QuizReportQuestion[] {
   const { grouped, order } = groupAnswersByQuestion(answers)
 
   return order.map((questionId) => {
     const rows = grouped.get(questionId) ?? []
     const question = questionMap.get(questionId)
-    // Discriminate on the question's type (mig 094). Absent → 'multiple_choice'
-    // as a defensive default; a feed that omits the column gets MC, silently.
-    const type = question?.question_type ?? 'multiple_choice'
+    const key = answerKeyMap.get(questionId)
+    const common = toCommon(questionId, rows, question)
 
-    const common: QuizReportQuestionCommon = {
-      questionId,
-      questionText: question?.question_text ?? '',
-      questionNumber: question?.question_number ?? null,
-      explanationText: question?.explanation_text ?? null,
-      explanationImageUrl: question?.explanation_image_url ?? null,
-      questionImageUrl: question?.question_image_url ?? null,
-      // dialog_fill rows share one response time per blank; take the first row's.
-      responseTimeMs: rows[0]?.response_time_ms ?? 0,
-    }
-
-    if (type === 'short_answer') {
-      const row = rows[0]
-      const key = answerKeyMap.get(questionId)
+    if (!question) {
       return {
         ...common,
-        questionType: 'short_answer' as const,
-        isCorrect: row?.is_correct ?? false,
-        responseText: row?.response_text ?? null,
-        canonicalAnswer: key?.type === 'short_answer' ? key.canonical : null,
+        questionType: 'unavailable',
+        isCorrect: isUnavailableCorrect(common, rows, key),
       }
     }
+    if (question.question_type === 'short_answer') return buildShortAnswer(common, rows, key)
+    if (question.question_type === 'dialog_fill') return buildDialogFill(common, rows, key)
+    if (question.question_type === 'ordering') return buildOrdering(common, rows, key)
+    if (question.question_type === 'diagram_label') return buildDiagram(common, rows, key)
 
-    if (type === 'dialog_fill') {
-      return buildDialogFill(common, rows, answerKeyMap.get(questionId))
-    }
-
-    if (type === 'ordering') {
-      return buildOrdering(common, rows, answerKeyMap.get(questionId))
-    }
-
-    if (type === 'diagram_label') {
-      return buildDiagram(common, rows, answerKeyMap.get(questionId))
-    }
-
-    // multiple_choice (default)
-    const row = rows[0]
-    const options = question?.options ?? []
     return {
       ...common,
-      questionType: 'multiple_choice' as const,
-      isCorrect: row?.is_correct ?? false,
-      selectedOptionId: row?.selected_option_id ?? null,
+      questionType: 'multiple_choice',
+      isCorrect: rows[0]?.is_correct ?? false,
+      selectedOptionId: rows[0]?.selected_option_id ?? null,
       correctOptionId: correctMap.get(questionId) ?? '',
-      options: options.map((o) => ({ id: o.id, text: o.text })),
+      options: question.options.map((o) => ({ id: o.id, text: o.text })),
     }
   })
+}
+
+// The answer key still has the type of a question that the reader cannot read. A question with
+// several parts is correct only when each part in the key is correct.
+function isUnavailableCorrect(
+  common: QuizReportQuestionCommon,
+  rows: AnswerRow[],
+  key: AnswerKeyEntry | undefined,
+): boolean {
+  if (key?.type === 'dialog_fill') return buildDialogFill(common, rows, key).isCorrect
+  if (key?.type === 'ordering') return buildOrdering(common, rows, key).isCorrect
+  if (key?.type === 'diagram_label') return buildDiagram(common, rows, key).isCorrect
+  return rows[0]?.is_correct ?? false
+}
+
+function buildShortAnswer(
+  common: QuizReportQuestionCommon,
+  rows: AnswerRow[],
+  key: AnswerKeyEntry | undefined,
+): QuizReportQuestion {
+  return {
+    ...common,
+    questionType: 'short_answer',
+    isCorrect: rows[0]?.is_correct ?? false,
+    responseText: rows[0]?.response_text ?? null,
+    canonicalAnswer: key?.type === 'short_answer' ? key.canonical : null,
+  }
 }
 
 function buildDialogFill(

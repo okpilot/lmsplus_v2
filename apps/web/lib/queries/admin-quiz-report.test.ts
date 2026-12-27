@@ -703,7 +703,7 @@ describe('getAdminQuizReportQuestions', () => {
     expect(asMc(result.questions[0]).correctOptionId).toBe('')
   })
 
-  it('handles missing question data gracefully with fallback empty values', async () => {
+  it('reports an answered question with no question row as unavailable', async () => {
     mockFromSequence(
       { data: { id: 'sess-1', ended_at: '2026-03-12T10:15:00Z' } },
       { count: 1, data: null },
@@ -717,11 +717,11 @@ describe('getAdminQuizReportQuestions', () => {
     const result = await getAdminQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    const q = asMc(result.questions[0])
-    expect(q.questionText).toBe('')
-    expect(q.questionNumber).toBeNull()
-    expect(q.options).toEqual([])
-    expect(q.correctOptionId).toBe('')
+    expect(result.questions[0]).toMatchObject({
+      questionId: 'q1',
+      questionType: 'unavailable',
+      isCorrect: true,
+    })
   })
 
   it('includes explanationImageUrl when present on the question', async () => {

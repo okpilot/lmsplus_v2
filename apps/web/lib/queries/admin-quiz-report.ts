@@ -177,11 +177,10 @@ export async function getAdminQuizReportQuestions(opts: {
   if (inputs.kind === 'error') return QUESTIONS_FAILED
   if (inputs.kind === 'empty') return { ok: true, questions: [], totalCount: total }
   if (!keys) return QUESTIONS_FAILED
-  const questions = buildReportQuestions(
-    inputs.answers,
-    inputs.questionMap,
-    keys.correctMap,
-    keys.answerKeyMap,
-  )
+  const questions = buildReportQuestions({
+    answers: inputs.answers,
+    questionMap: inputs.questionMap,
+    ...keys,
+  })
   return { ok: true, questions, totalCount: total }
 }

@@ -7,9 +7,10 @@ import { ShortAnswerReport } from './short-answer-report'
 
 // Renders the per-type answer body for one report question, narrowing the
 // discriminated union to the matching sub-renderer (MC / short_answer /
-// ordering / dialog_fill / diagram_label). Each variant has its own explicit
-// guard; the trailing `never` exhaustiveness check causes a compile-time error
-// if a future QuizReportQuestion variant is added without a matching branch.
+// ordering / dialog_fill / diagram_label / unavailable). Each variant has its
+// own explicit guard; the trailing `never` exhaustiveness check causes a
+// compile-time error if a future QuizReportQuestion variant is added without a
+// matching branch.
 export function ReportAnswerBody({ question }: Readonly<{ question: QuizReportQuestion }>) {
   if (question.questionType === 'multiple_choice') {
     return (
@@ -54,6 +55,13 @@ export function ReportAnswerBody({ question }: Readonly<{ question: QuizReportQu
         correctCount={question.correctCount}
         totalZones={question.totalZones}
       />
+    )
+  }
+  if (question.questionType === 'unavailable') {
+    return (
+      <p className="mt-1 text-caption text-muted-foreground">
+        This question is no longer available. The result still counts.
+      </p>
     )
   }
   const _exhaustive: never = question

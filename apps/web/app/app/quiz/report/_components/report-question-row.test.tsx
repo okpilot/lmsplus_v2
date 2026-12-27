@@ -453,6 +453,48 @@ describe('ReportQuestionRow', () => {
     })
   })
 
+  describe('unavailable questions', () => {
+    function makeUnavailable(questionId = 'gone'): QuizReportQuestion {
+      return {
+        questionId,
+        questionText: '',
+        questionNumber: null,
+        questionType: 'unavailable',
+        isCorrect: false,
+        explanationText: null,
+        explanationImageUrl: null,
+        questionImageUrl: null,
+        responseTimeMs: 4000,
+      }
+    }
+
+    it('says the question is no longer available and keeps the mark, number and time', () => {
+      render(<ReportQuestionRow question={makeUnavailable()} index={2} />)
+
+      expect(
+        screen.getByText('This question is no longer available. The result still counts.'),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: 'Incorrect' })).toBeInTheDocument()
+      expect(screen.getByText('Q3')).toBeInTheDocument()
+      expect(screen.getByText('4s')).toBeInTheDocument()
+      expect(screen.queryByText('Not answered')).not.toBeInTheDocument()
+    })
+
+    it.each<[string, string[]]>([
+      ['not flagged', []],
+      ['flagged', ['q1', 'gone']],
+    ])('offers a flag button only on the available question when both are %s', (_, flagged) => {
+      render(
+        <ReportFlagProvider initialFlaggedIds={flagged}>
+          <ReportQuestionRow question={makeQuestion({ questionId: 'q1' })} index={0} />
+          <ReportQuestionRow question={makeUnavailable('gone')} index={1} />
+        </ReportFlagProvider>,
+      )
+
+      expect(screen.getAllByTestId('report-flag-button')).toHaveLength(1)
+    })
+  })
+
   describe('flag toggle', () => {
     it('does not render a flag button without a flag provider (e.g. admin report view)', () => {
       render(<ReportQuestionRow question={makeQuestion({ questionId: 'q1' })} index={0} />)
