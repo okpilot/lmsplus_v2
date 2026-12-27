@@ -22,9 +22,9 @@
  * the work (both in `20260630000100_questions_ordering_type.sql`): the ordering branch of
  * `questions_question_type_columns_check` carries the `>= 2` floor, while `is_valid_ordering_items`
  * carries the shape rules — array of objects, non-blank string `id`/`text`, all ids distinct.
- * NEITHER declares an upper bound. `MAX_ORDER_ITEMS = 50` is an app-layer cap only,
- * so this gate rejects a 51-step question the DB would accept. Do not describe the two as mirrored
- * — if 50 is ever meant to be a server invariant it has to be added to the CHECK.
+ * NEITHER declares an upper bound, so the DB stores a 51-step question that this gate rejects. The
+ * answer functions refuse an answer of more than 50 items
+ * (`20261226000400_list_limits_answers.sql`), so no student could answer that question.
  *
  * Since #1045 (migration `20260928000100_ordering_items_derived_ids.sql`), `is_valid_ordering_items`
  * ALSO enforces `id = ordering_item_id(text)` server-side — the exact contract `buildOrderingItems`

@@ -99,7 +99,7 @@ export function isOrderingRpcResult(value: unknown): value is OrderingRpcResult 
     v.blanks === null &&
     Array.isArray(v.correct_order) &&
     v.correct_order.length >= MIN_ORDER_ITEMS &&
-    // The database sets no maximum, but no student can submit a longer order than this.
+    // The CHECK on the stored items sets no maximum. The database refuses a longer answer.
     v.correct_order.length <= MAX_ORDER_ITEMS &&
     v.correct_order.every((s) => typeof s === 'string' && s.trim().length > 0) &&
     isUniquePermutation(v.correct_order as string[]) &&
