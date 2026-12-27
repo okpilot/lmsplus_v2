@@ -19,7 +19,7 @@ Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Think Firs
 - **Think First** — the answer and its size go into the plan; at "Stop again" the item stops. In autonomous mode, ask the user only when an ambiguity genuinely blocks correctness.
 - **Plan-critic** — an ISSUE or CRITICAL you cannot resolve is NOT self-resolved: stop that item and leave it for the user in the handoff report.
 - **Approval** — the active `/goal` IS the approval. Do not block on user sign-off; record assumptions in the plan and proceed.
-- **Commit** — the authoritative stage-to-command enumeration of hooks is `.claude/pipeline.json` `hooks`; unit tests do NOT run pre-commit (`/fullpush` runs them). End messages with the `Co-Authored-By` trailer.
+- **Commit** — the authoritative stage-to-command enumeration of hooks is `.claude/pipeline.json` `hooks`; unit tests do NOT run pre-commit (`/fullpush` runs the new, changed or failing ones). End messages with the `Co-Authored-By` trailer.
 - **Red-team, ONCE per branch** — if the BRANCH DIFF matches `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger` or the extra path in `.claude/skills/review-gate/agent-red-team.md § Trigger Conditions`.
 
 ## Pre-push gate
