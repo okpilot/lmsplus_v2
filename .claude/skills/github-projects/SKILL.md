@@ -47,7 +47,7 @@ gh project item-edit --project-id PVT_kwHOB7qFm84BRy8i --id <ITEM_ID> --field-id
 - If the commit doesn't fully resolve the issue, don't use closing keywords.
 
 ### When discovering new work mid-session
-- Before an issue: `.claude/skills/review-gate/agent-workflow.md` § Before a ticket.
+- First: `.claude/skills/review-gate/agent-workflow.md` § Before an issue.
 - Add to project board with Priority + Size.
 - Assign to current Sprint if urgent, else leave in backlog.
 

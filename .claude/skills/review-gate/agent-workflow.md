@@ -4,20 +4,20 @@
 
 ---
 
-## Think First (before every plan and every ticket)
-Talk only: no plan, no code, no ticket. Small work gets a short answer, not no answer.
+## Think First (before every plan and every issue)
+Talk only: no plan, no code, no issue. Small work gets a short answer, not no answer.
 1. **Problem** — what is wrong, who needs it solved, and what proves the cause?
-2. **What exists** — code, rules and checks (`node .claude/hooks/catalogue.mjs q`), decisions, open and closed tickets, unfinished branches. What depends on it? Name the searches.
+2. **What exists** — code, rules and checks (`node .claude/hooks/catalogue.mjs q`), decisions, open and closed issues, unfinished branches. What depends on it? Name the searches.
 3. **Smallest answer** — take the first that works: do nothing, remove, fix what exists, build new. Say why each earlier one fails.
 4. **Size** — estimated lines for app, database, checks, tests and docs. What can go? Can it be simpler or faster?
-5. **Consequences** — what changes for everything that depends on it? What is not known?
+5. **Consequences** — what changes for everything that depends on it? What is not known, or unclear in the request?
 
 Show the short answer, then stop. The plan starts after the product owner says yes.
 - **Stop again** when the branch passes twice the agreed size, or when a repair needs a new part: continue, make it smaller, or drop it?
 - **Small items go together:** one list, one line each, do or drop. One cause gets one solution.
-- A fixup after a review round is inside the yes. An autonomous command is the yes for the work that it names; at "Stop again" that item stops and goes into the handoff.
-### Before a ticket
-Search open and closed tickets, decisions and the code. Add to the ticket that covers it, join tickets with one cause, propose to close a ticket that is no longer true. A new ticket needs the product owner's "do", and names its proof, the searches and its related tickets. Without a "do", open only a ticket that another rule requires, for example a deferred finding or a coverage gap; say "not proven" if so. An open security gap is always recorded: `.claude/skills/security/SKILL.md`, R-SECRET-04.
+- A fixup after a review round is inside the yes. An autonomous command with an active goal is the yes for the work that it names: the answer and its size go into the plan, and at "Stop again" the item stops and goes into the handoff.
+### Before an issue
+Search open and closed issues, decisions and the code. Add to the issue that covers it, join issues with one cause, propose to close an issue that is no longer true. A new issue needs the product owner's "do", and names its proof, the searches and its related issues. An issue that another rule requires (for example a deferred finding or a coverage gap) needs the search, but no "do"; say "not proven" if so. An open security gap is always recorded, and its public issue names only area, priority and effort: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 
 ---
 

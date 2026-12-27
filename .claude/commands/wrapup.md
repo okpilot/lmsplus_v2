@@ -18,7 +18,7 @@ Sync the project board, docs, and leave things clean for next session.
 
 ### 2. New issues discovered
 
-- List the bugs, debt and ideas of this session for the product owner: do or drop. Each "do": `.claude/skills/review-gate/agent-workflow.md` § Before a ticket.
+- List the bugs, debt and ideas of this session for the product owner: do or drop. Each "do", and each open security gap without asking: `.claude/skills/review-gate/agent-workflow.md` § Before an issue.
 
 ### 3. Docs sync — VERIFY, don't discover
 
@@ -61,7 +61,7 @@ Run through each item. Report pass/fail with brief notes.
 **Plan:**
 - **Plan artifact** — if a plan was saved under `.work/` this session, is it up-to-date with what was actually implemented? Any deviations not recorded?
 - **Doc drift** — did doc-updater report any DRIFT findings? Were they resolved (doc updated or code fixed)?
-- **Think First** — the short answer was shown and approved before each plan.
+- **Think First** — before each plan, the short answer was approved, or an active goal named the work.
 
 **Task tracking:**
 - **Task persistence** — if TaskCreate was used, are all tasks marked completed or properly noted as in-progress for next session?
