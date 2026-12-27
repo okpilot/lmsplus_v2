@@ -41,8 +41,11 @@ export function skipRefusedSave() {
 
 type SaveResult = { success: boolean; error?: string }
 
-/** Builds the `hold` for ONE answer save: retry a transient failure (unmapped refusal or a thrown save) twice, then wait for the student. */
-export function refusedAnswerHold(): Hold<SaveResult> {
+/**
+ * Builds the `hold` for ONE answer: it sends a transient failure (an unmapped refusal or a thrown
+ * call) again twice. After that `atEnd` decides; by default it waits for the student.
+ */
+export function refusedAnswerHold(atEnd: () => Promise<Verdict> = chosen): Hold<SaveResult> {
   let retries = 0
   return async (outcome) => {
     if (outcome.kind === 'value') {
@@ -50,7 +53,7 @@ export function refusedAnswerHold(): Hold<SaveResult> {
       if (success || typeof error !== 'string' || !isTransientRefusal(error)) return 'done'
     }
     const delay = RETRY_DELAYS_MS[retries]
-    if (delay === undefined) return chosen()
+    if (delay === undefined) return atEnd()
     retries += 1
     await new Promise((resolve) => setTimeout(resolve, delay))
     return 'retry'

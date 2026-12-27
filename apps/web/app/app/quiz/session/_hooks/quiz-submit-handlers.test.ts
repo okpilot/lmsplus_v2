@@ -59,6 +59,7 @@ function makeBaseDeps(overrides: Partial<Parameters<typeof buildHandleSave>[0]> 
     router: createMockRouter(),
     setPendingAction: vi.fn(),
     setError: vi.fn(),
+    setStopped: vi.fn(),
     submitted: { current: false },
     inFlight: { current: false },
     storeRef: { current: makeStore() },

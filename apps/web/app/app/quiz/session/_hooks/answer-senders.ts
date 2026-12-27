@@ -6,6 +6,7 @@ import { withTakeoverCheck } from '../_utils/claim-quiz-device'
 import { getConnectionStatus } from '../_utils/connection-state'
 import { clampTimeSpent, type SaveResult } from '../_utils/progress-save'
 import { getQuizDeviceId } from '../_utils/quiz-device-id'
+import { refusedAnswerHold } from '../_utils/refused-save'
 import { isTakenOver } from '../_utils/session-takeover'
 import { withReconnect } from '../_utils/with-reconnect'
 
@@ -56,8 +57,10 @@ async function runCheck(sessionId: string, input: AnswerToSend): Promise<AnswerF
     timeSpentMs: clampTimeSpent(responseTimeMs),
     ...answer,
   }
+  // After the last fault the reason shows at the question, so nobody has to choose.
+  const hold = refusedAnswerHold(async () => 'done')
   const r = await withTakeoverCheck(sessionId, () =>
-    withReconnect(() => callCheck(questionType, payload)),
+    withReconnect(() => callCheck(questionType, payload), hold),
   )
   if (!r.success) throw new Error(r.error)
   if (r.questionType !== questionType) throw new Error('check failed')

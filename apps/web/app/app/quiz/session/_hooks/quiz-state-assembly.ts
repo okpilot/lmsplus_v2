@@ -39,6 +39,7 @@ function answerHandlers(p: Pipeline) {
 function submitControls(p: Pipeline) {
   return {
     submitted: p.submitted,
+    stopped: p.stopped,
     handleSubmit: p.handleSubmit,
     handleSave: p.handleSave,
     handleDiscard: p.handleDiscard,

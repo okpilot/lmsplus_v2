@@ -59,19 +59,21 @@ export function SaveLine({ s, timeOver = false }: Readonly<SaveLineProps>) {
     isExam: s.isExam,
     ...s.answerSaves,
   })
-  if (problem) {
-    return (
-      <div className="space-y-2">
-        <ProblemAlert>{text}</ProblemAlert>
-        {stalled && <ReloadOffer />}
-      </div>
-    )
-  }
   const Icon = s.answerSaves.unsaved > 0 ? CloudUpload : CircleCheck
   return (
-    <p role="status" className="flex min-h-5 items-start gap-2 text-caption text-muted-foreground">
-      {text && <Icon className="mt-0.5 size-icon-sm shrink-0" aria-hidden="true" />}
-      {text}
-    </p>
+    <div className="flex flex-col gap-2">
+      {problem && <ProblemAlert>{text}</ProblemAlert>}
+      {problem && stalled && <ReloadOffer />}
+      {/* Always mounted: a screen reader announces a text only in a region that is there already. */}
+      <p
+        role="status"
+        className={
+          problem ? 'sr-only' : 'flex min-h-5 items-start gap-2 text-caption text-muted-foreground'
+        }
+      >
+        {!problem && text && <Icon className="mt-0.5 size-icon-sm shrink-0" aria-hidden="true" />}
+        {!problem && text}
+      </p>
+    </div>
   )
 }

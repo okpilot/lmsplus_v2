@@ -6,9 +6,10 @@ type ZoomableImageProps = {
   src: string
   alt: string
   className?: string
+  onError?: () => void
 }
 
-export function ZoomableImage({ src, alt, className }: Readonly<ZoomableImageProps>) {
+export function ZoomableImage({ src, alt, className, onError }: Readonly<ZoomableImageProps>) {
   return (
     <a
       href={src}
@@ -20,6 +21,7 @@ export function ZoomableImage({ src, alt, className }: Readonly<ZoomableImagePro
       {/* biome-ignore lint/performance/noImgElement: raw img — Next.js Image requires known dimensions */}
       <img
         src={src}
+        onError={onError}
         // Presentational: the anchor's aria-label is the link's accessible name,
         // so the image must not double-announce its own alt text.
         alt=""

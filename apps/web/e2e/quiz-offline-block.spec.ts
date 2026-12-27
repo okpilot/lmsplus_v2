@@ -67,6 +67,11 @@ test.describe('A quiz goes on without internet', () => {
     await context.setOffline(false)
     await expect(savedLine(page)).toBeVisible({ timeout: 20_000 })
     await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(3)
+
+    await page.reload()
+    await expect(page.getByText(/^Question \d+ of/)).toBeVisible({ timeout: 10_000 })
+    await page.getByRole('button', { name: /^Finish (Test|Practice Exam)$/ }).click()
+    await expect(page.getByRole('dialog')).toContainText(/You have answered 3 of \d+ questions/)
   })
 
   test('a study student moves on while a check waits and each question gets its feedback', async ({

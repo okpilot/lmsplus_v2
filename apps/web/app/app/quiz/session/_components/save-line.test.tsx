@@ -18,6 +18,31 @@ afterEach(() => {
 })
 
 describe('SaveLine', () => {
+  it('keeps one status region through an outage, empty while the problem shows', () => {
+    const line = (unsaved: number) => (
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved, refusedNumbers: [], hasAnswers: true } }}
+      />
+    )
+    const { rerender } = render(line(0))
+    const region = screen.getByRole('status')
+
+    act(() => setConnectionStatus('offline'))
+    rerender(line(1))
+    expect(screen.getByRole('alert')).toHaveTextContent('No internet.')
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region.textContent).toBe('')
+
+    act(() => setConnectionStatus('ok'))
+    rerender(
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: true } }}
+      />,
+    )
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region).toHaveTextContent('All answers saved')
+  })
+
   it('reloads the page when the student presses Reload page, and offers it no more once the calls go out', () => {
     render(
       <SaveLine

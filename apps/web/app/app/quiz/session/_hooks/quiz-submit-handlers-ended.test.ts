@@ -35,6 +35,7 @@ describe('auto-submit on an already-ended internal exam session', () => {
       router,
       setPendingAction: vi.fn(),
       setError: vi.fn(),
+      setStopped: vi.fn(),
       submitted,
       inFlight: { current: false },
       storeRef: { current: { answers: new Map(), refusals: new Map() } },

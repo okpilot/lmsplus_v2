@@ -24,6 +24,8 @@ type BaseDeps = {
   router: AppRouterInstance
   setPendingAction: (v: QuizPendingAction) => void
   setError: (e: string | null) => void
+  /** True when an action stopped because the connection was lost or slow. */
+  setStopped: (v: boolean) => void
   submitted: React.RefObject<boolean>
   inFlight: React.RefObject<boolean>
 }
@@ -93,11 +95,17 @@ type Shared = ReturnType<ReturnType<typeof buildSharedFor>>
  * reach Next.js's action queue ahead of them. False: the action stopped, because the connection is
  * lost or slow. A submit after the time is over never stops for that.
  */
-async function waitForQueuedSaves(shared: Shared, timeOver = false): Promise<boolean> {
+async function waitForQueuedSaves(
+  deps: BaseDeps,
+  shared: Shared,
+  timeOver = false,
+): Promise<boolean> {
   shared.setSubmitting(true)
   shared.setError(null)
+  deps.setStopped(false)
   if (timeOver) await whenQueueIdle()
   else if (!(await queueIdleBeforeOutage())) {
+    deps.setStopped(true)
     shared.setSubmitting(false)
     return false
   }
@@ -110,7 +118,7 @@ async function waitForQueuedSaves(shared: Shared, timeOver = false): Promise<boo
  */
 async function waitForAnswers(deps: AnswerDeps, shared: Shared, timeOver = false) {
   const refusedBefore = deps.storeRef.current.refusals.size
-  if (!(await waitForQueuedSaves(shared, timeOver))) return false
+  if (!(await waitForQueuedSaves(deps, shared, timeOver))) return false
   const refused = !timeOver && deps.storeRef.current.refusals.size > refusedBefore
   const ended = isTakenOver(deps.sessionId) || getConnectionStatus() === 'signed-out'
   if (!refused && !ended) return true
@@ -181,7 +189,7 @@ export function buildHandleDiscard(deps: BaseDeps) {
   const sharedFor = buildSharedFor(deps)
   return async function handleDiscard() {
     const token = runnerToken()
-    if (!(await waitForQueuedSaves(sharedFor('discard')))) return
+    if (!(await waitForQueuedSaves(deps, sharedFor('discard')))) return
     return handleDiscardSession({
       userId: deps.userId,
       sessionId: deps.sessionId,

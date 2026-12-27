@@ -167,6 +167,10 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
+/** Longer than both quiet resends of a failed send (2 s, then 4 s). */
+const RESENDS_OVER_MS = 10_000
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
 /** Lets every settled promise and its state updates run. */
 const settle = () => act(async () => new Promise<void>((r) => setTimeout(r, 0)))
 
@@ -252,12 +256,15 @@ describe('practice feedback', () => {
   })
 
   it('does not come from a call that throws, and the answer is removed', async () => {
+    vi.useFakeTimers()
     mockCheck.mockRejectedValue(new Error('server fault'))
     const { result } = mount()
-    let accepted: boolean | undefined
-    await act(async () => {
-      accepted = await result.current.handleSelectAnswer('opt-a')
+    let pending!: Promise<boolean>
+    act(() => {
+      pending = result.current.handleSelectAnswer('opt-a')
     })
+    await pass(RESENDS_OVER_MS)
+    const accepted = await pending
     expect(accepted).toBe(false)
     expect(result.current.existingAnswer).toBeUndefined()
     expect(result.current.currentFeedback).toBeNull()
@@ -283,19 +290,100 @@ describe('practice feedback', () => {
   })
 
   it.each([
-    ['the mapped message', ENDED, ENDED],
-    ['the general message', 'Could not check answer', GENERAL],
-  ])('removes a failed answer, shows %s and allows a new answer', async (_l, sent, shown) => {
-    mockCheck.mockResolvedValueOnce({ success: false, error: sent })
-    const { result } = mount()
-    await press(result)
-    expect(result.current.existingAnswer).toBeUndefined()
-    expect(result.current.refusal).toBe(shown)
+    ['the mapped message', ENDED, ENDED, 1],
+    ['the general message', 'Could not check answer', GENERAL, 3],
+  ])(
+    'removes a failed answer, shows %s and allows a new answer',
+    async (_l, sent, shown, faults) => {
+      vi.useFakeTimers()
+      for (let fault = 0; fault < faults; fault++) {
+        mockCheck.mockResolvedValueOnce({ success: false, error: sent })
+      }
+      const { result } = mount()
+      let pending!: Promise<boolean>
+      act(() => {
+        pending = result.current.handleSelectAnswer('opt-a')
+      })
+      await pass(RESENDS_OVER_MS)
+      await act(async () => {
+        await pending
+      })
+      expect(mockCheck).toHaveBeenCalledTimes(faults)
+      expect(result.current.existingAnswer).toBeUndefined()
+      expect(result.current.refusal).toBe(shown)
 
-    await press(result, (s) => s.handleSelectAnswer('opt-b'))
-    expect(result.current.existingAnswer?.selectedOptionId).toBe('opt-b')
-    expect(result.current.currentFeedback).toEqual(MC_FEEDBACK)
-    expect(result.current.refusal).toBeNull()
+      await act(async () => {
+        await result.current.handleSelectAnswer('opt-b')
+      })
+      expect(result.current.existingAnswer?.selectedOptionId).toBe('opt-b')
+      expect(result.current.currentFeedback).toEqual(MC_FEEDBACK)
+      expect(result.current.refusal).toBeNull()
+    },
+  )
+
+  it.each([
+    { type: TYPES[0]!, faults: 1, sent: 'a thrown call' },
+    { type: TYPES[1]!, faults: 2, sent: 'an unmapped error' },
+  ])(
+    'checks a waiting $type.type answer after $faults server fault(s), shown as $sent, without an error',
+    async ({ type, faults, sent }) => {
+      vi.useFakeTimers()
+      const check = type.type === 'multiple choice' ? mockCheck : mockCheckNonMc
+      const fault = () =>
+        sent === 'a thrown call'
+          ? Promise.reject(new Error('500'))
+          : Promise.resolve({ success: false, error: 'Could not check answer' })
+      // The first send finds no connection, so the answer waits.
+      mockClassify.mockResolvedValueOnce('offline')
+      check.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      for (let n = 0; n < faults; n++) check.mockImplementationOnce(fault)
+      check.mockResolvedValue(type.checked)
+      const shownErrors: (string | null)[] = []
+      const { result } = renderHook(() => {
+        const state = useQuizState({
+          userId: 'user-1',
+          sessionId: SESSION_ID,
+          questions: QUESTIONS,
+          mode: 'study',
+        })
+        shownErrors.push(state.refusal, state.error)
+        return state
+      })
+      let pending!: Promise<boolean>
+      act(() => {
+        pending = type.press(result.current)
+      })
+      await pass(0)
+
+      act(() => {
+        window.dispatchEvent(new Event('online'))
+      })
+      await pass(RESENDS_OVER_MS)
+
+      await expect(pending).resolves.toBe(true)
+      expect({ success: true, ...result.current.currentFeedback }).toEqual({
+        questionType: 'multiple_choice',
+        ...type.checked,
+      })
+      expect(shownErrors.filter(Boolean)).toEqual([])
+      expect(getConnectionStatus()).toBe('ok')
+    },
+  )
+
+  it.each([
+    ['a mapped refusal', BAD_ANSWER],
+    ['Invalid input', 'Invalid input'],
+  ])('sends a check that the server answers with %s only once', async (_l, error) => {
+    vi.useFakeTimers()
+    mockCheck.mockResolvedValue({ success: false, error })
+    const { result } = mount()
+    act(() => {
+      void result.current.handleSelectAnswer('opt-a')
+    })
+    await pass(RESENDS_OVER_MS)
+    expect(mockCheck).toHaveBeenCalledTimes(1)
+    expect(result.current.existingAnswer).toBeUndefined()
+    expect(getConnectionStatus()).toBe('ok')
   })
 
   it('counts a result of another question type as a failed check', async () => {

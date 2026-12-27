@@ -1,5 +1,5 @@
 // Answering while there is no internet (#2220).
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The network between the browser and the server. `down` breaks every call, `hold` leaves it unanswered.
@@ -89,6 +89,14 @@ const QUESTIONS = [question(1), question(2), question(3), question(4)]
 let sessions = 0
 const nextSessionId = () => `00000000-0000-4000-a000-${String(++sessions).padStart(12, '0')}`
 
+const CHECKED = {
+  success: true,
+  isCorrect: true,
+  correctOptionId: 'a',
+  explanationText: null,
+  explanationImageUrl: null,
+}
+
 type Props = Partial<Parameters<typeof QuizSession>[0]>
 
 function mount(over: Props = {}) {
@@ -104,7 +112,6 @@ function mount(over: Props = {}) {
         {...over}
         sessionId={sessionId}
       />
-      ,
     </>,
   )
   return { ...view, sessionId }
@@ -168,13 +175,7 @@ beforeEach(() => {
     fake.mockReset()
   }
   net.save.mockReturnValue({ success: true })
-  net.check.mockReturnValue({
-    success: true,
-    isCorrect: true,
-    correctOptionId: 'a',
-    explanationText: null,
-    explanationImageUrl: null,
-  })
+  net.check.mockReturnValue(CHECKED)
   net.finish.mockReturnValue({ success: true })
   net.saveForLater.mockReturnValue({ success: true })
   net.discard.mockReturnValue({ success: true })
@@ -290,6 +291,53 @@ describe('a quiz without internet: answering', () => {
       expect(screen.queryByText(reason)).not.toBeInTheDocument()
     },
   )
+
+  it('shows the reason of a refused answer in the figure viewer', async () => {
+    const reason = PROGRESS_ERROR_MESSAGES.invalid_answer as string
+    net.check.mockReturnValueOnce({ success: false, error: reason })
+    mount({ questions: [question(1, 'https://example.com/f.png'), question(2)] })
+    await answer(1)
+
+    await press(/figure|enlarge|zoom/i)
+    await press(/^Question$/)
+
+    const viewer = screen.getAllByRole('dialog')[0] as HTMLElement
+    expect(
+      within(viewer)
+        .getAllByRole('alert')
+        .map((el) => el.textContent),
+    ).toContain(reason)
+  })
+
+  it('gives the reason at the question, without a dialog, after three server faults on a practice check', async () => {
+    net.check.mockImplementation(() => {
+      throw new Error('500')
+    })
+    mount()
+    await answer(1)
+    await pass(10_000)
+
+    expect(net.check).toHaveBeenCalledTimes(3)
+    expect(texts('alert').some((t) => t.includes('Failed to check answer'))).toBe(true)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    net.check.mockImplementation(() => CHECKED)
+    await answer(1)
+    expect(bodyText()).toContain('Your answer, correct')
+  })
+
+  it('asks in a dialog what to do when an exam answer still fails after two resends', async () => {
+    net.save.mockImplementation(() => {
+      throw new Error('500')
+    })
+    mount(EXAM)
+    await answer(1)
+    await pass(10_000)
+
+    const prompt = screen.getByRole('alertdialog')
+    expect(within(prompt).getByText('Your answer was not saved')).toBeInTheDocument()
+    expect(net.save).toHaveBeenCalledTimes(3)
+  })
 
   it('does not send an old unsaved answer again when the quiz is opened here again and submitted', async () => {
     net.save.mockReturnValueOnce({ success: false, error: SIGN_IN })

@@ -25,6 +25,7 @@ function baseDeps() {
     router: createMockRouter(),
     setPendingAction: vi.fn(),
     setError: vi.fn(),
+    setStopped: vi.fn(),
     submitted: { current: false },
     inFlight: { current: false },
     storeRef: { current: { answers: new Map(), refusals: new Map() } },

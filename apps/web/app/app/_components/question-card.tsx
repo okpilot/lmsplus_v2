@@ -1,6 +1,5 @@
-import { Button } from '@/components/ui/button'
 import { MarkdownText } from './markdown-text'
-import { ZoomableImage } from './zoomable-image'
+import { QuestionFigure } from './question-figure'
 
 type QuestionCardProps = {
   questionText: string
@@ -34,30 +33,7 @@ export function QuestionCard({
           )}
         </div>
       )}
-      {questionImageUrl && onOpenFigure && (
-        <Button
-          type="button"
-          variant="bare"
-          aria-label="Open figure viewer"
-          onClick={(e) => onOpenFigure(e.currentTarget)}
-          className="inline-block cursor-zoom-in"
-        >
-          {/* biome-ignore lint/performance/noImgElement: raw img — Next.js Image requires known dimensions */}
-          <img
-            src={questionImageUrl}
-            alt=""
-            aria-hidden="true"
-            className="max-h-scroll-md rounded-small border border-border object-contain"
-          />
-        </Button>
-      )}
-      {questionImageUrl && !onOpenFigure && (
-        <ZoomableImage
-          src={questionImageUrl}
-          alt="Question illustration"
-          className="max-h-scroll-md"
-        />
-      )}
+      {questionImageUrl && <QuestionFigure url={questionImageUrl} onOpen={onOpenFigure} />}
       <MarkdownText className="text-question">{questionText}</MarkdownText>
     </div>
   )

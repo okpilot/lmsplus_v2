@@ -104,7 +104,6 @@ function mount(over: Props = {}) {
         {...over}
         sessionId={sessionId}
       />
-      ,
     </>,
   )
   return { ...view, sessionId }
@@ -236,6 +235,9 @@ describe('a quiz without internet: finishing', () => {
       if (state === 'slow') await pass(ATTEMPT_TIMEOUT_MS + 100)
       await openFinishDialog()
 
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(
+        'You can continue.',
+      )
       await expectUnavailable(/^submit (quiz|practice exam)$/i, reason)
       expect(screen.queryByRole('button', { name: /submit anyway/i })).not.toBeInTheDocument()
       await expectUnavailable(/save for later/i, reason)
@@ -296,6 +298,8 @@ describe('a quiz without internet: finishing', () => {
     expect(bodyText()).toContain(
       'No internet. The exam is submitted when the connection is back. Keep this page open.',
     )
+    // Also the line behind the dialog.
+    expect(bodyText()).not.toContain('You can continue.')
     expect(net.finish).not.toHaveBeenCalled()
     await reconnect()
     await pass(1_000)
@@ -326,6 +330,86 @@ describe('a quiz without internet: finishing', () => {
     net.hold = false
     await release()
     expect(net.finish).toHaveBeenCalledTimes(1)
+  })
+})
+
+const STOPPED = 'Stopped: the connection was lost or slow. Press the button again.'
+
+/** Submit waits for a held save until it counts as slow, then the save lands. */
+async function stopAWaitingSubmit(over: Props = EXAM) {
+  mount(over)
+  net.hold = true
+  await answer(1)
+  await openFinishDialog()
+  await confirmSubmit()
+  await pass(ATTEMPT_TIMEOUT_MS + 100)
+  // While the buttons are not available, their reason already says why.
+  expect(bodyText()).not.toContain('Stopped:')
+  net.hold = false
+  await release()
+}
+const dialogAlerts = () =>
+  within(screen.getByRole('dialog'))
+    .queryAllByRole('alert')
+    .map((el) => el.textContent?.trim() ?? '')
+
+describe('a quiz without internet: a Submit that stopped waiting', () => {
+  it('says in the finish dialog that it stopped, until the next press submits', async () => {
+    await stopAWaitingSubmit()
+
+    expect(dialogAlerts()).toContain(STOPPED)
+    expect(net.save).toHaveBeenCalledTimes(1)
+    expect(net.finish).not.toHaveBeenCalled()
+
+    await press(/go back/i)
+    await confirmSubmit()
+    expect(net.finish).toHaveBeenCalledTimes(1)
+    expect(bodyText()).not.toContain('Stopped:')
+  })
+
+  it('shows the stop at no question once the dialog is closed', async () => {
+    await stopAWaitingSubmit()
+    expect(dialogAlerts()).toContain(STOPPED)
+
+    await press(/go back/i)
+    await press(/return to/i)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bodyText()).not.toContain('Stopped:')
+    await next()
+    expect(bodyText()).not.toContain('Stopped:')
+    await openFinishDialog()
+    expect(bodyText()).not.toContain('Stopped:')
+  })
+  it.each([
+    [/save for later/i, null, net.saveForLater],
+    [/discard quiz/i, /yes, discard/i, net.discard],
+  ])('drops the text of the stop on the next press of %s', async (name, confirm, action) => {
+    action.mockReturnValue({ success: false, error: 'boom' })
+    await stopAWaitingSubmit({ mode: 'study' })
+    expect(dialogAlerts()).toContain(STOPPED)
+
+    await press(name)
+    if (confirm) await press(confirm)
+
+    expect(action).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(bodyText()).not.toContain('Stopped:')
+  })
+
+  it('says nothing of the stop once the exam time is over', async () => {
+    await stopAWaitingSubmit({
+      ...EXAM,
+      timeLimitSeconds: 60,
+      startedAt: new Date(Date.now() - 40_000).toISOString(),
+    })
+    expect(dialogAlerts()).toContain(STOPPED)
+
+    for (let second = 0; second < 7; second++) await pass(1_000)
+
+    expect(bodyText()).toContain('Time expired!')
+    expect(net.finish).not.toHaveBeenCalled()
+    expect(bodyText()).not.toContain('Stopped:')
   })
 })
 

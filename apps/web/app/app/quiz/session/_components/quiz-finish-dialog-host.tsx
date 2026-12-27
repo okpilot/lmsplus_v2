@@ -50,6 +50,7 @@ export function QuizFinishDialogHost({
       submitting={s.submitting}
       pendingAction={s.pendingAction}
       error={s.submitError}
+      stopped={s.stopped}
       saveLine={<SaveLine s={s} timeOver={timeExpired} />}
       onSubmit={() => s.handleSubmit(timeExpired)}
       onCancel={() => s.setShowFinishDialog(false)}

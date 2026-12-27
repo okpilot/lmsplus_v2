@@ -82,14 +82,16 @@ test.describe('A quiz with a slow or failing server', () => {
     page,
   }) => {
     await startStudyQuiz(page)
-    let failed = false
+    // Three faults: the check and both of its quiet resends.
+    let faults = 0
     await page.route('**/app/quiz/session**', async (route) => {
-      if (!isAnswerPost(route.request()) || failed) return route.fallback()
-      failed = true
+      if (!isAnswerPost(route.request()) || faults >= 3) return route.fallback()
+      faults += 1
       return route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' })
     })
 
     await submitFirstOption(page)
+    await expect.poll(() => faults, { timeout: 15_000 }).toBe(3)
     await expect(page.getByRole('alert').filter({ hasText: 'Failed to check answer' })).toBeVisible(
       { timeout: 10_000 },
     )
@@ -101,7 +103,7 @@ test.describe('A quiz with a slow or failing server', () => {
       timeout: 10_000,
     })
     await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(1)
-    expect(failed).toBe(true)
+    expect(faults).toBe(3)
   })
 
   test('an auth server outage during a server error is not treated as offline', async ({
@@ -122,7 +124,7 @@ test.describe('A quiz with a slow or failing server', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Failed to check answer' })).toBeVisible(
       { timeout: 15_000 },
     )
-    await expect(page.getByText('Connection lost — reconnecting…')).toHaveCount(0)
+    await expect(offlineLine(page)).toHaveCount(0)
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(authProbes).toBeGreaterThan(0)
     expect(await readServerAnsweredCount()).toBe(0)

@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useRef } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
+import { ProblemAlert } from '../session/_components/save-line'
 import { useConnectionBlocked, useConnectionState } from '../session/_hooks/use-connection-state'
 import type { QuizPendingAction } from '../session/_hooks/use-quiz-submit'
 import { unavailableText } from '../session/_utils/save-line-text'
@@ -20,6 +21,8 @@ type FinishQuizDialogProps = {
   /** Which action is in flight — drives each button's own spinner + label. */
   pendingAction?: QuizPendingAction
   error?: string | null
+  /** The last action stopped because the connection was lost or slow. */
+  stopped?: boolean
   /** The state of the connection and of the answers. */
   saveLine?: ReactNode
   onSubmit: () => void
@@ -42,6 +45,7 @@ export function FinishQuizDialog({
   submitting,
   pendingAction,
   error,
+  stopped,
   saveLine,
   onSubmit,
   onCancel,
@@ -127,6 +131,13 @@ export function FinishQuizDialog({
           <p id={reasonId} className="mt-4 text-caption text-muted-foreground">
             {unavailable}
           </p>
+        )}
+        {stopped && !unavailable && !timeExpired && (
+          <div className="mt-4">
+            <ProblemAlert>
+              Stopped: the connection was lost or slow. Press the button again.
+            </ProblemAlert>
+          </div>
         )}
 
         <DialogFooter
