@@ -26,7 +26,7 @@ type BaseDeps = {
   setError: (e: string | null) => void
   submitted: React.RefObject<boolean>
   inFlight: React.RefObject<boolean>
-  /** Exam only: removes an answer the server rejected from the local buffer. */
+  /** Removes an answer that the server rejected at the resend. */
   dropAnswer?: (questionId: string) => void
 }
 

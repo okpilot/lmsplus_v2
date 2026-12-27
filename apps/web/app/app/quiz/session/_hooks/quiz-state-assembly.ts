@@ -1,12 +1,15 @@
 import type { SessionQuestion } from '@/app/app/_types/session'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
-import type { useAnswerPipeline } from './use-answer-pipeline'
-import type { useExamPipeline } from './use-exam-state'
+import type { useAnswerEngine } from './use-answer-engine'
+import type { useQuizSubmit } from './use-quiz-submit'
 
-/** Whichever answer pipeline is active — exam (buffered) or study (per-answer RPC).
- * Both hooks return a structurally compatible shape for the fields read here. */
-type ActivePipeline = ReturnType<typeof useExamPipeline> | ReturnType<typeof useAnswerPipeline>
+/** The answer engine, the submit controls, and navigation that clears their errors in practice. */
+type Pipeline = ReturnType<typeof useAnswerEngine> &
+  ReturnType<typeof useQuizSubmit> & {
+    navigateTo: (index: number) => void
+    navigate: (delta: number) => void
+  }
 
 export type AssembleQuizStateInput = {
   nav: { currentIndex: number; seenIndices: Set<number> }
@@ -17,15 +20,14 @@ export type AssembleQuizStateInput = {
   pinnedQuestions: Set<string>
   togglePin: () => void
   saveError?: string | null
-  /** The pipeline's feedback, seeded from the server load. */
   feedback: Map<string, AnswerFeedback>
-  p: ActivePipeline
+  p: Pipeline
   isExam: boolean
   examMode?: DbQuizMode
 }
 
-/** Answer-entry callbacks, passed through from the active pipeline. */
-function answerHandlers(p: ActivePipeline) {
+/** Answer-entry callbacks, passed through from the engine. */
+function answerHandlers(p: Pipeline) {
   return {
     handleSelectAnswer: p.handleSelectAnswer,
     handleTextAnswer: p.handleTextAnswer,
@@ -35,8 +37,8 @@ function answerHandlers(p: ActivePipeline) {
   }
 }
 
-/** Submit/save/discard callbacks and finish-dialog state from the active pipeline. */
-function submitControls(p: ActivePipeline) {
+/** Submit/save/discard callbacks and finish-dialog state. */
+function submitControls(p: Pipeline) {
   return {
     submitted: p.submitted,
     handleSubmit: p.handleSubmit,
@@ -72,7 +74,7 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     // The finish dialog reports submit/check failures only, never a background save or claim error.
     submitError: p.error ?? null,
     isExam: input.isExam,
-    answerSaved: input.isExam && 'savedIds' in p && p.savedIds.has(questionId),
+    answerSaved: input.isExam && p.savedIds.has(questionId),
     examMode: input.examMode,
     submitting: p.submitting,
     pendingAction: p.pendingAction,
