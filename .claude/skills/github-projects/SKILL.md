@@ -47,7 +47,7 @@ gh project item-edit --project-id PVT_kwHOB7qFm84BRy8i --id <ITEM_ID> --field-id
 - If the commit doesn't fully resolve the issue, don't use closing keywords.
 
 ### When discovering new work mid-session
-- Create a GitHub issue with appropriate labels.
+- Before an issue: `.claude/skills/review-gate/agent-workflow.md` § Before a ticket.
 - Add to project board with Priority + Size.
 - Assign to current Sprint if urgent, else leave in backlog.
 
@@ -86,7 +86,6 @@ Size field:     PVTSSF_lAHOB7qFm84BRy8izg_hNXU
 ## DO
 - Keep the board in sync with reality — no stale "In Progress" items.
 - Use `Closes #N` in commits when the work resolves an issue.
-- Create issues for any non-trivial work discovered mid-session.
 - Set Priority + Size on every new issue.
 
 ## NEVER
