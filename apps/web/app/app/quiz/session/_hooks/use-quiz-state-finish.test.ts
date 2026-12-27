@@ -111,38 +111,6 @@ describe('moving to another question', () => {
     expect(result.current.error).toBeNull()
   })
 
-  it.each([
-    ['practice', { mode: 'study' }],
-    ['an exam', { mode: 'exam', examMode: 'mock_exam' }],
-  ] as const)('keeps the message of a failed Finish in %s', async (_l, opts) => {
-    mockFinish.mockResolvedValue({ success: false, error: 'Finish failed.' })
-    const { result } = mount({
-      ...opts,
-      initialAnswers: { [Q1]: { selectedOptionId: 'opt-a', responseTimeMs: 5 } },
-    })
-    await act(async () => {
-      await result.current.handleSubmit()
-    })
-    expect(result.current.error).toBe('Finish failed.')
-    act(() => result.current.navigateTo(1))
-    expect(result.current.currentIndex).toBe(1)
-    expect(result.current.error).toBe('Finish failed.')
-  })
-
-  it.each([
-    ['first', 0, -1],
-    ['last', 1, 1],
-  ])('keeps the message of a failed check at the %s question', async (_l, initialIndex, delta) => {
-    mockCheck.mockResolvedValue({ success: false, error: ENDED })
-    const { result } = mount({ initialIndex })
-    await act(async () => {
-      await result.current.handleSelectAnswer('opt-a')
-    })
-    act(() => result.current.navigate(delta))
-    expect(result.current.currentIndex).toBe(initialIndex)
-    expect(result.current.error).toBe(ENDED)
-  })
-
   it('keeps the message of a failed background save', async () => {
     mockSave.mockResolvedValue({ success: false, error: BAD_ANSWER })
     const { result } = mount({ mode: 'exam', examMode: 'mock_exam' })
@@ -169,22 +137,45 @@ describe('the message of a failed Finish', () => {
     return result
   }
 
-  it.each([
-    ['a failed check', { mode: 'study' }, ENDED],
-    ['a refused save', { mode: 'exam', examMode: 'mock_exam' }, BAD_ANSWER],
-  ] as const)('gives way to %s and comes back after it', async (_l, opts, newer) => {
-    const result = await failFinish(opts)
-    mockCheck.mockResolvedValue({ success: false, error: newer })
-    mockSave.mockResolvedValue({ success: false, error: newer })
+  it('goes in practice when the student moves to another question', async () => {
+    const result = await failFinish({ mode: 'study' })
+    act(() => result.current.navigateTo(0))
+    expect(result.current.currentIndex).toBe(0)
+    expect(result.current.error).toBeNull()
+    expect(result.current.submitError).toBeNull()
+  })
+
+  it('stays in an exam after a move, also after one past the last question', async () => {
+    const result = await failFinish({ mode: 'exam', examMode: 'mock_exam' })
+    act(() => result.current.navigate(1))
+    expect(result.current.currentIndex).toBe(1)
+    expect(result.current.error).toBe('Finish failed.')
+    act(() => result.current.navigateTo(0))
+    expect(result.current.currentIndex).toBe(0)
+    expect(result.current.error).toBe('Finish failed.')
+  })
+
+  it('stays in practice when a later check fails', async () => {
+    const result = await failFinish({ mode: 'study' })
+    mockCheck.mockResolvedValue({ success: false, error: ENDED })
+    await act(async () => {
+      await result.current.handleSelectAnswer('opt-a')
+    })
+    expect(mockCheck).toHaveBeenCalledTimes(1)
+    expect(result.current.existingAnswer).toBeUndefined()
+    expect(result.current.error).toBe('Finish failed.')
+    expect(result.current.submitError).toBe('Finish failed.')
+  })
+
+  it('stays in an exam when the server refuses a later answer', async () => {
+    const result = await failFinish({ mode: 'exam', examMode: 'mock_exam' })
+    mockSave.mockResolvedValue({ success: false, error: BAD_ANSWER })
     await act(async () => {
       await result.current.handleSelectAnswer('opt-a')
     })
     await settle()
-    expect(result.current.error).toBe(newer)
-    expect(result.current.submitError).toBe('Finish failed.')
-
-    act(() => result.current.navigateTo(0))
-    await settle()
+    expect(mockSave).toHaveBeenCalledTimes(1)
+    expect(result.current.existingAnswer).toBeUndefined()
     expect(result.current.error).toBe('Finish failed.')
   })
 

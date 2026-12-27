@@ -36,10 +36,12 @@ export function useQuizState(opts: QuizStateOpts) {
     examMode,
     dropAnswer,
   })
-  const navigateTo = (index: number) => {
-    if (index < 0 || index >= opts.questions.length) return
-    engine.clearError()
-    nav.navigateTo(index)
+  const clearErrorsBefore = (move: (n: number) => void) => (n: number) => {
+    if (!isExam) {
+      engine.clearError()
+      submit.clearError()
+    }
+    move(n)
   }
   const questionIds = useMemo(() => opts.questions.map((q) => q.id), [opts.questions])
 
@@ -53,12 +55,12 @@ export function useQuizState(opts: QuizStateOpts) {
     pinnedQuestions: sync.pinnedQuestions,
     togglePin: () => sync.togglePin(questionId),
     saveError: sync.saveError,
-    finishError: submit.error,
     p: {
-      ...submit,
       ...engine,
-      navigateTo,
-      navigate: (delta: number) => navigateTo(nav.currentIndex + delta),
+      ...submit,
+      error: submit.error ?? engine.error,
+      navigateTo: clearErrorsBefore(nav.navigateTo),
+      navigate: clearErrorsBefore(nav.navigate),
     },
     isExam,
     examMode,
