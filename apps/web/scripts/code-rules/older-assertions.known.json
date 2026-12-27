@@ -226,7 +226,6 @@
     "data as { sessionId?: unknown; deviceId?: unknown }"
   ],
   "apps/web/app/app/quiz/session/_utils/with-reconnect.ts": [
-    "result.value as { success?: unknown } | null",
     "value as T",
     "value as { success?: unknown; error?: unknown }"
   ],

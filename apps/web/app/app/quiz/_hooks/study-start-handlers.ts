@@ -32,11 +32,7 @@ function buildStartStudyPayload(deps: StudyStartDeps) {
   }
 }
 
-/**
- * Write the pre-marked discovery handoff to sessionStorage. Returns the handoff, or
- * null on a storage failure (private-mode SecurityError, quota) so the caller
- * surfaces a message instead of navigating to an empty session.
- */
+/** Returns null when the browser refuses the storage (private mode, quota). */
 function writeDiscoveryHandoff(
   deps: StudyStartDeps,
   questions: Parameters<typeof buildDiscoveryHandoff>[0],
@@ -57,24 +53,8 @@ function writeDiscoveryHandoff(
 }
 
 /**
- * startStudy already created a server-side discovery row and returned its id in
- * `result.sessionId` — scope teardown to that one row instead of blanket-clearing
- * every active discovery row for the caller. A blanket clear from this tab could
- * tombstone a NEWER discovery row a second tab created for the same user in the
- * meantime (cross-tab TOCTOU race against the single-active-session invariant,
- * #1011) — the same reasoning `startStudy`'s own server-side teardown already
- * follows. This teardown is best-effort hygiene, NOT a prerequisite for anything:
- * every start RPC (migs 137/141/138/139/140) unconditionally soft-deletes the
- * caller's active discovery rows before evaluating its single-active guard, and
- * start_discovery (mig 20261020000100) excludes discovery rows from its guard and
- * soft-deletes them before its INSERT, so an orphaned row blocks no retry — and no surface reads it either (get-active-practice-
- * session filters to quick_quiz/smart_review), so it raises no stale resume prompt.
- * It is cleared to keep the table honest, nothing more. Never throws — a cleanup failure must not swallow the
- * caller's user-facing handoff error. If sessionId is missing (should not happen
- * once questions were returned — startStudy rejects a payload without one), skip cleanup rather than fall back
- * to a blanket clear that would hit a different tab's session on ANY payload.
- *
- * start_discovery has no replay branch, so the id is this request's own row.
+ * Ends only the discovery row of this request: a clear of all rows could end a newer row that
+ * another tab created. Best effort, because the next start ends an old discovery row itself.
  */
 async function endOrphanDiscovery(sessionId: string | undefined): Promise<void> {
   if (!sessionId) {
@@ -91,7 +71,6 @@ async function endOrphanDiscovery(sessionId: string | undefined): Promise<void> 
   }
 }
 
-/** Hands the started questions and flags to the session page for the soft navigation. */
 function publishDiscoveryPrefetch(
   deps: StudyStartDeps,
   handoff: DiscoveryHandoff,
@@ -108,14 +87,12 @@ function publishDiscoveryPrefetch(
 export function buildStudyStartHandler(deps: StudyStartDeps) {
   return async function handleStart() {
     if (deps.inFlight.current || deps.loading || !deps.subjectId) return
-    // No confirm dialog on the discovery path — lock right after the validation
-    // early-return (code-style §6); a same-tick second invocation bails above.
+    // Locked before the first await, so a second call in the same tick stops above.
     deps.inFlight.current = true
     deps.setLoading(true)
     deps.setError(null)
     try {
       const result = await startStudy(buildStartStudyPayload(deps))
-      // result.error keeps the action's mapped message inline (e.g. another session active).
       if (!result.success) return failStart(deps, result.error)
       if (result.questions.length === 0) {
         return failStart(deps, 'No questions match these filters.')

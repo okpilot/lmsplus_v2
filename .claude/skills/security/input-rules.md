@@ -26,7 +26,7 @@ Check: new check: each text field in an input schema has `.max(`, `.length(` or 
 Derive: `git grep -nE "z\.(string|email|url)\(" -- packages/db/src/schema.ts 'apps/web/app/**/actions*' apps/web/lib/auth ':!*.test.*'`
 Sources: https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption ("Define and enforce a maximum size of data on all incoming parameters and payloads, such as maximum length for strings"); Decision 367
 - The maximum for a search field is 200 characters.
-- Code from before this rule: #2201, #2297.
+- Code from before this rule: #2201.
 
 ### R-INPUT-03 No type assertions on data
 Rule: New code never asserts a value to another type. A schema or a runtime guard checks data from outside the code. `as const` on a literal is allowed. The count of older assertions never goes up.
@@ -66,7 +66,6 @@ Check: new check: a catalogue test that each function with a list parameter that
 Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', p.oid, 'EXECUTE') AND EXISTS (SELECT 1 FROM unnest(p.proargtypes) t JOIN pg_type y ON y.oid = t WHERE y.typcategory = 'A')`
 Sources: https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption ("maximum number of elements in arrays"); https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html (arrays: "Minimum and maximum item counts and validation of every item"); `docs/security.md` §7
 - The maximum counts different ids, or all ids. Both are correct when the function says which one.
-- Code from before this rule: #2297.
 
 ### R-INPUT-05 Escape pattern characters
 Rule: A caller value in a pattern match is escaped first. A caller value in a filter string is also put in quotes.

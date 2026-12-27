@@ -37,7 +37,6 @@ export function useProgressSync(opts: QuizStateOpts) {
   }
   return {
     nav: { ...nav, navigateTo, navigate: (d: number) => navigateTo(currentIndexRef.current + d) },
-    currentIndexRef,
     pinnedQuestions: pins.pinnedQuestions,
     togglePin: (id: string) => savePosition(currentIndexRef.current, pins.togglePin(id), false),
     saveAnswer,

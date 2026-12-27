@@ -128,6 +128,8 @@ export async function getWeakTopics(): Promise<WeakTopic[]> {
   }))
 }
 
+// The names have no `deleted_at` filter: docs/security.md §15 (k) for `users`, (d)(ii) for
+// `easa_subjects`.
 export async function getRecentSessions(range: TimeRange): Promise<RecentSession[]> {
   const { organizationId } = await requireAdmin()
 

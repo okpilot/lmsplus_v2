@@ -15,28 +15,28 @@ beforeEach(() => {
 describe('useConnectionState', () => {
   it('re-renders with the new status and pending count when the store changes', () => {
     const { result } = renderHook(() => useConnectionState())
-    expect(result.current).toEqual({ status: 'ok', pending: 0 })
+    expect(result.current).toMatchObject({ status: 'ok', pending: 0 })
     act(() => {
       setConnectionStatus('offline')
       adjustPending(2)
     })
-    expect(result.current).toEqual({ status: 'offline', pending: 2 })
+    expect(result.current).toMatchObject({ status: 'offline', pending: 2 })
   })
 })
 
 describe('useConnectionBlocked', () => {
-  it('is true only while offline, slow, signed out or an answer save is held', () => {
+  it('is true only while signed out or an answer save is held', () => {
     const { result } = renderHook(() => useConnectionBlocked())
     expect(result.current).toBe(false)
     act(() => setConnectionStatus('offline'))
-    expect(result.current).toBe(true)
+    expect(result.current).toBe(false)
     act(() => setConnectionStatus('slow'))
-    expect(result.current).toBe(true)
+    expect(result.current).toBe(false)
     act(() => setConnectionStatus('signed-out'))
     expect(result.current).toBe(true)
     act(() => setConnectionStatus('save-failed'))
     expect(result.current).toBe(true)
-    act(() => setConnectionStatus('saved'))
+    act(() => setConnectionStatus('ok'))
     expect(result.current).toBe(false)
   })
 })

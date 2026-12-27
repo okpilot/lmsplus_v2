@@ -4,19 +4,11 @@ import { useCallback, useRef, useState } from 'react'
 import { toggleFlag } from '../../actions/flag'
 import { withReconnect } from '../_utils/with-reconnect'
 
-/**
- * Flag state for the mounted session, seeded via `initialFlaggedIds`: read in the server
- * render for /app/quiz/session/[id] (_loaders/load-session-entry.ts, mirroring the
- * report-flag-context.tsx precedent); Discovery's handoff path takes them from startStudy's
- * in-memory prefetch, or fetches them on a miss (session-bootstrap-load.ts). The seed is a
- * snapshot taken at mount; local toggles are tracked.
- * There is no re-fetch path by design: flags changed on another device are not observed until
- * the session remounts.
- */
+/** The seed is a snapshot: a flag from another device shows after the session mounts again. */
 export function useFlaggedQuestions(initialFlaggedIds: readonly string[]) {
   const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set(initialFlaggedIds))
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set())
-  // Ref for synchronous guard — avoids stale-closure window in concurrent toggle calls
+  // A ref, because state is stale for a second click in the same tick.
   const pendingRef = useRef<Set<string>>(new Set())
   // Mirror of flaggedIds so the desired state is read at click time, not from a stale closure.
   const flaggedRef = useRef<Set<string>>(flaggedIds)

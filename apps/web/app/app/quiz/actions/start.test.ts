@@ -176,3 +176,41 @@ describe('startQuizSession', () => {
     expect(consoleSpy).toHaveBeenCalledWith('[startQuizSession] Uncaught error:', expect.any(Error))
   })
 })
+
+describe('startQuizSession — list maximums', () => {
+  function uuids(count: number) {
+    return Array.from(
+      { length: count },
+      (_, i) => `00000000-0000-4000-a000-${String(i).padStart(12, '0')}`,
+    )
+  }
+  const FIVE_FILTERS = ['unseen', 'incorrect', 'flagged', 'unseen', 'incorrect']
+  const FOUR_FILTERS = ['unseen', 'incorrect', 'flagged', 'unseen']
+
+  it.each([
+    ['501 topic ids', { topicIds: uuids(501) }],
+    ['501 subtopic ids', { subtopicIds: uuids(501) }],
+    ['five filters', { filters: FIVE_FILTERS }],
+  ])('refuses %s without calling the database', async (_label, lists) => {
+    const result = await startQuizSession({ subjectId: SUBJECT_ID, count: 5, ...lists })
+    expect(result).toEqual({ success: false, error: 'Invalid input' })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('accepts 500 topic ids, 500 subtopic ids and four filters', async () => {
+    const topicIds = uuids(500)
+    const subtopicIds = uuids(500)
+    const result = await startQuizSession({
+      subjectId: SUBJECT_ID,
+      count: 5,
+      topicIds,
+      subtopicIds,
+      filters: FOUR_FILTERS,
+    })
+    expect(result.success).toBe(true)
+    expect(mockRpc).toHaveBeenCalledWith(
+      'start_practice_quiz',
+      expect.objectContaining({ p_topic_ids: topicIds, p_subtopic_ids: subtopicIds }),
+    )
+  })
+})

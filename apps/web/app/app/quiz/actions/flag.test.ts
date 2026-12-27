@@ -543,3 +543,30 @@ describe('getFlaggedIds', () => {
     expect(result).toEqual({ success: false, error: 'Failed to fetch flags' })
   })
 })
+
+describe('getFlaggedIds — list maximum', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setupAuthenticatedUser()
+    mockFrom.mockReturnValue(buildChain({ data: [], error: null }))
+  })
+
+  function uuids(count: number) {
+    return Array.from(
+      { length: count },
+      (_, i) => `00000000-0000-4000-a000-${String(i).padStart(12, '0')}`,
+    )
+  }
+
+  it('refuses 501 question ids without a query', async () => {
+    const result = await getFlaggedIds({ questionIds: uuids(501) })
+    expect(result).toEqual({ success: false, error: 'Invalid input' })
+    expect(mockFrom).not.toHaveBeenCalled()
+  })
+
+  it('queries the flags for 500 question ids', async () => {
+    const result = await getFlaggedIds({ questionIds: uuids(500) })
+    expect(result).toEqual({ success: true, flaggedIds: [] })
+    expect(mockFrom).toHaveBeenCalledWith('active_flagged_questions')
+  })
+})

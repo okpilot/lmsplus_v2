@@ -1,5 +1,3 @@
-// Helpers for toggleFlag. Extracted from flag.ts.
-
 import type { createServerSupabaseClient } from '@repo/db/server'
 import { resolveZeroRowWrite } from './_caller-active'
 import { NOT_ACTIVE } from './progress-error-messages'
@@ -8,12 +6,7 @@ type ServerSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient
 
 type FlagResult = { success: true; flagged: boolean } | { success: false; error: string }
 
-/**
- * Checks whether the caller has an active internal_exam session.
- * The #1011 single-active-session invariant means "has an active internal_exam
- * session" fully captures "is in an internal exam" — no sessionId needed.
- * Logs the DB error with the [toggleFlag] prefix and returns dbError:true.
- */
+/** A student has at most one active session, so an active internal exam is the one that runs. */
 export async function findActiveInternalExamSession(
   supabase: ServerSupabaseClient,
   userId: string,
@@ -35,10 +28,6 @@ export async function findActiveInternalExamSession(
   return { active: data !== null, dbError: false }
 }
 
-/**
- * Looks up whether the question is currently flagged for the student.
- * Logs the DB error with the [toggleFlag] prefix and returns { error: true }.
- */
 export async function lookupActiveFlag(
   supabase: ServerSupabaseClient,
   userId: string,
@@ -85,7 +74,7 @@ export async function unflagQuestion(
     console.error('[toggleFlag] Unflag error:', error.message)
     return { success: false, error: 'Failed to unflag' }
   }
-  // Zero rows: unflagged concurrently, or RLS refused a deactivated caller (mig 20261015000100).
+  // Zero rows: unflagged concurrently, or RLS refused a deactivated caller.
   if (!data?.length) {
     return unflagZeroRowResult(supabase, userId)
   }

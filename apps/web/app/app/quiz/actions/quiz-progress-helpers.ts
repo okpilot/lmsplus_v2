@@ -9,7 +9,7 @@ export type ProgressResult = { success: true } | { success: false; error: string
 /** `stale`: the server ignored the save because it already holds a newer one. */
 export type AnswerSaveResult = { success: true; stale: boolean } | { success: false; error: string }
 
-/** snake_case jsonb shape _validate_progress_answer (mig 20261002000300) accepts, per question type. */
+/** snake_case jsonb shape _validate_progress_answer accepts, per question type. */
 export function toAnswerJson(answer: ProgressAnswerInput): Json {
   if ('selectedOptionId' in answer) return { selected_option_id: answer.selectedOptionId }
   if ('responseText' in answer) return { response_text: answer.responseText }

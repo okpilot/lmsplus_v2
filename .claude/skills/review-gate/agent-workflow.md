@@ -4,13 +4,28 @@
 
 ---
 
+## Think First (before every plan and every issue)
+Talk only: no plan, no code, no issue. Small work gets a short answer, not no answer.
+1. **Problem** — what is wrong, who needs it solved, and what proves the cause?
+2. **What exists** — code, rules and checks (`node .claude/hooks/catalogue.mjs q`), decisions, open and closed issues, unfinished branches. What depends on it? Name the searches.
+3. **Smallest answer** — take the first that works: do nothing, remove, fix what exists, build new. Say why each earlier one fails.
+4. **Size** — estimated lines for app, database, checks, tests and docs. What can go? Can it be simpler or faster?
+5. **Consequences** — what changes for everything that depends on it? What is not known, or unclear in the request?
+
+Show the short answer, then stop. The plan starts after the product owner says yes.
+- **Stop again** when the plan or the branch passes twice the agreed size, when a repair needs a new part, or when a second check of the plan still finds gaps that block it. Talk to the product owner, or ask independent agents, each from a different angle. Prove the worth of each part: what goes wrong for a person without it? Keep what is proven, also when it is complex. Split, shrink or drop the rest. Each part solves one problem and works alone.
+- **Small items go together:** one list, one line each, do or drop. One cause gets one solution.
+- A fixup after a review round is inside the yes. An autonomous command with an active goal is the yes for the work that it names: the answer and its size go into the plan, and at "Stop again" the item stops and goes into the handoff.
+### Before an issue
+Search open and closed issues, decisions and the code. Add to the issue that covers it, join issues with one cause, propose to close an issue that is no longer true. A new issue needs the product owner's "do", and names its proof, the searches and its related issues. An issue that another rule requires (for example a deferred finding or a coverage gap) needs the search, but no "do"; say "not proven" if so. An open security gap is always recorded, and its public issue names only area, priority and effort: `.claude/skills/security/SKILL.md`, R-SECRET-04.
+
+---
+
 ## Plan Validation Pipeline (runs BEFORE any code is written)
 Scope: CLAUDE.md § NEVER DO — Workflow hard stops (pipeline, plan + plan-critic).
 
 ```
-User request ▼ Explore (subagents map relevant code) ▼ Root cause check (is the described fix the RIGHT fix?)
-    ▼
-Requirement interview (every change except a single-file edit under 10 lines — skip conditions below)
+Think First ▼ product owner says yes
     ▼
 Draft plan (files to change, approach, risks)
     ├─► Impact analysis / Contract check / Pattern scan / Doc-schema check / Security surface
@@ -24,11 +39,6 @@ Validated plan (affected files, test updates, doc updates, risks) ▼ Plan-criti
 User approves → Tests first (test-author) → Execute
 ```
 
-### Requirement Interview (runs AFTER root cause check, BEFORE drafting the plan)
-Surface requirement ambiguities as explicit questions before drafting the plan.
-**Template** (3-5 questions): scope boundaries; behavioral ambiguities; priority trade-offs.
-**Auto-skip when ANY apply:** a fixup after a review round; single-file bug fix with clear repro and single root cause; user says "skip interview"; zero ambiguities found (state which of the three categories were checked and found unambiguous).
-Answers feed the plan draft. On by default for every change except a single-file edit under 10 lines — never skipped silently: state the auto-skip condition that applies, or "No ambiguities identified", or ask.
 ### What each validation step does:
 
 | Step | What to check | How | Blocker if... |
@@ -45,6 +55,7 @@ Answers feed the plan draft. On by default for every change except a single-file
 PLAN — [task description]
 Files to change: path/to/file.ts (lines ~X-Y) — what and why
 Files affected: path/to/file.test.ts — update assertion from X to Y; docs/database.md — update soft-delete matrix row for table Z
+Size: [the lines that the product owner agreed to]
 Risks: [specific edge case or known concern]
 Sources: official docs for the versions in use / industry-practice links consulted (CLAUDE.md RULE 00 point 1) for the libraries/areas touched; `n/a — <reason>` allowed
 Validation: ✓ Impact [N callers, conflicts] ✓ Contracts [N test files, M need updates] ✓ Patterns [matches/diverges + why; the existing implementation of each new operation, or the git grep showing none] ✓ Docs [drift/update] ✓ Security [n/a or rule N]
@@ -56,17 +67,8 @@ Run plan-critic (sonnet), two agents per CLAUDE.md RULE 00 point 6, via the Agen
 **Approach first:** plan-critic re-challenges the approach before details (`plan-critic.md § Approach Check`).
 **One run, not rounds.** plan-critic runs **ONCE**. Fix APPLY-worthy findings and proceed; an unresolvable ISSUE or CRITICAL escalates to the user instead of another round. A heavy redraft is a new plan with its own single run. `agent-critic.md § Loop Round Discipline` governs the pre-push gate's reviewers, not plan-critic.
 **Timeout:** warn past 60s for plans up to 10 files, 120s beyond.
-### DO
-- Run the interview for every change except a single-file edit under 10 lines unless auto-skip conditions apply.
-- Include test updates in the plan, not as an afterthought.
-- Use Explore agents for impact analysis — don't guess who calls a function.
-- Block execution if a validation step reveals a conflict. Revise the plan first.
 ### NEVER
-- Skip validation because the change "seems simple."
-- Skip the interview silently — state the auto-skip condition that applies, "No ambiguities identified", or present questions.
 - Proceed to execution with unresolved plan-critic ISSUE/CRITICAL findings.
-- Implement first and fix tests/docs later — plan them together.
-- Guess at existing behavior — read the code and tests to verify.
 - Proceed to execution with unresolved validation conflicts.
 
 ---
@@ -338,30 +340,6 @@ If `TaskCreate`/`TaskUpdate`/`TaskList` are unavailable, track in session summar
 - Create tasks via TaskCreate for features with 5+ steps.
 ### NEVER
 - Start a new session on in-progress work without checking TaskList first.
-
----
-
-## Proactive Engineering Guidance (MANDATORY)
-Flag non-obvious consequences before they become tech debt — never execute silently when a step is missing.
-### When to speak up:
-
-| Situation | What to say |
-|-----------|-------------|
-| Major dependency bump | "This needs a migration pass for deprecated APIs — let's do it in the same PR" |
-| Adding a new quality tool | "Let's configure exclusions for generated code first, then run a local baseline before enabling in CI" |
-| Adding a new CI check | "Let me run this locally first to triage the baseline — we don't want surprise failures blocking PRs" |
-| Architectural shortcut | "This works now but will cause [specific problem] when [specific trigger] — here's the alternative" |
-| Process gap | "We don't have a rule for X yet — here's what can go wrong and the rule I'd suggest" |
-### DO
-- Explain the *why* briefly — one sentence, not a lecture.
-- Flag before executing, not after the mess.
-- Suggest the fix alongside the warning.
-- If the user decides to proceed anyway, respect that — but log it.
-### NEVER
-- Execute silently when you know a step is missing.
-- Assume the user knows industry conventions — explain them.
-- Wait for tech debt to accumulate before mentioning it.
-- Over-explain or block progress — keep it brief and actionable.
 
 ---
 

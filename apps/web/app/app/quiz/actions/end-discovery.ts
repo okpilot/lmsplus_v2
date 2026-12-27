@@ -7,16 +7,11 @@ import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { resolveZeroRowWrite } from './_caller-active'
 import { NOT_ACTIVE } from './progress-error-messages'
 
-// Optional payload. When sessionId is provided, the teardown is scoped to that one
-// row (the orphan-cleanup path in startStudy) so a slow failing request can never
-// tombstone a newer discovery row from a concurrent retry. Absent (the Exit-button
-// case), the teardown clears every active discovery row for the caller.
+// With `sessionId`, only that row ends: a slow request must not end a newer row.
 const EndDiscoveryInput = z.object({ sessionId: z.uuid().optional() }).optional()
 
 type ServerSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
-// Scope to the single created row when the caller passed an id (orphan cleanup);
-// otherwise clear every active discovery row (Exit button).
 function discoveryRowsQuery(supabase: ServerSupabaseClient, userId: string, sessionId?: string) {
   const query = supabase
     .from('quiz_sessions')
@@ -39,16 +34,8 @@ function zeroRowResult(supabase: ServerSupabaseClient, userId: string) {
 }
 
 /**
- * Soft-deletes the caller's active discovery (Study Mode) session row(s), keyed by
- * student + mode — owner-scoped via the user client (RLS WITH CHECK already permits
- * a student to set deleted_at on their own quiz_sessions; see discardQuiz). Called
- * on Discovery Exit (blanket teardown) and as best-effort teardown if startStudy
- * fails after creating the row (scoped to that one sessionId), so a single active
- * session can never strand and block other modes.
- *
- * Zero rows affected is a VALID no-op here (the row was abandoned, already cleared,
- * or never created) unless the caller is deactivated: RLS then refuses the write
- * silently, so a zero-row result with no visible own users row is a failure.
+ * Soft-deletes the active discovery session of the caller. Zero rows is a success, except for a
+ * deactivated caller: RLS refuses that write without an error.
  */
 export async function endDiscovery(raw?: unknown): Promise<ActionResult> {
   let input: { sessionId?: string } | undefined

@@ -469,4 +469,36 @@ describe('getQuizReportQuestions — non-MC report (app-layer integration)', () 
     const r = await getQuizReportQuestions({ sessionId: nmSessionId, page: 1 })
     expect(r.ok).toBe(false)
   })
+
+  it('keeps the mark of a dialog that was deleted after the session', async () => {
+    await signInAs(nmEmail, nmPassword)
+    const readDialog = async () => {
+      const r = await getQuizReportQuestions({ sessionId: nmSessionId, page: 1 })
+      if (!r.ok) throw new Error(r.error)
+      return r.questions.find((q) => q.questionId === dialogFillId)
+    }
+    const setDeletedAt = async (deletedAt: string | null) => {
+      const { data, error } = await admin
+        .from('questions')
+        .update({ deleted_at: deletedAt })
+        .eq('id', dialogFillId)
+        .select('id')
+      if (error) throw new Error(`setDeletedAt: ${error.message}`)
+      if (data?.length !== 1) throw new Error('setDeletedAt: no row')
+    }
+    expect(await readDialog()).toMatchObject({ questionType: 'dialog_fill' })
+
+    try {
+      await setDeletedAt(new Date().toISOString())
+
+      // 2 of 3 blanks were correct.
+      expect(await readDialog()).toMatchObject({
+        questionType: 'unavailable',
+        isCorrect: false,
+        parts: { correct: 2, total: 3 },
+      })
+    } finally {
+      await setDeletedAt(null)
+    }
+  })
 })

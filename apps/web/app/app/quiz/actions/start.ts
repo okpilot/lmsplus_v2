@@ -9,10 +9,13 @@ import { NOT_ENROLLED, NOT_ENROLLED_TOKEN } from './progress-error-messages'
 
 const StartQuizInput = z.object({
   subjectId: z.uuid(),
-  topicIds: z.array(z.uuid()).optional(),
-  subtopicIds: z.array(z.uuid()).optional(),
+  topicIds: z.array(z.uuid()).max(500).optional(),
+  subtopicIds: z.array(z.uuid()).max(500).optional(),
   count: z.number().int().min(1).max(500),
-  filters: z.array(z.enum(['all', 'unseen', 'incorrect', 'flagged'])).default(['all']),
+  filters: z
+    .array(z.enum(['all', 'unseen', 'incorrect', 'flagged']))
+    .max(4)
+    .default(['all']),
   calcMode: z.enum(['all', 'only', 'exclude']).default('all'),
   imageMode: z.enum(['all', 'only', 'exclude']).default('all'),
 })

@@ -14,7 +14,6 @@ import {
   _resetConnectionState,
   getConnectionSnapshot,
   getConnectionStatus,
-  subscribeConnection,
 } from './connection-state'
 import { _resetWithReconnect, ATTEMPT_TIMEOUT_MS, withReconnect } from './with-reconnect'
 
@@ -45,7 +44,7 @@ describe('withReconnect slow saves', () => {
     gate.release()
     await expect(result).resolves.toBe(OK)
     expect(fn).toHaveBeenCalledTimes(1)
-    expect(getConnectionSnapshot()).toEqual({ status: 'saved', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('leaves the status alone when the request settles while the link is being checked', async () => {
@@ -67,10 +66,10 @@ describe('withReconnect slow saves', () => {
     await vi.advanceTimersByTimeAsync(0)
     gate.probe(true)
     await expect(result).resolves.toBe(OK)
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
-  it('does not report saved when a request that was only slow later fails the batch', async () => {
+  it('clears still-saving when the slow request ends with a server error', async () => {
     mockLinkIsDown.mockResolvedValue(false)
     mockClassify.mockResolvedValue('server')
     const gate: { fail: () => void } = { fail: () => {} }
@@ -86,26 +85,7 @@ describe('withReconnect slow saves', () => {
     expect(getConnectionStatus()).toBe('ok')
   })
 
-  it('keeps an earlier failure from reading as saved when a slow wait turns offline', async () => {
-    mockLinkIsDown.mockResolvedValueOnce(false).mockResolvedValue(true)
-    mockClassify.mockResolvedValue('server')
-    const slowA = new Promise<typeof OK>((resolve) => setTimeout(() => resolve(OK), 40_000))
-    const rejected = { success: false as const, error: 'refused' }
-    const a = withReconnect(vi.fn().mockReturnValue(slowA))
-    const b = withReconnect(vi.fn().mockResolvedValue(rejected))
-    const slowC = () => new Promise<typeof OK>((resolve) => setTimeout(() => resolve(OK), 40_000))
-    const c = withReconnect(vi.fn(slowC))
-    const seen: string[] = []
-    subscribeConnection(() => seen.push(getConnectionStatus()))
-    await vi.advanceTimersByTimeAsync(ATTEMPT_TIMEOUT_MS)
-    expect(getConnectionStatus()).toBe('slow')
-    await vi.advanceTimersByTimeAsync(90_000)
-    await Promise.all([a, b, c])
-    expect(seen).not.toContain('saved')
-    expect(getConnectionStatus()).toBe('ok')
-  })
-
-  it('stays offline when a slow wait finds the link already marked down', async () => {
+  it('reads slow, not offline, for a call that hangs after the server answered an earlier one', async () => {
     mockLinkIsDown.mockResolvedValueOnce(true).mockResolvedValue(false)
     const slowA = new Promise<typeof OK>((resolve) => setTimeout(() => resolve(OK), 40_000))
     const slowB = new Promise<typeof OK>((resolve) => setTimeout(() => resolve(OK), 80_000))
@@ -113,8 +93,10 @@ describe('withReconnect slow saves', () => {
     const b = withReconnect(vi.fn().mockReturnValue(slowB))
     await vi.advanceTimersByTimeAsync(ATTEMPT_TIMEOUT_MS)
     expect(getConnectionStatus()).toBe('offline')
-    await vi.advanceTimersByTimeAsync(40_000 + 100)
-    expect(getConnectionStatus()).toBe('offline')
+    await vi.advanceTimersByTimeAsync(25_100)
+    expect(getConnectionStatus()).toBe('ok')
+    await vi.advanceTimersByTimeAsync(ATTEMPT_TIMEOUT_MS)
+    expect(getConnectionStatus()).toBe('slow')
     await vi.runAllTimersAsync()
     await Promise.all([a, b])
   })

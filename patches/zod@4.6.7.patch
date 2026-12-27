@@ -1,0 +1,38 @@
+diff --git a/v4/core/checks.cjs b/v4/core/checks.cjs
+index b457efb619ddea6ca6136482d98d39c8657b581e..dc4267d43c19d574c4c4e4388db82a917c958dff 100644
+--- a/v4/core/checks.cjs
++++ b/v4/core/checks.cjs
+@@ -37,12 +37,12 @@ exports.$ZodCheck = core.$constructor("$ZodCheck", (inst, def) => {
+ /** Default `when` for size-based checks: run only on non-nullish values with a `size`. */
+ const _whenHasSize = (payload) => {
+     const val = payload.value;
+-    return !util.nullish(val) && val.size !== undefined;
++    return !util.nullish(val) && typeof val.size === "number";
+ };
+ /** Default `when` for length-based checks: run only on non-nullish values with a `length`. */
+ const _whenHasLength = (payload) => {
+     const val = payload.value;
+-    return !util.nullish(val) && val.length !== undefined;
++    return !util.nullish(val) && typeof val.length === "number";
+ };
+ const numericOriginMap = {
+     number: "number",
+diff --git a/v4/core/checks.js b/v4/core/checks.js
+index 6bd3531478ce3596bad135f182f54727667dd839..8890c8c719e697d46e99fa4787efc39b83bd9cce 100644
+--- a/v4/core/checks.js
++++ b/v4/core/checks.js
+@@ -11,12 +11,12 @@ export const $ZodCheck = /*@__PURE__*/ core.$constructor("$ZodCheck", (inst, def
+ /** Default `when` for size-based checks: run only on non-nullish values with a `size`. */
+ const _whenHasSize = (payload) => {
+     const val = payload.value;
+-    return !util.nullish(val) && val.size !== undefined;
++    return !util.nullish(val) && typeof val.size === "number";
+ };
+ /** Default `when` for length-based checks: run only on non-nullish values with a `length`. */
+ const _whenHasLength = (payload) => {
+     const val = payload.value;
+-    return !util.nullish(val) && val.length !== undefined;
++    return !util.nullish(val) && typeof val.length === "number";
+ };
+ const numericOriginMap = {
+     number: "number",

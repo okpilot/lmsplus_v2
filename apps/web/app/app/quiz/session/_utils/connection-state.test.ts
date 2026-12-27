@@ -3,8 +3,6 @@ import {
   _resetConnectionState,
   adjustPending,
   getConnectionSnapshot,
-  getConnectionStatus,
-  markSaved,
   setConnectionStatus,
   subscribeConnection,
 } from './connection-state'
@@ -21,7 +19,7 @@ afterEach(() => {
 
 describe('connection state', () => {
   it('starts ok with nothing pending', () => {
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
+    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0, waitingSince: null })
   })
 
   it('notifies subscribers when the status changes and not when it stays the same', () => {
@@ -53,17 +51,16 @@ describe('connection state', () => {
     expect(getConnectionSnapshot()).not.toBe(before)
   })
 
-  it('shows saved briefly and then returns to ok', () => {
-    markSaved()
-    expect(getConnectionStatus()).toBe('saved')
-    vi.advanceTimersByTime(1500)
-    expect(getConnectionStatus()).toBe('ok')
-  })
-
-  it('keeps a newer status when the saved timer fires after a new outage', () => {
-    markSaved()
+  it('keeps the start of the wait between offline and slow, and drops it when the wait ends', () => {
+    vi.setSystemTime(1000)
+    setConnectionStatus('slow')
+    vi.setSystemTime(2000)
     setConnectionStatus('offline')
-    vi.advanceTimersByTime(5000)
-    expect(getConnectionStatus()).toBe('offline')
+    adjustPending(1)
+    expect(getConnectionSnapshot().waitingSince).toBe(1000)
+    setConnectionStatus('ok')
+    expect(getConnectionSnapshot().waitingSince).toBeNull()
+    setConnectionStatus('offline')
+    expect(getConnectionSnapshot().waitingSince).toBe(2000)
   })
 })

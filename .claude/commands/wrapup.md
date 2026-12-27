@@ -15,13 +15,10 @@ Sync the project board, docs, and leave things clean for next session.
   ```
 
 - For each: is it actually done? → close the issue. Still in progress? → leave it, add a comment with current state.
-- Any work done this session that has no issue? → create one and close it.
 
 ### 2. New issues discovered
 
-- Any bugs found during this session? → create issues, add to board with Priority + Size. An open security gap: `.claude/skills/security/SKILL.md`, R-SECRET-04.
-- Any tech debt noted? → create issues with `tech-debt` label.
-- Any feature ideas discussed? → create draft issues or full issues as appropriate.
+- List the bugs, debt and ideas of this session for the product owner: do or drop. Each "do", and each open security gap without asking: `.claude/skills/review-gate/agent-workflow.md` § Before an issue.
 
 ### 3. Docs sync — VERIFY, don't discover
 
@@ -64,7 +61,7 @@ Run through each item. Report pass/fail with brief notes.
 **Plan:**
 - **Plan artifact** — if a plan was saved under `.work/` this session, is it up-to-date with what was actually implemented? Any deviations not recorded?
 - **Doc drift** — did doc-updater report any DRIFT findings? Were they resolved (doc updated or code fixed)?
-- **Interview phase** — run, or skipped with a stated auto-skip condition or "No ambiguities identified" (`.claude/skills/review-gate/agent-workflow.md` § Requirement Interview).
+- **Think First** — before each plan, the short answer was approved, or an active goal named the work.
 
 **Task tracking:**
 - **Task persistence** — if TaskCreate was used, are all tasks marked completed or properly noted as in-progress for next session?
@@ -72,7 +69,7 @@ Run through each item. Report pass/fail with brief notes.
 
 **Process compliance:**
 - **Context7 compliance** — list any instance where training data or web search was used for external tools before checking Context7. Note consequences.
-- **Orphaned follow-ups** — grep the conversation for "follow-up", "separate issue", "later", "next session". Did each get a GitHub issue?
+- **Orphaned follow-ups** — grep the conversation for "follow-up", "separate issue", "later", "next session". Is each on the do-or-drop list?
 - **Deferred items tracked** — anything marked DEFER in review triage — was a GitHub issue created?
 - **Secret hygiene** — any secrets logged, echoed, or displayed during the session? Note if rotation needed.
 

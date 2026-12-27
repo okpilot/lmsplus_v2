@@ -38,51 +38,44 @@ describe('fireProgressSave while the network is down', () => {
     mockClassify.mockResolvedValue('offline')
     mockSavePosition.mockRejectedValueOnce(new TypeError('fetch failed'))
     mockSavePosition.mockResolvedValue({ success: true })
-    const onSuccess = vi.fn()
-    fireProgressSave({
+    const settled = vi.fn()
+    const save = fireProgressSave({
       kind: 'position',
       sessionId: 's',
       input: { currentIndex: 2 },
-      onSuccess,
-      onMappedError: vi.fn(),
     })
+    void save.then(settled)
     await vi.advanceTimersByTimeAsync(0)
     expect(getConnectionStatus()).toBe('offline')
-    expect(onSuccess).not.toHaveBeenCalled()
+    expect(settled).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     expect(mockSavePosition).toHaveBeenCalledTimes(2)
-    expect(onSuccess).toHaveBeenCalledTimes(1)
+    await expect(save).resolves.toEqual({ outcome: 'saved' })
   })
 
-  it('shows no inline error behind the overlay when the sign-in expired', async () => {
+  it('gives no message for the page behind the dialog when the sign-in expired', async () => {
     mockClassify.mockResolvedValue('signed-out')
     mockSaveAnswer.mockResolvedValue({ success: false, error: SIGN_IN })
-    const onMappedError = vi.fn()
-    fireProgressSave({
+    const save = fireProgressSave({
       kind: 'answer',
       sessionId: 's',
       input: {},
-      onSuccess: vi.fn(),
-      onMappedError,
     })
     await vi.advanceTimersByTimeAsync(0)
-    expect(onMappedError).not.toHaveBeenCalled()
+    await expect(save).resolves.toEqual({ outcome: 'refused' })
     expect(getConnectionStatus()).toBe('signed-out')
   })
 
-  it('shows the inline sign-in message when the browser still has a valid session', async () => {
+  it('gives the sign-in message when the browser still has a valid session', async () => {
     mockClassify.mockResolvedValue('server')
     mockSaveAnswer.mockResolvedValue({ success: false, error: SIGN_IN })
-    const onMappedError = vi.fn()
-    fireProgressSave({
+    const save = fireProgressSave({
       kind: 'answer',
       sessionId: 's',
       input: {},
-      onSuccess: vi.fn(),
-      onMappedError,
     })
     await vi.advanceTimersByTimeAsync(0)
-    expect(onMappedError).toHaveBeenCalledWith(SIGN_IN)
+    await expect(save).resolves.toEqual({ outcome: 'refused', message: SIGN_IN })
     expect(getConnectionStatus()).toBe('ok')
   })
 })

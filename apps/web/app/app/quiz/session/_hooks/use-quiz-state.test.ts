@@ -249,7 +249,7 @@ describe('useQuizState — answer selection', () => {
 
   it('blocks concurrent answer selections until the first completes', async () => {
     // Simulate a slow checkAnswer so both calls can be in-flight simultaneously.
-    // Without lockedQuestionsRef, both calls would pass the answers.has() check
+    // Without the lock of the answer engine, both calls would pass the answers.has() check
     // (state hasn't updated yet) and both would call checkAnswer.
     // With the ref lock, the second call should be dropped immediately.
     let resolveFirst: (() => void) | null = null
@@ -278,7 +278,7 @@ describe('useQuizState — answer selection', () => {
     )
 
     // Fire both calls without awaiting between them — simulating a rapid double-click.
-    // The second call must be blocked by lockedQuestionsRef before state has settled.
+    // The second call must be blocked by the lock of the answer engine before state has settled.
     await act(async () => {
       const p1 = result.current.handleSelectAnswer('opt-a')
       const p2 = result.current.handleSelectAnswer('opt-b')
@@ -510,7 +510,7 @@ describe('useQuizState — exam mode initial answer recovery', () => {
   it('reflects pre-loaded answers in answeredCount when mode is exam', () => {
     // This is the reload/recovery regression guard for #575.
     // On page reload the server read path passes initialAnswers back to useQuizState
-    // with mode="exam". Before the fix, useExamAnswerBuffer ignored initialAnswers and
+    // with mode="exam". Before the fix, the exam code ignored initialAnswers and
     // answeredCount was always 0, causing the answer buffer to reset on every refresh.
     const { result } = renderHook(() =>
       useQuizState({

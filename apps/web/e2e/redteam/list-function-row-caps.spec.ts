@@ -7,7 +7,8 @@
  * row cap of the API (1000) does not hide a missing cap.
  *
  * TU (input-injection): a student sends one question id 2000 times to `get_quiz_questions`.
- * Expected: one row. CONTROL: two different ids give two rows.
+ * Expected: the refusal `too_many_questions` and no rows. 500 times the same id gives one row.
+ * CONTROL: two different ids give two rows.
  *
  * Hermetic: own subject, topic and questions in redteam-other-org; afterAll soft-deletes them.
  */
@@ -160,7 +161,7 @@ test.describe('Red Team: row caps of list functions (TT, TU)', () => {
     }
   })
 
-  test('TU: one question id sent 2000 times gives one row', async () => {
+  test('TU: one question id sent 2000 times is refused, 500 times gives one row', async () => {
     const [first, second] = questionIds
     const control = await student.rpc('get_quiz_questions', { p_question_ids: [first, second] })
     expect(control.error).toBeNull()
@@ -168,9 +169,15 @@ test.describe('Red Team: row caps of list functions (TT, TU)', () => {
       [first, second].sort(),
     )
 
-    const { data, error } = await student.rpc('get_quiz_questions', {
-      p_question_ids: Array.from({ length: 2000 }, () => first),
-    })
+    const send = (count: number) =>
+      student.rpc('get_quiz_questions', {
+        p_question_ids: Array.from({ length: count }, () => first),
+      })
+    const refused = await send(2000)
+    expect(refused.error?.message).toBe('too_many_questions')
+    expect(refused.data).toBeNull()
+
+    const { data, error } = await send(500)
     expect(error).toBeNull()
     expect(data).not.toBeNull()
     expect((data as { id: string }[]).map((row) => row.id)).toEqual([first])

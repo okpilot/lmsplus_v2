@@ -7,11 +7,7 @@ type BuildDiscoveryHandoffOpts = {
   subjectCode?: string
 }
 
-/**
- * The sessionStorage handoff payload Discovery writes for the real quiz session
- * runner. Shape matches what `readSessionHandoff`/`isValidSessionData` validate, plus
- * `mode: 'discovery'`.
- */
+/** The sessionStorage payload that `readSessionHandoff` validates. */
 export type DiscoveryHandoff = {
   userId: string
   sessionId: string
@@ -25,12 +21,8 @@ export type DiscoveryHandoff = {
 }
 
 /**
- * Pure transform: `StudyQuestion[]` → the Discovery handoff. Pre-marks every
- * question's correct option (selectedOptionId === correctOptionId, zero response
- * time) and seeds correct MC feedback so the runner opens each question in
- * answered/review state — browse-only, nothing scored. Only `id` + `correctOptionId`
- * ride along in the sessionStorage payload (explanations stay null to bound it); the
- * question content reaches the runner via the in-memory prefetch, or a fetch on a miss.
+ * Marks the correct option of each question as the answer, so the runner opens each question as
+ * answered. Explanations stay null, because the browser limits the size of sessionStorage.
  */
 export function buildDiscoveryHandoff(
   questions: StudyQuestion[],

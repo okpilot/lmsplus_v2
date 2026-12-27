@@ -14,7 +14,7 @@ type OrderingInputProps = Readonly<{
   onSubmit: (order: string[]) => void
   /** Disabled while a session-level submit is in flight. */
   disabled: boolean
-  /** True only while this answer is being checked — drives the spinner. */
+  /** True while the answer of this question is checked. */
   submitting?: boolean
   /** Whether an answer has been submitted (locks dragging + drives reveal). */
   submitted?: boolean

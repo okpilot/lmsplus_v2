@@ -3,10 +3,9 @@ import {
   buildAnswerInput,
   buildPositionInput,
   fireProgressSave,
-  type SaveOutcome,
+  type SaveResult,
 } from './progress-save'
 import { getQuizDeviceId, nextAnswerSeq } from './quiz-device-id'
-import { failedAnswers, settleAnswerSend, trackAnswerSend } from './unsaved-answers'
 
 type SaveHandlers = {
   onSuccess: () => void
@@ -37,12 +36,13 @@ export function sendPositionSave(opts: PositionSaveOpts): void {
         timeSpentMs: Date.now() - leaving.startedAt,
       },
     }),
-    onSuccess: opts.onSuccess,
-    onMappedError: opts.onMappedError,
+  }).then(({ outcome, message }) => {
+    if (outcome === 'saved') opts.onSuccess()
+    if (message) opts.onMappedError(message)
   })
 }
 
-type AnswerSaveOpts = SaveHandlers & {
+type AnswerSaveOpts = Pick<SaveHandlers, 'onSuccess'> & {
   sessionId: string
   questionId: string
   draft: Omit<DraftAnswer, 'responseTimeMs'>
@@ -50,7 +50,7 @@ type AnswerSaveOpts = SaveHandlers & {
 }
 
 /** Fires the background answer save and resolves its outcome; a draft carrying no answer saves nothing. */
-export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | undefined> {
+export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveResult | undefined> {
   // Each user save gets a new seq; a re-send reuses its input, so it keeps its seq.
   const input = buildAnswerInput({
     sessionId: opts.sessionId,
@@ -61,43 +61,10 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
     seq: nextAnswerSeq(),
   })
   if (!input) return Promise.resolve(undefined)
-  const { sessionId, questionId } = opts
-  trackAnswerSend({ sessionId, questionId, input })
-  return fireProgressSave({
-    kind: 'answer',
-    sessionId,
-    input,
-    onSuccess: opts.onSuccess,
-    onMappedError: opts.onMappedError,
-  }).then((outcome) => {
-    settleAnswerSend({ sessionId, questionId, input, settled: outcome !== 'failed' })
-    return outcome
+  return fireProgressSave({ kind: 'answer', sessionId: opts.sessionId, input }).then((result) => {
+    if (result.outcome === 'saved') opts.onSuccess()
+    return result
   })
-}
-
-/** Re-sends the answer saves that failed; true when none is left unsaved. */
-export async function resendUnsavedAnswers(opts: {
-  sessionId: string
-  onMappedError: (message: string) => void
-  /** Called with the question id of each re-sent answer the server rejected for good. */
-  onRejected?: (questionId: string) => void
-}): Promise<boolean> {
-  const { sessionId } = opts
-  await Promise.all(
-    failedAnswers(sessionId).map(async ({ questionId, input }) => {
-      trackAnswerSend({ sessionId, questionId, input })
-      const outcome = await fireProgressSave({
-        kind: 'answer',
-        sessionId,
-        input,
-        onSuccess: () => {},
-        onMappedError: opts.onMappedError,
-      })
-      settleAnswerSend({ sessionId, questionId, input, settled: outcome !== 'failed' })
-      if (outcome === 'rejected') opts.onRejected?.(questionId)
-    }),
-  )
-  return failedAnswers(sessionId).length === 0
 }
 
 type RunnerSaveDeps = SaveHandlers & {
@@ -120,7 +87,7 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         leaving && left ? { questionId: left.id, startedAt: visitStartedAt() } : undefined
       sendPositionSave({ ...base, target, pins, leaving: visit })
     },
-    saveAnswer(draft: Omit<DraftAnswer, 'responseTimeMs'>): Promise<SaveOutcome | undefined> {
+    saveAnswer(draft: Omit<DraftAnswer, 'responseTimeMs'>): Promise<SaveResult | undefined> {
       const question = currentQuestion()
       if (!enabled || !question) return Promise.resolve(undefined)
       return sendAnswerSave({

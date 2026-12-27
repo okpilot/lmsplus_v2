@@ -1,5 +1,5 @@
 import { INVALID_INPUT, isDisplayableProgressError } from '../../actions/progress-error-messages'
-import { getConnectionStatus, setConnectionStatus } from './connection-state'
+import { setConnectionStatus } from './connection-state'
 import type { Hold } from './hold-types'
 
 type Verdict = 'retry' | 'done'
@@ -23,7 +23,7 @@ function chosen(): Promise<Verdict> {
   return new Promise((resolve) => {
     choose = (verdict) => {
       choose = null
-      setConnectionStatus(verdict === 'retry' ? 'slow' : 'ok')
+      setConnectionStatus('ok')
       resolve(verdict)
     }
   })
@@ -41,32 +41,21 @@ export function skipRefusedSave() {
 
 type SaveResult = { success: boolean; error?: string }
 
-type AnswerHold = Hold<SaveResult> & {
-  /** True once the student chose Continue without it for this save. */
-  skipped: boolean
-}
-
-/** Builds the `hold` for ONE answer save: retry a transient failure (unmapped refusal or a thrown save) twice, then wait for the student. */
-export function refusedAnswerHold(): AnswerHold {
+/**
+ * Builds the `hold` for ONE answer: it sends a transient failure (an unmapped refusal or a thrown
+ * call) again twice. After that `atEnd` decides; by default it waits for the student.
+ */
+export function refusedAnswerHold(atEnd: () => Promise<Verdict> = chosen): Hold<SaveResult> {
   let retries = 0
-  const hold: AnswerHold = Object.assign(
-    async (outcome: Parameters<AnswerHold>[0]): Promise<Verdict> => {
-      if (outcome.kind === 'value') {
-        const { success, error } = outcome.value
-        if (success || typeof error !== 'string' || !isTransientRefusal(error)) return 'done'
-      }
-      const delay = RETRY_DELAYS_MS[retries]
-      if (delay === undefined) {
-        const verdict = await chosen()
-        if (verdict === 'done') hold.skipped = true
-        return verdict
-      }
-      retries += 1
-      if (getConnectionStatus() === 'offline') setConnectionStatus('slow')
-      await new Promise((resolve) => setTimeout(resolve, delay))
-      return 'retry'
-    },
-    { skipped: false },
-  )
-  return hold
+  return async (outcome) => {
+    if (outcome.kind === 'value') {
+      const { success, error } = outcome.value
+      if (success || typeof error !== 'string' || !isTransientRefusal(error)) return 'done'
+    }
+    const delay = RETRY_DELAYS_MS[retries]
+    if (delay === undefined) return atEnd()
+    retries += 1
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    return 'retry'
+  }
 }

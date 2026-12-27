@@ -15,8 +15,6 @@ export type CheckAnswerResult =
     }
   | { success: false; error: string }
 
-// Per-blank grading result for dialog_fill (from check_non_mc_answer's
-// `blanks` array). `canonical` is the revealed correct answer for that blank.
 export type DialogBlankResult = {
   index: number
   isCorrect: boolean
@@ -143,8 +141,6 @@ export type QuestionFilterValue = 'all' | 'unseen' | 'incorrect' | 'flagged'
 
 export type CalcMode = 'all' | 'only' | 'exclude'
 
-// Tri-state filter on whether a question carries an image (#864). Same shape as
-// CalcMode: 'only' = image questions only, 'exclude' = hide them, 'all' = default.
 export type ImageMode = 'all' | 'only' | 'exclude'
 
 /** Server-preloaded setup data: lets subject changes on /app/quiz run without a request. */

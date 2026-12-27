@@ -13,12 +13,7 @@ type QuestionFiltersProps = {
   imageMode: ImageMode
   onImageModeChange: (mode: ImageMode) => void
   unseenLabel?: string
-  /**
-   * Show the calculation and image toggle groups. Default `true`; VFR RT opts out
-   * because radiotelephony has no calculation or image questions, so the two "Only …"
-   * toggles yield an empty pool and the two "Exclude …" ones are no-ops (#1189).
-   * Same default-on opt-out shape as TopicTree/TopicRow's `showCode`.
-   */
+  /** VFR RT passes `false`: its questions have no calculation and no image. */
   showCalcImageToggles?: boolean
 }
 

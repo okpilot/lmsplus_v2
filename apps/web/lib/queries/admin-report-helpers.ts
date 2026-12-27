@@ -95,7 +95,8 @@ export async function fetchPageAnswerRows(
  * The question rows of one report page. PRECONDITION: the caller has checked that the session has
  * ended; this function does not. `options` holds no answer key: a database trigger removes
  * `correct`, and the correct option comes from get_admin_report_correct_options.
- * No `deleted_at` filter: a report keeps the questions that were deleted later.
+ * No `deleted_at` filter: a report keeps the questions that were deleted later (docs/security.md §15
+ * (c)).
  */
 export async function fetchPageQuestions(
   pageQuestionIds: string[],

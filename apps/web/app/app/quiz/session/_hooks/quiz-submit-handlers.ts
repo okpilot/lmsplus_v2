@@ -2,20 +2,19 @@ import type { useRouter } from 'next/navigation'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import { reportUrl } from '@/lib/constants/report-paths'
 import type { DraftAnswer } from '../../types'
-import { getConnectionStatus } from '../_utils/connection-state'
-import { resendUnsavedAnswers } from '../_utils/progress-sync-saves'
+import { getConnectionStatus, isWaiting, subscribeConnection } from '../_utils/connection-state'
 import { runnerToken } from '../_utils/runner-exit'
 import { isTakenOver } from '../_utils/session-takeover'
 import { whenQueueIdle } from '../_utils/with-reconnect'
 import { handleDiscardSession, handleSaveSession, handleSubmitSession } from './quiz-submit'
+import type { AnswerStore } from './use-answer-engine'
 
 type AppRouterInstance = ReturnType<typeof useRouter>
 
 /** Which finish-dialog action is currently in flight, or null when idle. */
 export type QuizPendingAction = 'submit' | 'save' | 'discard' | null
 
-/** If the post-submit soft navigation hasn't unmounted this component within this window,
- * hard-navigate to the report so the student is never stranded on "Submitting…". (#909) */
+/** The soft navigation to the report can be cancelled; after this time, a hard one follows. */
 export const NAV_FALLBACK_MS = 4000
 
 /** Deps shared by every handler builder — identity + the submitting/error/re-entry state. */
@@ -25,25 +24,21 @@ type BaseDeps = {
   router: AppRouterInstance
   setPendingAction: (v: QuizPendingAction) => void
   setError: (e: string | null) => void
+  /** True when an action stopped because the connection was lost or slow. */
+  setStopped: (v: boolean) => void
   submitted: React.RefObject<boolean>
   inFlight: React.RefObject<boolean>
-  /** Exam only: removes an answer the server rejected from the local buffer. */
-  dropAnswer?: (questionId: string) => void
 }
 
-/** Builds the per-action `{ router, setSubmitting, setError }` bundle handleSubmitSession /
- * handleSaveSession / handleDiscardSession expect, wiring the shared pendingAction + inFlight
- * re-entry lock. Exported standalone so its setSubmitting mapping is directly unit-testable. */
+type AnswerDeps = BaseDeps & { storeRef: React.RefObject<AnswerStore> }
+
 export function buildSharedFor(deps: BaseDeps) {
   return (action: Exclude<QuizPendingAction, null>) => ({
     router: deps.router,
     setSubmitting: (v: boolean) => {
       deps.setPendingAction(v ? action : null)
-      // Reset the submit re-entry lock when the submit finishes without having
-      // succeeded (on success, onSuccess sets submitted.current = true first, so
-      // inFlight stays locked — terminal; on error, submitted is still false —
-      // retryable). Scoped to 'submit' so a save/discard completion can never
-      // reset an in-flight submit's lock (inFlight is only set by handleSubmit).
+      // After a success `submitted` is true, so the lock stays. Only a submit sets the lock, so the
+      // end of a save or a discard must not release it.
       if (!v && action === 'submit' && !deps.submitted.current) deps.inFlight.current = false
     },
     setError: deps.setError,
@@ -52,7 +47,6 @@ export function buildSharedFor(deps: BaseDeps) {
 
 type SubmitDeps = Parameters<typeof buildHandleSubmit>[0]
 
-/** Runs the submit through handleSubmitSession, which finishes the session on the server. */
 function dispatchSubmission({
   deps,
   sharedFor,
@@ -78,15 +72,61 @@ function dispatchSubmission({
   })
 }
 
-/** Shows the action as in flight, then waits for every queued save to settle, so the action
- * cannot reach Next.js's action queue ahead of them. */
-async function waitForQueuedSaves(shared: ReturnType<ReturnType<typeof buildSharedFor>>) {
-  shared.setSubmitting(true)
-  shared.setError(null)
-  await whenQueueIdle()
+/** Resolves true once every queued save has settled, or false as soon as the calls must wait. */
+function queueIdleBeforeOutage(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const end = (idle: boolean) => {
+      unsubscribe()
+      resolve(idle)
+    }
+    const check = () => {
+      if (isWaiting(getConnectionStatus())) end(false)
+    }
+    const unsubscribe = subscribeConnection(check)
+    check()
+    void whenQueueIdle().then(() => end(true))
+  })
 }
 
-/** Arms a hard navigation to `url` unless the soft nav unmounts the caller first (#909). */
+type Shared = ReturnType<ReturnType<typeof buildSharedFor>>
+
+/**
+ * Shows the action as in flight, then waits for every queued save to settle, so the action cannot
+ * reach Next.js's action queue ahead of them. False: the action stopped, because the connection is
+ * lost or slow. A submit after the time is over never stops for that.
+ */
+async function waitForQueuedSaves(
+  deps: BaseDeps,
+  shared: Shared,
+  timeOver = false,
+): Promise<boolean> {
+  shared.setSubmitting(true)
+  shared.setError(null)
+  deps.setStopped(false)
+  if (timeOver) await whenQueueIdle()
+  else if (!(await queueIdleBeforeOutage())) {
+    deps.setStopped(true)
+    shared.setSubmitting(false)
+    return false
+  }
+  return true
+}
+
+/**
+ * `waitForQueuedSaves` for an action that needs the answers. It also stops when the session is taken
+ * over or signed out, and when an answer was refused during the wait. The screen shows each cause.
+ */
+async function waitForAnswers(deps: AnswerDeps, shared: Shared, timeOver = false) {
+  const refusedBefore = deps.storeRef.current.refusals.size
+  if (!(await waitForQueuedSaves(deps, shared, timeOver))) return false
+  const refused = !timeOver && deps.storeRef.current.refusals.size > refusedBefore
+  const ended = isTakenOver(deps.sessionId) || getConnectionStatus() === 'signed-out'
+  if (!refused && !ended) return true
+  shared.setSubmitting(false)
+  return false
+}
+
+/** The caller clears `timer` when it unmounts, so a soft navigation that works stops this one. */
 export function armHardNavFallback(
   timer: React.RefObject<ReturnType<typeof setTimeout> | null>,
   url: string,
@@ -94,19 +134,16 @@ export function armHardNavFallback(
 ) {
   if (timer.current) clearTimeout(timer.current)
   timer.current = setTimeout(() => {
-    // Soft nav didn't unmount us → it was cancelled. Safe even after a slow-but-successful nav.
     if (!shouldAssign || shouldAssign()) window.location.assign(url)
   }, NAV_FALLBACK_MS)
 }
 
-/** Arms the hard-navigation fallback for a soft nav that never unmounts this component. */
 function armNavFallback(deps: SubmitDeps) {
   armHardNavFallback(deps.navFallbackTimer, reportUrl(deps.examMode, deps.sessionId))
 }
 
 export function buildHandleSubmit(
-  deps: BaseDeps & {
-    answersRef: React.RefObject<Map<string, DraftAnswer>>
+  deps: AnswerDeps & {
     navFallbackTimer: React.RefObject<ReturnType<typeof setTimeout> | null>
     setShowFinishDialog: (v: boolean) => void
     isExam?: boolean
@@ -114,7 +151,7 @@ export function buildHandleSubmit(
   },
 ) {
   const sharedFor = buildSharedFor(deps)
-  return async function handleSubmit() {
+  return async function handleSubmit(timeOver = false) {
     if (deps.inFlight.current || deps.submitted.current) return
     deps.inFlight.current = true
     // Taken at press: a runner that unmounts during the waits below must not navigate.
@@ -123,57 +160,27 @@ export function buildHandleSubmit(
       deps.submitted.current = true
       deps.setShowFinishDialog(false)
     }
-    const shared = sharedFor('submit')
-    await waitForQueuedSaves(shared)
-    if (!(await resendOrStop(deps, shared))) {
-      deps.inFlight.current = false
-      return
-    }
+    if (!(await waitForAnswers(deps, sharedFor('submit'), timeOver))) return
     await dispatchSubmission({
       deps,
       sharedFor,
-      answers: deps.answersRef.current,
+      answers: deps.storeRef.current.answers,
       onSuccess,
       token,
     }).finally(() => {
-      // If submit rejected/threw before any setSubmitting(false), release the re-entry lock
-      // so the student can retry. On success onSuccess set submitted.current = true first, so
-      // the lock intentionally stays engaged here (terminal — navigating to the report).
+      // A throw can come before setSubmitting(false): release the lock for a new try.
       if (!deps.submitted.current) deps.inFlight.current = false
     })
     if (deps.submitted.current) armNavFallback(deps)
   }
 }
 
-const UNSAVED_ANSWERS_ERROR =
-  'Some answers have not saved yet. Check your connection and try again.'
-
-/** Re-sends failed answer saves; stops the save when one still fails or the server sent a message. */
-async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof buildSharedFor>>) {
-  let mapped: string | null = null
-  const saved = await resendUnsavedAnswers({
-    sessionId: deps.sessionId,
-    onMappedError: (m) => {
-      mapped = m
-    },
-    onRejected: deps.dropAnswer,
-  })
-  if (saved && mapped === null) return true
-  // The takeover and sign-in overlays already explain why; no message behind them.
-  if (!isTakenOver(deps.sessionId) && getConnectionStatus() !== 'signed-out') {
-    shared.setError(mapped ?? UNSAVED_ANSWERS_ERROR)
-  }
-  shared.setSubmitting(false)
-  return false
-}
-
-export function buildHandleSave(deps: BaseDeps) {
+export function buildHandleSave(deps: AnswerDeps) {
   const sharedFor = buildSharedFor(deps)
   return async function handleSave() {
     const token = runnerToken()
     const shared = sharedFor('save')
-    await waitForQueuedSaves(shared)
-    if (!(await resendOrStop(deps, shared))) return
+    if (!(await waitForAnswers(deps, shared))) return
     return handleSaveSession({ userId: deps.userId, sessionId: deps.sessionId, token, ...shared })
   }
 }
@@ -182,7 +189,7 @@ export function buildHandleDiscard(deps: BaseDeps) {
   const sharedFor = buildSharedFor(deps)
   return async function handleDiscard() {
     const token = runnerToken()
-    await waitForQueuedSaves(sharedFor('discard'))
+    if (!(await waitForQueuedSaves(deps, sharedFor('discard')))) return
     return handleDiscardSession({
       userId: deps.userId,
       sessionId: deps.sessionId,

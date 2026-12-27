@@ -7,7 +7,7 @@ export const StartQuizSessionSchema = z.object({
   mode: z.enum(['smart_review', 'quick_quiz', 'mock_exam']),
   subjectId: z.uuid().nullable(),
   topicId: z.uuid().nullable(),
-  questionIds: z.array(z.uuid()).min(1),
+  questionIds: z.array(z.uuid()).min(1).max(500),
 })
 
 export type StartQuizSessionInput = z.infer<typeof StartQuizSessionSchema>
@@ -365,7 +365,7 @@ export const UpsertExamConfigSchema = z
     totalQuestions: z.number().int().positive().max(200),
     timeLimitSeconds: z.number().int().positive().max(14400), // max 4 hours
     passMark: z.number().int().positive().max(100),
-    distributions: z.array(ExamConfigDistributionSchema).min(1),
+    distributions: z.array(ExamConfigDistributionSchema).min(1).max(200),
   })
   .refine(
     (c) => {

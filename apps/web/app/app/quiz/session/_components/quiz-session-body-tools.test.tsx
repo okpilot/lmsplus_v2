@@ -20,7 +20,12 @@ type Session = ReturnType<typeof useQuizSession>
 
 function makeSession(patch: { isExam: boolean; isDiscovery?: boolean }): Session {
   return {
-    s: { isExam: patch.isExam, questionId: 'q1' },
+    s: {
+      isExam: patch.isExam,
+      questionId: 'q1',
+      answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: false },
+    },
+    timer: { timeExpired: false },
     isDiscovery: patch.isDiscovery ?? false,
     tools: {
       calculatorOpen: false,

@@ -29,8 +29,6 @@ type Settle = SettleRefs & { gen: number; key: string }
 /** The restricting query, or null when nothing restricts the pool. */
 function toCountQuery(args: CountQuery) {
   const activeFilters = args.filters.filter((f) => f !== 'all')
-  // calcMode / imageMode AND-restrict independently, and Study/Discovery sets
-  // questionType — only short-circuit when nothing restricts the pool (#1008).
   if (
     !args.questionType &&
     !activeFilters.length &&
@@ -126,7 +124,6 @@ export function useFilteredCount(preload?: PreloadPromise): FilteredCountState {
       filters: QuestionFilterValue[],
       calcMode: CalcMode = 'all',
       imageMode: ImageMode = 'all',
-      // Study/Discovery passes 'multiple_choice' (MC-only fetch); quiz/exam omit it (#1008).
       questionType?: 'multiple_choice',
     ) {
       setCountError(false)

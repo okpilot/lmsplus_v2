@@ -9,6 +9,7 @@ import { FigureViewerHost } from './figure-viewer-host'
 const shortState = {
   currentIndex: 0,
   isExam: false,
+  answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: false },
   answering: false,
   existingAnswer: null,
   error: null,

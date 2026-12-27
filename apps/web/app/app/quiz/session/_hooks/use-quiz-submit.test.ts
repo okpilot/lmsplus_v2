@@ -1,7 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockRouter } from '@/lib/test-support/mock-router'
-import type { AnswerFeedback, DraftAnswer } from '../../types'
 
 // ---- Mocks ----------------------------------------------------------------
 
@@ -40,6 +39,7 @@ Object.defineProperty(window, 'location', {
 
 // ---- Subject under test ---------------------------------------------------
 
+import type { RecordedAnswer } from './use-answer-engine'
 import { NAV_FALLBACK_MS, useQuizSubmit } from './use-quiz-submit'
 
 // ---- Fixtures ------------------------------------------------------------
@@ -49,23 +49,21 @@ const SESSION_ID = 'sess-xyz'
 const Q1 = 'q1'
 const Q2 = 'q2'
 
-function makeAnswersRef(entries: [string, DraftAnswer][]) {
-  return { current: new Map(entries) }
+function makeStoreRef(entries: [string, RecordedAnswer][]) {
+  return { current: { answers: new Map(entries), refusals: new Map<string, string>() } }
 }
 
-function makeFeedbackRef(entries: [string, AnswerFeedback][] = []) {
-  return { current: new Map(entries) }
+const SAMPLE_ANSWER: RecordedAnswer = {
+  selectedOptionId: 'opt-a',
+  responseTimeMs: 500,
+  state: 'saved',
 }
-
-const SAMPLE_ANSWER: DraftAnswer = { selectedOptionId: 'opt-a', responseTimeMs: 500 }
 
 function makeDefaultOpts(overrides?: Partial<Parameters<typeof useQuizSubmit>[0]>) {
   return {
     userId: USER_ID,
     sessionId: SESSION_ID,
-    answersRef: makeAnswersRef([[Q1, SAMPLE_ANSWER]]),
-    feedbackRef: makeFeedbackRef(),
-    currentIndexRef: { current: 0 },
+    storeRef: makeStoreRef([[Q1, SAMPLE_ANSWER]]),
     router: createMockRouter({ replace: mockRouterReplace }),
     ...overrides,
   }
@@ -106,16 +104,18 @@ describe('useQuizSubmit — initial state', () => {
 
 describe('useQuizSubmit — handleSubmit answers', () => {
   it('passes every answer to the submit', async () => {
-    const answersRef = makeAnswersRef([
+    const storeRef = makeStoreRef([
       [Q1, SAMPLE_ANSWER],
-      [Q2, { selectedOptionId: 'opt-b', responseTimeMs: 300 }],
+      [Q2, { selectedOptionId: 'opt-b', responseTimeMs: 300, state: 'saved' }],
     ])
 
-    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts({ answersRef })))
+    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts({ storeRef })))
 
     await act(async () => result.current.handleSubmit())
 
-    const call = mockHandleSubmitSession.mock.calls[0]?.[0] as { answers: Map<string, DraftAnswer> }
+    const call = mockHandleSubmitSession.mock.calls[0]?.[0] as {
+      answers: Map<string, RecordedAnswer>
+    }
     expect([...call.answers.keys()]).toEqual([Q1, Q2])
   })
 })

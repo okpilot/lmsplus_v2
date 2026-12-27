@@ -55,6 +55,7 @@ const QUESTIONS = [
 function state(over: Record<string, unknown> = {}) {
   return {
     isExam: false,
+    answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: false },
     currentIndex: 0,
     seenIndices: new Set<number>(),
     question: QUESTIONS[0],

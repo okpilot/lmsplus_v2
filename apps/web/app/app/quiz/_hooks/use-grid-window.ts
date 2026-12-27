@@ -27,12 +27,8 @@ function calcWindowStart(opts: {
 }
 
 /**
- * Limits a question-navigator grid to two visible rows with a "See all" toggle.
- * Measures the grid container (ResizeObserver) to derive how many squares fit
- * per row, keeps the current question in view while collapsed, and exposes the
- * slice window. Used once per breakpoint — the mobile and desktop grids have
- * different square sizes, so each call gets its own container ref and expand
- * state.
+ * Shows at most two rows of a question grid, with the current question in view, until `expanded`.
+ * Call it once per breakpoint, because the grids have different square sizes.
  */
 export function useGridWindow({
   minSquare,
@@ -71,7 +67,6 @@ export function useGridWindow({
     expanded,
     setExpanded,
     needsCollapse,
-    /** True when the grid is currently showing only its two-row window. */
     collapsed: needsCollapse && !expanded,
     windowStart,
     windowEnd,

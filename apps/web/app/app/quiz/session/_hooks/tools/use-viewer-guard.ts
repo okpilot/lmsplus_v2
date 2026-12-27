@@ -13,7 +13,7 @@ export function canOpenFigure(
   )
 }
 
-/** The figure viewer must not open, or stay open, over a finish, takeover, leave or offline state. */
+/** The figure viewer must not open, or stay open, over a finish, takeover, leave or connection dialog. */
 export function viewerAllowed(a: {
   showFinishDialog: boolean
   takenOver: boolean

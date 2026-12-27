@@ -10,12 +10,8 @@ const isSignedOut = () => getConnectionStatus() === 'signed-out'
 type Opts = { submitted: boolean; takenOver: boolean; onAttempt: () => void }
 
 /**
- * Arms both leave guards for the whole life of the runner: the native prompt for refresh/close and
- * a Back/Forward interceptor calling `onAttempt`. Once the sign-in expired only the prompt drops
- * (the Sign in hard-navigation must not trigger it). While the connection overlay is up, Back stays
- * guarded and opens no dialog. A confirmed exit (Submit, Leave, Save, Discard) releases both before
- * it navigates. `submitted` and `takenOver` (another tab holds the session) release them too; they
- * re-arm when the flag clears.
+ * An expired sign-in releases only the prompt for refresh and close, because the Sign in button leaves
+ * the page. While the connection overlay shows, Back stays guarded and opens no dialog.
  */
 export function useQuizNavigationGuard({ submitted, takenOver, onAttempt }: Readonly<Opts>) {
   const signedOut = useSyncExternalStore(subscribeConnection, isSignedOut, isSignedOut)

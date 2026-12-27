@@ -1,17 +1,5 @@
-// Pure artwork for the RWY 27/09 left-hand traffic pattern `diagram_label`
-// question. Renders ONLY the schematic (runway + circuit + direction arrows) —
-// no drop-boxes and no labels-in-boxes, those overlay at runtime from the
-// delivered `diagram_config.zones`. No 'use client' directive: this component
-// has no interactivity and is safe to render on the server.
-//
-// Coordinate space: a LANDSCAPE 16:9 viewBox (160 x 90). The [0,1] fractions in
-// `rwy-2709-layout.ts` map x -> *160 and y -> *90, so the circuit is drawn at
-// its true landscape proportions under UNIFORM scaling (preserveAspectRatio
-// default) — nothing is stretched. Because the drop-zone container has the same
-// 16:9 aspect and positions each zone at (x*100%, y*100%), the artwork and the
-// seeded zone boxes (`scripts/rwy-2709-answer-key.ts`) line up by construction (fraction fx -> fx*160
-// in a 160-wide viewBox scaled to the container = fx of the container width;
-// likewise fy on height).
+// The container must have the 16:9 ratio of the viewBox: the zones over the artwork are placed in
+// percent of the container.
 
 import {
   baseCenter,
@@ -36,21 +24,21 @@ type DirectionArrowProps = Readonly<{
   center: PatternPoint
   /** Degrees, SVG convention: 0 = pointing +x (east), 90 = pointing +y (south). */
   rotation: number
+  /** viewBox units from `center` in the direction of flight: a number sits on the center. */
+  along: number
 }>
 
-/** A small filled triangle marking a leg's direction of travel. */
-function DirectionArrow({ center, rotation }: Readonly<DirectionArrowProps>) {
+function DirectionArrow({ center, rotation, along }: Readonly<DirectionArrowProps>) {
   const { x, y } = scaled(center)
   return (
     <polygon
       points="-5,-3.6 5,0 -5,3.6"
-      transform={`translate(${x} ${y}) rotate(${rotation})`}
+      transform={`translate(${x} ${y}) rotate(${rotation}) translate(${along} 0)`}
       className="fill-muted-foreground"
     />
   )
 }
 
-/** A small dot marking a turn corner of the circuit. */
 function TurnMarker({ point }: Readonly<{ point: PatternPoint }>) {
   const { x, y } = scaled(point)
   return (
@@ -72,14 +60,13 @@ const CIRCUIT_PATH = [runwayWest, crosswindTurn, downwindTurn, baseTurn, finalTu
   .join(' ')
 
 const LEG_ARROWS: DirectionArrowProps[] = [
-  { center: upwindCenter, rotation: 180 }, // upwind: west
-  { center: crosswindCenter, rotation: 90 }, // crosswind: south
-  { center: downwindCenter, rotation: 0 }, // downwind: east
-  { center: baseCenter, rotation: 270 }, // base: north
-  { center: finalCenter, rotation: 180 }, // final: west
+  { center: upwindCenter, rotation: 180, along: -16 }, // upwind: west
+  { center: crosswindCenter, rotation: 90, along: 16 }, // crosswind: south
+  { center: downwindCenter, rotation: 0, along: 16 }, // downwind: east
+  { center: baseCenter, rotation: 270, along: 16 }, // base: north
+  { center: finalCenter, rotation: 180, along: 16 }, // final: west
 ]
 
-/** Inline SVG schematic of the RWY 27/09 left-hand traffic pattern. */
 export function RwyPattern2709Lh() {
   return (
     <svg

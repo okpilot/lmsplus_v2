@@ -1213,7 +1213,7 @@
       "title": "Escape pattern characters",
       "rule": "A caller value in a pattern match is escaped first. A caller value in a filter string is also put in quotes.",
       "file": ".claude/skills/security/input-rules.md",
-      "line": 71,
+      "line": 70,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -1223,7 +1223,7 @@
       "title": "Encode output where it is inserted",
       "rule": "Code that builds HTML, SVG or XML text encodes each value from a caller or the database. It encodes at the place of insertion, also when today's callers are trusted.",
       "file": ".claude/skills/security/input-rules.md",
-      "line": 82,
+      "line": 81,
       "checkStatus": "existing",
       "checks": ["CHK-TEST-05"],
       "tags": ["security"]
@@ -1233,7 +1233,7 @@
       "title": "Exported files carry no executable content",
       "rule": "A value in a new export file cannot run as a formula or script in the program that opens the file.",
       "file": ".claude/skills/security/input-rules.md",
-      "line": 101,
+      "line": 100,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -1243,7 +1243,7 @@
       "title": "Refuse values reserved for the system",
       "rule": "A caller cannot send a value that the system keeps for itself. Every function that writes such a field from a caller refuses the value. The app checks it first.",
       "file": ".claude/skills/security/input-rules.md",
-      "line": 110,
+      "line": 109,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]

@@ -1,6 +1,5 @@
-// Seeds a freshly minted practice session from a saved draft (#1026). No 'use server' — called by
-// resumeQuizSession. The new session's active_device_id is NULL, so the progress RPCs raise no
-// takeover for the throwaway device id used here (_save_progress_row, mig 20261002000300).
+// The progress RPCs accept the throwaway device id here, because no device has claimed the new
+// session yet (_lock_session_for_progress).
 
 import type { Database } from '@repo/db/database'
 import type { createServerSupabaseClient } from '@repo/db/server'
@@ -10,8 +9,7 @@ import type { ResumeContext } from './resume-helpers'
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
-// Tokens save_quiz_answer raises for ONE bad answer (20261002000400). Any other token — session
-// state, takeover, transport — says the whole seed cannot proceed and aborts it.
+// Errors of save_quiz_answer for ONE bad answer. Each other error stops the seed.
 const SKIPPABLE_TOKENS = new Set([
   'invalid_answer',
   'invalid_time_spent',
@@ -138,7 +136,7 @@ async function deleteSeededDraft(
   ids: { draftId: string; userId: string },
 ): Promise<void> {
   try {
-    // quiz_drafts uses real DELETE (not soft delete) — approved exception for temp storage
+    // A real delete: docs/database.md §3 permits it for quiz_drafts.
     const { data, error } = await supabase
       .from('quiz_drafts')
       .delete()
@@ -154,10 +152,8 @@ async function deleteSeededDraft(
 }
 
 /**
- * Seeds the new session, then deletes the draft. A failed or thrown seed keeps the draft and
- * soft-deletes the new session (a thrown seed rethrows the original error after the discard). Once
- * seeded the session is always kept: the draft delete is best effort, because a lost response can
- * hide a delete that ran. If the draft survives, its card stays listed.
+ * Seeds the new session, then deletes the draft. A failed seed keeps the draft and soft-deletes the
+ * new session. A failed draft delete keeps both, because a lost response can hide a delete that ran.
  */
 export async function finishResume(
   supabase: SupabaseClient,

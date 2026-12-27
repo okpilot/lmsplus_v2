@@ -12,11 +12,6 @@ export type UseActivePracticeDiscard = {
   clearError: () => void
 }
 
-/**
- * Owns the discard workflow for the active-practice banner: the synchronous one-shot
- * re-entry guard, the discardQuizAndRefresh mutation (re-renders the route in its response), and the
- * loading/error/discarded state. The component renders; this hook holds the logic.
- */
 export function useActivePracticeDiscard(
   sessionId: string,
   userId: string,
@@ -24,8 +19,7 @@ export function useActivePracticeDiscard(
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [discarded, setDiscarded] = useState(false)
-  // Synchronous one-shot guard (code-style §6): a useState/isPending flag is async
-  // and a double-trigger (dialog action + keypress) could both pass before commit.
+  // A ref, because state is async: two clicks in the same tick would both pass.
   const discardingRef = useRef(false)
 
   const clearError = useCallback(() => setError(null), [])
@@ -35,16 +29,7 @@ export function useActivePracticeDiscard(
     discardingRef.current = true
     setLoading(true)
     setError(null)
-    // Clear regardless of the Server Action's outcome — respect discard intent even when it
-    // fails (mirrors discardQuizSession in quiz-submit.ts). This banner is DB-backed; the
-    // localStorage key is separate, and a surviving key once let a discarded session keep
-    // offering Resume (#1190).
-    //
-    // Guarded on the id: this banner is SERVER-rendered and never revalidated on focus, so a
-    // stale tab can hold an old sessionId, and must never clear a legacy key that names
-    // another session. In the #1190 case the two ids are equal, so this
-    // does not weaken the fix; readActiveSession purges an entry that is malformed, cross-user
-    // or lacks a sessionId.
+    // No code writes this entry now: this removes one from an older version of the app.
     clearActiveSessionIfCurrent(userId, sessionId)
     try {
       const result = await discardQuizAndRefresh({ sessionId })
