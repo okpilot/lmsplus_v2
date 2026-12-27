@@ -7,7 +7,7 @@ import { applyFlagState, findActiveInternalExamSession, lookupActiveFlag } from 
 import { SIGN_IN } from './progress-error-messages'
 
 const ToggleFlagSchema = z.object({ questionId: z.uuid(), flagged: z.boolean().optional() })
-const GetFlaggedIdsSchema = z.object({ questionIds: z.array(z.uuid()) })
+const GetFlaggedIdsSchema = z.object({ questionIds: z.array(z.uuid()).max(500) })
 
 type FlagResult = { success: true; flagged: boolean } | { success: false; error: string }
 type GetFlaggedResult = { success: true; flaggedIds: string[] } | { success: false; error: string }

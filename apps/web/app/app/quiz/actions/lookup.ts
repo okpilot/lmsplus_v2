@@ -8,9 +8,12 @@ import { type FilteredCounts, sumFilteredCountRows } from '@/lib/queries/discove
 
 const FilteredCountSchema = z.object({
   subjectId: z.uuid(),
-  topicIds: z.array(z.uuid()).optional(),
-  subtopicIds: z.array(z.uuid()).optional(),
-  filters: z.array(z.enum(['all', 'unseen', 'incorrect', 'flagged'])).default(['all']),
+  topicIds: z.array(z.uuid()).max(500).optional(),
+  subtopicIds: z.array(z.uuid()).max(500).optional(),
+  filters: z
+    .array(z.enum(['all', 'unseen', 'incorrect', 'flagged']))
+    .max(4)
+    .default(['all']),
   calcMode: z.enum(['all', 'only', 'exclude']).default('all'),
   imageMode: z.enum(['all', 'only', 'exclude']).default('all'),
   questionType: z.enum(['multiple_choice']).optional(),

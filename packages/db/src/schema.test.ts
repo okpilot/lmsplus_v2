@@ -34,6 +34,21 @@ describe('StartQuizSessionSchema', () => {
     ).toBe(true)
   })
 
+  it('refuses more than 500 question ids', () => {
+    const result = StartQuizSessionSchema.safeParse({
+      ...valid,
+      questionIds: Array.from({ length: 501 }, () => VALID_UUID),
+    })
+    expect(result.error?.issues ?? []).toContainEqual(
+      expect.objectContaining({ code: 'too_big', path: ['questionIds'] }),
+    )
+  })
+
+  it('accepts 500 question ids', () => {
+    const questionIds = Array.from({ length: 500 }, () => VALID_UUID)
+    expect(StartQuizSessionSchema.safeParse({ ...valid, questionIds }).success).toBe(true)
+  })
+
   it.each([
     ['empty questionIds', { ...valid, questionIds: [] }],
     ['non-UUID in questionIds', { ...valid, questionIds: [INVALID_UUID] }],
@@ -256,6 +271,29 @@ describe('UpsertExamConfigSchema', () => {
 
   it('rejects an empty distributions array', () => {
     expect(UpsertExamConfigSchema.safeParse({ ...valid, distributions: [] }).success).toBe(false)
+  })
+
+  const oneQuestionRows = (count: number) =>
+    Array.from({ length: count }, () => ({
+      topicId: VALID_UUID,
+      subtopicId: null,
+      questionCount: 1,
+    }))
+
+  it('refuses more than 200 distributions', () => {
+    const result = UpsertExamConfigSchema.safeParse({
+      ...valid,
+      totalQuestions: 200,
+      distributions: oneQuestionRows(201),
+    })
+    expect(result.error?.issues ?? []).toContainEqual(
+      expect.objectContaining({ code: 'too_big', path: ['distributions'] }),
+    )
+  })
+
+  it('accepts 200 distributions', () => {
+    const payload = { ...valid, totalQuestions: 200, distributions: oneQuestionRows(200) }
+    expect(UpsertExamConfigSchema.safeParse(payload).success).toBe(true)
   })
 
   it('rejects totalQuestions above 200', () => {

@@ -523,3 +523,45 @@ describe('getFilteredCount — empty-array semantics (empty array = match nothin
     )
   })
 })
+
+// ---- getFilteredCount — list maximums -------------------------------------
+
+describe('getFilteredCount — list maximums', () => {
+  function uuids(count: number) {
+    return Array.from(
+      { length: count },
+      (_, i) => `00000000-0000-4000-a000-${String(i).padStart(12, '0')}`,
+    )
+  }
+  const FIVE_FILTERS = ['unseen', 'incorrect', 'flagged', 'unseen', 'incorrect']
+  const FOUR_FILTERS = ['unseen', 'incorrect', 'flagged', 'unseen']
+
+  it.each([
+    ['501 topic ids', { topicIds: uuids(501) }],
+    ['501 subtopic ids', { subtopicIds: uuids(501) }],
+    ['five filters', { filters: FIVE_FILTERS }],
+  ])('refuses %s without calling the database', async (_label, lists) => {
+    setupAuthenticatedUser()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const result = await getFilteredCount({ subjectId: SUBJECT_ID, filters: ['all'], ...lists })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('accepts 500 topic ids, 500 subtopic ids and four filters', async () => {
+    setupAuthenticatedUser()
+    const topicIds = uuids(500)
+    const subtopicIds = uuids(500)
+    const result = await getFilteredCount({
+      subjectId: SUBJECT_ID,
+      topicIds,
+      subtopicIds,
+      filters: FOUR_FILTERS,
+    })
+    expect(result.error).toBeUndefined()
+    expect(mockRpc).toHaveBeenCalledWith(
+      'get_filtered_question_counts',
+      expect.objectContaining({ p_topic_ids: topicIds, p_subtopic_ids: subtopicIds }),
+    )
+  })
+})

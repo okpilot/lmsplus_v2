@@ -1,9 +1,7 @@
 // RPC error token → user message for the quiz-progress writes: save_quiz_answer,
 // save_quiz_position, claim_quiz_session, the saved-quiz RPCs and the progress save inside
-// check_quiz_answer / check_non_mc_answer. Latest definitions: supabase/migrations/20261002000300
-// (helpers), …0400, …0500, …0600, …0700, …0800, 20261003000200 (save/resume/discard saved quiz)
-// and 20261003000300 (`session_saved`). The check RPCs also raise legacy SPACED strings — mapped
-// here too. No `'use server'` — imported by actions.
+// check_quiz_answer / check_non_mc_answer. The check RPCs also raise tokens with spaces, which are
+// mapped here too. No `'use server'` — imported by actions.
 
 import { matchRpcError, type RpcErrorPattern } from '@/lib/rpc-error-match'
 
@@ -56,6 +54,7 @@ export const PROGRESS_ERROR_MESSAGES: Record<string, string> = {
   question_missing_canonical_answer: BAD_ANSWER,
   invalid_time_spent: BAD_PROGRESS,
   invalid_position: BAD_PROGRESS,
+  too_many_questions: BAD_PROGRESS,
   invalid_device: BAD_PROGRESS,
   invalid_sequence: BAD_PROGRESS,
 }
