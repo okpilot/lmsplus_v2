@@ -70,7 +70,12 @@ describe('buildOrdering', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, orderingQuestionMap(), new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap: orderingQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap,
+    })
 
     // The key safety guarantee: one entry per question, not per slot row.
     expect(result).toHaveLength(1)
@@ -103,7 +108,12 @@ describe('buildOrdering', () => {
       },
     ]
 
-    const result = buildReportQuestions(answers, orderingQuestionMap(), new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap: orderingQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const ord = asOrdering(result[0])
     expect(ord.slots.map((s) => s.position)).toEqual([0, 2])
   })
@@ -128,7 +138,12 @@ describe('buildOrdering', () => {
       },
     ]
 
-    const result = buildReportQuestions(answers, orderingQuestionMap(), new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap: orderingQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const ord = asOrdering(result[0])
     expect(ord.correctCount).toBe(2)
     expect(ord.isCorrect).toBe(true)
@@ -157,7 +172,12 @@ describe('buildOrdering', () => {
       },
     ]
 
-    const result = buildReportQuestions(answers, orderingQuestionMap(), new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap: orderingQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const ord = asOrdering(result[0])
     // The null-index row is silently dropped — only the real slot-0 row survives.
     expect(ord.slots).toHaveLength(1)
@@ -202,7 +222,12 @@ describe('buildOrdering', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, orderingQuestionMap(), new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap: orderingQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap,
+    })
     const ord = asOrdering(result[0])
     expect(ord.totalItems).toBe(3)
     expect(ord.correctCount).toBe(2)
