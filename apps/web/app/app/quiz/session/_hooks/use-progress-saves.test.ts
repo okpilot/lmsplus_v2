@@ -55,19 +55,30 @@ describe('useProgressSaves', () => {
     expect(mockSavePosition).not.toHaveBeenCalled()
   })
 
-  it('surfaces a mapped save failure and clears it after the next successful save', async () => {
-    mockSaveAnswer.mockResolvedValueOnce({ success: false, error: MAPPED })
+  it('surfaces a mapped position failure and clears it after the next successful save', async () => {
+    mockSavePosition.mockResolvedValueOnce({ success: false, error: MAPPED })
     const { result } = setup()
-    await act(async () => result.current.saveAnswer({ selectedOptionId: 'a' }))
+    await act(async () => result.current.savePosition(0, new Set(), false))
     expect(result.current.saveError).toBe(MAPPED)
     await act(async () => result.current.saveAnswer({ selectedOptionId: 'b' }))
     expect(result.current.saveError).toBeNull()
   })
 
   it('shows no save error when the server reports the session taken over', async () => {
-    mockSaveAnswer.mockResolvedValueOnce({ success: false, error: TAKEN })
+    mockSavePosition.mockResolvedValueOnce({ success: false, error: TAKEN })
     const { result } = setup()
-    await act(async () => result.current.saveAnswer({ selectedOptionId: 'a' }))
+    await act(async () => result.current.savePosition(0, new Set(), false))
+    expect(result.current.saveError).toBeNull()
+  })
+
+  it('leaves the reason of a refused answer to the caller', async () => {
+    mockSaveAnswer.mockResolvedValueOnce({ success: false, error: MAPPED })
+    const { result } = setup()
+    let saved: unknown
+    await act(async () => {
+      saved = await result.current.saveAnswer({ selectedOptionId: 'a' })
+    })
+    expect(saved).toEqual({ outcome: 'refused', message: MAPPED })
     expect(result.current.saveError).toBeNull()
   })
 
@@ -152,9 +163,9 @@ describe('useProgressSaves', () => {
     )
     await act(async () => result.current.saveAnswer({ selectedOptionId: 'a' }))
     rerender({ err: TAKEN })
-    mockSaveAnswer.mockResolvedValueOnce({ success: false, error: MAPPED })
+    mockSavePosition.mockResolvedValueOnce({ success: false, error: MAPPED })
 
-    await act(async () => result.current.saveAnswer({ selectedOptionId: 'b' }))
+    await act(async () => result.current.savePosition(0, new Set(), false))
 
     expect(result.current.saveError).toBe(MAPPED)
   })

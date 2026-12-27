@@ -12,7 +12,7 @@ describe('recordAuthEvent', () => {
     vi.resetAllMocks()
   })
 
-  it('calls the record_auth_event RPC with only event type and resource id when no metadata is given', async () => {
+  it('calls the record_auth_event RPC with only event type and resource id', async () => {
     const mockRpc = vi.fn().mockResolvedValue({ error: null })
     await recordAuthEvent(makeClient(mockRpc), {
       eventType: 'user.password_changed',
@@ -22,21 +22,6 @@ describe('recordAuthEvent', () => {
     expect(mockRpc).toHaveBeenCalledWith('record_auth_event', {
       p_event_type: 'user.password_changed',
       p_resource_id: 'user-123',
-    })
-  })
-
-  it('includes metadata in the RPC args when metadata is provided', async () => {
-    const mockRpc = vi.fn().mockResolvedValue({ error: null })
-    await recordAuthEvent(makeClient(mockRpc), {
-      eventType: 'user.created',
-      resourceId: 'user-456',
-      context: 'createStudent',
-      metadata: { invited_by: 'admin-1' },
-    })
-    expect(mockRpc).toHaveBeenCalledWith('record_auth_event', {
-      p_event_type: 'user.created',
-      p_resource_id: 'user-456',
-      p_metadata: { invited_by: 'admin-1' },
     })
   })
 

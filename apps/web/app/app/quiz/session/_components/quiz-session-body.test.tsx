@@ -19,7 +19,12 @@ type Session = ReturnType<typeof useQuizSession>
 
 function makeSession(isExam: boolean): Session {
   return {
-    s: { isExam, questionId: 'q1' },
+    s: {
+      isExam,
+      questionId: 'q1',
+      answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: false },
+    },
+    timer: { timeExpired: false },
     isDiscovery: false,
     ui: {
       activeTab: 'question',

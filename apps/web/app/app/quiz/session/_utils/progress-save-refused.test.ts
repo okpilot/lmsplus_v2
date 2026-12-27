@@ -22,8 +22,6 @@ import { _resetSessionTakeover } from './session-takeover'
 import { _resetWithReconnect } from './with-reconnect'
 
 const BAD_ANSWER = 'This answer could not be saved. Please review it and try again.'
-const handlers = () => ({ onSuccess: vi.fn(), onMappedError: vi.fn() })
-const flush = () => new Promise((r) => setTimeout(r, 0))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -37,17 +35,10 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('fireProgressSave with a refused save', () => {
-  it('shows a mapped per-answer refusal inline without blocking the quiz', async () => {
+  it('gives the reason of a refused answer without blocking the quiz', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: BAD_ANSWER })
-    const h = handlers()
-    const outcome = await fireProgressSave({
-      kind: 'answer',
-      sessionId: 's',
-      input: {},
-      ...h,
-    })
-    expect(outcome).toBe('rejected')
-    expect(h.onMappedError).toHaveBeenCalledWith(BAD_ANSWER)
+    const outcome = await fireProgressSave({ kind: 'answer', sessionId: 's', input: {} })
+    expect(outcome).toEqual({ outcome: 'refused', message: BAD_ANSWER })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
     expect(getConnectionStatus()).not.toBe('save-failed')
   })
@@ -56,13 +47,11 @@ describe('fireProgressSave with a refused save', () => {
     vi.useFakeTimers()
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockSaveAnswer.mockResolvedValue({ success: false, error: 'Could not save progress' })
-    const h = handlers()
-    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h })
+    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: {} })
     await vi.advanceTimersByTimeAsync(6000)
     expect(getConnectionStatus()).toBe('save-failed')
     skipRefusedSave()
-    await expect(pending).resolves.toBe('rejected')
-    expect(h.onMappedError).not.toHaveBeenCalled()
+    await expect(pending).resolves.toEqual({ outcome: 'refused' })
   })
 
   it('resends the answer when the student chooses Try again', async () => {
@@ -73,13 +62,12 @@ describe('fireProgressSave with a refused save', () => {
       .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
       .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
       .mockResolvedValue({ success: true })
-    const h = handlers()
-    fireProgressSave({ kind: 'answer', sessionId: 's', input: { a: 1 }, ...h })
+    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: { a: 1 } })
     await vi.advanceTimersByTimeAsync(6000)
     retryRefusedSave()
     await vi.advanceTimersByTimeAsync(0)
     expect(mockSaveAnswer).toHaveBeenCalledTimes(4)
-    expect(h.onSuccess).toHaveBeenCalledTimes(1)
+    await expect(pending).resolves.toEqual({ outcome: 'saved' })
     expect(getConnectionStatus()).not.toBe('save-failed')
     vi.useRealTimers()
   })
@@ -88,13 +76,11 @@ describe('fireProgressSave with a refused save', () => {
     vi.useFakeTimers()
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockSaveAnswer.mockRejectedValue(new Error('server blew up'))
-    const h = handlers()
-    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h })
+    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: {} })
     await vi.advanceTimersByTimeAsync(6000)
     expect(getConnectionStatus()).toBe('save-failed')
     skipRefusedSave()
-    await expect(pending).resolves.toBe('rejected')
-    expect(h.onMappedError).not.toHaveBeenCalled()
+    await expect(pending).resolves.toEqual({ outcome: 'refused' })
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
     vi.useRealTimers()
   })
@@ -107,21 +93,17 @@ describe('fireProgressSave with a refused save', () => {
       .mockRejectedValueOnce(new Error('x'))
       .mockRejectedValueOnce(new Error('x'))
       .mockResolvedValue({ success: true })
-    const h = handlers()
-    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h })
+    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: {} })
     await vi.advanceTimersByTimeAsync(6000)
     retryRefusedSave()
-    await expect(pending).resolves.toBe('saved')
-    expect(h.onSuccess).toHaveBeenCalledTimes(1)
+    await expect(pending).resolves.toEqual({ outcome: 'saved' })
     vi.useRealTimers()
   })
 
   it('does not hold a position save the server refuses', async () => {
     mockSavePosition.mockResolvedValue({ success: false, error: BAD_ANSWER })
-    const h = handlers()
-    fireProgressSave({ kind: 'position', sessionId: 's', input: {}, ...h })
-    await flush()
+    const outcome = await fireProgressSave({ kind: 'position', sessionId: 's', input: {} })
     expect(getConnectionStatus()).not.toBe('save-failed')
-    expect(h.onMappedError).toHaveBeenCalledWith(BAD_ANSWER)
+    expect(outcome).toEqual({ outcome: 'refused', message: BAD_ANSWER })
   })
 })

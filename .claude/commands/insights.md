@@ -21,7 +21,7 @@ Weekly self-review: analyse project health and audit the agent system.
 3. **Delegation protocol** — review any logged subagent failures. Were they addressed? Any patterns in delegation breakdowns?
 
 ## Part 3 — Synthesis
-4. Record each insight as an issue. Edit a rule only at 2+ repeats and with the product owner's confirmation (`CLAUDE.md`).
+4. List the insights for the product owner: do or drop. Each "do": `.claude/skills/review-gate/agent-workflow.md` § Before an issue. Edit a rule only at 2+ repeats and with the product owner's confirmation (`CLAUDE.md`).
 5. Suggest: any new rules to add, any patterns to codify, any tech debt to prioritise
 
 ## Output Format

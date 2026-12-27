@@ -24,14 +24,16 @@ type DirectionArrowProps = Readonly<{
   center: PatternPoint
   /** Degrees, SVG convention: 0 = pointing +x (east), 90 = pointing +y (south). */
   rotation: number
+  /** viewBox units from `center` in the direction of flight: a number sits on the center. */
+  along: number
 }>
 
-function DirectionArrow({ center, rotation }: Readonly<DirectionArrowProps>) {
+function DirectionArrow({ center, rotation, along }: Readonly<DirectionArrowProps>) {
   const { x, y } = scaled(center)
   return (
     <polygon
       points="-5,-3.6 5,0 -5,3.6"
-      transform={`translate(${x} ${y}) rotate(${rotation})`}
+      transform={`translate(${x} ${y}) rotate(${rotation}) translate(${along} 0)`}
       className="fill-muted-foreground"
     />
   )
@@ -58,11 +60,11 @@ const CIRCUIT_PATH = [runwayWest, crosswindTurn, downwindTurn, baseTurn, finalTu
   .join(' ')
 
 const LEG_ARROWS: DirectionArrowProps[] = [
-  { center: upwindCenter, rotation: 180 }, // upwind: west
-  { center: crosswindCenter, rotation: 90 }, // crosswind: south
-  { center: downwindCenter, rotation: 0 }, // downwind: east
-  { center: baseCenter, rotation: 270 }, // base: north
-  { center: finalCenter, rotation: 180 }, // final: west
+  { center: upwindCenter, rotation: 180, along: -16 }, // upwind: west
+  { center: crosswindCenter, rotation: 90, along: 16 }, // crosswind: south
+  { center: downwindCenter, rotation: 0, along: 16 }, // downwind: east
+  { center: baseCenter, rotation: 270, along: 16 }, // base: north
+  { center: finalCenter, rotation: 180, along: 16 }, // final: west
 ]
 
 export function RwyPattern2709Lh() {

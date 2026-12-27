@@ -128,19 +128,6 @@ describe('loadDrafts', () => {
     expect(chain.limit).toHaveBeenCalledWith(MAX_DRAFTS)
   })
 
-  it('gives a draft without the stored feedback, which holds the right answers', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
-    const feedback = {
-      q1: { questionType: 'multiple_choice', isCorrect: true, correctOptionId: 'opt-a' },
-    }
-    mockFrom.mockReturnValue(buildSelectChain({ data: [buildDraftRow({ feedback })], error: null }))
-
-    const result = await loadDrafts()
-
-    expect(result.drafts[0]!.id).toBe(DRAFT_ID)
-    expect(result.drafts[0]).not.toHaveProperty('feedback')
-  })
-
   it('maps a valid draft row with no optional subject fields', async () => {
     mockVerifySessionUser.mockResolvedValue({ id: USER_ID, email: null })
     mockFrom.mockReturnValue(

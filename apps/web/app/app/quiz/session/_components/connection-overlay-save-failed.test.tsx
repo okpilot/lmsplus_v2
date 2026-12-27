@@ -1,8 +1,6 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
 
 import {
   _resetConnectionState,
@@ -48,13 +46,13 @@ describe('ConnectionOverlay with a refused answer save', () => {
     expect(screen.queryByRole('button', { name: 'Reload page' })).not.toBeInTheDocument()
   })
 
-  it('shows Still saving while the save is resent after the student presses Try again', async () => {
+  it('closes while the save is resent after the student presses Try again', async () => {
     render(<ConnectionOverlay />)
     const { pending } = await holdAnswer()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await expect(pending).resolves.toBe('retry')
-    expect(getConnectionStatus()).toBe('slow')
-    expect(await screen.findByText(/Still saving/)).toBeInTheDocument()
+    expect(getConnectionStatus()).toBe('ok')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
   it('leaves the answer unsaved when the student presses Continue without it', async () => {
@@ -86,18 +84,17 @@ describe('ConnectionOverlay mounted while an earlier page left a refused save op
       const next = withReconnect(later)
       await vi.advanceTimersByTimeAsync(10_000)
       expect(getConnectionStatus()).toBe('save-failed')
-      return { hold, save, later, next }
+      return { save, later, next }
     } finally {
       vi.useRealTimers()
     }
   }
 
   it('settles the held save as skipped without showing the not-saved dialog', async () => {
-    const { hold, save, next } = await holdUntilBlocked()
+    const { save, next } = await holdUntilBlocked()
     render(<ConnectionOverlay />)
     await expect(save).resolves.toBe(TRANSIENT)
     await next
-    expect(hold.skipped).toBe(true)
     expect(screen.queryByText('Your answer was not saved')).not.toBeInTheDocument()
     expect(getConnectionStatus()).toBe('ok')
     expect(getConnectionSnapshot().pending).toBe(0)

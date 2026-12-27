@@ -142,11 +142,6 @@ export async function getInvigilationReportQuestions(opts: {
   const questionMap = new Map(
     ((questionsResult.data ?? []) as unknown as QuestionRow[]).map((q) => [q.id, q]),
   )
-  const questions = buildReportQuestions(
-    pageAnswers,
-    questionMap,
-    keys.correctMap,
-    keys.answerKeyMap,
-  )
+  const questions = buildReportQuestions({ answers: pageAnswers, questionMap, ...keys })
   return { ok: true, questions, totalCount: order.length }
 }

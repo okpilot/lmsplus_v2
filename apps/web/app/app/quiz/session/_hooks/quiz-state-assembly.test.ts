@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionQuestion } from '@/app/app/_types/session'
-import type { DraftAnswer } from '../../types'
 import { type AssembleQuizStateInput, assembleQuizState } from './quiz-state-assembly'
+import type { RecordedAnswer } from './use-answer-engine'
 
 const QUESTION = { id: 'q1' } as unknown as SessionQuestion
 
 function makePipeline(overrides: Partial<AssembleQuizStateInput['p']> = {}) {
   return {
     feedback: new Map(),
+    answers: new Map(),
+    refusals: new Map(),
     answering: false,
     handleSelectAnswer: vi.fn(),
     handleTextAnswer: vi.fn(),
@@ -34,13 +36,12 @@ function makeInput(overrides: Partial<AssembleQuizStateInput> = {}): AssembleQui
     nav: { currentIndex: 0, seenIndices: new Set([0]) },
     question: QUESTION,
     questionId: 'q1',
-    answers: new Map<string, DraftAnswer>(),
     questionIds: ['q1', 'q2'],
     pinnedQuestions: new Set<string>(),
     togglePin: vi.fn(),
-    feedback: new Map(),
     p: makePipeline(),
     isExam: false,
+    isDiscovery: false,
     ...overrides,
   }
 }
@@ -52,7 +53,7 @@ describe('assembleQuizState', () => {
     expect(state.submitError).toBeNull()
   })
 
-  it('reports a check failure as both the panel error and the submit error', () => {
+  it('reports a submit failure as both the panel error and the submit error', () => {
     const state = assembleQuizState(
       makeInput({ p: makePipeline({ error: 'Failed to submit.' }), saveError: 'Not saved.' }),
     )
@@ -69,32 +70,34 @@ describe('assembleQuizState', () => {
   })
 
   it('derives answeredCount from the answers map size', () => {
-    const answers = new Map<string, DraftAnswer>([
-      ['q1', { selectedOptionId: 'a', responseTimeMs: 1 }],
-      ['q2', { selectedOptionId: 'b', responseTimeMs: 2 }],
+    const answers = new Map<string, RecordedAnswer>([
+      ['q1', { selectedOptionId: 'a', responseTimeMs: 1, state: 'saved' }],
+      ['q2', { selectedOptionId: 'b', responseTimeMs: 2, state: 'saved' }],
     ])
-    const state = assembleQuizState(makeInput({ answers }))
+    const state = assembleQuizState(makeInput({ p: makePipeline({ answers }) }))
     expect(state.answeredCount).toBe(2)
   })
 
   it('returns existingAnswer for the current question id', () => {
-    const answer: DraftAnswer = { selectedOptionId: 'a', responseTimeMs: 1 }
-    const answers = new Map<string, DraftAnswer>([['q1', answer]])
-    const state = assembleQuizState(makeInput({ answers, questionId: 'q1' }))
+    const answer: RecordedAnswer = { selectedOptionId: 'a', responseTimeMs: 1, state: 'saved' }
+    const answers = new Map<string, RecordedAnswer>([['q1', answer]])
+    const state = assembleQuizState(makeInput({ p: makePipeline({ answers }), questionId: 'q1' }))
     expect(state.existingAnswer).toBe(answer)
   })
 
   it('returns undefined existingAnswer when the question has not been answered', () => {
-    const state = assembleQuizState(makeInput({ answers: new Map(), questionId: 'q1' }))
+    const state = assembleQuizState(makeInput({ questionId: 'q1' }))
     expect(state.existingAnswer).toBeUndefined()
   })
 
-  it('returns currentFeedback from the merged feedback map, or null when absent', () => {
+  it('returns currentFeedback from the feedback map, or null when absent', () => {
     const feedback = new Map([['q1', { isCorrect: true }]]) as never
-    const state = assembleQuizState(makeInput({ questionId: 'q1', feedback }))
+    const state = assembleQuizState(makeInput({ questionId: 'q1', p: makePipeline({ feedback }) }))
     expect(state.currentFeedback).toEqual({ isCorrect: true })
 
-    const noFeedbackState = assembleQuizState(makeInput({ questionId: 'q9', feedback }))
+    const noFeedbackState = assembleQuizState(
+      makeInput({ questionId: 'q9', p: makePipeline({ feedback }) }),
+    )
     expect(noFeedbackState.currentFeedback).toBeNull()
   })
 
@@ -104,11 +107,11 @@ describe('assembleQuizState', () => {
   })
 
   it('derives answeredIds as a Set of the answers map keys', () => {
-    const answers = new Map<string, DraftAnswer>([
-      ['q1', { selectedOptionId: 'a', responseTimeMs: 1 }],
-      ['q2', { selectedOptionId: 'b', responseTimeMs: 2 }],
+    const answers = new Map<string, RecordedAnswer>([
+      ['q1', { selectedOptionId: 'a', responseTimeMs: 1, state: 'saved' }],
+      ['q2', { selectedOptionId: 'b', responseTimeMs: 2, state: 'saved' }],
     ])
-    const state = assembleQuizState(makeInput({ answers }))
+    const state = assembleQuizState(makeInput({ p: makePipeline({ answers }) }))
     expect(state.answeredIds).toEqual(new Set(['q1', 'q2']))
   })
 
@@ -147,8 +150,7 @@ describe('assembleQuizState', () => {
 
   it('forwards the answer handlers from the pipeline unchanged', () => {
     const p = makePipeline()
-    const input = makeInput({ p })
-    const state = assembleQuizState(input)
+    const state = assembleQuizState(makeInput({ p }))
     expect(state.handleSelectAnswer).toBe(p.handleSelectAnswer)
     expect(state.handleTextAnswer).toBe(p.handleTextAnswer)
     expect(state.handleDialogFillAnswer).toBe(p.handleDialogFillAnswer)
@@ -161,7 +163,7 @@ describe('assembleQuizState', () => {
     expect(state.navigateTo).toBe(p.navigateTo)
     expect(state.error).toBe(p.error)
     expect(state.answering).toBe(p.answering)
-    expect(state.feedback).toBe(input.feedback)
+    expect(state.feedback).toBe(p.feedback)
   })
 
   it('passes the question object through unchanged', () => {
@@ -170,22 +172,41 @@ describe('assembleQuizState', () => {
   })
 })
 
-describe('assembleQuizState — answerSaved', () => {
-  const savedPipeline = () => makePipeline({ savedIds: new Set(['q1']) } as never)
+describe('assembleQuizState — the state of the answers', () => {
+  const answered = (state: RecordedAnswer['state']): RecordedAnswer => ({
+    selectedOptionId: 'a',
+    responseTimeMs: 1,
+    state,
+  })
+  const withAnswer = (state: RecordedAnswer['state'], over: Partial<AssembleQuizStateInput> = {}) =>
+    assembleQuizState(
+      makeInput({ p: makePipeline({ answers: new Map([['q1', answered(state)]]) }), ...over }),
+    )
 
-  it('is true in an exam when the server has saved the current question', () => {
-    const state = assembleQuizState(makeInput({ isExam: true, p: savedPipeline() }))
-    expect(state.answerSaved).toBe(true)
+  it.each([
+    ['saved', true, true],
+    ['sending', true, false],
+    ['stale', true, false],
+    ['saved', false, false],
+  ] as const)('of a %s answer with isExam %s gives answerSaved %s', (state, isExam, saved) => {
+    expect(withAnswer(state, { isExam }).answerSaved).toBe(saved)
   })
 
-  it('is false in an exam when only another question is saved', () => {
-    const p = makePipeline({ savedIds: new Set(['q2']) } as never)
-    const state = assembleQuizState(makeInput({ isExam: true, questionId: 'q1', p }))
-    expect(state.answerSaved).toBe(false)
+  it('counts only the answers on their way as unsaved', () => {
+    expect(withAnswer('sending').answerSaves.unsaved).toBe(1)
+    expect(withAnswer('stale').answerSaves.unsaved).toBe(0)
   })
 
-  it('is false outside an exam even when the pipeline holds a saved id', () => {
-    const state = assembleQuizState(makeInput({ isExam: false, p: savedPipeline() }))
-    expect(state.answerSaved).toBe(false)
+  it('reports no saved answers in Discovery', () => {
+    expect(withAnswer('saved').answerSaves.hasAnswers).toBe(true)
+    expect(withAnswer('saved', { isDiscovery: true }).answerSaves.hasAnswers).toBe(false)
+  })
+
+  it('names refused questions by their place and gives the reason only at the question', () => {
+    const p = makePipeline({ refusals: new Map([['q2', 'Reason']]) })
+    const other = assembleQuizState(makeInput({ p }))
+    expect(other.answerSaves.refusedNumbers).toEqual([2])
+    expect(other.refusal).toBeNull()
+    expect(assembleQuizState(makeInput({ p, questionId: 'q2' })).refusal).toBe('Reason')
   })
 })

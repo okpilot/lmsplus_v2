@@ -8,7 +8,7 @@ RULE 00 comes first. If two rules conflict and no rule says which wins, stop and
 
 1. **Use the standard.** Follow the official docs and recognised standards. Do not invent your own way.
 2. **Verify.** Check each claim in the code or a source. If you cannot, write "not verified".
-3. **Fix the cause.** Change only what the task needs. Fix every instance in the files you edit. Record the rest in one issue.
+3. **Fix the cause.** Change only what the task needs. Fix every instance in the files you edit. Show the rest to the product owner: do or drop. A security fault is always recorded.
 4. **Prevent with machines.** A rule that must always hold has a machine check. Never bypass a check.
 5. **Security first.** A security bug blocks feature work. Personal and health data get the strongest protection.
 6. **Independent review.** At least two independent agents check every plan and every pushed change.
@@ -61,8 +61,9 @@ State what is true. Delete the rest.
 - **NEVER** create `__tests__/` folders — co-locate tests with source
 
 ## NEVER DO — Workflow hard stops
-- Every non-trivial change follows the `review-gate` skill pipeline — load the `review-gate` skill before planning any change other than a single-file edit under 10 lines that is not a fixup after a review round, dispatching any gate agent, triaging findings, or editing a rule or its mirrors.
+- Every non-trivial change follows the `review-gate` skill pipeline — load the `review-gate` skill before planning any change, opening an issue, dispatching any gate agent, triaging findings, or editing a rule or its mirrors.
 - Orchestrator plans/reviews — does NOT write code directly unless < 10 lines, single file.
+- **NEVER** plan, build or open an issue before Think First (`.claude/skills/review-gate/agent-workflow.md` § Think First). No size is exempt. An issue that another rule requires: § Before an issue.
 - **NEVER** skip plan + plan-critic — every change except a single-file edit under 10 lines (fixup after a review round: always)
 - Explore and execute via subagents (parallel when independent); read every subagent result before acting.
 - **NEVER** execute before tests first (test-author), unless the plan records `Tests first: SKIP — <reason>`

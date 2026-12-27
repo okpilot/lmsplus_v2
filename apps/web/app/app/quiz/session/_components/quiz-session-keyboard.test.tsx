@@ -40,6 +40,7 @@ const QUESTION = { id: 'q1', options: [{ id: 'a' }, { id: 'b' }], question_numbe
 function state() {
   return {
     isExam: false,
+    answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: false },
     currentIndex: 0,
     seenIndices: new Set<number>(),
     question: QUESTION,

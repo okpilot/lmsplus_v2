@@ -1,4 +1,4 @@
-import { INVALID_INPUT, isDisplayableProgressError } from '../../actions/progress-error-messages'
+import { isDisplayableProgressError } from '../../actions/progress-error-messages'
 import { saveQuizAnswer, saveQuizPosition } from '../../actions/quiz-progress'
 import type { DraftAnswer } from '../../types'
 import { withTakeoverCheck } from './claim-quiz-device'
@@ -74,47 +74,30 @@ export function buildPositionInput(opts: PositionInputOpts) {
 
 type SaveKind = 'answer' | 'position'
 
-export type SaveOutcome = 'saved' | 'stale' | 'rejected' | 'failed'
+/** `stale`: the server has a newer answer. `message`: the reason that the server gave. */
+export type SaveResult = { outcome: 'saved' | 'stale' | 'refused'; message?: string }
 
-/**
- * Never rejects, so callers can ignore the result.
- * - 'stale': the server has a newer answer. `onSuccess` is not called.
- * - 'rejected': settled, do not send it again. Mapped copy goes to `onMappedError`.
- * - 'failed': not final. Also for a session that another device holds and for an expired sign-in.
- */
+/** Never rejects. A refusal without a message is explained by a dialog, or its cause is only logged. */
 export async function fireProgressSave(opts: {
   kind: SaveKind
   sessionId: string
   input: unknown
-  onSuccess: () => void
-  onMappedError: (message: string) => void
-}): Promise<SaveOutcome> {
-  if (isTakenOver(opts.sessionId)) return 'failed'
+}): Promise<SaveResult> {
+  if (isTakenOver(opts.sessionId)) return { outcome: 'refused' }
   const save = opts.kind === 'answer' ? saveQuizAnswer : saveQuizPosition
   const hold = opts.kind === 'answer' ? refusedAnswerHold() : undefined
   try {
     const r = await withTakeoverCheck(opts.sessionId, () =>
       withReconnect(() => save(opts.input), hold),
     )
-    if (r.success && 'stale' in r && r.stale) return 'stale'
-    if (r.success) {
-      opts.onSuccess()
-      return 'saved'
+    if (r.success) return { outcome: 'stale' in r && r.stale ? 'stale' : 'saved' }
+    if (isTakenOver(opts.sessionId) || getConnectionStatus() === 'signed-out') {
+      return { outcome: 'refused' }
     }
-    if (isTakenOver(opts.sessionId)) return 'failed'
-    // The overlay already says the sign-in expired; no second message behind it.
-    if (getConnectionStatus() === 'signed-out') return 'failed'
-    if (isDisplayableProgressError(r.error)) {
-      opts.onMappedError(r.error)
-      return 'rejected'
-    }
+    if (isDisplayableProgressError(r.error)) return { outcome: 'refused', message: r.error }
     console.warn(`[progress-save] ${opts.kind} save failed (best-effort):`, r.error)
-    // Continue without it settles the answer: Finish must not resend it.
-    if (hold?.skipped) return 'rejected'
-    return r.error === INVALID_INPUT ? 'rejected' : 'failed'
   } catch (err) {
     console.warn(`[progress-save] ${opts.kind} save failed (best-effort):`, err)
-    // Continue without it settles the answer: Finish must not resend it.
-    return hold?.skipped ? 'rejected' : 'failed'
   }
+  return { outcome: 'refused' }
 }

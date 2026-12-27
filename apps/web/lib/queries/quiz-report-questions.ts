@@ -133,11 +133,10 @@ export async function getQuizReportQuestions(opts: {
   if (!rows.answers.length) return { ok: true, questions: [], totalCount: total }
   if ('ok' in keys) return keys
 
-  const questions = buildReportQuestions(
-    rows.answers,
-    rows.questionMap,
-    keys.correctMap,
-    keys.answerKeyMap,
-  )
+  const questions = buildReportQuestions({
+    answers: rows.answers,
+    questionMap: rows.questionMap,
+    ...keys,
+  })
   return { ok: true, questions, totalCount: total }
 }

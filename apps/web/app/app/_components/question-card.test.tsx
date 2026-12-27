@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { QuestionCard } from './question-card'
@@ -110,5 +110,64 @@ describe('QuestionCard figure viewer entry', () => {
       screen.getByRole('link', { name: 'Open image in new tab: Question illustration' }),
     ).toHaveAttribute('target', '_blank')
     expect(screen.queryByRole('button', { name: 'Open figure viewer' })).toBeNull()
+  })
+})
+
+describe.each([
+  ['with the figure viewer', vi.fn()],
+  ['without the figure viewer', undefined],
+])('QuestionCard with a figure that does not load, %s', (_label, onOpenFigure) => {
+  const FIRST = 'https://example.com/first.png'
+  const SECOND = 'https://example.com/second.png'
+  const card = (url: string) => (
+    <QuestionCard
+      questionText="Label the diagram"
+      questionImageUrl={url}
+      questionNumber={1}
+      totalQuestions={5}
+      onOpenFigure={onOpenFigure}
+    />
+  )
+  // The image is presentational inside its button or link, so it has no role of its own.
+  const image = () => document.querySelector('img')
+  const fail = () => fireEvent.error(image() as HTMLImageElement)
+
+  it('says so and offers Load again, with no button or link around an empty figure', () => {
+    render(card(FIRST))
+
+    fail()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('The figure did not load.')
+    expect(screen.getAllByRole('button').map((el) => el.textContent)).toEqual(['Load again'])
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(image()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'Load again is pressed',
+      () => fireEvent.click(screen.getByRole('button', { name: 'Load again' })),
+    ],
+    ['the connection returns', () => act(() => void window.dispatchEvent(new Event('online')))],
+  ])('loads the figure again when %s', (_how, retry) => {
+    render(card(FIRST))
+    fail()
+    expect(screen.getByRole('alert')).toHaveTextContent('The figure did not load.')
+
+    retry()
+
+    expect(image()).toHaveAttribute('src', FIRST)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the figure of the next question', () => {
+    const { rerender } = render(card(FIRST))
+    fail()
+    expect(screen.getByRole('alert')).toHaveTextContent('The figure did not load.')
+
+    rerender(card(SECOND))
+
+    expect(image()).toHaveAttribute('src', SECOND)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

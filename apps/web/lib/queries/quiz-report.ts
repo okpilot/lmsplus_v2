@@ -72,6 +72,13 @@ export type QuizReportQuestion =
       totalItems: number
     })
   | DiagramLabelQuestion
+  // The student answered the question, and the reader can no longer read it.
+  | (QuizReportQuestionCommon & {
+      questionType: 'unavailable'
+      isCorrect: boolean
+      // Null for a question without parts or without an answer key.
+      parts: { correct: number; total: number } | null
+    })
 
 export type QuizReportQuestionsResult =
   { ok: true; questions: QuizReportQuestion[]; totalCount: number } | { ok: false; error: string }

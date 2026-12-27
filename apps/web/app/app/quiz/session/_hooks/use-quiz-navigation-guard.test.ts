@@ -53,25 +53,21 @@ describe('useQuizNavigationGuard', () => {
     expect(onAttempt).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['offline', 'slow', 'save-failed'] as const)(
-    'opens no dialog on Back while the connection is %s but keeps Back guarded',
-    (status) => {
+  it.each([
+    ['save-failed', 0],
+    ['offline', 1],
+    ['slow', 1],
+  ] as const)(
+    'while the connection is %s, Back stays guarded and reports %i attempts',
+    (status, attempts) => {
       const onAttempt = vi.fn()
       renderHook(() => useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt }))
       act(() => setConnectionStatus(status))
       expect(backGuard).toHaveBeenLastCalledWith(true, expect.any(Function))
       backGuard.mock.lastCall?.[1]()
-      expect(onAttempt).not.toHaveBeenCalled()
+      expect(onAttempt).toHaveBeenCalledTimes(attempts)
     },
   )
-
-  it('reports a Back attempt while the connection just recovered', () => {
-    const onAttempt = vi.fn()
-    renderHook(() => useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt }))
-    act(() => setConnectionStatus('saved'))
-    backGuard.mock.lastCall?.[1]()
-    expect(onAttempt).toHaveBeenCalledTimes(1)
-  })
 
   it('keeps both guards armed while offline', () => {
     renderHook(() =>

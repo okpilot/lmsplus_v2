@@ -22,6 +22,8 @@ type DialogBodyProps = {
   onDiscard: () => void
   cancelSubmitConfirm: () => void
   cancelDiscardConfirm: () => void
+  /** Id of the text that says why the action is not available. Set only while it is not. */
+  unavailableId?: string
 }
 
 /** The counts line or expiry notice, the unsubmitted-pick warning, the confirm panels and the error. */
@@ -43,6 +45,7 @@ export function DialogBody({
   onDiscard,
   cancelSubmitConfirm,
   cancelDiscardConfirm,
+  unavailableId,
 }: Readonly<DialogBodyProps>) {
   return (
     <>
@@ -64,6 +67,7 @@ export function DialogBody({
         pendingAction={pendingAction}
         onSubmit={onSubmit}
         onCancel={cancelSubmitConfirm}
+        unavailableId={unavailableId}
       />
       <DiscardConfirm
         confirming={confirmingDiscard}
@@ -73,6 +77,7 @@ export function DialogBody({
         pendingAction={pendingAction}
         onDiscard={onDiscard}
         onCancel={cancelDiscardConfirm}
+        unavailableId={unavailableId}
       />
       <ErrorLine message={error} />
     </>

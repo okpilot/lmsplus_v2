@@ -9,6 +9,7 @@ import { useIsDesktop } from '../../../_hooks/tools/use-is-desktop'
 import type { QuizTools } from '../../../_hooks/tools/use-quiz-tools'
 import { useViewerAnnotation } from '../../../_hooks/tools/use-viewer-annotation'
 import type { useQuizSession } from '../../../_hooks/use-quiz-session'
+import { SaveLine } from '../../save-line'
 import { ChartToolsLayer } from './chart-tools/chart-tools-layer'
 import { FigureAnnotationBar } from './figure-annotation-bar'
 import { FigureCard } from './figure-card'
@@ -104,7 +105,7 @@ function useFigureOverlay({ ann, base, z, tools }: OverlayArgs) {
   )
 }
 
-/** Toolbar and stage. Mounted per question, so zoom and pan reset when the figure changes. */
+/** Toolbar, save line and stage. Mounted per question, so zoom and pan reset when the figure changes. */
 export function FigureViewerBody({
   imageUrl,
   questionId,
@@ -147,6 +148,9 @@ export function FigureViewerBody({
         draw={{ on: ann.draw, onToggle: () => ann.setDraw(!ann.draw) }}
         timer={examTimer && <ViewerTimer {...examTimer} />}
       />
+      <div className="shrink-0 border-b border-border px-2 py-1">
+        <SaveLine s={session.s} />
+      </div>
       {ann.draw && <FigureAnnotationBar {...ann.bar} />}
       <span className="sr-only" aria-live="polite">
         {ann.liveText}

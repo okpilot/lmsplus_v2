@@ -13,7 +13,7 @@ type DialogFillInputProps = {
   onSubmit: (blanks: { index: number; text: string }[]) => void
   /** Disabled while a session-level submit is in flight. */
   disabled: boolean
-  /** True while an answer of the session is checked, also of another question. */
+  /** True while the answer of this question is checked. */
   submitting?: boolean
   /** Whether an answer has been submitted (locks the inputs + drives reveal). */
   submitted?: boolean

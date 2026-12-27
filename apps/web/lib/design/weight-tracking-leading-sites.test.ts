@@ -33,7 +33,7 @@ const CAPTION_STRONG = [
   `${A}progress/_components/subject-breakdown.tsx`,
   `${A}quiz/_components/question-grid-squares.tsx`,
   `${A}quiz/_components/topic-tree.tsx`,
-  `${A}quiz/report/_components/report-question-row.tsx`,
+  `${A}quiz/report/_components/report-question-header.tsx`,
   `${A}quiz/session/_components/diagram-tap-list.tsx`,
   `${A}quiz/session/_components/keyboard-legend.tsx`,
   `${A}quiz/session/_components/ordering-input-item.tsx`,

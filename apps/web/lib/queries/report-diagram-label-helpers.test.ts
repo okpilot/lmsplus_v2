@@ -70,7 +70,12 @@ describe('buildDiagram', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, diagramQuestionMap(), new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap: diagramQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap,
+    })
 
     // The key safety guarantee: one entry per question, not per zone row.
     expect(result).toHaveLength(1)
@@ -113,7 +118,12 @@ describe('buildDiagram', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, diagramQuestionMap(), new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap: diagramQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap,
+    })
     const diagram = asDiagram(result[0])
     expect(diagram.totalZones).toBe(2)
     expect(diagram.correctCount).toBe(1)
@@ -153,7 +163,12 @@ describe('buildDiagram', () => {
       ],
     ])
 
-    const result = buildReportQuestions(answers, diagramQuestionMap(), new Map(), answerKeyMap)
+    const result = buildReportQuestions({
+      answers,
+      questionMap: diagramQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap,
+    })
     const diagram = asDiagram(result[0])
     expect(diagram.totalZones).toBe(3)
     expect(diagram.correctCount).toBe(1)
@@ -189,7 +204,12 @@ describe('buildDiagram', () => {
       },
     ]
 
-    const result = buildReportQuestions(answers, diagramQuestionMap(), new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap: diagramQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const diagram = asDiagram(result[0])
     expect(diagram.zones).toHaveLength(1)
     expect(diagram.zones[0]?.blankIndex).toBe(0)
@@ -209,7 +229,12 @@ describe('buildDiagram', () => {
       },
     ]
 
-    const result = buildReportQuestions(answers, diagramQuestionMap(), new Map(), new Map())
+    const result = buildReportQuestions({
+      answers,
+      questionMap: diagramQuestionMap(),
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
     const diagram = asDiagram(result[0])
     expect(diagram.zones).toHaveLength(1)
     expect(diagram.zones[0]?.correctLabel).toBe('')

@@ -3,8 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinishQuizDialog } from './finish-quiz-dialog'
 
-const { mockBlocked } = vi.hoisted(() => ({ mockBlocked: vi.fn() }))
-vi.mock('../session/_hooks/use-connection-state', () => ({ useConnectionBlocked: mockBlocked }))
+const { mockBlocked, mockConnectionState } = vi.hoisted(() => ({
+  mockBlocked: vi.fn(),
+  // `vi.resetAllMocks()` gives a fake back this first implementation.
+  mockConnectionState: vi.fn(() => ({ status: 'ok' })),
+}))
+vi.mock('../session/_hooks/use-connection-state', () => ({
+  useConnectionBlocked: mockBlocked,
+  useConnectionState: mockConnectionState,
+}))
 
 // ---- Helpers --------------------------------------------------------------
 
@@ -917,5 +924,53 @@ describe('FinishQuizDialog — one decision point during the unanswered warning'
     expect(screen.getByRole('button', { name: /^cancel$/i })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     expect(onDiscard).not.toHaveBeenCalled()
+  })
+})
+
+describe('FinishQuizDialog after the exam time is over', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('keeps Submit available without a connection, because the submit waits on its own', () => {
+    mockConnectionState.mockReturnValue({ status: 'offline' })
+    const { onSubmit } = renderDialog({ isExam: true, examMode: 'mock_exam', timeExpired: true })
+
+    expect(screen.queryByText('Not available: no connection.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /submit practice exam/i }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('FinishQuizDialog when the connection drops after a warning is open', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it.each([
+    [/submit quiz/i, /submit anyway/i, 'onSubmit'],
+    [/discard quiz/i, /yes, discard/i, 'onDiscard'],
+  ] as const)('makes the confirm of %s unavailable and does nothing', (open, confirm, callback) => {
+    const props = {
+      open: true,
+      answeredCount: 3,
+      totalQuestions: 5,
+      submitting: false,
+      onSubmit: vi.fn(),
+      onCancel: vi.fn(),
+      onSave: vi.fn(),
+      onDiscard: vi.fn(),
+    }
+    const { rerender } = render(<FinishQuizDialog {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: open }))
+
+    mockConnectionState.mockReturnValue({ status: 'offline' })
+    rerender(<FinishQuizDialog {...props} />)
+
+    const button = screen.getByRole('button', { name: confirm })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription('Not available: no connection.')
+    fireEvent.click(button)
+    expect(props[callback]).not.toHaveBeenCalled()
   })
 })

@@ -41,7 +41,7 @@ export function DiagramZoneMarker({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute grid place-items-center"
+      className="pointer-events-none absolute grid place-content-center place-items-center"
       style={{
         left: `${zone.x * 100}%`,
         top: `${zone.y * 100}%`,

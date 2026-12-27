@@ -10,7 +10,7 @@ type ShortAnswerInputProps = {
   onSubmit: (text: string) => void
   /** Disabled while a session-level submit is in flight. */
   disabled: boolean
-  /** True while an answer of the session is checked, also of another question. */
+  /** True while the answer of this question is checked. */
   submitting?: boolean
   /** The student's already-submitted answer, if any. Presence locks the input. */
   submittedText?: string | null
@@ -57,8 +57,6 @@ export function ShortAnswerInput({
           e.preventDefault()
           submit()
         }}
-        // Not `|| submitting`: that is also true while another question is checked, and a disabled
-        // input cannot take the focus of `autoFocus`.
         disabled={disabled || locked}
         aria-label="Your answer"
         data-testid="short-answer-input"

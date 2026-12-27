@@ -121,7 +121,7 @@ export function McAnswer({
     <AnswerOptions
       key={question.id}
       options={question.options}
-      // Options stay clickable mid-RPC (lockedRef prevents re-entry); only a
+      // Options stay clickable mid-RPC (the answer engine takes only the first answer); only a
       // session submit disables them. The card's action slot owns Submit.
       disabled={s.submitting}
       selectedOptionId={s.existingAnswer?.selectedOptionId ?? null}
