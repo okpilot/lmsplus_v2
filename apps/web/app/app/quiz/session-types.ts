@@ -1,4 +1,3 @@
-import type { useRouter } from 'next/navigation'
 import type {
   AnswerFeedback,
   CalcMode,
@@ -36,18 +35,6 @@ export type QuizStateOpts = {
 
 export type QuizSessionProps = QuizStateOpts & {
   initialFlaggedIds?: readonly string[]
-}
-
-export type AnswerPipelineOpts = QuizStateOpts & {
-  getQuestionId: () => string
-  getAnswerStartTime: () => number
-  getCurrentIndex: () => number
-  answers: Map<string, DraftAnswer>
-  setAnswers: React.Dispatch<React.SetStateAction<Map<string, DraftAnswer>>>
-  answersRef: React.RefObject<Map<string, DraftAnswer>>
-  currentIndexRef: React.RefObject<number>
-  navigateTo: (idx: number) => void
-  router: ReturnType<typeof useRouter>
 }
 
 export type UseQuizStartOpts = {

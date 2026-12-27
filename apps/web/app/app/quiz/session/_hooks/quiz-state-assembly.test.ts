@@ -8,6 +8,7 @@ const QUESTION = { id: 'q1' } as unknown as SessionQuestion
 function makePipeline(overrides: Partial<AssembleQuizStateInput['p']> = {}) {
   return {
     feedback: new Map(),
+    savedIds: new Set<string>(),
     answering: false,
     handleSelectAnswer: vi.fn(),
     handleTextAnswer: vi.fn(),
