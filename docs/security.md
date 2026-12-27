@@ -441,7 +441,7 @@ The `correct_option_id` column is **protected by two layers:**
 Rule: R-ASSESS-01. The serving functions are `get_quiz_questions()` and `get_vfr_rt_exam_questions()`. The first one:
 
 ```sql
--- Latest definition: supabase/migrations/20261219000300_question_reads_during_exams.sql
+-- Latest definition: supabase/migrations/20261226000300_list_limits_quiz_reads.sql
 -- (supabase/migrations/ is the sole source of truth; packages/db/migrations/ is frozen/historical.
 --  Snippet below is abridged — the current body also returns question_type, dialog_template,
 --  blanks_safe, ordering_items_shuffled, diagram_config_public.)
@@ -584,6 +584,7 @@ Next.js `headers()` covers routed responses only. `apps/web/proxy.ts` sets the h
 **Rules:** R-INPUT-01 to R-INPUT-08, `.claude/skills/security/input-rules.md`.
 
 - **`start_quiz_session.p_question_ids` array cap** — `start_quiz_session` enforces a 500-element cap at the DB layer (`too_many_questions`, mig 086 / #275).
+- Other list and size maximums: `docs/database.md`, at each function.
 
 ### Route Handler reads
 

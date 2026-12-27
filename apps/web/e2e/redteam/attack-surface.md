@@ -540,9 +540,9 @@
 | TU | get_quiz_questions-p_question_ids-one-id-2000-times | LOW | list-function-row-caps.spec.ts | BLOCKED | #2292 | input-injection |
 | TV | saved-quiz-list-foreign-draft-and-quiz_drafts-direct-read-foreign-draft | HIGH | saved-quiz-list-foreign-draft.spec.ts | BLOCKED | #2303 | idor |
 | TW | setPasswordFromLink-unauthenticated-hostile-length-server-error | LOW | server-action-hostile-length.spec.ts | BLOCKED | #2283 | input-injection |
-| TX | input-limits-1 | MEDIUM | rpc-auth-event-metadata-forgery.spec.ts | BLOCKED | #2297 | input-injection |
-| TY | input-limits-2 | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | input-injection |
-| TZ | input-limits-3 | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | answer-oracle |
+| TX | record_auth_event-p_metadata-caller-text-in-audit-log | MEDIUM | rpc-auth-event-metadata-forgery.spec.ts | BLOCKED | #2297 | input-injection |
+| TY | quiz-function-list-limits-nested-array | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | input-injection |
+| TZ | check_non_mc_answer-oversized-right-answer | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | answer-oracle |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
