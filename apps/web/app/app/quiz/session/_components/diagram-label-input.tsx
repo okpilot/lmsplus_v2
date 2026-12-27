@@ -71,17 +71,19 @@ function DiagramBoard({
     correctMapping ? zoneResult(zoneId, placement, correctMapping) : undefined
   return (
     <>
-      <div className="relative aspect-video w-full overflow-hidden rounded-control border border-border bg-card p-2">
-        <Art />
-        {zones.map((zone, i) => (
-          <DiagramZoneMarker
-            key={zone.id}
-            zone={zone}
-            n={i + 1}
-            filled={placement.has(zone.id)}
-            result={resultFor(zone.id)}
-          />
-        ))}
+      <div className="w-full overflow-hidden rounded-control border border-border bg-card p-2">
+        <div className="relative aspect-video">
+          <Art />
+          {zones.map((zone, i) => (
+            <DiagramZoneMarker
+              key={zone.id}
+              zone={zone}
+              n={i + 1}
+              filled={placement.has(zone.id)}
+              result={resultFor(zone.id)}
+            />
+          ))}
+        </div>
       </div>
       <ol className="grid gap-2 sm:grid-cols-2">
         {zones.map((zone, i) => (
