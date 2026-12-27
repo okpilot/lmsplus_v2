@@ -1,5 +1,5 @@
-// The answer engine, driven through the quiz state, its only user. Fake here: the Server Actions,
-// the failure probe, the router and the pinned questions.
+// The answer engine, driven through the quiz state; one test drives it directly. Fake here:
+// the Server Actions, the failure probe, the router and the pinned questions.
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
