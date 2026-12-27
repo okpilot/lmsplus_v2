@@ -4,6 +4,7 @@ import { DialogFillReport } from './dialog-fill-report'
 import { OptionsList } from './options-list'
 import { OrderingReport } from './ordering-report'
 import { ShortAnswerReport } from './short-answer-report'
+import { UnavailableReport } from './unavailable-report'
 
 // Renders the per-type answer body for one report question, narrowing the
 // discriminated union to the matching sub-renderer (MC / short_answer /
@@ -58,11 +59,7 @@ export function ReportAnswerBody({ question }: Readonly<{ question: QuizReportQu
     )
   }
   if (question.questionType === 'unavailable') {
-    return (
-      <p className="mt-1 text-caption text-muted-foreground">
-        This question is no longer available. The result still counts.
-      </p>
-    )
+    return <UnavailableReport parts={question.parts} />
   }
   const _exhaustive: never = question
   return _exhaustive

@@ -107,13 +107,7 @@ export function buildReportQuestions({
     const key = answerKeyMap.get(questionId)
     const common = toCommon(questionId, rows, question)
 
-    if (!question) {
-      return {
-        ...common,
-        questionType: 'unavailable',
-        isCorrect: isUnavailableCorrect(common, rows, key),
-      }
-    }
+    if (!question) return buildUnavailable(common, rows, key)
     if (question.question_type === 'short_answer') return buildShortAnswer(common, rows, key)
     if (question.question_type === 'dialog_fill') return buildDialogFill(common, rows, key)
     if (question.question_type === 'ordering') return buildOrdering(common, rows, key)
@@ -130,17 +124,44 @@ export function buildReportQuestions({
   })
 }
 
-// The answer key still has the type of a question that the reader cannot read. A question with
-// several parts is correct only when each part in the key is correct.
-function isUnavailableCorrect(
+// The answer key still has the type of a question that the reader cannot read. Without a key, the
+// question is correct only when each of its rows is correct.
+function buildUnavailable(
   common: QuizReportQuestionCommon,
   rows: AnswerRow[],
   key: AnswerKeyEntry | undefined,
-): boolean {
-  if (key?.type === 'dialog_fill') return buildDialogFill(common, rows, key).isCorrect
-  if (key?.type === 'ordering') return buildOrdering(common, rows, key).isCorrect
-  if (key?.type === 'diagram_label') return buildDiagram(common, rows, key).isCorrect
-  return rows[0]?.is_correct ?? false
+): QuizReportQuestion {
+  const withParts = buildFromKeyType(common, rows, key)
+  return {
+    ...common,
+    questionType: 'unavailable',
+    isCorrect: withParts?.isCorrect ?? (rows.length > 0 && rows.every((r) => r.is_correct)),
+    parts: withParts && countParts(withParts),
+  }
+}
+
+function buildFromKeyType(
+  common: QuizReportQuestionCommon,
+  rows: AnswerRow[],
+  key: AnswerKeyEntry | undefined,
+): QuizReportQuestion | null {
+  if (key?.type === 'dialog_fill') return buildDialogFill(common, rows, key)
+  if (key?.type === 'ordering') return buildOrdering(common, rows, key)
+  if (key?.type === 'diagram_label') return buildDiagram(common, rows, key)
+  return null
+}
+
+function countParts(question: QuizReportQuestion): { correct: number; total: number } | null {
+  if (question.questionType === 'dialog_fill') {
+    return { correct: question.correctCount, total: question.totalBlanks }
+  }
+  if (question.questionType === 'ordering') {
+    return { correct: question.correctCount, total: question.totalItems }
+  }
+  if (question.questionType === 'diagram_label') {
+    return { correct: question.correctCount, total: question.totalZones }
+  }
+  return null
 }
 
 function buildShortAnswer(

@@ -200,26 +200,48 @@ describe('buildReportQuestions', () => {
   ])
   const threeEntries = new Map([...twoEntries, [2, 'word 2']])
 
-  it.each<[string, AnswerRow[], AnswerKeyEntry | null, boolean]>([
-    ['right multiple choice', [answerRow({ selected_option_id: 'o1' })], null, true],
+  it.each<
+    [string, AnswerRow[], AnswerKeyEntry | null, boolean, { correct: number; total: number } | null]
+  >([
+    ['right multiple choice', [answerRow({ selected_option_id: 'o1' })], null, true, null],
     [
       'wrong multiple choice',
       [answerRow({ selected_option_id: 'o2', is_correct: false })],
       null,
       false,
+      null,
     ],
     [
       'short answer',
       [answerRow({ response_text: 'roger' })],
       { type: 'short_answer', canonical: 'roger' },
       true,
+      null,
     ],
-    ['dialog', slotRows, { type: 'dialog_fill', canonicalByIndex: twoEntries }, true],
-    ['ordering', slotRows, { type: 'ordering', canonicalBySlot: twoEntries }, true],
-    ['diagram', slotRows, { type: 'diagram_label', correctLabelByZone: twoEntries }, true],
+    [
+      'dialog',
+      slotRows,
+      { type: 'dialog_fill', canonicalByIndex: twoEntries },
+      true,
+      { correct: 2, total: 2 },
+    ],
+    [
+      'ordering',
+      slotRows,
+      { type: 'ordering', canonicalBySlot: twoEntries },
+      true,
+      { correct: 2, total: 2 },
+    ],
+    [
+      'diagram',
+      slotRows,
+      { type: 'diagram_label', correctLabelByZone: twoEntries },
+      true,
+      { correct: 2, total: 2 },
+    ],
   ])(
     'shows an answered %s question that can no longer be read as unavailable',
-    (_, answers, key, isCorrect) => {
+    (_, answers, key, isCorrect, parts) => {
       const answerKeyMap = new Map<string, AnswerKeyEntry>(key ? [['gone', key]] : [])
 
       const result = buildReportQuestions({
@@ -236,6 +258,7 @@ describe('buildReportQuestions', () => {
           questionNumber: null,
           questionType: 'unavailable',
           isCorrect,
+          parts,
           explanationText: null,
           explanationImageUrl: null,
           questionImageUrl: null,
@@ -257,7 +280,23 @@ describe('buildReportQuestions', () => {
       answerKeyMap: new Map([['gone', key]]),
     })
 
-    expect(result).toMatchObject([{ questionType: 'unavailable', isCorrect: false }])
+    expect(result).toMatchObject([
+      { questionType: 'unavailable', isCorrect: false, parts: { correct: 2, total: 3 } },
+    ])
+  })
+
+  it('counts an unavailable question without a key as not correct when a later row is wrong', () => {
+    const result = buildReportQuestions({
+      answers: [
+        answerRow({ blank_index: 0, response_text: 'word 0', is_correct: true }),
+        answerRow({ blank_index: 1, response_text: 'word 1', is_correct: false }),
+      ],
+      questionMap: new Map(),
+      correctMap: new Map(),
+      answerKeyMap: new Map(),
+    })
+
+    expect(result).toMatchObject([{ questionType: 'unavailable', isCorrect: false, parts: null }])
   })
 
   it('projects a short-answer row with its canonical answer', () => {

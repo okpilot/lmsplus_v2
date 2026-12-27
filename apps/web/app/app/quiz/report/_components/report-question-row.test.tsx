@@ -454,9 +454,16 @@ describe('ReportQuestionRow', () => {
   })
 
   describe('unavailable questions', () => {
-    function makeUnavailable(questionId = 'gone'): QuizReportQuestion {
+    function makeUnavailable({
+      questionId = 'gone',
+      parts = null,
+    }: {
+      questionId?: string
+      parts?: { correct: number; total: number } | null
+    } = {}): QuizReportQuestion {
       return {
         questionId,
+        parts,
         questionText: '',
         questionNumber: null,
         questionType: 'unavailable',
@@ -471,13 +478,24 @@ describe('ReportQuestionRow', () => {
     it('says the question is no longer available and keeps the mark, number and time', () => {
       render(<ReportQuestionRow question={makeUnavailable()} index={2} />)
 
-      expect(
-        screen.getByText('This question is no longer available. The result still counts.'),
-      ).toBeInTheDocument()
+      expect(screen.getByText('This question is no longer available.')).toBeInTheDocument()
       expect(screen.getByRole('img', { name: 'Incorrect' })).toBeInTheDocument()
       expect(screen.getByText('Q3')).toBeInTheDocument()
       expect(screen.getByText('4s')).toBeInTheDocument()
       expect(screen.queryByText('Not answered')).not.toBeInTheDocument()
+      expect(screen.queryByText(/parts? correct/)).not.toBeInTheDocument()
+    })
+
+    it('shows how many parts were correct under the notice', () => {
+      render(
+        <ReportQuestionRow
+          question={makeUnavailable({ parts: { correct: 2, total: 3 } })}
+          index={0}
+        />,
+      )
+
+      expect(screen.getByText('This question is no longer available.')).toBeInTheDocument()
+      expect(screen.getByText('2 / 3 parts correct')).toBeInTheDocument()
     })
 
     it.each<[string, string[]]>([
@@ -487,7 +505,7 @@ describe('ReportQuestionRow', () => {
       render(
         <ReportFlagProvider initialFlaggedIds={flagged}>
           <ReportQuestionRow question={makeQuestion({ questionId: 'q1' })} index={0} />
-          <ReportQuestionRow question={makeUnavailable('gone')} index={1} />
+          <ReportQuestionRow question={makeUnavailable({ questionId: 'gone' })} index={1} />
         </ReportFlagProvider>,
       )
 

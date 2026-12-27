@@ -76,6 +76,8 @@ export type QuizReportQuestion =
   | (QuizReportQuestionCommon & {
       questionType: 'unavailable'
       isCorrect: boolean
+      // Null for a question without parts or without an answer key.
+      parts: { correct: number; total: number } | null
     })
 
 export type QuizReportQuestionsResult =
