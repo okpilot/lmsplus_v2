@@ -43,7 +43,10 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
           }
           question={
             <>
-              <SaveLine s={s} timeOver={timer.timeExpired} />
+              {/* A problem stays in view while the student scrolls a long question. */}
+              <div className="top-0 z-sticky bg-background has-[[role=alert]]:sticky sm:top-(--session-header-h)">
+                <SaveLine s={s} timeOver={timer.timeExpired} />
+              </div>
               <QuizQuestionCard
                 s={s}
                 activeTab={ui.effectiveTab}
