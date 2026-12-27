@@ -16,6 +16,7 @@ import {
   getConnectionSnapshot,
   getConnectionStatus,
   setConnectionStatus,
+  subscribeConnection,
 } from './connection-state'
 import { BACKOFF_MS } from './retry-wait'
 import {
@@ -43,7 +44,7 @@ describe('withReconnect', () => {
   it('passes a successful result through without touching the status', async () => {
     const fn = vi.fn().mockResolvedValue(OK)
     await expect(withReconnect(fn)).resolves.toBe(OK)
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
     expect(mockClassify).not.toHaveBeenCalled()
   })
 
@@ -58,11 +59,11 @@ describe('withReconnect', () => {
     const fn = vi.fn().mockRejectedValueOnce(new TypeError('fetch failed')).mockResolvedValue(OK)
     const result = withReconnect(fn)
     await vi.advanceTimersByTimeAsync(0)
-    expect(getConnectionSnapshot()).toEqual({ status: 'offline', pending: 1 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'offline', pending: 1 })
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     await expect(result).resolves.toBe(OK)
     expect(fn).toHaveBeenCalledTimes(2)
-    expect(getConnectionSnapshot()).toEqual({ status: 'saved', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('resends a call that threw a TypeError even when the link already recovered', async () => {
@@ -146,10 +147,10 @@ describe('withReconnect', () => {
     await Promise.all([a, b, c])
     expect(order).toEqual(['a', 'b', 'c'])
     expect(maxInFlight).toBe(1)
-    expect(getConnectionSnapshot()).toEqual({ status: 'saved', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
-  it('keeps the status offline until the last queued operation lands', async () => {
+  it('clears the offline status at the first server answer, and sets it again when a later call breaks', async () => {
     mockClassify.mockResolvedValue('offline')
     const gate: { release: () => void } = { release: () => {} }
     const slow = new Promise<typeof OK>((resolve) => {
@@ -159,13 +160,16 @@ describe('withReconnect', () => {
     const second = vi.fn().mockRejectedValueOnce(new TypeError('x')).mockReturnValue(slow)
     const a = withReconnect(first)
     const b = withReconnect(second)
+    const seen: string[] = []
+    subscribeConnection(() => seen.push(getConnectionStatus()))
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     await a
-    expect(getConnectionSnapshot()).toEqual({ status: 'offline', pending: 1 })
+    expect(seen).toContain('ok')
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'offline', pending: 1 })
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     gate.release()
     await b
-    expect(getConnectionStatus()).toBe('saved')
+    expect(getConnectionStatus()).toBe('ok')
   })
 
   it('resolves a sign-in failure and sets signed-out when the sign-in expired', async () => {
@@ -189,7 +193,7 @@ describe('withReconnect', () => {
     const result = withReconnect(fn)
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     await expect(result).resolves.toEqual({ success: false, error: SIGN_IN })
-    expect(getConnectionSnapshot()).toEqual({ status: 'signed-out', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'signed-out', pending: 0 })
   })
 
   it('rethrows a server error and clears the offline block when a resend hits one', async () => {
@@ -200,7 +204,7 @@ describe('withReconnect', () => {
     const assertion = expect(result).rejects.toBe(boom)
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     await assertion
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('rethrows a server error on the first attempt without blocking', async () => {
@@ -223,7 +227,7 @@ describe('withReconnect', () => {
     seen.push(getConnectionStatus())
     await Promise.all([a, b])
     expect(seen).toEqual(['ok', 'ok'])
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('lands a later call after an earlier one that is still being classified', async () => {
@@ -251,38 +255,14 @@ describe('withReconnect', () => {
     expect(order).toEqual(['first', 'second'])
   })
 
-  it('does not report saved when the resend is rejected by the server', async () => {
+  it('passes a server rejection of the resend through and ends the offline status', async () => {
     mockClassify.mockResolvedValue('offline')
     const rejection = { success: false as const, error: 'This session has already ended.' }
     const fn = vi.fn().mockRejectedValueOnce(new TypeError('x')).mockResolvedValue(rejection)
     const result = withReconnect(fn)
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     await expect(result).resolves.toBe(rejection)
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
-  })
-
-  it('does not report saved when one call in the batch is rejected', async () => {
-    mockClassify.mockResolvedValue('offline')
-    const rejection = { success: false as const, error: 'This session has already ended.' }
-    const a = withReconnect(
-      vi.fn().mockRejectedValueOnce(new TypeError('x')).mockResolvedValue(rejection),
-    )
-    const b = withReconnect(vi.fn().mockResolvedValue(OK))
-    await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
-    await Promise.all([a, b])
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
-  })
-
-  it('does not report saved when a resend throws a server error inside the batch', async () => {
-    mockClassify.mockResolvedValueOnce('offline').mockResolvedValue('server')
-    const boom = new Error('server exploded')
-    const a = withReconnect(vi.fn().mockRejectedValue(new TypeError('x')).mockRejectedValue(boom))
-    const b = withReconnect(vi.fn().mockResolvedValue(OK))
-    const assertion = expect(a).rejects.toBe(boom)
-    await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
-    await assertion
-    await b
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('keeps awaiting a slow request without resending it and returns its result', async () => {
@@ -301,7 +281,7 @@ describe('withReconnect', () => {
     gate.release()
     await expect(result).resolves.toBe(OK)
     expect(fn).toHaveBeenCalledTimes(1)
-    expect(getConnectionSnapshot()).toEqual({ status: 'saved', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('starts a later call only after the slow request ahead of it has landed', async () => {
@@ -353,7 +333,7 @@ describe('withReconnect', () => {
     gate.land()
     await expect(result).resolves.toBe(OK)
     expect(fn).toHaveBeenCalledTimes(1)
-    expect(getConnectionSnapshot()).toEqual({ status: 'saved', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('leaves no timer behind after a stalled attempt settles', async () => {
@@ -374,7 +354,7 @@ describe('withReconnect', () => {
     expect(getConnectionStatus()).toBe('ok')
   })
 
-  it('ends an offline block without Saved when a queued call returns a refused sign-in', async () => {
+  it('ends the offline status when a queued call returns a refused sign-in', async () => {
     mockClassify.mockImplementation(async (_thrown?: unknown, responded?: boolean) =>
       responded ? 'server' : 'offline',
     )
@@ -386,7 +366,7 @@ describe('withReconnect', () => {
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)
     await expect(result).resolves.toBe(refused)
     expect(fn).toHaveBeenCalledTimes(2)
-    expect(getConnectionSnapshot()).toEqual({ status: 'ok', pending: 0 })
+    expect(getConnectionSnapshot()).toMatchObject({ status: 'ok', pending: 0 })
   })
 
   it('tells the classifier the server responded only when the call returned a value', async () => {

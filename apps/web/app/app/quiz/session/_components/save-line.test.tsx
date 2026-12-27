@@ -1,0 +1,61 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { _resetConnectionState, setConnectionStatus } from '../_utils/connection-state'
+import { SaveLine, STALL_ESCAPE_MS } from './save-line'
+
+const reload = vi.fn()
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  reload.mockReset()
+  vi.stubGlobal('location', { ...window.location, reload })
+  _resetConnectionState()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('SaveLine', () => {
+  it('keeps one status region through an outage, empty while the problem shows', () => {
+    const line = (unsaved: number) => (
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved, refusedNumbers: [], hasAnswers: true } }}
+      />
+    )
+    const { rerender } = render(line(0))
+    const region = screen.getByRole('status')
+
+    act(() => setConnectionStatus('offline'))
+    rerender(line(1))
+    expect(screen.getByRole('alert')).toHaveTextContent('No internet.')
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region.textContent).toBe('')
+
+    act(() => setConnectionStatus('ok'))
+    rerender(
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: true } }}
+      />,
+    )
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region).toHaveTextContent('All answers saved')
+  })
+
+  it('reloads the page when the student presses Reload page, and offers it no more once the calls go out', () => {
+    render(
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved: 1, refusedNumbers: [], hasAnswers: true } }}
+      />,
+    )
+    act(() => setConnectionStatus('offline'))
+    act(() => vi.advanceTimersByTime(STALL_ESCAPE_MS))
+    fireEvent.click(screen.getByRole('button', { name: 'Reload page' }))
+    expect(reload).toHaveBeenCalledTimes(1)
+
+    act(() => setConnectionStatus('ok'))
+    act(() => setConnectionStatus('offline'))
+    expect(screen.queryByRole('button', { name: 'Reload page' })).not.toBeInTheDocument()
+  })
+})

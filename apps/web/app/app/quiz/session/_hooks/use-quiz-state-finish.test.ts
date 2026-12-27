@@ -37,12 +37,11 @@ vi.mock('./use-pinned-questions', () => ({
   }),
 }))
 
-import { PROGRESS_ERROR_MESSAGES, SIGN_IN } from '../../actions/progress-error-messages'
+import { PROGRESS_ERROR_MESSAGES } from '../../actions/progress-error-messages'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
-import { _resetUnsavedAnswers } from '../_utils/unsaved-answers'
 import { _resetWithReconnect } from '../_utils/with-reconnect'
 import { useQuizState } from './use-quiz-state'
 
@@ -92,7 +91,6 @@ beforeEach(() => {
   _resetWithReconnect()
   _resetSessionTakeover()
   _resetRefusedSave()
-  _resetUnsavedAnswers()
   _resetRunnerExit()
   mockFinish.mockResolvedValue({ success: true })
   mockSave.mockResolvedValue({ success: true })
@@ -100,27 +98,22 @@ beforeEach(() => {
 })
 
 describe('moving to another question', () => {
-  it('clears the message of a failed check', async () => {
-    mockCheck.mockResolvedValue({ success: false, error: ENDED })
-    const { result } = mount()
-    await act(async () => {
-      await result.current.handleSelectAnswer('opt-a')
-    })
-    expect(result.current.error).toBe(ENDED)
-    act(() => result.current.navigate(1))
-    expect(result.current.error).toBeNull()
-  })
-
-  it('keeps the message of a failed background save', async () => {
-    mockSave.mockResolvedValue({ success: false, error: BAD_ANSWER })
-    const { result } = mount({ mode: 'exam', examMode: 'mock_exam' })
+  it.each([
+    ['check', { mode: 'study' }, mockCheck, ENDED],
+    ['background save', { mode: 'exam', examMode: 'mock_exam' }, mockSave, BAD_ANSWER],
+  ] as const)('leaves the reason of a refused %s at its question', async (_l, opts, call, why) => {
+    call.mockResolvedValue({ success: false, error: why })
+    const { result } = mount(opts)
     await act(async () => {
       await result.current.handleSelectAnswer('opt-a')
     })
     await settle()
-    expect(result.current.error).toBe(BAD_ANSWER)
+    expect(result.current.refusal).toBe(why)
     act(() => result.current.navigateTo(1))
-    expect(result.current.error).toBe(BAD_ANSWER)
+    expect(result.current.refusal).toBeNull()
+    expect(result.current.error).toBeNull()
+    act(() => result.current.navigateTo(0))
+    expect(result.current.refusal).toBe(why)
   })
 })
 
@@ -191,28 +184,6 @@ describe('the message of a failed Finish', () => {
 })
 
 describe('Finish', () => {
-  it('removes an answer that the server refuses at the resend', async () => {
-    mockClassify.mockResolvedValue('signed-out')
-    mockSave.mockResolvedValueOnce({ success: false, error: SIGN_IN })
-    const { result } = mount({ mode: 'exam', examMode: 'mock_exam' })
-    await act(async () => {
-      await result.current.handleSelectAnswer('opt-a')
-    })
-    await settle()
-    expect(result.current.answeredCount).toBe(1)
-
-    _resetConnectionState()
-    mockClassify.mockResolvedValue('server')
-    mockSave.mockResolvedValue({ success: false, error: BAD_ANSWER })
-    await act(async () => {
-      await result.current.handleSubmit()
-    })
-    expect(mockSave).toHaveBeenCalledTimes(2)
-    expect(result.current.answeredCount).toBe(0)
-    expect(result.current.error).toBe(BAD_ANSWER)
-    expect(mockFinish).not.toHaveBeenCalled()
-  })
-
   it.each([
     ['mock_exam', `/app/quiz/report?session=${SESSION_ID}`],
     ['internal_exam', `/app/internal-exam/report?session=${SESSION_ID}`],

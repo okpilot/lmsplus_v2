@@ -4,8 +4,9 @@ import { isDisplayableProgressError } from '../../actions/progress-error-message
 import type { AnswerFeedback, DraftAnswer } from '../../types'
 import { withTakeoverCheck } from '../_utils/claim-quiz-device'
 import { getConnectionStatus } from '../_utils/connection-state'
-import { clampTimeSpent, type SaveOutcome } from '../_utils/progress-save'
+import { clampTimeSpent, type SaveResult } from '../_utils/progress-save'
 import { getQuizDeviceId } from '../_utils/quiz-device-id'
+import { refusedAnswerHold } from '../_utils/refused-save'
 import { isTakenOver } from '../_utils/session-takeover'
 import { withReconnect } from '../_utils/with-reconnect'
 
@@ -20,11 +21,10 @@ export type AnswerToSend = {
 
 export type SendOutcome =
   | { kind: 'checked'; feedback: AnswerFeedback }
-  | { kind: 'saved' }
-  /** The answer ends here. No message: another part of the screen shows it. */
+  /** `stale`: the server has a newer answer. */
+  | { kind: 'saved' | 'stale' }
+  /** The answer ends here. */
   | { kind: 'refused'; message?: string }
-  /** Not final: signed out, taken over, a failed save, or the server has a newer answer. */
-  | { kind: 'kept' }
 
 export type AnswerSender = {
   /** True when the screen waits for the outcome. */
@@ -57,8 +57,10 @@ async function runCheck(sessionId: string, input: AnswerToSend): Promise<AnswerF
     timeSpentMs: clampTimeSpent(responseTimeMs),
     ...answer,
   }
+  // After the last fault the reason shows at the question, so nobody has to choose.
+  const hold = refusedAnswerHold(async () => 'done')
   const r = await withTakeoverCheck(sessionId, () =>
-    withReconnect(() => callCheck(questionType, payload)),
+    withReconnect(() => callCheck(questionType, payload), hold),
   )
   if (!r.success) throw new Error(r.error)
   if (r.questionType !== questionType) throw new Error('check failed')
@@ -76,7 +78,7 @@ export function checkSender(sessionId: string): AnswerSender {
       } catch (err) {
         // The sign-in and takeover overlays already explain these two.
         if (getConnectionStatus() === 'signed-out' || isTakenOver(sessionId)) {
-          return { kind: 'kept' }
+          return { kind: 'refused' }
         }
         return { kind: 'refused', message: checkErrorMessage(err) }
       }
@@ -84,16 +86,15 @@ export function checkSender(sessionId: string): AnswerSender {
   }
 }
 
-/** Exams: a background save without feedback. `save` shows its own error text. */
+/** Exams: a background save without feedback. */
 export function saveSender(
-  save: (answer: Answer) => Promise<SaveOutcome | undefined>,
+  save: (answer: Answer) => Promise<SaveResult | undefined>,
 ): AnswerSender {
   return {
     waits: false,
     async send({ answer }) {
-      const outcome = await save(answer)
-      if (outcome === 'saved') return { kind: 'saved' }
-      return outcome === 'rejected' ? { kind: 'refused' } : { kind: 'kept' }
+      const { outcome, message }: SaveResult = (await save(answer)) ?? { outcome: 'refused' }
+      return outcome === 'refused' ? { kind: outcome, message } : { kind: outcome }
     },
   }
 }

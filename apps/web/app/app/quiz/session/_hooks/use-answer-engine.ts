@@ -2,47 +2,61 @@ import { useRef, useState } from 'react'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
 import type { Answer, AnswerSender, AnswerToSend, SendOutcome } from './answer-senders'
 
+export type RecordedAnswer = DraftAnswer & { state: 'sending' | 'saved' | 'stale' }
+
+/** The one record of each question: its answer, or the reason why the answer was not saved. */
+export type AnswerStore = {
+  answers: Map<string, RecordedAnswer>
+  refusals: Map<string, string>
+}
+
 type StartValues = {
   initialAnswers?: Record<string, DraftAnswer>
   initialFeedback?: Map<string, AnswerFeedback>
 }
 
-/** The answers with their feedback and saved mark, and what an outcome does to them. */
+const NOT_SAVED = 'This answer was not saved. Answer again.'
+
+function startStore(initialAnswers: Record<string, DraftAnswer> = {}): AnswerStore {
+  const answers = new Map<string, RecordedAnswer>()
+  for (const [id, draft] of Object.entries(initialAnswers)) {
+    answers.set(id, { ...draft, state: 'saved' })
+  }
+  return { answers, refusals: new Map() }
+}
+
 function useAnswerStore({ initialAnswers, initialFeedback }: StartValues) {
-  const [answers, setAnswers] = useState(() => new Map(Object.entries(initialAnswers ?? {})))
+  const [store, setStore] = useState(() => startStore(initialAnswers))
   // Written in the same press, before React renders: a second press finds the answer here.
-  const answersRef = useRef(answers)
+  const storeRef = useRef(store)
   const [feedback, setFeedback] = useState(() => new Map(initialFeedback))
-  const [savedIds, setSavedIds] = useState(() => new Set(answers.keys()))
-  const [error, setError] = useState<string | null>(null)
 
-  function putAnswer(questionId: string, draft: DraftAnswer) {
-    answersRef.current = new Map(answersRef.current).set(questionId, draft)
-    setAnswers(answersRef.current)
+  function record(questionId: string, entry: RecordedAnswer | { refusal: string }) {
+    const answers = new Map(storeRef.current.answers)
+    const refusals = new Map(storeRef.current.refusals)
+    if ('refusal' in entry) {
+      answers.delete(questionId)
+      refusals.set(questionId, entry.refusal)
+    } else {
+      answers.set(questionId, entry)
+      refusals.delete(questionId)
+    }
+    storeRef.current = { answers, refusals }
+    setStore(storeRef.current)
   }
 
-  function dropAnswer(questionId: string) {
-    const isOther = (id: string) => id !== questionId
-    answersRef.current = new Map([...answersRef.current].filter(([id]) => isOther(id)))
-    setAnswers(answersRef.current)
-    setSavedIds((prev) => new Set([...prev].filter(isOther)))
-  }
-
-  function applyOutcome(questionId: string, outcome: SendOutcome) {
+  function applyOutcome(questionId: string, draft: DraftAnswer, outcome: SendOutcome) {
+    if (outcome.kind === 'refused') {
+      record(questionId, { refusal: outcome.message ?? NOT_SAVED })
+      return
+    }
+    record(questionId, { ...draft, state: outcome.kind === 'stale' ? 'stale' : 'saved' })
     if (outcome.kind === 'checked') {
       setFeedback((prev) => new Map(prev).set(questionId, outcome.feedback))
-      setError(null)
-    } else if (outcome.kind === 'saved') {
-      setSavedIds((prev) => new Set(prev).add(questionId))
-    } else if (outcome.kind === 'refused') {
-      dropAnswer(questionId)
-      if (outcome.message) setError(outcome.message)
     }
   }
 
-  const clearError = () => setError(null)
-  const state = { answers, answersRef, feedback, savedIds, error, clearError, dropAnswer }
-  return { state, putAnswer, applyOutcome }
+  return { ...store, storeRef, feedback, record, applyOutcome }
 }
 
 type EngineOpts = StartValues & {
@@ -53,30 +67,26 @@ type EngineOpts = StartValues & {
 
 /** Records each answer once, sends it, and applies the outcome to the question that was answered. */
 export function useAnswerEngine({ questionId, visitStartedAt, sender, ...start }: EngineOpts) {
-  const { state, putAnswer, applyOutcome } = useAnswerStore(start)
-  // A counter: the student can answer the next question while the first check runs.
-  const [runningChecks, setRunningChecks] = useState(0)
+  const { record, applyOutcome, ...state } = useAnswerStore(start)
 
   /** Resolves true when the answer is accepted: after the check, or at once without a wait. */
   async function recordAnswer(questionType: AnswerToSend['questionType'], answer: Answer) {
-    if (state.answersRef.current.has(questionId)) return false
+    if (state.storeRef.current.answers.has(questionId)) return false
     const responseTimeMs = Date.now() - visitStartedAt.current
-    putAnswer(questionId, { ...answer, responseTimeMs })
-    const sent = sender.send({ questionId, questionType, answer, responseTimeMs })
-    if (!sender.waits) {
-      void sent.then((outcome) => applyOutcome(questionId, outcome))
-      return true
-    }
-    setRunningChecks((n) => n + 1)
-    const outcome = await sent
-    applyOutcome(questionId, outcome)
-    setRunningChecks((n) => n - 1)
-    return outcome.kind === 'checked'
+    const draft = { ...answer, responseTimeMs }
+    record(questionId, { ...draft, state: 'sending' })
+    const accepted = sender
+      .send({ questionId, questionType, answer, responseTimeMs })
+      .then((outcome) => {
+        applyOutcome(questionId, draft, outcome)
+        return outcome.kind === 'checked'
+      })
+    return sender.waits ? accepted : true
   }
 
   return {
     ...state,
-    answering: runningChecks > 0,
+    answering: sender.waits && state.answers.get(questionId)?.state === 'sending',
     handleSelectAnswer: (selectedOptionId: string) =>
       recordAnswer('multiple_choice', { selectedOptionId }),
     handleTextAnswer: (responseText: string) => recordAnswer('short_answer', { responseText }),

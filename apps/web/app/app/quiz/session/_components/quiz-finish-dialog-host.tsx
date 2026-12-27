@@ -4,6 +4,7 @@ import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import { FinishQuizDialog } from '../../_components/finish-quiz-dialog'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { DiscoveryLeaveDialog } from './discovery-leave-dialog'
+import { SaveLine } from './save-line'
 
 type QuizFinishDialogHostProps = {
   s: QuizState
@@ -49,7 +50,9 @@ export function QuizFinishDialogHost({
       submitting={s.submitting}
       pendingAction={s.pendingAction}
       error={s.submitError}
-      onSubmit={s.handleSubmit}
+      stopped={s.stopped}
+      saveLine={<SaveLine s={s} timeOver={timeExpired} />}
+      onSubmit={() => s.handleSubmit(timeExpired)}
       onCancel={() => s.setShowFinishDialog(false)}
       onSave={s.handleSave}
       onDiscard={s.handleDiscard}

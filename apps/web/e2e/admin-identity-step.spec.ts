@@ -223,9 +223,12 @@ test.describe('Identity of a student', () => {
       // The date that staff entered never reaches the page, also not in the page data.
       expect(await student.content()).not.toContain('1990-05-04')
       await expect(student.getByLabel(/^date of birth/i)).toHaveValue('')
-      await student.getByLabel(/^date of birth/i).fill('1991-06-07')
-      await student.getByRole('button', { name: 'Continue' }).click()
-      await student.waitForURL('**/app/settings', { timeout: 15_000 })
+      // React clears a date that is typed before it runs on the page.
+      await expect(async () => {
+        await student.getByLabel(/^date of birth/i).fill('1991-06-07', { timeout: 2_000 })
+        await student.getByRole('button', { name: 'Continue' }).click({ timeout: 2_000 })
+        await expect(student).toHaveURL(/\/app\/settings$/, { timeout: 10_000 })
+      }).toPass({ timeout: 40_000 })
 
       await student.goto('/app/settings')
       await expect(student).toHaveURL(/\/app\/settings$/)

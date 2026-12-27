@@ -13,7 +13,7 @@ Talk only: no plan, no code, no issue. Small work gets a short answer, not no an
 5. **Consequences** — what changes for everything that depends on it? What is not known, or unclear in the request?
 
 Show the short answer, then stop. The plan starts after the product owner says yes.
-- **Stop again** when the branch passes twice the agreed size, or when a repair needs a new part: continue, make it smaller, or drop it?
+- **Stop again** when the plan or the branch passes twice the agreed size, when a repair needs a new part, or when a second check of the plan still finds gaps that block it. Talk to the product owner, or ask independent agents, each from a different angle. Prove the worth of each part: what goes wrong for a person without it? Keep what is proven, also when it is complex. Split, shrink or drop the rest. Each part solves one problem and works alone.
 - **Small items go together:** one list, one line each, do or drop. One cause gets one solution.
 - A fixup after a review round is inside the yes. An autonomous command with an active goal is the yes for the work that it names: the answer and its size go into the plan, and at "Stop again" the item stops and goes into the handoff.
 ### Before an issue

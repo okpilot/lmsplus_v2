@@ -5,7 +5,7 @@ import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
 
-test.describe('Flagging while offline goes through the reconnect queue', () => {
+test.describe('Flagging while offline', () => {
   test.beforeEach(async () => {
     await cleanupStudentActiveSessions(TEST_EMAIL)
     await softDeleteStudentFlags(TEST_EMAIL)
@@ -18,7 +18,7 @@ test.describe('Flagging while offline goes through the reconnect queue', () => {
     await softDeleteStudentFlags(TEST_EMAIL)
   })
 
-  test('a flag pressed offline blocks the quiz, then lands once the connection returns and survives a reload', async ({
+  test('a flag pressed offline shows the no-internet line, lands on reconnect and survives a reload', async ({
     page,
     context,
   }) => {
@@ -29,12 +29,12 @@ test.describe('Flagging while offline goes through the reconnect queue', () => {
     await context.setOffline(true)
     await flag.click()
 
-    const overlay = page.getByRole('alertdialog')
-    await expect(overlay).toBeVisible({ timeout: 10_000 })
-    await expect(overlay.getByText('Connection lost — reconnecting…')).toBeVisible()
+    const line = page.getByRole('alert').filter({ hasText: 'No internet.' })
+    await expect(line).toHaveText('No internet. You can continue. Keep this page open.')
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
 
     await context.setOffline(false)
-    await expect(overlay).toBeHidden({ timeout: 20_000 })
+    await expect(line).toHaveCount(0, { timeout: 20_000 })
     await expect(flag).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 })
 
     await page.reload()

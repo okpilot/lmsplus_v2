@@ -18,6 +18,7 @@ const card = (id: string, index: number) => ({
     existingAnswer: null,
     answering: false,
     isExam: false,
+    answerSaves: { unsaved: 0, refusedNumbers: [], hasAnswers: false },
     error: null,
     handleSelectAnswer: vi.fn(),
   },

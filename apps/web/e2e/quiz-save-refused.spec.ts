@@ -31,7 +31,7 @@ async function startPracticeExam(page: Page): Promise<void> {
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
   await page.waitForURL(SESSION_URL, { timeout: 15_000 })
-  await expect(page.getByText('Question 1')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('Question 1 of')).toBeVisible({ timeout: 10_000 })
 }
 
 async function confirmFirstOption(page: Page): Promise<void> {
@@ -134,13 +134,16 @@ test.describe('Quiz answer save refused by the server', () => {
 
     // The dropped answer leaves no Next button: use the navigator square.
     await page.locator('[data-testid="grid-btn-1"]:visible').first().click()
-    await expect(page.getByText('Question 2')).toBeVisible()
+    await expect(page.getByText('Question 2 of')).toBeVisible()
     await expect(page).toHaveURL(sessionUrl)
     expect(await readServerAnsweredCount()).toBe(0)
 
+    // The line names the question until it is answered again.
+    await expect(page.getByText('Question 1 was not saved. Open it to see why.')).toBeVisible()
+
     // The dropped answer is unlocked: Question 1 can be answered again.
     await page.getByRole('button', { name: '‹ Previous' }).click()
-    await expect(page.getByText('Question 1')).toBeVisible()
+    await expect(page.getByText('Question 1 of')).toBeVisible()
     const options = page.locator('button[data-testid^="option-"]')
     await expect(options.first()).toBeEnabled()
     await expect(page.locator('[data-selected="true"]')).toHaveCount(0)
