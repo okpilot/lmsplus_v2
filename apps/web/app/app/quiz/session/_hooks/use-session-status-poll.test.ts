@@ -1,7 +1,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportUrl } from '@/lib/constants/report-paths'
-import { _resetRunnerExit, isRunnerExiting, markRunnerExiting } from '../_utils/runner-exit'
+import {
+  _resetRunnerExit,
+  isRunnerExiting,
+  markRunnerExiting,
+  resetRunnerExit,
+  runnerToken,
+} from '../_utils/runner-exit'
 
 const { mockReplace, mockRefresh, mockUseRouter, mockClearActive } = vi.hoisted(() => ({
   mockReplace: vi.fn(),
@@ -621,5 +627,31 @@ describe('useSessionStatusPoll', () => {
       })
       expect(mockFetch).toHaveBeenCalledTimes(2)
     })
+  })
+})
+
+describe('the check that the time of an exam is over', () => {
+  it('is not offered to an exam that is not polled', () => {
+    const { result } = mountPoll({ enabled: false })
+
+    expect(result.current.confirmTimeOver).toBeUndefined()
+  })
+
+  it.each([
+    ['opens the report of an ended attempt for the screen that asked', false, [[REPORT]]],
+    ['does not move a screen that was opened after the question was asked', true, []],
+  ])('%s', async (_name, reopened, navigations) => {
+    mockFetch.mockResolvedValue(OK(0, true))
+    const { result } = mountPoll()
+    const token = runnerToken()
+    if (reopened) resetRunnerExit()
+
+    let answer: string | undefined
+    await act(async () => {
+      answer = await result.current.confirmTimeOver?.(token)
+    })
+
+    expect(answer).toBe('ended')
+    expect(mockReplace.mock.calls).toEqual(navigations)
   })
 })

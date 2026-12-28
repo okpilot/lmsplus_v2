@@ -118,12 +118,13 @@ function settle<T>(result: Attempt<T>): T | SignedOutResult {
 async function settleWithHold<T>(fn: () => Promise<T>, hold?: Hold<T>): Promise<Attempt<T>> {
   for (;;) {
     const result = await retryUntilSettled(fn)
+    const afterOutage = getConnectionStatus() === 'offline'
     // No `await` between this and `hold`: a hold that sets `slow` again leaves no render between.
     markAnswered()
     if (!hold || result.kind === 'signed-out') return result
     const outcome =
       result.kind === 'done' ? { kind: 'value' as const, value: result.value } : THROWN
-    if ((await hold(outcome)) !== 'retry') return result
+    if ((await hold(outcome, afterOutage)) !== 'retry') return result
   }
 }
 

@@ -8,6 +8,7 @@ type DialogSummaryProps = {
   answeredCount: number
   totalQuestions: number
   submitting: boolean
+  failed: boolean
   countdown: number
   isExam?: boolean
   timeExpired?: boolean
@@ -18,6 +19,7 @@ export function DialogSummary({
   answeredCount,
   totalQuestions,
   submitting,
+  failed,
   countdown,
   isExam,
   timeExpired,
@@ -26,7 +28,7 @@ export function DialogSummary({
   return (
     <>
       {timeExpired && isExam ? (
-        <ExpiredNotice submitting={submitting} countdown={countdown} />
+        <ExpiredNotice submitting={submitting} failed={failed} countdown={countdown} />
       ) : (
         <p className="mt-3 text-body text-muted-foreground">
           You have answered {answeredCount} of {totalQuestions} questions.

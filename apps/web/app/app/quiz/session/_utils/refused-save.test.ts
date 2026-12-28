@@ -1,6 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { mockClassify } = vi.hoisted(() => ({ mockClassify: vi.fn() }))
+// The auth probe is outside the app.
+vi.mock('./classify-failure', () => ({
+  classifyFailure: mockClassify,
+  linkIsDown: async () => false,
+}))
+
 import { mapProgressRpcError } from '../../actions/progress-error-messages'
-import { isTransientRefusal } from './refused-save'
+import { _resetConnectionState, getConnectionStatus } from './connection-state'
+import {
+  _resetRefusedSave,
+  checkHold,
+  clearSaveFault,
+  isTransientRefusal,
+  saveHold,
+  submitHold,
+} from './refused-save'
+import { _resetWithReconnect, withReconnect } from './with-reconnect'
 
 const GENERIC = 'Could not save progress'
 const refusal = (token: string) => ({
@@ -23,5 +40,198 @@ describe('isTransientRefusal over the save_quiz_answer error tokens', () => {
 
   it('does not retry a failed input parse', () => {
     expect(isTransientRefusal('Invalid input')).toBe(false)
+  })
+})
+
+type Hold = ReturnType<typeof saveHold>
+
+const THROWN = { kind: 'thrown' as const }
+const SAVED = { kind: 'value' as const, value: { success: true } }
+const FINAL = { kind: 'value' as const, value: refusal('session_ended') }
+
+/** What the hold has decided so far: 'waiting' while its delay runs. */
+function ask(hold: Hold, outcome: Parameters<Hold>[0] = THROWN) {
+  const state = { verdict: 'waiting' }
+  void hold(outcome).then((verdict) => {
+    state.verdict = verdict
+  })
+  return state
+}
+
+/** Asserts that the failed call is sent again after exactly `ms`. */
+async function expectResendAfter(hold: Hold, ms: number) {
+  const answer = ask(hold)
+  await vi.advanceTimersByTimeAsync(ms - 1)
+  expect(answer.verdict).toBe('waiting')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(answer.verdict).toBe('retry')
+}
+
+async function expectGivenUp(hold: Hold, outcome: Parameters<Hold>[0] = THROWN) {
+  const answer = ask(hold, outcome)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(answer.verdict).toBe('done')
+}
+
+/** Fails a call at `ms` after the first failure of its fault. */
+async function failAt(hold: Hold, start: number, ms: number) {
+  vi.setSystemTime(start + ms)
+  const answer = ask(hold)
+  await vi.advanceTimersByTimeAsync(0)
+  return answer
+}
+
+describe('a resend of a failed call', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    _resetConnectionState()
+    _resetRefusedSave()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('sends a practice check again after 2 s and 4 s and then stops', async () => {
+    const hold = checkHold()
+    await expectResendAfter(hold, 2000)
+    await expectResendAfter(hold, 4000)
+    await expectGivenUp(hold)
+    expect(getConnectionStatus()).toBe('ok')
+  })
+
+  it.each([
+    ['saved call', SAVED],
+    ['final refusal', FINAL],
+  ])('does not send a %s again', async (_name, outcome) => {
+    await expectGivenUp(saveHold(), outcome)
+    expect(getConnectionStatus()).toBe('ok')
+  })
+
+  it('sends a save again after 2 s, 4 s and then every 8 s, and shows slow saving', async () => {
+    const hold = saveHold()
+    await expectResendAfter(hold, 2000)
+    expect(getConnectionStatus()).toBe('slow')
+    await expectResendAfter(hold, 4000)
+    await expectResendAfter(hold, 8000)
+    await expectResendAfter(hold, 8000)
+  })
+
+  it('gives up on a save when the fault is one minute old', async () => {
+    const hold = saveHold()
+    const start = Date.now()
+    await failAt(hold, start, 0)
+    await vi.advanceTimersByTimeAsync(10_000)
+    const inside = await failAt(hold, start, 59_999)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(inside.verdict).toBe('retry')
+
+    const outside = await failAt(hold, start, 60_000)
+
+    expect(outside.verdict).toBe('done')
+  })
+
+  it('gives a later save only what is left of the minute of the same fault', async () => {
+    const start = Date.now()
+    const first = saveHold()
+    await failAt(first, start, 0)
+    await failAt(first, start, 30_000)
+
+    const second = await failAt(saveHold(), start, 60_000)
+
+    expect(second.verdict).toBe('done')
+  })
+
+  it.each([
+    ['a save went through', () => ask(saveHold(), SAVED)],
+    ['a session page was opened', () => clearSaveFault()],
+  ])('gives a new minute after %s', async (_name, end) => {
+    const start = Date.now()
+    await failAt(saveHold(), start, 0)
+    await failAt(saveHold(), start, 30_000)
+    end()
+
+    const later = await failAt(saveHold(), start, 60_000)
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(later.verdict).toBe('retry')
+  })
+
+  it('gives the automatic submit its own minute after the saves used theirs', async () => {
+    const start = Date.now()
+    await failAt(saveHold(), start, 0)
+    await failAt(saveHold(), start, 30_000)
+    vi.setSystemTime(start + 60_000)
+
+    await expectResendAfter(submitHold(), 2000)
+  })
+
+  it('sends an answer again that is given after the minute of an earlier answer ended', async () => {
+    const start = Date.now()
+    const refused = saveHold()
+    await failAt(refused, start, 0)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect((await failAt(refused, start, 60_000)).verdict).toBe('done')
+
+    vi.setSystemTime(start + 90_000)
+
+    await expectResendAfter(saveHold(), 2000)
+  })
+
+  it('gives up on a save of an earlier page when its own minute ends', async () => {
+    const start = Date.now()
+    const earlier = saveHold()
+    await failAt(earlier, start, 0)
+    await vi.advanceTimersByTimeAsync(2000)
+    clearSaveFault()
+    const newPage = await failAt(saveHold(), start, 40_000)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(newPage.verdict).toBe('retry')
+
+    expect((await failAt(earlier, start, 60_000)).verdict).toBe('done')
+  })
+})
+
+describe.each([
+  ['a save', saveHold],
+  ['an automatic submit', submitHold],
+])('%s in the queue', (_name, createHold) => {
+  const OK = { success: true }
+  const FAULT = new Error('500')
+  const NO_CONNECTION = new TypeError('Failed to fetch')
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockClassify.mockReset().mockResolvedValue('server')
+    _resetWithReconnect()
+    _resetRefusedSave()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('ends after at most two more attempts when each request needs a minute to fail', async () => {
+    const send = vi.fn(
+      () => new Promise<typeof OK>((_resolve, reject) => setTimeout(() => reject(FAULT), 60_000)),
+    )
+    const onRefused = vi.fn()
+    void withReconnect(send, createHold()).catch(onRefused)
+
+    // Three requests of 60 s, with the delays of 2 s and 4 s between them.
+    await vi.advanceTimersByTimeAsync(186_000)
+
+    expect(onRefused).toHaveBeenCalledWith(FAULT)
+    expect(send.mock.calls.length).toBeLessThanOrEqual(3)
+  })
+
+  it('is sent again after a fault that follows more than a minute without a connection', async () => {
+    const send = vi.fn().mockRejectedValueOnce(FAULT).mockRejectedValue(NO_CONNECTION)
+    const result = withReconnect<typeof OK>(send, createHold())
+    await vi.advanceTimersByTimeAsync(0)
+    mockClassify.mockResolvedValue('offline')
+    await vi.advanceTimersByTimeAsync(70_000)
+    expect(getConnectionStatus()).toBe('offline')
+
+    mockClassify.mockResolvedValue('server')
+    send.mockReset().mockRejectedValueOnce(FAULT).mockResolvedValue(OK)
+    await vi.advanceTimersByTimeAsync(20_000)
+
+    await expect(result).resolves.toBe(OK)
+    expect(send).toHaveBeenCalledTimes(2)
   })
 })

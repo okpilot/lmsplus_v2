@@ -73,7 +73,7 @@ describe('withReconnect hold', () => {
     const { hold, resolvers } = holdControl()
     const result = withReconnect(fn, hold)
     await vi.advanceTimersByTimeAsync(0)
-    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: REFUSED })
+    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: REFUSED }, false)
     resolvers[0]?.('retry')
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(2)
@@ -112,7 +112,7 @@ describe('withReconnect hold', () => {
   it('passes a successful result to the hold too', async () => {
     const hold = vi.fn().mockResolvedValue('done')
     await withReconnect(async () => OK, hold)
-    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: OK })
+    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: OK }, false)
   })
 
   it('offers a thrown server response to the hold and resends it on retry', async () => {
@@ -121,7 +121,7 @@ describe('withReconnect hold', () => {
     const { hold, resolvers } = holdControl()
     const result = withReconnect(fn, hold)
     await vi.advanceTimersByTimeAsync(0)
-    expect(hold).toHaveBeenCalledWith({ kind: 'thrown' })
+    expect(hold).toHaveBeenCalledWith({ kind: 'thrown' }, false)
     resolvers[0]?.('retry')
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(2)

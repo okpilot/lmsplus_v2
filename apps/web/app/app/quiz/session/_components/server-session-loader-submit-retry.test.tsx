@@ -56,6 +56,9 @@ const respond = (status: number, body: unknown) => ({
 })
 const extra = (extraSeconds: number) => respond(200, { extraSeconds, ended: false })
 
+const SUBMITS_AUTOMATICALLY = 'Time expired! Your answers will be submitted automatically.'
+const NOT_SUBMITTED = 'Time expired! The exam is not submitted yet.'
+
 /** The time ends 10 s after the exam is opened; the automatic submit follows 10 s later. */
 function mountExam() {
   const entry = {
@@ -125,9 +128,12 @@ describe('the automatic submit of an internal exam', () => {
     await seconds(70)
     expect(screen.getByRole('button', { name: /submitting/i })).toBeDisabled()
     expect(screen.queryByText('Something went wrong. Please try again.')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent(SUBMITS_AUTOMATICALLY)
 
     await seconds(20)
     expect(screen.getByRole('dialog')).toHaveTextContent('Something went wrong. Please try again.')
+    expect(screen.getByRole('dialog')).toHaveTextContent(NOT_SUBMITTED)
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Auto-submitting in')
     const sent = net.finish.mock.calls.length
     await seconds(30)
     expect(net.finish).toHaveBeenCalledTimes(sent)
@@ -137,6 +143,25 @@ describe('the automatic submit of an internal exam', () => {
     await seconds(5)
     expect(net.finish).toHaveBeenCalledTimes(2)
     expect(router.replace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION))
+  })
+
+  it('goes out after its countdown when a submit from before the end of the time failed', async () => {
+    net.finish.mockImplementationOnce(fault)
+    mountExam()
+    fireEvent.click(screen.getByRole('button', { name: /Alpha 1/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^(Submit|Confirm) Answer$/ }))
+    await seconds(1)
+    fireEvent.click(screen.getByRole('button', { name: /^Finish/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Internal Exam' }))
+    await seconds(1)
+    expect(screen.getByRole('dialog')).toHaveTextContent('Something went wrong. Please try again.')
+
+    await seconds(12)
+    expect(screen.getByRole('dialog')).toHaveTextContent(SUBMITS_AUTOMATICALLY)
+    expect(screen.getByRole('dialog')).toHaveTextContent('Auto-submitting in')
+    expect(net.finish).toHaveBeenCalledTimes(1)
+    await seconds(10)
+    expect(net.finish).toHaveBeenCalledTimes(2)
   })
 
   it('goes out when the status read says that the attempt is not found', async () => {

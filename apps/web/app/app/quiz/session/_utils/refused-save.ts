@@ -9,14 +9,14 @@ const FAULT_LIMIT_MS = 60_000
 
 type CallResult = { success: boolean; error?: string }
 type Outcome = Parameters<Hold<CallResult>>[0]
-/** One fault of the server: its first and its last failure. Calls that share it share the minute. */
-type Fault = { since: number | null; last: number }
+/** The start of the minute of one fault. Calls that share the object share the minute. */
+type Fault = { since: number | null }
 
-const saveFault: Fault = { since: null, last: 0 }
+let saveFault: Fault = { since: null }
 
-/** Called on session-page mount: a new page does not take over the minute of an old fault. */
+/** Called on session-page mount: a save of an earlier page keeps the fault of its own page. */
 export function clearSaveFault() {
-  saveFault.since = null
+  saveFault = { since: null }
 }
 
 /** @internal Test-only reset for the module-level fault. */
@@ -35,11 +35,10 @@ function isTransientFailure(outcome: Outcome): boolean {
   return !success && typeof error === 'string' && isTransientRefusal(error)
 }
 
-/** Records a failure. False when the fault has used up its minute. */
-function hasTimeLeft(fault: Fault): boolean {
+/** Records a failure. False when the minute is used up. A call made after its end starts a new minute. */
+function hasTimeLeft(fault: Fault, createdAt: number): boolean {
   const now = Date.now()
-  if (fault.since === null || now - fault.last > FAULT_LIMIT_MS) fault.since = now
-  fault.last = now
+  if (fault.since === null || createdAt - fault.since >= FAULT_LIMIT_MS) fault.since = now
   return now - fault.since < FAULT_LIMIT_MS
 }
 
@@ -57,13 +56,14 @@ function resendHold(nextDelay: (retry: number) => number | undefined): Hold<Call
 
 /** The status is `slow` during the wait. It is set before the first `await` (see `settleWithHold`). */
 function faultHold(fault: Fault): Hold<CallResult> {
+  const createdAt = Date.now()
   const resend = resendHold((retry) => {
-    if (!hasTimeLeft(fault)) return undefined
+    if (!hasTimeLeft(fault, createdAt)) return undefined
     if (getConnectionStatus() === 'ok') setConnectionStatus('slow')
     return FAULT_DELAYS_MS[Math.min(retry, FAULT_DELAYS_MS.length - 1)]
   })
-  return (outcome) => {
-    if (!isTransientFailure(outcome)) fault.since = null
+  return (outcome, afterOutage) => {
+    if (afterOutage || !isTransientFailure(outcome)) fault.since = null
     return resend(outcome)
   }
 }
@@ -80,5 +80,5 @@ export function saveHold(): Hold<CallResult> {
 
 /** For ONE automatic submit: its minute starts at its own first failure. */
 export function submitHold(): Hold<CallResult> {
-  return faultHold({ since: null, last: 0 })
+  return faultHold({ since: null })
 }

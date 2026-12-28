@@ -28,18 +28,27 @@ const { mockClearActiveSession } = vi.hoisted(() => ({
   mockClearActiveSession: vi.fn(),
 }))
 
+// The auth probe is outside the app.
+const { mockClassify } = vi.hoisted(() => ({ mockClassify: vi.fn() }))
+vi.mock('../_utils/classify-failure', () => ({
+  classifyFailure: mockClassify,
+  linkIsDown: async () => false,
+}))
+
 vi.mock('../_utils/quiz-session-storage', () => ({
   clearActiveSessionIfCurrent: mockClearActiveSession,
 }))
 
 // ---- Subject under test ---------------------------------------------------
 
+import { reportUrl } from '@/lib/constants/report-paths'
 import {
   _resetRunnerExit,
   isRunnerExiting,
   resetRunnerExit,
   runnerToken,
 } from '../_utils/runner-exit'
+import { _resetWithReconnect } from '../_utils/with-reconnect'
 import {
   handleDiscardSession,
   handleSaveSession,
@@ -602,5 +611,91 @@ describe('takeover refusals', () => {
     const opts = saveOpts()
     await handleSaveSession(opts)
     expect(opts.setError).toHaveBeenCalledWith('Not allowed')
+  })
+})
+
+// ---- the submit after the time is over -------------------------------------
+
+describe('handleSubmitSession after the time is over', () => {
+  function submitAtTimeOver(check: 'over' | 'running' | 'ended' | 'signed-out') {
+    const calls = { setSubmitting: vi.fn(), setError: vi.fn(), onSuccess: vi.fn() }
+    const done = handleSubmitSession({
+      userId: USER_ID,
+      sessionId: SESSION_ID,
+      answers: TWO_ANSWERS,
+      router: makeRouter() as never,
+      isExam: true,
+      examMode: 'internal_exam',
+      timeOver: true,
+      confirmTimeOver: async () => check,
+      ...calls,
+    })
+    return { done, ...calls }
+  }
+
+  beforeEach(() => _resetWithReconnect())
+
+  it('sends the finish when the server says that the time is over', async () => {
+    const run = submitAtTimeOver('over')
+    await run.done
+
+    expect(mockFinishQuizSession).toHaveBeenCalledTimes(1)
+    expect(mockRouterReplace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION_ID))
+  })
+
+  it('submits nothing and shows no error when the exam still runs', async () => {
+    const run = submitAtTimeOver('running')
+    await run.done
+
+    expect(mockFinishQuizSession).not.toHaveBeenCalled()
+    expect(mockClearActiveSession).not.toHaveBeenCalled()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+    expect(run.onSuccess).not.toHaveBeenCalled()
+    expect(run.setError).toHaveBeenLastCalledWith(null)
+    expect(run.setSubmitting).toHaveBeenLastCalledWith(false)
+  })
+
+  it('opens the report without a finish when the attempt has already ended', async () => {
+    const run = submitAtTimeOver('ended')
+    await run.done
+
+    expect(mockFinishQuizSession).not.toHaveBeenCalled()
+    expect(mockRouterReplace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION_ID))
+  })
+
+  it('asks for a new sign-in and sends no finish when the student is signed out', async () => {
+    mockClassify.mockResolvedValue('server')
+    const run = submitAtTimeOver('signed-out')
+    await run.done
+
+    expect(mockFinishQuizSession).not.toHaveBeenCalled()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+    expect(run.setError).toHaveBeenLastCalledWith(PROGRESS_ERROR_MESSAGES.not_authenticated)
+  })
+})
+
+describe('the text for a call that broke', () => {
+  const UNREACHABLE =
+    'The server could not be reached. Check your internet and press the button again.'
+
+  it.each([
+    ['submit', mockFinishQuizSession, handleSubmitSession],
+    ['save for later', mockSaveQuizForLater, handleSaveSession],
+    ['discard', mockDiscardQuiz, handleDiscardSession],
+  ])('says on %s that the server could not be reached', async (_name, action, handler) => {
+    action.mockRejectedValue(new TypeError('Failed to fetch'))
+    const setError = vi.fn()
+
+    await handler({
+      userId: USER_ID,
+      sessionId: SESSION_ID,
+      answers: TWO_ANSWERS,
+      router: makeRouter() as never,
+      setSubmitting: vi.fn(),
+      setError,
+      onSuccess: vi.fn(),
+    })
+
+    expect(setError).toHaveBeenLastCalledWith(UNREACHABLE)
   })
 })
