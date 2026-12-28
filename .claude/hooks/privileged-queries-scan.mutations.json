@@ -1,6 +1,6 @@
 {
   "_": "Every expectRed set was read from the failing test titles of a run of the mutation.",
-  "ciShards": 2,
+  "ciShards": 6,
   "target": ".claude/hooks/privileged-queries-scan.mjs",
   "suites": [
     ".claude/hooks/check-privileged-queries.test.mjs",

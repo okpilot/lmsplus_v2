@@ -12,7 +12,8 @@
     ".claude/hooks/run-mutations.baseline.test.mjs",
     ".claude/hooks/run-mutations.diag.test.mjs",
     ".claude/hooks/run-mutations.shard.test.mjs",
-    ".claude/hooks/run-mutations.shard-run.test.mjs"
+    ".claude/hooks/run-mutations.shard-run.test.mjs",
+    ".claude/hooks/run-mutations.ci-plan.test.mjs"
   ],
   "mutations": [
     {
@@ -356,7 +357,21 @@
         "reports a diagnostic when the index has unresolved conflicts under --staged",
         "reads the value of an option flag",
         "takes --update-expected together with --guard, which is an option and not a mode",
-        "reads the value of the --scratch option"
+        "reads the value of the --scratch option",
+        "lists only the guard that a change touches through its data file",
+        "lists only the guard that a change touches through its target",
+        "lists only the guard that a change touches through its suite",
+        "lists only the guard that a change touches through a testkit that its suite imports",
+        "lists only the guard that a change touches through a file that its suite names",
+        "prints an empty list and succeeds when the change touches no guard",
+        "lists a guard whose target was deleted",
+        "lists a guard whose target was renamed",
+        "refuses an unknown base ref and prints no list",
+        "lists every guard when the change holds .github/workflows/ci.yml",
+        "lists every guard when the change holds package.json",
+        "lists every guard when the change holds pnpm-lock.yaml",
+        "lists every guard when the change holds lefthook.yml",
+        "lists every guard when the change holds .claude/hooks/run-mutations.mjs"
       ],
       "note": "Any test asserting run-mutations' own OUTPUT reddens under this break and joins the set. A superset here means the claim was under-specific (§7); exact-set comparison is what surfaces it. Widen rather than trim — `--update-expected` writes the set actually observed."
     },
@@ -799,8 +814,8 @@
     },
     {
       "id": "update-expected-not-a-mode",
-      "find": "const MODE_FLAGS = new Set(['--list', '--coverage', '--update-expected'])",
-      "replace": "const MODE_FLAGS = new Set(['--list', '--coverage'])",
+      "find": "const MODE_FLAGS = new Set(['--list', '--coverage', '--update-expected', '--ci-plan'])",
+      "replace": "const MODE_FLAGS = new Set(['--list', '--coverage', '--ci-plan'])",
       "expectRed": [
         "parseArgs rejects --shard combined with --update-expected",
         "reads --update-expected as a mode",
@@ -962,7 +977,16 @@
         "touchesStaged follows a suite import chain two hops deep",
         "touchesStaged follows the target's own imports, not only a suite's",
         "touchesStaged terminates on an import cycle instead of looping forever",
-        "a data file on disk but absent from the index never becomes a --staged candidate"
+        "a data file on disk but absent from the index never becomes a --staged candidate",
+        "lists only the guard that a change touches through its data file",
+        "lists only the guard that a change touches through its target",
+        "lists only the guard that a change touches through its suite",
+        "lists only the guard that a change touches through a testkit that its suite imports",
+        "lists only the guard that a change touches through a file that its suite names",
+        "prints an empty list and succeeds when the change touches no guard",
+        "lists a guard whose target was deleted",
+        "lists a guard whose target was renamed",
+        "refuses an unknown base ref and prints no list"
       ],
       "note": "Every data file reads as in scope regardless of what is staged, so `--staged` silently widens back to a full run — and the unit test asserting a real miss (`unrelated.mjs`) catches it directly too. WIDENED: the same short-circuit also makes every touchesStaged-based fixture (import-hop, cycle, out-of-root) read as in-scope unconditionally, so their own dedicated assertions redden too."
     },
@@ -1015,7 +1039,8 @@
         "touchesStaged follows a suite import chain two hops deep",
         "touchesStaged follows the target's own imports, not only a suite's",
         "touchesStaged terminates on an import cycle instead of looping forever",
-        "touchesStaged does not throw when a reached file imports outside the repo root"
+        "touchesStaged does not throw when a reached file imports outside the repo root",
+        "lists only the guard that a change touches through a testkit that its suite imports"
       ],
       "note": "#1329 made the import hop TRANSITIVE and shared between the target and suite walks (`reachable`), so neutering it widened from one test to every test that depends on following an import at all."
     },
@@ -1042,7 +1067,9 @@
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",
-        "a --staged run keeps a guard in scope when its target is renamed away"
+        "a --staged run keeps a guard in scope when its target is renamed away",
+        "lists only the guard that a change touches through a testkit that its suite imports",
+        "lists only the guard that a change touches through a file that its suite names"
       ]
     },
     {
@@ -1083,7 +1110,8 @@
       "find": "    if (includeNamed) for (const named of namedPaths(text)) found.add(named)",
       "replace": "    if (false) for (const named of namedPaths(text)) found.add(named)",
       "expectRed": [
-        "a suite is in scope when a file it reads by literal path is the only staged file"
+        "a suite is in scope when a file it reads by literal path is the only staged file",
+        "lists only the guard that a change touches through a file that its suite names"
       ]
     },
     {
@@ -1538,7 +1566,11 @@
       "id": "ciShards-integer-check-dropped",
       "find": "Number.isInteger(obj.ciShards) && ",
       "replace": "",
-      "expectRed": ["validateDataFile rejects ciShards 0, -1, 1.5 and \"2\""],
+      "expectRed": [
+        "validateDataFile rejects ciShards 0, -1, 1.5 and \"2\"",
+        "refuses a shard count that is a fraction",
+        "refuses a shard count that is a text"
+      ],
       "note": "ciShards 1.5 must be rejected."
     },
     {
@@ -1557,6 +1589,50 @@
         "--shard 2/2 of a two-mutation guard grades only the second mutation"
       ],
       "note": "A shard must grade only its own slice."
+    },
+    {
+      "id": "ci-plan-base-ignored",
+      "find": "  if (base === undefined) return loaded\n",
+      "replace": "  if (true) return loaded\n",
+      "expectRed": [
+        "lists only the guard that a change touches through its data file",
+        "lists only the guard that a change touches through its target",
+        "lists only the guard that a change touches through its suite",
+        "lists only the guard that a change touches through a testkit that its suite imports",
+        "lists only the guard that a change touches through a file that its suite names",
+        "prints an empty list and succeeds when the change touches no guard",
+        "lists a guard whose target was deleted",
+        "lists a guard whose target was renamed",
+        "refuses an unknown base ref and prints no list"
+      ],
+      "note": "A pull request must get only the guards that it touches."
+    },
+    {
+      "id": "ci-plan-git-failure-empty",
+      "find": "git(['diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--'], root)",
+      "replace": "spawnSync('git', ['diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--'], { cwd: root, encoding: 'utf8' }).stdout",
+      "expectRed": ["refuses an unknown base ref and prints no list"],
+      "note": "A failed git call must not read as a change that touches no guard."
+    },
+    {
+      "id": "ci-plan-every-guard-paths-ignored",
+      "find": "  if (EVERY_GUARD_PATHS.some((p) => changed.has(p))) return loaded\n",
+      "replace": "",
+      "expectRed": [
+        "lists every guard when the change holds .github/workflows/ci.yml",
+        "lists every guard when the change holds package.json",
+        "lists every guard when the change holds pnpm-lock.yaml",
+        "lists every guard when the change holds lefthook.yml",
+        "lists every guard when the change holds .claude/hooks/run-mutations.mjs"
+      ],
+      "note": "A change to the workflow, the tools or the harness must grade every guard."
+    },
+    {
+      "id": "ci-plan-no-renames",
+      "find": "'--no-renames', '--name-only', '-z', base",
+      "replace": "'--name-only', '-z', base",
+      "expectRed": ["lists a guard whose target was renamed"],
+      "note": "A rename would list only the new path and drop the guard of the old one."
     }
   ],
   "notEncoded": [
