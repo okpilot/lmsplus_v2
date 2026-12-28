@@ -19,6 +19,14 @@
 //         node .claude/hooks/run-mutations.mjs --staged         grade the INDEX, not HEAD —
 //                                                               scoped to data files that touch
 //                                                               what is staged (plain run only)
+//         node .claude/hooks/run-mutations.mjs --ci-plan [--base <ref>]
+//                                                               print the CI job list as JSON
+//                                                               `[{ guard, shard }]`, run nothing.
+//                                                               With `--base`: only the guards that
+//                                                               the diff `<ref>..HEAD` touches; a
+//                                                               change in `.claude/hooks/` or a
+//                                                               settings file lists every guard.
+//                                                               Only `--ci-plan` reads `--base`
 //         [--jobs N]                                            run up to N mutations concurrently
 //                                                               (default 1). Report lines, exit code
 //                                                               and `onResult` order are the same for
@@ -97,12 +105,21 @@ const MAX_BUFFER = 64 * 1024 * 1024
 const SUITE_TIMEOUT_MS = 300_000
 
 /** Mode flags. Options (`--guard`, `--scratch`) take a value and are NOT modes. */
-const MODE_FLAGS = new Set(['--list', '--coverage', '--update-expected'])
-const OPTION_FLAGS = new Set(['--guard', '--scratch', '--jobs', '--shard'])
+const MODE_FLAGS = new Set(['--list', '--coverage', '--update-expected', '--ci-plan'])
+const OPTION_FLAGS = new Set(['--guard', '--scratch', '--jobs', '--shard', '--base'])
 /** Boolean flags: present or absent, never take a value. */
 const BOOLEAN_FLAGS = new Set(['--staged'])
 
 const DATA_SUFFIX = '.mutations.json'
+
+/** A change to one of these, or in `HOOKS_DIR`, can change the grading of every guard. */
+const EVERY_GUARD_PATHS = [
+  '.github/workflows/ci.yml',
+  'package.json',
+  'pnpm-lock.yaml',
+  'lefthook.yml',
+]
+const HOOKS_DIR = '.claude/hooks/'
 
 // ---------------------------------------------------------------- pure helpers
 
@@ -595,7 +612,7 @@ function readFlag(args, i, modes, opts) {
   return { i: i + 1 }
 }
 
-/** Parse argv. Returns `{ error }` or `{ mode, guard, scratch, staged, jobs, shard }`. */
+/** Parse argv. Returns `{ error }` or `{ mode, guard, scratch, staged, jobs, shard, base? }`. */
 export function parseArgs(args) {
   const modes = []
   const opts = { guard: null, scratch: null, staged: false, jobs: null, shard: null }
@@ -617,6 +634,7 @@ export function parseArgs(args) {
     staged: opts.staged,
     jobs: jobsResult.jobs,
     shard: shardResult.shard,
+    ...(opts.base !== undefined && { base: opts.base }),
   }
 }
 
@@ -784,6 +802,12 @@ function stagedPaths(root) {
   // --no-renames: a staged rename otherwise lists only the NEW path, scoping out the guard whose
   // target moved away.
   const out = git(['diff', '--cached', '--name-only', '--no-renames', '-z'], root)
+  return new Set(out.split('\u0000').filter(Boolean))
+}
+
+/** Root-relative POSIX paths that differ between `base` and HEAD. */
+function changedPaths(root, base) {
+  const out = git(['diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--'], root)
   return new Set(out.split('\u0000').filter(Boolean))
 }
 
@@ -1196,6 +1220,32 @@ function modeList(root, guard) {
     for (const mut of data.mutations) console.log(`  ${mut.id}`)
     for (const n of data.notEncoded ?? []) console.log(`  (not encoded) ${n.claim}`)
   }
+  return 0
+}
+
+/** The data files that the diff `base`..HEAD touches; all of them without a `base`. */
+function selectChanged(root, loaded, base) {
+  if (base === undefined) return loaded
+  const changed = changedPaths(root, base)
+  const all = [...changed].some((p) => p.startsWith(HOOKS_DIR) || EVERY_GUARD_PATHS.includes(p))
+  if (all) return loaded
+  const readAt = (path) => blobAt(root, 'HEAD', path)
+  return loaded.filter(({ file, data }) => touchesStaged(root, file, data, changed, readAt))
+}
+
+/** Print the CI job list, one entry for each shard. Only the list goes to stdout. */
+function modeCiPlan(root, base) {
+  const files = dataFiles(root)
+  if (files.length === 0) throw new Error('no *.mutations.json data files found')
+  // CI puts the name into a job name.
+  const bad = files.find((f) => !/^[a-z0-9][a-z0-9.-]*$/.test(f.basename))
+  if (bad) throw new Error(`guard name fails ^[a-z0-9][a-z0-9.-]*$: ${bad.basename}`)
+  const loaded = files.map((file) => ({ file, data: loadDataFile(file) }))
+  const entries = selectChanged(root, loaded, base).flatMap(({ file, data }) => {
+    const m = data.ciShards ?? 1
+    return Array.from({ length: m }, (_, i) => ({ guard: file.basename, shard: `${i + 1}/${m}` }))
+  })
+  console.log(JSON.stringify(entries))
   return 0
 }
 
@@ -1794,6 +1844,7 @@ export async function main(args) {
     console.error(`✖ mutation harness: ${parsed.error} — BLOCKING`)
     console.error('  usage: run-mutations.mjs [--list | --coverage | --update-expected] [--staged]')
     console.error('           [--guard <basename>] [--scratch <dir>] [--jobs <N>] [--shard <N/M>]')
+    console.error('         run-mutations.mjs --ci-plan [--base <ref>]')
     // Said here, not only in the file header, because the people who need it are authoring
     // `<guard>.mutations.json` and will never open this source file.
     console.error(
@@ -1807,6 +1858,7 @@ export async function main(args) {
   const root = repoRoot()
   if (parsed.mode === 'list') return modeList(root, parsed.guard)
   if (parsed.mode === 'coverage') return modeCoverage(root, parsed.guard)
+  if (parsed.mode === 'ci-plan') return modeCiPlan(root, parsed.base)
   if (parsed.mode === 'update-expected') {
     return modeUpdateExpected(root, parsed.guard, parsed.scratch, parsed.jobs)
   }

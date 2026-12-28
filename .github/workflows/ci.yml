@@ -5,12 +5,15 @@ on:
     branches: [master]
   push:
     branches: [master]
+  schedule:
+    - cron: '0 2 * * *' # every guard is graded each night
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Only the runs of one pull request cancel each other.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -191,6 +194,9 @@ jobs:
 
       - name: Local CI lint runner — unit test
         run: node --test .claude/hooks/run-ci-lint.test.mjs
+
+      - name: CI plan job and lint gate — unit test
+        run: node --test .claude/hooks/ci-lint-gate.test.mjs
 
       - name: Security rules mirror anchors — unit test
         run: node --test .claude/hooks/security-rules-mirror.test.mjs
@@ -434,6 +440,7 @@ jobs:
           .claude/hooks/run-mutations.diag.test.mjs
           .claude/hooks/run-mutations.shard.test.mjs
           .claude/hooks/run-mutations.shard-run.test.mjs
+          .claude/hooks/run-mutations.ci-plan.test.mjs
 
       # Pipeline spec invariant (Decision 62): .claude/pipeline.json is the single
       # source for each agent's model and tools, for the phase order, and
@@ -472,53 +479,29 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2 # HEAD^1
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      # Derives the guard list from the directory, never a hand-maintained list, so a new
-      # `.claude/hooks/<base>.mutations.json` is picked up automatically. Fails closed on an
-      # empty list or a name that would misbehave once interpolated into a job `name:` or
-      # passed as the `--guard` CLI arg. Each guard yields `ciShards` entries (data-file key,
-      # default 1); a non-integer or < 1 value fails closed.
+      # HEAD^1 is the base branch on a pull request and the commit before on a push to master.
+      # The night run grades every guard.
       - name: List mutation guards
         id: list
         run: |
-          node -e '
-          const fs = require("fs");
-          const dir = ".claude/hooks";
-          const suffix = ".mutations.json";
-          const names = fs.readdirSync(dir)
-            .filter((f) => f.endsWith(suffix))
-            .map((f) => f.slice(0, -suffix.length))
-            .sort();
-          if (names.length === 0) {
-            console.error("no .mutations.json data files found under " + dir);
-            process.exit(1);
-          }
-          const entries = [];
-          for (const n of names) {
-            const data = JSON.parse(fs.readFileSync(dir + "/" + n + suffix, "utf8"));
-            const m = data.ciShards === undefined ? 1 : data.ciShards;
-            if (!Number.isInteger(m) || m < 1) {
-              console.error("ciShards must be an integer >= 1: " + n);
-              process.exit(1);
-            }
-            for (let i = 1; i <= m; i++) entries.push({ guard: n, shard: i + "/" + m });
-          }
-          const bad = names.find((n) => !/^[a-z0-9][a-z0-9.-]*$/.test(n));
-          if (bad) {
-            console.error("guard name fails ^[a-z0-9][a-z0-9.-]*$: " + bad);
-            process.exit(1);
-          }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "entries=" + JSON.stringify(entries) + "\n");
-          '
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            entries=$(node .claude/hooks/run-mutations.mjs --ci-plan)
+          else
+            entries=$(node .claude/hooks/run-mutations.mjs --ci-plan --base HEAD^1)
+          fi
+          echo "entries=$entries" >> "$GITHUB_OUTPUT"
 
   mutation-harness:
     name: Mutation Harness (${{ matrix.entry.guard }} ${{ matrix.entry.shard }})
     needs: mutation-plan
+    if: needs.mutation-plan.outputs.entries != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 40 # long pole: check-test-cleanup-guards 1025 s / 4 shards
     strategy:
@@ -551,6 +534,7 @@ jobs:
 
   # Required status check ("Lint & Format" — branch protection). Aggregates the jobs the
   # mutation-harness run was split into, so a skipped/cancelled dependency still fails the gate.
+  # One exception: the harness is skipped because the plan lists no guard.
   lint-gate:
     name: Lint & Format
     needs: [lint, mutation-plan, mutation-harness]
@@ -563,7 +547,11 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           PLAN_RESULT: ${{ needs.mutation-plan.result }}
           HARNESS_RESULT: ${{ needs.mutation-harness.result }}
+          PLAN_ENTRIES: ${{ needs.mutation-plan.outputs.entries }}
         run: |
+          if [ "$HARNESS_RESULT" = "skipped" ] && [ "$PLAN_ENTRIES" = "[]" ]; then
+            HARNESS_RESULT=success
+          fi
           if [ "$LINT_RESULT" != "success" ] || [ "$PLAN_RESULT" != "success" ] || [ "$HARNESS_RESULT" != "success" ]; then
             echo "lint=$LINT_RESULT mutation-plan=$PLAN_RESULT mutation-harness=$HARNESS_RESULT"
             exit 1
