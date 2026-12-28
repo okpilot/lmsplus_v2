@@ -88,7 +88,7 @@ Sources: ISO/IEC/IEEE 29119-4:2021 § 5.2.1, 5.2.3, 5.2.6, 5.2.8, 5.4.1; https:/
 
 Four steps before each test:
 1. What breaks for the user, the data or our checks if this goes wrong? Nothing: write no test.
-2. Does another test already catch it? Yes: write no test.
+2. Does another test already catch it? Yes: write no test, and name the test and the line that catches it.
 3. Can an existing test catch it with one more line? Yes: add the line, no new test.
 4. Otherwise write one short test. It covers as many cases as it can and stays easy to read.
 
