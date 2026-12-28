@@ -96,8 +96,9 @@ commit-msg:
       run: node .claude/hooks/check-review-gate-lock.mjs
     commitlint:
       run: npx commitlint --edit "{1}"
-    # Block an edit to an existing docs/decisions.md line other than an appended marker
-    # (Decision 86). Escape hatch: a `Ledger-edit-ok: <N|header> — <reason>` trailer.
+    # Block an edit to an existing docs/decisions.md or docs/limitations.md line other than an
+    # appended marker (Decisions 86, 413). Escape hatch: a
+    # `Ledger-edit-ok: <N|header|L<N>|limitations-header> — <reason>` trailer.
     decisions-ledger:
       run: node .claude/hooks/check-decisions-ledger.mjs "{1}"
 

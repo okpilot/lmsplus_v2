@@ -16,6 +16,7 @@ and the loser's change would vanish with no error and no failing gate.
 Report a needed edit when:
 - Database schema changes → `docs/database.md`
 - New decisions are made → one new line in `docs/decisions.md` (format in its header)
+- A limitation is accepted or ends → one new line, or `Ended by #<PR>.`, in `docs/limitations.md` (format in its header)
 
 ## DO NOT (explicit suppressions)
 
@@ -29,7 +30,7 @@ Report a needed edit when:
 
 5. **Do NOT add unnecessary detail or padding** — Keep doc updates minimal and accurate. Match existing format and style.
 
-5a. **Do NOT propose an edit to an existing `docs/decisions.md` line** — only a new line, or appending `Superseded by N.` / `Amended by N.` to the line a new decision replaces.
+5a. **Do NOT propose an edit to an existing `docs/decisions.md` or `docs/limitations.md` line** — only a new line, or an appended marker: `Superseded by N.` / `Amended by N.` on the line that a new line replaces (`L<N>` in `docs/limitations.md`), or `Ended by #<PR>.` on a limitation that ends.
 
 6. **Do NOT create new doc files** unless explicitly asked by the user.
 

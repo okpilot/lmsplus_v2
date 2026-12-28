@@ -33,3 +33,6 @@ export function withRepo(fn) {
     rmSync(dir, { recursive: true, force: true })
   }
 }
+
+export const LIMITS_V1 =
+  '# Limitations\n\n> rule text\n\n## L1 — 2026-12-28 — first limit.\n## L2 — 2026-12-28 — second limit.\n'

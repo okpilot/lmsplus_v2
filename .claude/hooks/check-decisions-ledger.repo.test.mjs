@@ -13,7 +13,13 @@ import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { GOOD_REASON, GUARD, LEDGER_V1, withRepo } from './check-decisions-ledger.testkit.mjs'
+import {
+  GOOD_REASON,
+  GUARD,
+  LEDGER_V1,
+  LIMITS_V1,
+  withRepo,
+} from './check-decisions-ledger.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 const EDITED_14 =
@@ -356,4 +362,123 @@ test('exits 2 on an unrecognised argument shape', () =>
     const res = runNode('check-decisions-ledger', [GUARD, '--bogus'], { cwd: r.dir })
     assert.equal(res.status, 2)
     assert.match(res.stderr, /usage:/)
+  }))
+
+// ---------------------------------------------------------------- the limitations ledger (#2162)
+
+/** Commit both ledgers and point `origin/master` at that commit. */
+function seedBoth(r, decisions = LEDGER_V1) {
+  r.write('docs/decisions.md', decisions)
+  r.write('docs/limitations.md', LIMITS_V1)
+  r.git('add', '-A')
+  r.git('commit', '-qm', 'init')
+  ensureOrigin(r)
+}
+
+/** Stage both ledgers as given and run the commit-msg guard. */
+function stageBoth(r, { decisions = LEDGER_V1, limits = LIMITS_V1 }, message = 'docs: change\n') {
+  r.write('docs/decisions.md', decisions)
+  r.write('docs/limitations.md', limits)
+  r.git('add', '-A')
+  return runCommitMsg(r, message)
+}
+
+const ENDED_L1 = LIMITS_V1.replace('first limit.', 'first limit. Ended by #12.')
+
+// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked, ended-marker-allowed-in-decisions, limitations-marker-without-prefix
+test('a limitation line can only gain a marker, and only a limitation can be marked as ended', () =>
+  withRepo((r) => {
+    seedBoth(r)
+
+    const edited = stageBoth(r, {
+      limits: LIMITS_V1.replace('first limit.', 'first limit, EDITED.'),
+    })
+    assert.equal(edited.status, 1)
+    assert.match(edited.stderr, /## L1 — body edited/)
+
+    assert.equal(stageBoth(r, { limits: ENDED_L1 }).status, 0)
+
+    const superseded = LIMITS_V1.replace('first limit.', 'first limit. Superseded by L2.')
+    assert.equal(stageBoth(r, { limits: superseded }).status, 0)
+
+    const bare = stageBoth(r, {
+      limits: LIMITS_V1.replace('first limit.', 'first limit. Amended by 413.'),
+    })
+    assert.equal(bare.status, 1)
+    assert.match(bare.stderr, /## L1 — body edited/)
+
+    const endedDecision = stageBoth(r, {
+      decisions: LEDGER_V1.replace('first decision.', 'first decision. Ended by #12.'),
+    })
+    assert.equal(endedDecision.status, 1)
+    assert.match(endedDecision.stderr, /## 14 — body edited/)
+
+    stageBoth(r, { limits: ENDED_L1 })
+    r.git('commit', '-qm', 'docs: L1 ended')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    const renumbered = stageBoth(r, { limits: ENDED_L1.replace('#12', '#13') })
+    assert.equal(renumbered.status, 1)
+    assert.match(renumbered.stderr, /## L1 — lost marker/)
+  }))
+
+// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked, waiver-prefix-ignored, used-waiver-reported-by-other-ledger
+test('a waiver covers only the line or header of the ledger that it names', () =>
+  withRepo((r) => {
+    const decisions =
+      '# Decisions\n\n> rule text\n\n## 1 — 2026-03-11 — first decision.\n## 2 — 2026-03-11 — second decision.\n'
+    seedBoth(r, decisions)
+    const waive = (token) => `Ledger-edit-ok: ${token} — ${GOOD_REASON}\n`
+    const bothEdited = {
+      decisions: decisions.replace('first decision.', 'first decision, EDITED.'),
+      limits: LIMITS_V1.replace('first limit.', 'first limit, EDITED.'),
+    }
+
+    const decisionOnly = stageBoth(r, bothEdited, `docs: change\n\n${waive('1')}`)
+    assert.equal(decisionOnly.status, 1)
+    assert.match(decisionOnly.stderr, /## L1 — body edited/)
+    assert.doesNotMatch(decisionOnly.stderr, /## 1 — body edited/)
+
+    const limitOnly = stageBoth(r, bothEdited, `docs: change\n\n${waive('L1')}`)
+    assert.equal(limitOnly.status, 1)
+    assert.match(limitOnly.stderr, /## 1 — body edited/)
+    assert.doesNotMatch(limitOnly.stderr, /## L1 — body edited/)
+
+    const both = stageBoth(r, bothEdited, `docs: change\n\n${waive('1')}${waive('L1')}`)
+    assert.equal(both.status, 0, both.stderr)
+    assert.doesNotMatch(both.stderr, /matched no finding/)
+
+    const limitsHeader = { decisions, limits: LIMITS_V1.replace('> rule text', '> new rule') }
+    assert.equal(stageBoth(r, limitsHeader, `docs: change\n\n${waive('header')}`).status, 1)
+    const named = stageBoth(r, limitsHeader, `docs: change\n\n${waive('limitations-header')}`)
+    assert.equal(named.status, 0, named.stderr)
+    assert.doesNotMatch(named.stderr, /matched no finding/)
+
+    const decisionsHeader = { decisions: decisions.replace('> rule text', '> new rule') }
+    const wrong = stageBoth(r, decisionsHeader, `docs: change\n\n${waive('limitations-header')}`)
+    assert.equal(wrong.status, 1)
+  }))
+
+// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked
+test('a new limitations file is checked for form and numbering, and cannot be deleted', () =>
+  withRepo((r) => {
+    r.write('docs/decisions.md', LEDGER_V1)
+    r.git('add', '-A')
+    r.git('commit', '-qm', 'init')
+
+    const gap = stageBoth(r, { limits: LIMITS_V1.replace('## L2', '## L3') })
+    assert.equal(gap.status, 1)
+    assert.match(gap.stderr, /## L3 follows ## L1, expected ## L2/)
+
+    const noPrefix = stageBoth(r, { limits: LIMITS_V1.replace('## L2', '## 2') })
+    assert.equal(noPrefix.status, 1)
+    assert.match(noPrefix.stderr, /malformed entry line/)
+
+    assert.equal(stageBoth(r, {}).status, 0)
+
+    r.git('commit', '-qm', 'docs: add limitations')
+    r.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+    r.git('rm', '-q', 'docs/limitations.md')
+    const deleted = runCommitMsg(r, 'chore: remove\n')
+    assert.equal(deleted.status, 1)
+    assert.match(deleted.stderr, /limitations\.md[^\n]*deleted|deleted[^\n]*limitations\.md/)
   }))
