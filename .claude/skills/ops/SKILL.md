@@ -58,9 +58,9 @@ Sources: https://supabase.com/docs/guides/deployment/going-into-prod ("Perform l
 Rule: A release goes out only after the Lighthouse run of its commit passed, or after the product owner said go. New: each page type has a budget for speed and size, and a page over budget fails that run.
 Why: Pages get slower in small steps that nobody sees.
 Check: new check: budgets as errors in the job "Lighthouse Audit", `.github/workflows/lighthouse.yml` (#2313). The run fails on accessibility and on best practices, and `/release` waits for a passed run.
-Derive: `cat .github/lighthouse/lighthouserc.json`
+Derive: `cat .github/lighthouse/lighthouserc.json .github/lighthouse/student.cjs`
 Sources: https://raw.githubusercontent.com/GoogleChrome/lighthouse-ci/main/docs/configuration.md (`warn`: "failure will not result in a non-zero exit code"; `error`: "failure will result in a non-zero exit code"; `resource-summary:<resourceType>:(size|count)`)
-- Pages behind the sign-in: #2079, #288. Size budgets: Decision 155.
+- Behind the sign-in, the run opens the dashboard, quiz, progress and reports pages of a student without quiz history, as a phone. Size budgets: Decision 155.
 
 ### R-OPS-07 Every release can go back
 Rule: The previous app version works on the new database schema. The release notes list each migration that drops or renames something. New: `/release` has written steps to go back to the previous app version.
