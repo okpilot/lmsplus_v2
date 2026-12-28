@@ -69,6 +69,21 @@ describe('useSignOut', () => {
     expect(Object.keys(sessionStorage)).toEqual(['unrelated'])
   })
 
+  it('still loads the login page when the tab storage cannot be used', async () => {
+    const storage = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    const { result } = renderHook(() => useSignOut())
+
+    await act(async () => {
+      await result.current.signOut()
+    })
+
+    expect(storage).toHaveBeenCalled()
+    expect(mockAssign).toHaveBeenCalledWith('/')
+    storage.mockRestore()
+  })
+
   it('reports pending while sign-out is in flight', async () => {
     mockSignOut.mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() => useSignOut())
