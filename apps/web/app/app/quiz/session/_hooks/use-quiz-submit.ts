@@ -1,6 +1,7 @@
 import type { useRouter } from 'next/navigation'
 import { type SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
+import type { ConfirmTimeOver } from '../../session-types'
 import {
   buildHandleDiscard,
   buildHandleSave,
@@ -22,6 +23,7 @@ export function useQuizSubmit(opts: {
   router: AppRouterInstance
   isExam?: boolean
   examMode?: DbQuizMode
+  confirmTimeOver?: ConfirmTimeOver
 }) {
   const submitted = useRef(false)
   // Synchronous one-shot re-entry guard for handleSubmit (multi-source: timer/click/keyboard).

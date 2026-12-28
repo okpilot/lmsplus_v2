@@ -33,6 +33,7 @@ export function useQuizState(opts: QuizStateOpts) {
     router,
     isExam,
     examMode,
+    confirmTimeOver: opts.confirmTimeOver,
   })
   const clearErrorsBefore = (move: (n: number) => void) => (n: number) => {
     if (!isExam) submit.clearError()
