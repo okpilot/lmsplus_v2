@@ -801,7 +801,7 @@
     {
       "id": "R-ASSESS-09",
       "title": "The server owns the deadline",
-      "rule": "The server sets the deadline from the start, the limit, the extension and a fixed grace. One database function gives it, and the app has one copy. Only an admin or that exam session's invigilator extends a running supervised attempt, in fixed steps up to a cap. An automatic submit sends the waiting answers first. It waits for a person only after one minute of server faults. The server refuses an answer that arrives after the deadline, grace included.",
+      "rule": "The server sets the deadline from the start, the limit, the extension and a fixed grace. One database function gives it, and the app has one copy. Only an admin or that exam session's invigilator extends a running supervised attempt, in fixed steps up to a cap. An automatic submit sends the waiting answers first. In a server fault it stops after one minute, and the person presses the button. The server refuses an answer that arrives after the deadline, grace included.",
       "file": ".claude/skills/security/exam-rules.md",
       "line": 119,
       "checkStatus": "not mechanisable",
