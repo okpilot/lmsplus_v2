@@ -10,7 +10,7 @@ The rules apply to new and changed screens; § UI Rules applies to all app code.
 - Review: only a screen or a text that the diff adds or changes can be a finding.
 
 ### R-UI-01 Build screens from tokens and shared parts
-Rule: A new or changed screen uses only the tokens and the shared parts. A new look is a new token or a new shared part, never a style on one screen.
+Rule: A new or changed screen uses only the tokens and the shared parts. A new look is a new token or a new shared part, never a style on one screen. A new token, or a change to a decided look, needs a yes from the product owner first.
 Why: Many modules look like one product, and a change is made in one place.
 Check: existing check: CHK-UI-01 (design tokens) and CHK-SEC-03 (Biome: `noRestrictedElements`, `noJsRestrictedProperties`, `noRestrictedGlobals` in `biome.json`). Not covered: a copy of a shared part under another name. Tests: `apps/web/components/ui/opacity-sites.test.ts`, `apps/web/components/ui/button-variants.test.ts`, `apps/web/lib/design/*.test.ts`.
 Derive: `node .claude/hooks/check-design-tokens.mjs --report`
