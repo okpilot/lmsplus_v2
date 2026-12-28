@@ -77,14 +77,22 @@ Derive: `pnpm exec biome lint --only=suspicious/noSkippedTests apps packages`
 Sources: https://playwright.dev/docs/api/class-testconfig; https://vitest.dev/config/allowonly; https://martinfowler.com/articles/nonDeterminism.html
 
 ### R-TEST-10 New behaviour comes with its test
-Rule: New or changed behaviour has a test in the same pull request, next to the source file. Logic, a hook or a utility: a unit test. Each new database call of the app (`apps/web/lib/queries/**`, Server Actions): a `*.integration.test.ts` against the real local database. A user flow: a browser test. The cases of the case list below are chosen before the code is written, in the plan or, without a plan, in the pull request. One test for each case is enough.
+Rule: New or changed behaviour has a test in the same pull request, next to the source file. Logic, a hook or a utility: a unit test. Each new database call of the app (`apps/web/lib/queries/**`, Server Actions): a `*.integration.test.ts` against the real local database. A user flow: a browser test. The cases of the case list below are chosen before the code is written, in the plan or, without a plan, in the pull request. The four steps below decide which tests are written.
 Why: A bug hides in the case that nobody thought of.
 Check: not mechanisable: a machine cannot know which cases a change has. Test-writer and the CI reviewer look for them.
 Derive: none
-Sources: ISO/IEC/IEEE 29119-4:2021 § 5.2.1, 5.2.3, 5.2.6, 5.2.8, 5.4.1; https://google.github.io/eng-practices/review/developer/small-cls.html; https://nextjs.org/docs/app/guides/testing. The database test for each call: rule of this repo.
+Sources: ISO/IEC/IEEE 29119-4:2021 § 5.2.1, 5.2.3, 5.2.6, 5.2.8, 5.4.1; https://google.github.io/eng-practices/review/developer/small-cls.html; https://nextjs.org/docs/app/guides/testing. The database test for each call and the four steps: rules of this repo.
 - Database calls from before this rule are backlog. Migrations and database functions in `packages/db` have their own test suite.
 - A new mode of a feature has one test of the whole path: start, during, end, after the end.
 - Paginated fetch: a caller of `fetchAllRows` or of a `.range()` query has a test for a page error after a good count. An empty answer without an error is an error too.
+
+Four steps before each test:
+1. What breaks for the user, the data or our checks if this goes wrong? Nothing: write no test.
+2. Does another test already catch it? Yes: write no test.
+3. Can an existing test catch it with one more line? Yes: add the line, no new test.
+4. Otherwise write one short test. It covers as many cases as it can and stays easy to read.
+
+The steps never remove a test that a security or database rule asks for. A test of a refusal tries one forbidden thing at a time. For all other tests the steps decide.
 
 Case list:
 1. one value from each group that must behave the same

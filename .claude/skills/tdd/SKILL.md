@@ -9,13 +9,13 @@ Adapted from mattpocock/skills `skills/engineering/tdd` (MIT, see [LICENSE](LICE
 
 ## Loop
 
-Per acceptance criterion, one slice at a time:
+Per acceptance criterion that needs a new test or a new line in a test (four steps, R-TEST-10), one slice at a time:
 1. Test at the seam's tier. Test-author tests are the RED set: read-only (`// GROUP:` markers excepted).
 2. Run it. RED by assertion; module-not-found only for a module the plan creates. `EVIDENCE:` rules: `agent-test-author.md` § Handling Results.
 3. Minimal code to pass. GREEN.
 4. Next criterion.
 
-Done: every criterion has a passing test; `pnpm check-types` and the new or changed tests of the touched tiers are green. Refactoring belongs to the review stage.
+Done: every criterion has a passing test, or the step of R-TEST-10 that needs none; `pnpm check-types` and the new or changed tests of the touched tiers are green. Refactoring belongs to the review stage.
 
 ## Seams
 
