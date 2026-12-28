@@ -20,6 +20,7 @@ export function useQuizSubmit(opts: {
   userId: string
   sessionId: string
   storeRef: React.RefObject<AnswerStore>
+  sendRefused?: () => void
   router: AppRouterInstance
   isExam?: boolean
   examMode?: DbQuizMode

@@ -464,8 +464,8 @@ describe('an exam whose time is over', () => {
     expect(texts('alert')).toContain(NOT_SAVED_1)
     expect(net.finish).not.toHaveBeenCalled()
 
-    // The time ends at 90 s; the automatic submit follows its 10 s countdown.
-    await seconds(40)
+    // The time ends at 90 s; after the 10 s countdown the answer gets one more minute.
+    await seconds(110)
 
     expect(net.finish).toHaveBeenCalledTimes(2)
   })
@@ -492,4 +492,124 @@ describe('Submit, Save for Later and Discard without a connection when no answer
       expect(action).not.toHaveBeenCalled()
     },
   )
+})
+
+/** A mock exam in which the save of question 3 was refused after one minute of server faults. */
+async function refusedThirdAnswer(over: Props) {
+  net.save.mockImplementation(fault)
+  const view = mount(over)
+  await next()
+  await next()
+  await answer(3)
+  await seconds(75)
+  expect(texts('alert')).toContain('Question 3 was not saved. Open it to see why.')
+  const stored = sessionStorage.getItem(`quiz-unsent:user-1:${view.sessionId}`) ?? ''
+  expect(stored).toContain(id(3))
+  return view
+}
+
+/** From now on the server works; the list shows the saves and submits that it gets, in order. */
+function healAndRecord() {
+  const order: string[] = []
+  net.save.mockReset()
+  net.save.mockImplementation((i: { questionId: string }) => {
+    order.push(i.questionId)
+    return { success: true }
+  })
+  net.finish.mockImplementation(() => {
+    order.push('submit')
+    return { success: true }
+  })
+  return order
+}
+
+describe('a refused exam answer at the end of the time', () => {
+  it('is sent before the submit when the server works again', async () => {
+    await refusedThirdAnswer(examEndingIn(90))
+    const order = healAndRecord()
+    expect(order).toEqual([])
+
+    // The time ends at 90 s; the automatic submit follows its 10 s countdown.
+    await seconds(40)
+
+    expect(order).toEqual([id(3), 'submit'])
+  }, 30_000)
+
+  it('does not keep the submit back when the server now refuses it for good', async () => {
+    await refusedThirdAnswer(examEndingIn(90))
+    const order = healAndRecord()
+    net.save.mockImplementation((i: { questionId: string }) => {
+      order.push(i.questionId)
+      return {
+        success: false,
+        error:
+          'The time limit for this session has passed. Finish the session to submit your answers.',
+      }
+    })
+
+    await seconds(40)
+
+    expect(order).toEqual([id(3), 'submit'])
+  }, 30_000)
+
+  it('is sent one more time when it is refused while the submit waits for it', async () => {
+    const order: string[] = []
+    let firstSend: number | null = null
+    // The minute of the answer ends about 62 s after its first send; the server works after 63 s.
+    net.save.mockImplementation((i: { questionId: string }) => {
+      firstSend ??= Date.now()
+      if (Date.now() - firstSend < 63_000) fault()
+      order.push(i.questionId)
+      return { success: true }
+    })
+    net.finish.mockImplementation(() => {
+      order.push('submit')
+      return { success: true }
+    })
+    mount(examEndingIn(10))
+    await next()
+    await next()
+    await answer(3)
+
+    await seconds(90)
+
+    expect(order).toEqual([id(3), 'submit'])
+  }, 30_000)
+
+  it('is not sent by a submit before the end of the time, only by the automatic one', async () => {
+    await refusedThirdAnswer(examEndingIn(90))
+    const order = healAndRecord()
+    // One saved answer, so the finish dialog asks about the unanswered questions.
+    await press(/Previous/)
+    await press(/Previous/)
+    await answer(1)
+    order.length = 0
+    net.finish.mockImplementationOnce(() => {
+      order.push('failed submit')
+      throw new Error('500')
+    })
+
+    await openFinishDialog()
+    await press(/^submit practice exam$/i)
+    await press(/submit anyway/i)
+    await seconds(2)
+    expect(order).toEqual(['failed submit'])
+
+    await seconds(40)
+
+    expect(order).toEqual(['failed submit', id(3), 'submit'])
+  }, 30_000)
+
+  it('is sent again before the submit that the student presses after a failed one', async () => {
+    net.finish.mockImplementation(fault)
+    await refusedThirdAnswer(examEndingIn(90))
+    // The answer and the automatic submit both use up their minute.
+    await seconds(160)
+    const order = healAndRecord()
+
+    await press(/^submit practice exam$/i)
+    await seconds(2)
+
+    expect(order).toEqual([id(3), 'submit'])
+  }, 60_000)
 })

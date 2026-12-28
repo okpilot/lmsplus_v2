@@ -360,4 +360,36 @@ describe('an internal exam whose time is over in the browser', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(net.finish).toHaveBeenCalledTimes(1)
   })
+
+  it('sends a refused answer before the submit at the new end after extra time', async () => {
+    const id3 = '00000000-0000-4000-a000-000000000031'
+    const { sessionId } = mountExam()
+    // The end moves from 10 s to 130 s, so the first automatic submit submits nothing.
+    server.answer = running(120)
+    await seconds(25)
+    expect(net.finish).not.toHaveBeenCalled()
+
+    net.save.mockImplementation(() => {
+      throw new Error('500')
+    })
+    await press(/^Next/)
+    await press(/^Next/)
+    await answer(3)
+    await seconds(75)
+    expect(document.body.textContent).toContain('Question 3 was not saved. Open it to see why.')
+    expect(sessionStorage.getItem(`quiz-unsent:user-1:${sessionId}`) ?? '').toContain(id3)
+
+    const order: string[] = []
+    net.save.mockImplementation((i: { questionId: string }) => {
+      order.push(i.questionId)
+      return { success: true }
+    })
+    net.finish.mockImplementation(() => {
+      order.push('submit')
+      return { success: true }
+    })
+    await seconds(60)
+
+    expect(order).toEqual([id3, 'submit'])
+  }, 30_000)
 })

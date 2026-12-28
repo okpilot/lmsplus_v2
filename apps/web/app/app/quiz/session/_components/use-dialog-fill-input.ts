@@ -35,8 +35,8 @@ export function useDialogFillInput(
 ): UseDialogFillInputResult {
   const lines = useMemo(() => parseDialogDisplay(template), [template])
   const blankIndices = useMemo(() => deriveBlankIndices(template), [template])
-  // Seeded via useState's initialiser, not an effect: the control is keyed by question.id and so
-  // remounts per question, and a resumed answer never changes under it.
+  // Seeded via useState's initialiser, not an effect: the control mounts again for each question
+  // and each time that a stored answer is sent again.
   const [values, setValues] = useState<Record<number, string>>(() => toSeedValues(submittedBlanks))
 
   const results = useMemo(() => toBlankResults(blanks), [blanks])

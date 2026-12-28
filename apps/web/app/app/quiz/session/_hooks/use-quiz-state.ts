@@ -34,6 +34,7 @@ export function useQuizState(opts: QuizStateOpts) {
     userId,
     sessionId,
     storeRef: engine.storeRef,
+    sendRefused: engine.sendRefused,
     router,
     isExam,
     examMode,

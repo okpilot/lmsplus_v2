@@ -69,6 +69,7 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     questionId,
     answeredCount: answers.size,
     existingAnswer: answers.get(questionId),
+    resentCount: p.resentCount,
     currentFeedback: feedback.get(questionId) ?? null,
     questionIds: input.questionIds,
     answeredIds: new Set(answers.keys()),

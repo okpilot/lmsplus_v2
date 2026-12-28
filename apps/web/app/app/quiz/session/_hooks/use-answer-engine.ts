@@ -6,6 +6,7 @@ import {
   removeUnsent,
   replacesAnswer,
   startUnsent,
+  type UnsentAnswer,
 } from '../_utils/unsent-answers'
 import type { Answer, AnswerSender, AnswerToSend, SendOutcome } from './answer-senders'
 
@@ -66,6 +67,30 @@ function useAnswerStore({ initialAnswers, initialFeedback }: StartValues) {
   return { ...store, storeRef, feedback, record, applyOutcome }
 }
 
+/** Sends stored answers again, and counts for each question how often it did. */
+function useResend(
+  storageKey: string | undefined,
+  storeRef: React.RefObject<AnswerStore>,
+  send: (input: AnswerToSend) => Promise<unknown>,
+) {
+  const [resent, setResent] = useState(() => new Map<string, number>())
+
+  function resend(questionId: string, stored: UnsentAnswer) {
+    setResent((prev) => new Map(prev).set(questionId, (prev.get(questionId) ?? 0) + 1))
+    void send({ ...stored, questionId })
+  }
+
+  /** Sends the refused answers that are still stored: their refusal was not final. */
+  function sendRefused() {
+    if (!storageKey) return
+    for (const [questionId, stored] of Object.entries(readUnsent(storageKey))) {
+      if (storeRef.current.refusals.has(questionId)) resend(questionId, stored)
+    }
+  }
+
+  return { resent, resend, sendRefused }
+}
+
 type UnsentOpts = Pick<StartValues, 'initialAnswers'> & {
   questionIds: string[]
   /** Where the answers wait until their outcome is final. Without it nothing is stored. */
@@ -79,7 +104,7 @@ type UnsentOpts = Pick<StartValues, 'initialAnswers'> & {
 function useStoredAnswers(
   { initialAnswers = {}, questionIds, storageKey }: UnsentOpts,
   isPractice: boolean,
-  send: (input: AnswerToSend) => Promise<unknown>,
+  resend: (questionId: string, stored: UnsentAnswer) => void,
 ) {
   const sent = useRef(false)
   const sendStored = useEffectEvent(() => {
@@ -88,7 +113,7 @@ function useStoredAnswers(
     for (const [questionId, stored] of Object.entries(readUnsent(storageKey))) {
       const onServer = initialAnswers[questionId]
       const wins = !onServer || (!isPractice && replacesAnswer(stored, onServer))
-      if (wins && questionIds.includes(questionId)) void send({ ...stored, questionId })
+      if (wins && questionIds.includes(questionId)) resend(questionId, stored)
       else removeUnsent(storageKey, questionId)
     }
   })
@@ -122,7 +147,8 @@ export function useAnswerEngine({ questionId, visitStartedAt, sender, ...start }
     applyOutcome(input.questionId, draft, outcome)
     return outcome.kind === 'checked'
   }
-  useStoredAnswers(start, sender.waits, sendAnswer)
+  const { resent, resend, sendRefused } = useResend(storageKey, state.storeRef, sendAnswer)
+  useStoredAnswers(start, sender.waits, resend)
 
   /** Resolves true when the answer is accepted: after the check, or at once without a wait. */
   async function recordAnswer(questionType: AnswerToSend['questionType'], answer: Answer) {
@@ -136,6 +162,8 @@ export function useAnswerEngine({ questionId, visitStartedAt, sender, ...start }
 
   return {
     ...state,
+    sendRefused,
+    resentCount: resent.get(questionId) ?? 0,
     answering: sender.waits && state.answers.get(questionId)?.state === 'sending',
     handleSelectAnswer: (selectedOptionId: string) =>
       recordAnswer('multiple_choice', { selectedOptionId }),
