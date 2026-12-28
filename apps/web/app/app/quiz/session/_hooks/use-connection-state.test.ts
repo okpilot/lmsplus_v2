@@ -25,7 +25,7 @@ describe('useConnectionState', () => {
 })
 
 describe('useConnectionBlocked', () => {
-  it('is true only while signed out or an answer save is held', () => {
+  it('is true only while signed out', () => {
     const { result } = renderHook(() => useConnectionBlocked())
     expect(result.current).toBe(false)
     act(() => setConnectionStatus('offline'))
@@ -33,8 +33,6 @@ describe('useConnectionBlocked', () => {
     act(() => setConnectionStatus('slow'))
     expect(result.current).toBe(false)
     act(() => setConnectionStatus('signed-out'))
-    expect(result.current).toBe(true)
-    act(() => setConnectionStatus('save-failed'))
     expect(result.current).toBe(true)
     act(() => setConnectionStatus('ok'))
     expect(result.current).toBe(false)

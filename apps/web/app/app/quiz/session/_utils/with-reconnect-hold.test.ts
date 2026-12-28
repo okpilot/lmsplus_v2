@@ -17,7 +17,6 @@ import {
   getConnectionStatus,
   setConnectionStatus,
 } from './connection-state'
-import { _resetRefusedSave, refusedAnswerHold } from './refused-save'
 import { BACKOFF_MS } from './retry-wait'
 import {
   _resetWithReconnect,
@@ -32,6 +31,12 @@ const REFUSED = {
   error: 'This answer could not be saved. Please review it and try again.',
 }
 const UNMAPPED = { success: false as const, error: 'Could not save progress' }
+
+/** Sends a failed answer again 2 s later. */
+const resendAfter2s = (outcome: { kind: string; value?: { success: boolean } }) =>
+  outcome.kind === 'value' && outcome.value?.success
+    ? Promise.resolve('done' as const)
+    : new Promise<'retry'>((resolve) => setTimeout(() => resolve('retry'), 2000))
 
 function holdControl() {
   const resolvers: Array<(v: 'retry' | 'done') => void> = []
@@ -50,7 +55,6 @@ beforeEach(() => {
   mockClassify.mockResolvedValue('server')
   _resetConnectionState()
   _resetWithReconnect()
-  _resetRefusedSave()
 })
 
 afterEach(() => {
@@ -69,7 +73,7 @@ describe('withReconnect hold', () => {
     const { hold, resolvers } = holdControl()
     const result = withReconnect(fn, hold)
     await vi.advanceTimersByTimeAsync(0)
-    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: REFUSED })
+    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: REFUSED }, false)
     resolvers[0]?.('retry')
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(2)
@@ -108,7 +112,7 @@ describe('withReconnect hold', () => {
   it('passes a successful result to the hold too', async () => {
     const hold = vi.fn().mockResolvedValue('done')
     await withReconnect(async () => OK, hold)
-    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: OK })
+    expect(hold).toHaveBeenCalledWith({ kind: 'value', value: OK }, false)
   })
 
   it('offers a thrown server response to the hold and resends it on retry', async () => {
@@ -117,7 +121,7 @@ describe('withReconnect hold', () => {
     const { hold, resolvers } = holdControl()
     const result = withReconnect(fn, hold)
     await vi.advanceTimersByTimeAsync(0)
-    expect(hold).toHaveBeenCalledWith({ kind: 'thrown' })
+    expect(hold).toHaveBeenCalledWith({ kind: 'thrown' }, false)
     resolvers[0]?.('retry')
     await vi.advanceTimersByTimeAsync(0)
     expect(fn).toHaveBeenCalledTimes(2)
@@ -170,10 +174,10 @@ describe('withReconnect hold', () => {
     let settleRequest: (v: typeof REFUSED) => void = () => {}
     void withReconnect(() => new Promise<typeof REFUSED>((r) => (settleRequest = r)))
     await vi.advanceTimersByTimeAsync(ATTEMPT_TIMEOUT_MS)
-    setConnectionStatus('save-failed')
+    setConnectionStatus('signed-out')
     releaseProbe(false)
     await vi.advanceTimersByTimeAsync(0)
-    expect(getConnectionStatus()).toBe('save-failed')
+    expect(getConnectionStatus()).toBe('signed-out')
     settleRequest(REFUSED)
   })
 
@@ -184,7 +188,7 @@ describe('withReconnect hold', () => {
       .mockRejectedValueOnce(new TypeError('fetch failed'))
       .mockResolvedValueOnce(UNMAPPED)
       .mockResolvedValue(OK)
-    const result = withReconnect(fn, refusedAnswerHold())
+    const result = withReconnect(fn, resendAfter2s)
     await vi.advanceTimersByTimeAsync(0)
     expect(getConnectionStatus()).toBe('offline')
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0] ?? 0)

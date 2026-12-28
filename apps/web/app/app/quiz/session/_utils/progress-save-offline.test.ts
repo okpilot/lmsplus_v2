@@ -62,7 +62,7 @@ describe('fireProgressSave while the network is down', () => {
       input: {},
     })
     await vi.advanceTimersByTimeAsync(0)
-    await expect(save).resolves.toEqual({ outcome: 'refused' })
+    await expect(save).resolves.toEqual({ outcome: 'refused', final: false })
     expect(getConnectionStatus()).toBe('signed-out')
   })
 
@@ -75,7 +75,7 @@ describe('fireProgressSave while the network is down', () => {
       input: {},
     })
     await vi.advanceTimersByTimeAsync(0)
-    await expect(save).resolves.toEqual({ outcome: 'refused', message: SIGN_IN })
+    await expect(save).resolves.toEqual({ outcome: 'refused', message: SIGN_IN, final: false })
     expect(getConnectionStatus()).toBe('ok')
   })
 })

@@ -54,7 +54,6 @@ describe('useQuizNavigationGuard', () => {
   })
 
   it.each([
-    ['save-failed', 0],
     ['offline', 1],
     ['slow', 1],
   ] as const)(

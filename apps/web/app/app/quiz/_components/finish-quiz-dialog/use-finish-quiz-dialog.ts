@@ -15,16 +15,12 @@ export function useFinishQuizDialog(
   opts: Readonly<UseFinishQuizDialogOpts>,
 ): FinishQuizDialogState {
   const { open, answeredCount, totalQuestions, submitting, onSubmit, onCancel } = opts
-  const { isExam, examMode, timeExpired } = opts
+  const { isExam, examMode, timeExpired, failed } = opts
 
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
-  const countdown = useAutoSubmitCountdown({
-    active: open && !!timeExpired && !!isExam,
-    seconds: 10,
-    submitting,
-    onSubmit,
-  })
+  const active = open && !!timeExpired && !!isExam
+  const countdown = useAutoSubmitCountdown({ active, seconds: 10, submitting, failed, onSubmit })
 
   useEffect(() => {
     if (!open || (timeExpired && isExam)) {

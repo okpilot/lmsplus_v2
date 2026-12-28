@@ -6,28 +6,64 @@ import { discardQuiz } from '../../actions/discard'
 import { finishQuizSession } from '../../actions/finish'
 import { isTakeoverError } from '../../actions/progress-error-messages'
 import { saveQuizForLater } from '../../actions/saved-quiz'
+import type { ConfirmTimeOver } from '../../session-types'
 import type { DraftAnswer } from '../../types'
 import { withTakeoverCheck } from '../_utils/claim-quiz-device'
 import { getQuizDeviceId } from '../_utils/quiz-device-id'
 import { clearActiveSessionIfCurrent } from '../_utils/quiz-session-storage'
+import { submitHold } from '../_utils/refused-save'
 import { isCurrentRunner, markRunnerExiting, runnerToken } from '../_utils/runner-exit'
+import { clearUnsent } from '../_utils/unsent-answers-clear'
+import { withReconnect } from '../_utils/with-reconnect'
 
 type AppRouterInstance = ReturnType<typeof useRouter>
 
 type SetError = (e: string | null) => void
 type SetSubmitting = (v: boolean) => void
 
+/** The text for a call that broke. A failed `fetch` throws a TypeError. */
+function brokenCallText(err: unknown): string {
+  return err instanceof TypeError
+    ? 'The server could not be reached. Check your internet and press the button again.'
+    : 'The server has a fault. Wait a moment and press the button again.'
+}
+
+/** `timeLeft`: the exam has extra time, so nothing was submitted. */
+type FinishResult = { success: true; timeLeft?: true } | { success: false; error: string }
+type SendFinish = (sessionId: string) => Promise<FinishResult>
+
+const finishNow: SendFinish = (sessionId) =>
+  finishQuizSession({ sessionId, deviceId: getQuizDeviceId() })
+
+/**
+ * The submit after the time is over. It goes out when the server can be reached, and again after a
+ * fault. `confirm` runs before each send.
+ */
+function finishInQueue(confirm?: () => ReturnType<ConfirmTimeOver>): SendFinish {
+  return (sessionId) =>
+    withReconnect<FinishResult>(async () => {
+      const check = await confirm?.()
+      if (check === 'running') return { success: true, timeLeft: true }
+      if (check === 'ended') return { success: true }
+      return finishNow(sessionId)
+    }, submitHold())
+}
+
 /** Ends the session on the server (it grades the answers already saved) and clears local state. */
-export async function submitQuizSession(sessionId: string, userId: string) {
+export async function submitQuizSession(
+  sessionId: string,
+  userId: string,
+  send: SendFinish = finishNow,
+): Promise<FinishResult> {
   try {
-    const result = await withTakeoverCheck(sessionId, () =>
-      finishQuizSession({ sessionId, deviceId: getQuizDeviceId() }),
-    )
-    if (!result.success) return { success: false as const, error: result.error }
+    const result = await withTakeoverCheck(sessionId, () => send(sessionId))
+    if (!result.success) return { success: false, error: result.error }
+    if (result.timeLeft) return result
     clearActiveSessionIfCurrent(userId, sessionId)
-    return { success: true as const }
-  } catch {
-    return { success: false as const, error: 'Something went wrong. Please try again.' }
+    clearUnsent(userId, sessionId)
+    return { success: true }
+  } catch (err) {
+    return { success: false, error: brokenCallText(err) }
   }
 }
 
@@ -54,12 +90,13 @@ async function discardWithToken({
   try {
     const result = await discardQuiz({ sessionId })
     if (!result.success) return result
+    clearUnsent(userId, sessionId)
     if (!isCurrentRunner(token)) return { success: true }
     markRunnerExiting()
     router.replace('/app/quiz')
     return { success: true }
-  } catch {
-    return { success: false as const, error: 'Something went wrong. Please try again.' }
+  } catch (err) {
+    return { success: false as const, error: brokenCallText(err) }
   }
 }
 
@@ -74,6 +111,8 @@ export async function handleSubmitSession(opts: {
   isExam?: boolean
   examMode?: DbQuizMode
   token?: number
+  timeOver?: boolean
+  confirmTimeOver?: ConfirmTimeOver
 }) {
   if (opts.answers.size === 0 && !opts.isExam) {
     opts.setError('No answers to submit.')
@@ -86,8 +125,13 @@ export async function handleSubmitSession(opts: {
   const token = opts.token ?? runnerToken()
   opts.setSubmitting(true)
   opts.setError(null)
-  const r = await submitQuizSession(opts.sessionId, opts.userId)
-  if (r.success) {
+  const { confirmTimeOver } = opts
+  const send = opts.timeOver
+    ? finishInQueue(confirmTimeOver && (() => confirmTimeOver(token)))
+    : undefined
+  const r = await submitQuizSession(opts.sessionId, opts.userId, send)
+  if (r.success && r.timeLeft) opts.setSubmitting(false)
+  else if (r.success) {
     if (!isCurrentRunner(token)) return
     opts.onSuccess()
     markRunnerExiting()
@@ -123,8 +167,8 @@ export async function handleSaveSession(opts: {
       return
     }
     opts.setError(isTakeoverError(r.error) ? null : r.error)
-  } catch {
-    opts.setError('Something went wrong. Please try again.')
+  } catch (err) {
+    opts.setError(brokenCallText(err))
   }
   opts.setSubmitting(false)
 }

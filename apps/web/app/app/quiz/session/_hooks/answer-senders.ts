@@ -1,30 +1,30 @@
 import { checkAnswer } from '../../actions/check-answer'
 import { checkNonMcAnswer } from '../../actions/check-non-mc-answer'
 import { isDisplayableProgressError } from '../../actions/progress-error-messages'
-import type { AnswerFeedback, DraftAnswer } from '../../types'
+import type { AnswerFeedback } from '../../types'
 import { withTakeoverCheck } from '../_utils/claim-quiz-device'
 import { getConnectionStatus } from '../_utils/connection-state'
 import { clampTimeSpent, type SaveResult } from '../_utils/progress-save'
 import { getQuizDeviceId } from '../_utils/quiz-device-id'
-import { refusedAnswerHold } from '../_utils/refused-save'
+import { checkHold, isFinalRefusal } from '../_utils/refused-save'
 import { isTakenOver } from '../_utils/session-takeover'
+import type { UnsentAnswer } from '../_utils/unsent-answers'
 import { withReconnect } from '../_utils/with-reconnect'
 
-export type Answer = Omit<DraftAnswer, 'responseTimeMs'>
+export type Answer = UnsentAnswer['answer']
 
-export type AnswerToSend = {
+export type AnswerToSend = UnsentAnswer & {
   questionId: string
-  questionType: AnswerFeedback['questionType']
-  answer: Answer
-  responseTimeMs: number
+  /** True for the last send before an automatic submit. */
+  isLastSend?: boolean
 }
 
 export type SendOutcome =
   | { kind: 'checked'; feedback: AnswerFeedback }
   /** `stale`: the server has a newer answer. */
   | { kind: 'saved' | 'stale' }
-  /** The answer ends here. */
-  | { kind: 'refused'; message?: string }
+  /** The answer ends here. `final`: false when a send after a new page can succeed. */
+  | { kind: 'refused'; message?: string; final: boolean }
 
 export type AnswerSender = {
   /** True when the screen waits for the outcome. */
@@ -57,10 +57,8 @@ async function runCheck(sessionId: string, input: AnswerToSend): Promise<AnswerF
     timeSpentMs: clampTimeSpent(responseTimeMs),
     ...answer,
   }
-  // After the last fault the reason shows at the question, so nobody has to choose.
-  const hold = refusedAnswerHold(async () => 'done')
   const r = await withTakeoverCheck(sessionId, () =>
-    withReconnect(() => callCheck(questionType, payload), hold),
+    withReconnect(() => callCheck(questionType, payload), checkHold()),
   )
   if (!r.success) throw new Error(r.error)
   if (r.questionType !== questionType) throw new Error('check failed')
@@ -78,9 +76,10 @@ export function checkSender(sessionId: string): AnswerSender {
       } catch (err) {
         // The sign-in and takeover overlays already explain these two.
         if (getConnectionStatus() === 'signed-out' || isTakenOver(sessionId)) {
-          return { kind: 'refused' }
+          return { kind: 'refused', final: false }
         }
-        return { kind: 'refused', message: checkErrorMessage(err) }
+        const final = err instanceof Error && isFinalRefusal(err.message)
+        return { kind: 'refused', message: checkErrorMessage(err), final }
       }
     },
   }
@@ -88,13 +87,15 @@ export function checkSender(sessionId: string): AnswerSender {
 
 /** Exams: a background save without feedback. */
 export function saveSender(
-  save: (answer: Answer) => Promise<SaveResult | undefined>,
+  save: (answer: Answer, recorded: AnswerToSend) => Promise<SaveResult | undefined>,
 ): AnswerSender {
   return {
     waits: false,
-    async send({ answer }) {
-      const { outcome, message }: SaveResult = (await save(answer)) ?? { outcome: 'refused' }
-      return outcome === 'refused' ? { kind: outcome, message } : { kind: outcome }
+    async send(input) {
+      const r = await save(input.answer, input)
+      if (!r) return { kind: 'refused', final: true }
+      if (r.outcome !== 'refused') return { kind: r.outcome }
+      return { kind: 'refused', message: r.message, final: r.final }
     },
   }
 }

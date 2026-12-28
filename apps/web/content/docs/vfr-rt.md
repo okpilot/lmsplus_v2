@@ -12,6 +12,8 @@ The text "Answer saved" under a question shows that the exam has saved your answ
 
 A line on the page says "No internet." You can continue with the next questions. The line shows how many answers are not saved yet. Keep the page open. The app sends your answers when the connection is back.
 
+If the page reloads or your sign-in expires, open the training or the exam again in the same tab. The app then sends the answers that are not saved yet. If you sign out or close the tab, these answers are lost.
+
 You cannot submit until the connection is back and saving is finished.
 
 In an exam, the time does not stop. Your answers count only if they arrive before the time ends.

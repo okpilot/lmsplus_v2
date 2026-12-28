@@ -1,6 +1,7 @@
 import type { useRouter } from 'next/navigation'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import { reportUrl } from '@/lib/constants/report-paths'
+import type { ConfirmTimeOver } from '../../session-types'
 import type { DraftAnswer } from '../../types'
 import { getConnectionStatus, isWaiting, subscribeConnection } from '../_utils/connection-state'
 import { runnerToken } from '../_utils/runner-exit'
@@ -30,7 +31,11 @@ type BaseDeps = {
   inFlight: React.RefObject<boolean>
 }
 
-type AnswerDeps = BaseDeps & { storeRef: React.RefObject<AnswerStore> }
+type AnswerDeps = BaseDeps & {
+  storeRef: React.RefObject<AnswerStore>
+  /** Puts the refused answers that are still stored into the queue again. */
+  sendRefused?: () => void
+}
 
 export function buildSharedFor(deps: BaseDeps) {
   return (action: Exclude<QuizPendingAction, null>) => ({
@@ -53,12 +58,14 @@ function dispatchSubmission({
   answers,
   onSuccess,
   token,
+  timeOver,
 }: {
   deps: SubmitDeps
   sharedFor: ReturnType<typeof buildSharedFor>
   answers: Map<string, DraftAnswer>
   onSuccess: () => void
   token: number
+  timeOver: boolean
 }) {
   return handleSubmitSession({
     userId: deps.userId,
@@ -68,6 +75,8 @@ function dispatchSubmission({
     isExam: deps.isExam,
     examMode: deps.examMode,
     token,
+    timeOver,
+    confirmTimeOver: deps.confirmTimeOver,
     ...sharedFor('submit'),
   })
 }
@@ -115,10 +124,12 @@ async function waitForQueuedSaves(
 /**
  * `waitForQueuedSaves` for an action that needs the answers. It also stops when the session is taken
  * over or signed out, and when an answer was refused during the wait. The screen shows each cause.
+ * After the time is over it sends the refused answers one more time. The queue puts them before the submit.
  */
 async function waitForAnswers(deps: AnswerDeps, shared: Shared, timeOver = false) {
   const refusedBefore = deps.storeRef.current.refusals.size
   if (!(await waitForQueuedSaves(deps, shared, timeOver))) return false
+  if (timeOver) deps.sendRefused?.()
   const refused = !timeOver && deps.storeRef.current.refusals.size > refusedBefore
   const ended = isTakenOver(deps.sessionId) || getConnectionStatus() === 'signed-out'
   if (!refused && !ended) return true
@@ -148,6 +159,7 @@ export function buildHandleSubmit(
     setShowFinishDialog: (v: boolean) => void
     isExam?: boolean
     examMode?: DbQuizMode
+    confirmTimeOver?: ConfirmTimeOver
   },
 ) {
   const sharedFor = buildSharedFor(deps)
@@ -167,6 +179,7 @@ export function buildHandleSubmit(
       answers: deps.storeRef.current.answers,
       onSuccess,
       token,
+      timeOver,
     }).finally(() => {
       // A throw can come before setSubmitting(false): release the lock for a new try.
       if (!deps.submitted.current) deps.inFlight.current = false

@@ -380,3 +380,22 @@ describe('useQuizSubmit — navigation safety net', () => {
     }
   })
 })
+
+// ---- Finish dialog ---------------------------------------------------------
+
+describe('useQuizSubmit — finish dialog', () => {
+  it('shows no old error after the student closes the dialog and opens it again', async () => {
+    mockHandleSubmitSession.mockImplementation(
+      async ({ setError }: { setError: (error: string) => void }) => setError('Not submitted.'),
+    )
+    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts()))
+    act(() => result.current.setShowFinishDialog(true))
+    await act(() => result.current.handleSubmit())
+    expect(result.current.error).toBe('Not submitted.')
+
+    act(() => result.current.setShowFinishDialog(false))
+    act(() => result.current.setShowFinishDialog(true))
+
+    expect(result.current.error).toBeNull()
+  })
+})

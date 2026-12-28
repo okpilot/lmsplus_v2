@@ -2,6 +2,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { reportUrl } from '@/lib/constants/report-paths'
 import { effectiveLimitSeconds, SESSION_GRACE_SECONDS } from '@/lib/session-deadline'
+import type { ConfirmTimeOver } from '../../session-types'
 import { parseStartedAt } from '../_utils/parse-started-at'
 import { clearActiveSessionIfCurrent } from '../_utils/quiz-session-storage'
 import {
@@ -11,6 +12,7 @@ import {
   runnerToken,
 } from '../_utils/runner-exit'
 import { sessionStatusSchema } from '../_utils/session-status-schema'
+import { clearUnsent } from '../_utils/unsent-answers-clear'
 import { armHardNavFallback } from './quiz-submit-handlers'
 
 const SESSION_STATUS_POLL_MS = 10_000
@@ -75,15 +77,15 @@ function storageRemove(key: string): void {
   }
 }
 
-function startRequest(state: PollState): { controller: AbortController; timeout: number } {
+function startRequest(): { controller: AbortController; timeout: number } {
   const controller = new AbortController()
-  state.controller = controller
   const timeout = window.setTimeout(() => controller.abort(), SESSION_STATUS_TIMEOUT_MS)
   controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
   return { controller, timeout }
 }
 
-async function fetchStatus(url: string, signal: AbortSignal): Promise<PollResult> {
+async function fetchStatus(sessionId: string, signal: AbortSignal): Promise<PollResult> {
+  const url = `/api/internal-exam/session-status?sessionId=${sessionId}`
   const res = await fetch(url, { signal, cache: 'no-store', credentials: 'same-origin' })
   if (res.status === 401 || res.status === 403) return { kind: 'denied', status: res.status }
   if (res.status === 404) return { kind: 'gone' }
@@ -132,12 +134,18 @@ function applyResult(ctx: ApplyCtx, state: PollState, result: PollResult): void 
     return
   }
   if (result.kind !== 'ok') return
+  state.done = result.ended
+  applyStatus(ctx, result)
+}
+
+/** The extra seconds go to the timer; an ended attempt goes to its report. */
+function applyStatus(ctx: ApplyCtx, status: { extraSeconds: number; ended: boolean }): void {
   storageRemove(reloadKey(ctx.sessionId))
-  ctx.setPolled(result.extraSeconds)
-  if (!result.ended) return
-  state.done = true
+  ctx.setPolled(status.extraSeconds)
+  if (!status.ended) return
   markRunnerExiting()
   clearActiveSessionIfCurrent(ctx.userId, ctx.sessionId)
+  clearUnsent(ctx.userId, ctx.sessionId)
   ctx.replace(reportUrl('internal_exam', ctx.sessionId))
 }
 
@@ -150,10 +158,10 @@ async function runTick(state: PollState, req: TickRequest, isDeadline: boolean):
     return
   }
   state.inFlight = true
-  const { controller, timeout } = startRequest(state)
+  const { controller, timeout } = startRequest()
+  state.controller = controller
   try {
-    const url = `/api/internal-exam/session-status?sessionId=${req.sessionId}`
-    const result = await fetchStatus(url, controller.signal)
+    const result = await fetchStatus(req.sessionId, controller.signal)
     if (controller.signal.aborted || isRunnerExiting()) return
     req.onResult(result)
   } catch {
@@ -223,6 +231,27 @@ function deadlineMsOf(
   return startMs + effectiveLimitSeconds(timeLimitSeconds, extraSeconds) * 1000
 }
 
+/** One read for `ConfirmTimeOver`. `endMs` gives the end of the exam for the extra seconds. */
+async function readTimeOver(
+  ctx: ApplyCtx,
+  endMs: (extraSeconds: number) => number | null,
+  token: number,
+): ReturnType<ConfirmTimeOver> {
+  const { controller, timeout } = startRequest()
+  try {
+    const result = await fetchStatus(ctx.sessionId, controller.signal)
+    // The finish action gives the reason why the attempt is not there.
+    if (result.kind === 'gone') return 'over'
+    if (result.kind !== 'ok') throw new Error('The status of the exam could not be read')
+    if (isCurrentRunner(token) && !isRunnerExiting()) applyStatus(ctx, result)
+    if (result.ended) return 'ended'
+    const end = endMs(result.extraSeconds)
+    return end !== null && end <= Date.now() ? 'over' : 'running'
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 /** Report navigation: soft replace, then a hard-nav fallback cleared on unmount. */
 function useReportReplace(): (url: string) => void {
   const router = useRouter()
@@ -250,17 +279,23 @@ type PollOptions = Readonly<{
 }>
 
 /** Student's own exam status: extra time granted and attempt ended. */
-export function useSessionStatusPoll(opts: PollOptions): { extraSeconds: number } {
+export function useSessionStatusPoll(opts: PollOptions): {
+  extraSeconds: number
+  confirmTimeOver?: ConfirmTimeOver
+} {
   const { userId, sessionId, enabled, initialExtraSeconds, startedAt } = opts
   const startRef = useRef<number | null>(null)
   startRef.current ??= parseStartedAt(startedAt)
+  const startMs = startRef.current
   const [polled, setPolled] = useState(0)
   const extraSeconds = Math.max(polled, initialExtraSeconds)
-  const deadlineMs = deadlineMsOf(startRef.current, opts.timeLimitSeconds ?? null, extraSeconds)
+  const endMs = (extra: number) =>
+    deadlineMsOf(startMs, opts.timeLimitSeconds ?? null, Math.max(extra, initialExtraSeconds))
+  const deadlineMs = endMs(extraSeconds)
   const replace = useReportReplace()
+  const ctx: ApplyCtx = { userId, sessionId, replace, setPolled }
   const tick = useEffectEvent((state: PollState, isDeadline: boolean) => {
-    const onResult = (r: PollResult) =>
-      applyResult({ userId, sessionId, replace, setPolled }, state, r)
+    const onResult = (r: PollResult) => applyResult(ctx, state, r)
     return runTick(state, { sessionId, onResult }, isDeadline)
   })
   useEffect(() => {
@@ -272,5 +307,6 @@ export function useSessionStatusPoll(opts: PollOptions): { extraSeconds: number 
       planDeadline(deadlineMs),
     )
   }, [enabled, deadlineMs])
-  return { extraSeconds }
+  const confirmTimeOver: ConfirmTimeOver = (token) => readTimeOver(ctx, endMs, token)
+  return { extraSeconds, confirmTimeOver: enabled ? confirmTimeOver : undefined }
 }

@@ -167,7 +167,7 @@ test.describe('A quiz: sign-in expiry, finishing and leaving', () => {
     await expect(overlay.getByText('Your sign-in has expired')).toBeVisible({ timeout: 20_000 })
     await expect(
       overlay.getByText(
-        'Sign in again to continue. Answers not yet saved will need to be entered again.',
+        'Sign in again to continue. Your answers that are not saved yet are sent after that.',
       ),
     ).toBeVisible()
     expect(await readServerAnsweredCount()).toBe(1)
@@ -199,7 +199,8 @@ test.describe('A quiz: sign-in expiry, finishing and leaving', () => {
       timeout: 10_000,
     })
     await expect(page.getByRole('heading', { name: 'Resume your quiz?' })).toHaveCount(0)
-    expect(await readServerAnsweredCount()).toBe(1)
+    // The answer to question 2 waited in this tab and is saved after the new sign-in.
+    await expect.poll(readServerAnsweredCount, { timeout: 15_000 }).toBe(2)
   })
 
   test('finishing while an answer is still being saved counts that answer in the report', async ({
@@ -258,7 +259,9 @@ test.describe('A quiz: sign-in expiry, finishing and leaving', () => {
     await expect(page.getByRole('button', { name: 'Reload page' })).toHaveCount(0)
 
     await page.clock.fastForward(STALL_ESCAPE_MS + 1000)
-    await expect(dialog.getByText('Reloading loses answers that are not saved.')).toBeVisible()
+    await expect(
+      dialog.getByText('Answers that are not saved yet are sent again after the reload.'),
+    ).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Reload page' })).toBeVisible()
     expect(held.state.posts).toBe(1)
 
@@ -272,7 +275,7 @@ test.describe('A quiz: sign-in expiry, finishing and leaving', () => {
     await held.stop()
   })
 
-  test('after a minute offline the line offers a reload with a warning about unsaved answers', async ({
+  test('a minute without internet brings no reload offer, and the answer is saved on return', async ({
     page,
     context,
   }) => {
@@ -285,8 +288,8 @@ test.describe('A quiz: sign-in expiry, finishing and leaving', () => {
     await expect(page.getByRole('button', { name: 'Reload page' })).toHaveCount(0)
 
     await page.clock.fastForward(STALL_ESCAPE_MS + 1000)
-    await expect(page.getByText('Reloading loses answers that are not saved.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible()
+    await expect(offlineLine(page)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Reload page' })).toHaveCount(0)
 
     await context.setOffline(false)
     await page.clock.fastForward(15_000)

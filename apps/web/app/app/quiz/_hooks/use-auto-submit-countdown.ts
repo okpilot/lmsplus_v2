@@ -1,18 +1,32 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * Countdown that auto-fires onSubmit after `seconds` ticks.
- * Returns the current countdown value. Fires once and stops.
+ * Returns the current countdown value. Fires once and stops. It runs again when a submit ends and
+ * did not fail: then nothing was submitted. After it fired, it stays at 0 when a submit fails.
  */
 export function useAutoSubmitCountdown(opts: {
   active: boolean
   seconds: number
   submitting: boolean
+  /** The last submit failed: its error shows and the button sends it again. */
+  failed?: boolean
   onSubmit: () => void
 }) {
   const [countdown, setCountdown] = useState(opts.seconds)
   const firedRef = useRef(false)
   const onSubmit = useEffectEvent(opts.onSubmit)
+  const rearm = useEffectEvent(() => {
+    if (!opts.failed) firedRef.current = false
+    else if (firedRef.current) setCountdown(0)
+  })
+
+  // The cleanup runs when the submit ends, before the paint and before Effect 1 of the same render.
+  useLayoutEffect(() => {
+    if (!opts.submitting) return
+    setCountdown(opts.seconds)
+    return () => rearm()
+  }, [opts.submitting, opts.seconds])
 
   // Effect 1: run the interval while active and not already submitting.
   useEffect(() => {

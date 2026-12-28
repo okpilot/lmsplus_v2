@@ -53,6 +53,7 @@ export function DialogBody({
         answeredCount={answeredCount}
         totalQuestions={totalQuestions}
         submitting={submitting}
+        failed={!!error}
         countdown={countdown}
         isExam={isExam}
         timeExpired={timeExpired}

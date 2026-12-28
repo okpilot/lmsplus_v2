@@ -21,11 +21,11 @@ describe('saveLineText for a problem', () => {
     ],
     [
       { ...OFFLINE, ...EXAM, unsaved: 2 },
-      'No internet. You can continue. 2 answers are not saved yet. They count only if the connection is back before the time ends. Keep this page open.',
+      'No internet. You can continue. 2 answers are not saved yet. They count only if they are saved before the time ends. Keep this page open.',
     ],
     [
       { ...OFFLINE, ...EXAM, unsaved: 1 },
-      'No internet. You can continue. 1 answer is not saved yet. It counts only if the connection is back before the time ends. Keep this page open.',
+      'No internet. You can continue. 1 answer is not saved yet. It counts only if it is saved before the time ends. Keep this page open.',
     ],
     [
       { ...OFFLINE, unsaved: 2 },
@@ -48,7 +48,10 @@ describe('saveLineText for a problem', () => {
       'Saving takes longer than usual. You can continue. 2 answers are not saved yet. Keep this page open.',
     ],
     [{ ...OFFLINE, ...EXAM }, 'No internet. You can continue. Keep this page open.'],
-    [{ ...OFFLINE, refusedNumbers: [3] }, 'No internet. You can continue. Keep this page open.'],
+    [
+      { ...OFFLINE, refusedNumbers: [3] },
+      'No internet. You can continue. Question 3 was not saved. Open it to see why. Keep this page open.',
+    ],
     [
       { refusedNumbers: [3], unsaved: 1, hasAnswers: true },
       'Question 3 was not saved. Open it to see why.',
@@ -57,6 +60,42 @@ describe('saveLineText for a problem', () => {
     [{ refusedNumbers: [1, 3, 5] }, 'Questions 1, 3 and 5 were not saved. Open them to see why.'],
   ])('%j', (input, text) => {
     expect(saveLineText({ ...BASE, ...input })).toEqual({ problem: true, text })
+  })
+})
+
+describe('saveLineText while the app waits and a question was not saved', () => {
+  const WAITING = { unsaved: 1, refusedNumbers: [1] }
+
+  it.each([
+    [
+      'no internet',
+      OFFLINE,
+      'No internet. You can continue. 1 answer is not saved yet. Question 1 was not saved. Open it to see why. Keep this page open.',
+    ],
+    [
+      'slow saving',
+      SLOW,
+      'Saving takes longer than usual. You can continue. 1 answer is not saved yet. Question 1 was not saved. Open it to see why. Keep this page open.',
+    ],
+  ])('names the question and counts the waiting answer with %s', (_name, status, text) => {
+    expect(saveLineText({ ...BASE, ...status, ...WAITING })).toEqual({ problem: true, text })
+  })
+
+  it.each([
+    [
+      'no internet',
+      OFFLINE,
+      'No internet. The exam is submitted when the connection is back. Keep this page open.',
+    ],
+    [
+      'slow saving',
+      SLOW,
+      'Saving takes longer than usual. The exam is submitted after that. Keep this page open.',
+    ],
+  ])('does not name the question when the exam time is over with %s', (_name, status, text) => {
+    const input = { ...BASE, ...EXAM, ...status, ...WAITING, timeOver: true }
+
+    expect(saveLineText(input)).toEqual({ problem: true, text })
   })
 })
 
@@ -76,7 +115,6 @@ describe('unavailableText', () => {
     ['slow', 'Not available: saving is not finished.'],
     ['ok', null],
     ['signed-out', null],
-    ['save-failed', null],
   ] as const)('of %s is %s', (status, text) => {
     expect(unavailableText(status)).toBe(text)
   })

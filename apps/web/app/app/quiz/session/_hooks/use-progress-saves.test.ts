@@ -78,7 +78,7 @@ describe('useProgressSaves', () => {
     await act(async () => {
       saved = await result.current.saveAnswer({ selectedOptionId: 'a' })
     })
-    expect(saved).toEqual({ outcome: 'refused', message: MAPPED })
+    expect(saved).toEqual({ outcome: 'refused', message: MAPPED, final: true })
     expect(result.current.saveError).toBeNull()
   })
 

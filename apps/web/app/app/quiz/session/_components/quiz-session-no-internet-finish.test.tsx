@@ -306,31 +306,6 @@ describe('a quiz without internet: finishing', () => {
     expect(net.save).toHaveBeenCalledTimes(1)
     expect(net.finish).toHaveBeenCalledTimes(1)
   })
-
-  it('sends a waiting Submit after the save once Try again works, without a still-saving block', async () => {
-    // A server fault: the call breaks while the link is up.
-    net.save.mockImplementation(() => {
-      throw new Error('500')
-    })
-    mount(EXAM)
-    await answer(1)
-    await openFinishDialog()
-    await confirmSubmit()
-    await pass(10_000)
-    const prompt = screen.getByRole('alertdialog')
-    expect(within(prompt).getByText('Your answer was not saved')).toBeInTheDocument()
-
-    net.hold = true
-    net.save.mockImplementation(() => ({ success: true }))
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Try again' }))
-    await pass(100)
-
-    expect(screen.queryByText('Still saving…')).not.toBeInTheDocument()
-    expect(net.finish).not.toHaveBeenCalled()
-    net.hold = false
-    await release()
-    expect(net.finish).toHaveBeenCalledTimes(1)
-  })
 })
 
 const STOPPED = 'Stopped: the connection was lost or slow. Press the button again.'
@@ -455,7 +430,7 @@ describe('a quiz without internet: the rest of the screen', () => {
     ).toBe(true)
   })
 
-  it('offers a reload after 60 s, counted from the first of slow and offline, with no word of the internet while slow', async () => {
+  it('offers a reload after 60 s of a slow server, with no word of the internet', async () => {
     mount()
     net.hold = true
     await answer(1)
@@ -465,14 +440,12 @@ describe('a quiz without internet: the rest of the screen', () => {
     await pass(29_000)
     expect(screen.queryByRole('button', { name: 'Reload page' })).not.toBeInTheDocument()
 
-    disconnect()
-    net.hold = false
-    await release()
-    expect(bodyText()).toContain('No internet.')
     await pass(32_000)
 
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
-    const warning = screen.getByText('Reloading loses answers that are not saved.')
+    const warning = screen.getByText(
+      'Answers that are not saved yet are sent again after the reload.',
+    )
     expect(warning.closest('[role="alert"]')).toBeNull()
   })
 

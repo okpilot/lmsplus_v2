@@ -12,6 +12,8 @@ If the questions do not load, select **Try again**. Your saved answers are kept.
 
 A line on the page says "No internet." You can continue with the next questions. The line shows how many answers are not saved yet. Keep the page open. The app sends your answers when the connection is back.
 
+If the page reloads or your sign-in expires, open the quiz again in the same tab. The app then sends the answers that are not saved yet. If you sign out or close the tab, these answers are lost.
+
 You cannot submit, save for later or discard a quiz until the connection is back and saving is finished.
 
 In a timed exam, the time does not stop. Your answers count only if they arrive before the time ends.

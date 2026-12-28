@@ -1,7 +1,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportUrl } from '@/lib/constants/report-paths'
-import { _resetRunnerExit, isRunnerExiting, markRunnerExiting } from '../_utils/runner-exit'
+import {
+  _resetRunnerExit,
+  isRunnerExiting,
+  markRunnerExiting,
+  resetRunnerExit,
+  runnerToken,
+} from '../_utils/runner-exit'
 
 const { mockReplace, mockRefresh, mockUseRouter, mockClearActive } = vi.hoisted(() => ({
   mockReplace: vi.fn(),
@@ -621,5 +627,77 @@ describe('useSessionStatusPoll', () => {
       })
       expect(mockFetch).toHaveBeenCalledTimes(2)
     })
+  })
+})
+
+describe('the stored answers when the attempt has ended', () => {
+  it('stay while the attempt runs and are removed when the server says it ended', async () => {
+    const key = `quiz-unsent:${USER}:${SESSION}`
+    sessionStorage.setItem(key, '{}')
+    mountPoll()
+    await tick()
+    expect(sessionStorage.getItem(key)).toBe('{}')
+
+    mockFetch.mockResolvedValue(OK(0, true))
+    await tick()
+
+    expect(sessionStorage.getItem(key)).toBeNull()
+  })
+})
+
+describe('the check that the time of an exam is over', () => {
+  it('is not offered to an exam that is not polled', () => {
+    const { result } = mountPoll({ enabled: false })
+
+    expect(result.current.confirmTimeOver).toBeUndefined()
+  })
+
+  it('fails, so that the sign-in server is asked, when the read gets a 401', async () => {
+    mockFetch.mockResolvedValue(respond(401, { error: 'unauthenticated' }))
+    const { result } = mountPoll()
+
+    let answer: unknown
+    await act(async () => {
+      answer = await result.current.confirmTimeOver?.(runnerToken()).catch((e: unknown) => e)
+    })
+
+    expect(answer).toBeInstanceOf(Error)
+  })
+
+  it.each([
+    ['opens the report of an ended attempt for the screen that asked', false, [[REPORT]]],
+    ['does not move a screen that was opened after the question was asked', true, []],
+  ])('%s', async (_name, reopened, navigations) => {
+    mockFetch.mockResolvedValue(OK(0, true))
+    const { result } = mountPoll()
+    const token = runnerToken()
+    if (reopened) resetRunnerExit()
+
+    let answer: string | undefined
+    await act(async () => {
+      answer = await result.current.confirmTimeOver?.(token)
+    })
+
+    expect(answer).toBe('ended')
+    expect(mockReplace.mock.calls).toEqual(navigations)
+  })
+
+  it.each([
+    ['keeps the exam running with the extra time that the page was opened with', 300, 'running'],
+    ['says that the time is over when the page was opened without extra time', 0, 'over'],
+  ])('%s, when the read gives less', async (_name, initialExtraSeconds, expected) => {
+    mockFetch.mockResolvedValue(OK(0))
+    const { result } = mountPoll({
+      initialExtraSeconds,
+      startedAt: new Date(Date.now() - 100_000).toISOString(),
+      timeLimitSeconds: 60,
+    })
+
+    let answer: string | undefined
+    await act(async () => {
+      answer = await result.current.confirmTimeOver?.(runnerToken())
+    })
+
+    expect(answer).toBe(expected)
   })
 })
