@@ -35,9 +35,27 @@ async function startPracticeExam(page: Page): Promise<void> {
   await expect(page.getByText('Question 1 of')).toBeVisible({ timeout: 10_000 })
 }
 
+/** Waits until a page other than `before` has claimed the session. Returns the id of its device. */
+async function waitForClaim(sessionId: string, before: string | null = null): Promise<string> {
+  let device: string | null = null
+  await expect(async () => {
+    const { data, error } = await getAdminClient()
+      .from('quiz_sessions')
+      .select('active_device_id')
+      .eq('id', sessionId)
+      .single()
+    if (error) throw new Error(`waitForClaim: ${error.message}`)
+    device = data.active_device_id
+    expect(device).not.toBe(before)
+  }).toPass({ timeout: 15_000 })
+  return String(device)
+}
+
 /** The seeded exam lasts 60 s, shorter than the fault minute: gives the running attempt 30 minutes. */
 async function giveMoreTime(page: Page): Promise<void> {
   const id = sessionIdFromUrl(page.url())
+  // A claim of the first page that lands after the reload locks the new page out.
+  const firstPage = await waitForClaim(id)
   const { data, error } = await getAdminClient()
     .from('quiz_sessions')
     .update({ time_limit_seconds: 1_800 })
@@ -47,6 +65,7 @@ async function giveMoreTime(page: Page): Promise<void> {
   if (!data?.length) throw new Error(`giveMoreTime: no session ${id}`)
   await page.reload()
   await expect(page.getByText('Question 1 of')).toBeVisible({ timeout: 10_000 })
+  await waitForClaim(id, firstPage)
 }
 
 async function confirmFirstOption(page: Page): Promise<void> {
