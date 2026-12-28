@@ -1,6 +1,6 @@
 ---
 name: doc-updater
-description: Reports the documentation updates needed when APIs, schemas, or architecture change. Runs in every round of the pre-push review gate on the branch diff. Reports the exact edits for docs/decisions.md and docs/database.md; the orchestrator applies them.
+description: Reports the documentation updates needed when APIs, schemas, or architecture change. Runs in every round of the pre-push review gate on the branch diff. Reports the exact edits for docs/decisions.md, docs/limitations.md and docs/database.md; the orchestrator applies them.
 model: haiku
 tools: Read, Glob, Grep, Bash
 ---
@@ -71,6 +71,7 @@ against line numbers that pointed elsewhere.
 
 ## Key files you report on (you do not write them)
 - `docs/decisions.md` — one line per decision
+- `docs/limitations.md` — one line per accepted limitation
 - `docs/database.md` — schema, RPC signatures, migration history
 
 Rules, checks and database items: `node .claude/hooks/catalogue.mjs q`. Users of an item: `q <table or function>`.

@@ -507,6 +507,30 @@
       "find": "!applied.has(t) && ledgerOf(t) === ledger)",
       "replace": "!applied.has(t))",
       "expectRed": ["a waiver covers only the line or header of the ledger that it names"]
+    },
+    {
+      "id": "limitations-marker-kinds-mixed",
+      "find": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+(?:, L\\d+)*)",
+      "replace": "(#\\d+|L\\d+(?:, L\\d+)*)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "limitations-amended-marker-dropped",
+      "find": "(Superseded|Amended|Ended)",
+      "replace": "(Superseded|Ended)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "limitations-marker-list-dropped",
+      "find": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+(?:, L\\d+)*)",
+      "replace": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
     }
   ]
 }

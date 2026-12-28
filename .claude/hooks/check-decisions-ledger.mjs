@@ -367,7 +367,7 @@ function readIndex(path) {
 function reportUnit({ path }, offenders, unusedWaivers) {
   if (offenders.length > 0) {
     console.error(
-      `✖ decisions-ledger guard (Decision 86): ${path} was edited outside the allowed shape\n`,
+      `✖ decisions-ledger guard (Decisions 86, 413): ${path} was edited outside the allowed shape\n`,
     )
     for (const o of offenders) {
       console.error(`  ${o.detail}`)

@@ -1,8 +1,9 @@
 # Limitations
 
 > One line per accepted limitation: `## L<N> — <YYYY-MM-DD> — <what a user or we notice>. <Decision or #issue>`.
-> Never edit a line. A limitation stays until the change that ends it is merged; that change appends
-> `Ended by #<PR>.` to the line. Bugs and open security gaps do not go here.
+> Never edit a line. A new line that replaces or changes an old one appends `Superseded by L<N>.` or
+> `Amended by L<N>.` to it. A limitation stays until the change that ends it is merged; that change
+> appends `Ended by #<PR>.` to the line. Bugs and open security gaps do not go here.
 
 ## L1 — 2026-12-28 — Discovery shows only multiple-choice questions, gives no score and cannot be continued after a reload. Decision 49.
 ## L2 — 2026-12-28 — A student can have only one quiz or exam open at a time. Decision 49.
@@ -25,7 +26,7 @@
 ## L19 — 2026-12-28 — A sitting holds at most 500 people and 2000 exam entries. Decisions 253, 413.
 ## L20 — 2026-12-28 — A student who joins a group later is not added to a sitting made from that group. Decision 249.
 ## L21 — 2026-12-28 — A student who is removed from a sitting after a pass gets the notice only when an admin sends it. Decisions 269, 270.
-## L22 — 2026-12-28 — A closed sitting cannot be opened again. Decision 413.
+## L22 — 2026-12-28 — A closed sitting cannot be opened again. Decision 242.
 ## L23 — 2026-12-28 — An edited invigilation note does not keep its old text. Decision 281.
 ## L24 — 2026-12-28 — On the screen an admin can make only multiple-choice questions with four options; other question types need the import script. #2205.
 ## L25 — 2026-12-28 — A deleted question cannot be restored in the app. Decision 413.
