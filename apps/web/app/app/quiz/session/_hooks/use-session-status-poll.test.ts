@@ -681,4 +681,23 @@ describe('the check that the time of an exam is over', () => {
     expect(answer).toBe('ended')
     expect(mockReplace.mock.calls).toEqual(navigations)
   })
+
+  it.each([
+    ['keeps the exam running with the extra time that the page was opened with', 300, 'running'],
+    ['says that the time is over when the page was opened without extra time', 0, 'over'],
+  ])('%s, when the read gives less', async (_name, initialExtraSeconds, expected) => {
+    mockFetch.mockResolvedValue(OK(0))
+    const { result } = mountPoll({
+      initialExtraSeconds,
+      startedAt: new Date(Date.now() - 100_000).toISOString(),
+      timeLimitSeconds: 60,
+    })
+
+    let answer: string | undefined
+    await act(async () => {
+      answer = await result.current.confirmTimeOver?.(runnerToken())
+    })
+
+    expect(answer).toBe(expected)
+  })
 })

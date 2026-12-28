@@ -7,12 +7,13 @@ vi.mock('./classify-failure', () => ({
   linkIsDown: async () => false,
 }))
 
-import { mapProgressRpcError } from '../../actions/progress-error-messages'
+import { mapProgressRpcError, SIGN_IN } from '../../actions/progress-error-messages'
 import { _resetConnectionState, getConnectionStatus } from './connection-state'
 import {
   _resetRefusedSave,
   checkHold,
   clearSaveFault,
+  isFinalRefusal,
   isTransientRefusal,
   saveHold,
   submitHold,
@@ -40,6 +41,18 @@ describe('isTransientRefusal over the save_quiz_answer error tokens', () => {
 
   it('does not retry a failed input parse', () => {
     expect(isTransientRefusal('Invalid input')).toBe(false)
+  })
+})
+
+describe('whether the same answer is refused again after a new page', () => {
+  it.each([
+    ['the session has ended', refusal('session_ended').error, true],
+    ['the answer is not valid', refusal('invalid_answer').error, true],
+    ['another device holds the session', refusal('session_taken_over').error, false],
+    ['the sign-in has expired', SIGN_IN, false],
+    ['the server has a fault', GENERIC, false],
+  ])('is decided when %s', (_name, error, final) => {
+    expect(isFinalRefusal(error)).toBe(final)
   })
 })
 

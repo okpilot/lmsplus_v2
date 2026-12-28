@@ -426,6 +426,35 @@ describe('an exam whose time is over', () => {
     expect(order).toEqual([id(1), id(2), 'submit'])
   })
 
+  it('sends the answer that an earlier page stored before the submit of a reloaded exam', async () => {
+    const sessionId = nextSessionId()
+    sessionStorage.setItem(
+      `quiz-unsent:user-1:${sessionId}`,
+      JSON.stringify({
+        [id(1)]: {
+          questionType: 'multiple_choice',
+          answer: { selectedOptionId: 'a' },
+          responseTimeMs: 1_000,
+        },
+      }),
+    )
+    const order: string[] = []
+    net.save.mockImplementation((i: { questionId: string }) => {
+      order.push(i.questionId)
+      return { success: true }
+    })
+    net.finish.mockImplementation(() => {
+      order.push('submit')
+      return { success: true }
+    })
+
+    // Opened after its end: the automatic submit follows its 10 s countdown.
+    mount({ ...examEndingIn(-1), sessionId })
+    await seconds(20)
+
+    expect(order).toEqual([id(1), 'submit'])
+  })
+
   it('is submitted without a press when the server works again after a failed submit, also after answers used up their minute', async () => {
     net.save.mockImplementation(fault)
     net.finish.mockImplementationOnce(fault).mockImplementation(() => ({ success: true }))
