@@ -4,7 +4,7 @@ import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import { reportUrl } from '@/lib/constants/report-paths'
 import { discardQuiz } from '../../actions/discard'
 import { finishQuizSession } from '../../actions/finish'
-import { isTakeoverError, SIGN_IN } from '../../actions/progress-error-messages'
+import { isTakeoverError } from '../../actions/progress-error-messages'
 import { saveQuizForLater } from '../../actions/saved-quiz'
 import type { ConfirmTimeOver } from '../../session-types'
 import type { DraftAnswer } from '../../types'
@@ -25,7 +25,7 @@ type SetSubmitting = (v: boolean) => void
 function brokenCallText(err: unknown): string {
   return err instanceof TypeError
     ? 'The server could not be reached. Check your internet and press the button again.'
-    : 'Something went wrong. Please try again.'
+    : 'The server has a fault. Wait a moment and press the button again.'
 }
 
 /** `timeLeft`: the exam has extra time, so nothing was submitted. */
@@ -43,7 +43,6 @@ function finishInQueue(confirm?: () => ReturnType<ConfirmTimeOver>): SendFinish 
   return (sessionId) =>
     withReconnect<FinishResult>(async () => {
       const check = await confirm?.()
-      if (check === 'signed-out') return { success: false, error: SIGN_IN }
       if (check === 'running') return { success: true, timeLeft: true }
       if (check === 'ended') return { success: true }
       return finishNow(sessionId)

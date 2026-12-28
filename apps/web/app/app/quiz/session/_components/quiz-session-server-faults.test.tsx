@@ -346,6 +346,23 @@ describe('an answer that fails after an earlier fault that no server answer ende
 
     expect(texts('status')).toContain('All answers saved')
   })
+
+  it('has its own minute on a page opened while the earlier fault still runs', async () => {
+    net.save.mockImplementation(fault)
+    const first = mount(EXAM)
+    await answer(1)
+    await seconds(40)
+    first.unmount()
+    mount(EXAM)
+    await answer(1)
+    // More than one minute after the first failure of the earlier page.
+    await seconds(35)
+    heal()
+    await seconds(10)
+
+    expect(texts('status')).toContain('All answers saved')
+    expect(texts('alert')).toEqual([])
+  })
 })
 
 describe('a practice check while the server has a fault', () => {

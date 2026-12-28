@@ -242,7 +242,6 @@ async function readTimeOver(
     const result = await fetchStatus(ctx.sessionId, controller.signal)
     // The finish action gives the reason why the attempt is not there.
     if (result.kind === 'gone') return 'over'
-    if (result.kind === 'denied' && result.status === 401) return 'signed-out'
     if (result.kind !== 'ok') throw new Error('The status of the exam could not be read')
     if (isCurrentRunner(token) && !isRunnerExiting()) applyStatus(ctx, result)
     if (result.ended) return 'ended'

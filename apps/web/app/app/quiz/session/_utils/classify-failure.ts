@@ -60,7 +60,7 @@ async function probe(): Promise<Decision> {
  * does not sign the student out.
  * `thrown`: pass it only on the first attempts. A failed `fetch` throws a TypeError, but a bug in the
  * client can throw one too, and the resend would then never end.
- * `responded`: the server returned a value, or the error is not a TypeError.
+ * `responded`: the server returned a value, or the error is not a TypeError or an AbortError.
  */
 export async function classifyFailure(thrown?: unknown, responded = false): Promise<FailureKind> {
   if (thrown instanceof TypeError) return 'offline'
