@@ -110,6 +110,9 @@ describe('next.config — security headers', () => {
       expect(csp).toContain("style-src 'self' 'unsafe-inline'")
       expect(csp).toContain("font-src 'self'")
       expect(csp).toContain("frame-ancestors 'none'")
+      const directives = csp.split(';').map((d) => d.trim())
+      expect(directives).toContain("object-src 'none'")
+      expect(directives).toContain("base-uri 'self'")
     })
   })
 
@@ -197,6 +200,11 @@ describe('next.config — security headers', () => {
   })
 
   describe('headers() structure', () => {
+    it('does not send the X-Powered-By header', async () => {
+      const config = await loadConfig('production')
+      expect(config.poweredByHeader).toBe(false)
+    })
+
     it('applies to all routes via /(.*) pattern', async () => {
       const groups = await getHeaderGroups('production')
       expect(groups[0]?.source).toBe('/(.*)')

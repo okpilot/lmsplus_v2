@@ -40,6 +40,8 @@ const securityHeaders = [
       "font-src 'self'",
       `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io${allowLocal ? ' http://localhost:* http://127.0.0.1:* ws://localhost:*' : ''}`,
       "worker-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'self'",
       "frame-ancestors 'none'",
     ].join('; '),
   },
@@ -47,6 +49,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   devIndicators: { position: 'bottom-right' },
+  poweredByHeader: false,
   experimental: { agentUpgrade: false },
   // lib/docs/pages.ts reads content/docs at runtime.
   outputFileTracingIncludes: {
