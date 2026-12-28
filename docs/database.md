@@ -12,6 +12,8 @@ project: lmsplusv2
 > immutability, idempotency, RPC conventions, and the full table schema.
 > Read alongside `docs/security.md` — they are companion documents.
 
+Older texts name a migration by a short number, such as `mig 120`. Numbers 001, 002 and 026 to 157 are file numbers of a deleted folder; list them with `git ls-tree -r --name-only b6505c884 packages/db/migrations`. The live file in `supabase/migrations/` has the same name after its time stamp. The list does not hold 003 to 025 and 158 to 160.
+
 ---
 
 ## 1. Core Principles
