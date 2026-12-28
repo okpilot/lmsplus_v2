@@ -26,7 +26,6 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@repo/db": "workspace:*",
-    "@repo/ui": "workspace:*",
     "@sentry/nextjs": "^11.29.0",
     "@sentry/replay": "^11.29.0",
     "@vercel/analytics": "^2.0.1",
