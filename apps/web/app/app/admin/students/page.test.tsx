@@ -7,7 +7,11 @@ vi.mock('./_components/students-content', () => ({
   },
 }))
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }))
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => '/app/admin/students',
+}))
 vi.mock('./groups/_components/groups-panel', () => ({ GroupsPanel: () => <div /> }))
 
 import StudentsPage from './page'
