@@ -47,6 +47,7 @@ type AnswerSaveOpts = Pick<SaveHandlers, 'onSuccess'> & {
   questionId: string
   draft: Omit<DraftAnswer, 'responseTimeMs'>
   startedAt: number
+  isLastSend?: boolean
 }
 
 /** Fires the background answer save and resolves its outcome; a draft carrying no answer saves nothing. */
@@ -61,7 +62,8 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveResult | undef
     seq: nextAnswerSeq(),
   })
   if (!input) return Promise.resolve(undefined)
-  return fireProgressSave({ kind: 'answer', sessionId: opts.sessionId, input }).then((result) => {
+  const { sessionId, isLastSend } = opts
+  return fireProgressSave({ kind: 'answer', sessionId, input, isLastSend }).then((result) => {
     if (result.outcome === 'saved') opts.onSuccess()
     return result
   })
@@ -90,7 +92,7 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
     /** `recorded`: the question of the answer and the time spent on it. Default: the question on screen. */
     saveAnswer(
       draft: Omit<DraftAnswer, 'responseTimeMs'>,
-      recorded?: { questionId: string; responseTimeMs: number },
+      recorded?: { questionId: string; responseTimeMs: number; isLastSend?: boolean },
     ): Promise<SaveResult | undefined> {
       const questionId = recorded?.questionId ?? currentQuestion()?.id
       if (!enabled || !questionId) return Promise.resolve(undefined)
@@ -99,6 +101,7 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         questionId,
         draft,
         startedAt: recorded ? Date.now() - recorded.responseTimeMs : visitStartedAt(),
+        isLastSend: recorded?.isLastSend,
       })
     },
   }

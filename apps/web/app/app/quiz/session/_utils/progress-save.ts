@@ -86,10 +86,12 @@ export async function fireProgressSave(opts: {
   kind: SaveKind
   sessionId: string
   input: unknown
+  /** True for the last send of an answer before an automatic submit. */
+  isLastSend?: boolean
 }): Promise<SaveResult> {
   if (isTakenOver(opts.sessionId)) return { outcome: 'refused', final: false }
   const save = opts.kind === 'answer' ? saveQuizAnswer : saveQuizPosition
-  const hold = opts.kind === 'answer' ? saveHold() : undefined
+  const hold = opts.kind === 'answer' ? saveHold(opts.isLastSend) : undefined
   try {
     const r = await withTakeoverCheck(opts.sessionId, () =>
       withReconnect(() => save(opts.input), hold),

@@ -8,20 +8,24 @@ import { getConnectionStatus, setConnectionStatus } from './connection-state'
 import type { Hold } from './hold-types'
 
 const CHECK_DELAYS_MS = [2000, 4000]
-/** The last delay repeats until the fault is FAULT_LIMIT_MS old. */
+/** The last delay repeats until the fault reaches its limit. */
 const FAULT_DELAYS_MS = [2000, 4000, 8000]
 const FAULT_LIMIT_MS = 60_000
+/** The server takes answers for 30 s after the end of the time, so a last send ends soon. */
+const LAST_SEND_LIMIT_MS = 6_000
 
 type CallResult = { success: boolean; error?: string }
 type Outcome = Parameters<Hold<CallResult>>[0]
-/** The start of the minute of one fault. Calls that share the object share the minute. */
+/** The start of one fault. Calls that share the object share its time limit. */
 type Fault = { since: number | null }
 
 let saveFault: Fault = { since: null }
+let lastSendFault: Fault = { since: null }
 
 /** Called on session-page mount: a save of an earlier page keeps the fault of its own page. */
 export function clearSaveFault() {
   saveFault = { since: null }
+  lastSendFault = { since: null }
 }
 
 /** @internal Test-only reset for the module-level fault. */
@@ -45,11 +49,11 @@ function isTransientFailure(outcome: Outcome): boolean {
   return !success && typeof error === 'string' && isTransientRefusal(error)
 }
 
-/** Records a failure. False when the minute is used up. A call made after its end starts a new minute. */
-function hasTimeLeft(fault: Fault, createdAt: number): boolean {
+/** Records a failure. False when the limit is used up. A call made after its end starts a new fault. */
+function hasTimeLeft(fault: Fault, createdAt: number, limitMs: number): boolean {
   const now = Date.now()
-  if (fault.since === null || createdAt - fault.since >= FAULT_LIMIT_MS) fault.since = now
-  return now - fault.since < FAULT_LIMIT_MS
+  if (fault.since === null || createdAt - fault.since >= limitMs) fault.since = now
+  return now - fault.since < limitMs
 }
 
 /** Sends a transient failure again after each delay, until `nextDelay` gives none. */
@@ -65,10 +69,10 @@ function resendHold(nextDelay: (retry: number) => number | undefined): Hold<Call
 }
 
 /** The status is `slow` during the wait. It is set before the first `await` (see `settleWithHold`). */
-function faultHold(fault: Fault): Hold<CallResult> {
+function faultHold(fault: Fault, limitMs = FAULT_LIMIT_MS): Hold<CallResult> {
   const createdAt = Date.now()
   const resend = resendHold((retry) => {
-    if (!hasTimeLeft(fault, createdAt)) return undefined
+    if (!hasTimeLeft(fault, createdAt, limitMs)) return undefined
     if (getConnectionStatus() === 'ok') setConnectionStatus('slow')
     return FAULT_DELAYS_MS[Math.min(retry, FAULT_DELAYS_MS.length - 1)]
   })
@@ -83,9 +87,9 @@ export function checkHold(): Hold<CallResult> {
   return resendHold((retry) => CHECK_DELAYS_MS[retry])
 }
 
-/** For ONE background save. All saves share one minute, so many waiting answers do not add up. */
-export function saveHold(): Hold<CallResult> {
-  return faultHold(saveFault)
+/** For ONE background save. All saves share one minute, so many waiting answers do not add up. Last sends share 6 s. */
+export function saveHold(isLastSend = false): Hold<CallResult> {
+  return isLastSend ? faultHold(lastSendFault, LAST_SEND_LIMIT_MS) : faultHold(saveFault)
 }
 
 /** For ONE automatic submit: its minute starts at its own first failure. */

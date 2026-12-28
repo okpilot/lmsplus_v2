@@ -75,16 +75,16 @@ function useResend(
 ) {
   const [resent, setResent] = useState(() => new Map<string, number>())
 
-  function resend(questionId: string, stored: UnsentAnswer) {
+  function resend(questionId: string, stored: UnsentAnswer, isLastSend = false) {
     setResent((prev) => new Map(prev).set(questionId, (prev.get(questionId) ?? 0) + 1))
-    void send({ ...stored, questionId })
+    void send({ ...stored, questionId, isLastSend })
   }
 
-  /** Sends the refused answers that are still stored: their refusal was not final. */
+  /** The last send of the refused answers that are still stored: their refusal was not final. */
   function sendRefused() {
     if (!storageKey) return
     for (const [questionId, stored] of Object.entries(readUnsent(storageKey))) {
-      if (storeRef.current.refusals.has(questionId)) resend(questionId, stored)
+      if (storeRef.current.refusals.has(questionId)) resend(questionId, stored, true)
     }
   }
 
@@ -99,7 +99,8 @@ type UnsentOpts = Pick<StartValues, 'initialAnswers'> & {
 
 /**
  * Sends the answers that an earlier page stored, one time per mount. The server's answer wins,
- * unless it is one that the stored exam answer replaced.
+ * unless it is one that the stored exam answer replaced. Returns a function that stores a new answer
+ * with all answers that this page or an earlier page gave to the question before.
  */
 function useStoredAnswers(
   { initialAnswers = {}, questionIds, storageKey }: UnsentOpts,
@@ -107,10 +108,12 @@ function useStoredAnswers(
   resend: (questionId: string, stored: UnsentAnswer) => void,
 ) {
   const sent = useRef(false)
+  const given = useRef(new Map<string, Answer[]>())
   const sendStored = useEffectEvent(() => {
     startUnsent(storageKey !== undefined)
     if (!storageKey) return
     for (const [questionId, stored] of Object.entries(readUnsent(storageKey))) {
+      given.current.set(questionId, [...(stored.earlier ?? []), stored.answer])
       const onServer = initialAnswers[questionId]
       const wins = !onServer || (!isPractice && replacesAnswer(stored, onServer))
       if (wins && questionIds.includes(questionId)) resend(questionId, stored)
@@ -123,6 +126,11 @@ function useStoredAnswers(
     sent.current = true
     sendStored()
   }, [])
+  return (questionId: string, unsent: UnsentAnswer) => {
+    const earlier = given.current.get(questionId)
+    given.current.set(questionId, [...(earlier ?? []), unsent.answer])
+    if (storageKey) putUnsent(storageKey, questionId, { ...unsent, earlier })
+  }
 }
 
 type EngineOpts = UnsentOpts & {
@@ -148,14 +156,14 @@ export function useAnswerEngine({ questionId, visitStartedAt, sender, ...start }
     return outcome.kind === 'checked'
   }
   const { resent, resend, sendRefused } = useResend(storageKey, state.storeRef, sendAnswer)
-  useStoredAnswers(start, sender.waits, resend)
+  const store = useStoredAnswers(start, sender.waits, resend)
 
   /** Resolves true when the answer is accepted: after the check, or at once without a wait. */
   async function recordAnswer(questionType: AnswerToSend['questionType'], answer: Answer) {
     if (state.storeRef.current.answers.has(questionId)) return false
     const responseTimeMs = Date.now() - visitStartedAt.current
     const unsent = { questionType, answer, responseTimeMs }
-    if (storageKey) putUnsent(storageKey, questionId, unsent)
+    store(questionId, unsent)
     const accepted = sendAnswer({ ...unsent, questionId })
     return sender.waits ? accepted : true
   }

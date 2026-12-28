@@ -74,10 +74,7 @@ export function readUnsent(key: string): Record<string, UnsentAnswer> {
 }
 
 export function putUnsent(key: string, questionId: string, answer: UnsentAnswer): void {
-  const answers = readUnsent(key)
-  const old = answers[questionId]
-  const entry = old ? { ...answer, earlier: [...(old.earlier ?? []), old.answer] } : answer
-  if (write(key, { ...answers, [questionId]: entry })) {
+  if (write(key, { ...readUnsent(key), [questionId]: answer })) {
     notStored.delete(questionId)
     return
   }

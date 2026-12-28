@@ -738,6 +738,110 @@ describe('an answer that replaced one with no known outcome', () => {
   })
 })
 
+const FAULTED = { success: false, error: 'Could not save progress' }
+
+/** Gives an answer to Q1 whose send has no known outcome. */
+async function giveFaulted(m: Mounted, option: string) {
+  mockSave.mockResolvedValue(FAULTED)
+  await press(m, (s) => s.handleSelectAnswer(option))
+  await pass(RESENDS_OVER_MS)
+}
+
+/** Reloads the exam while the server has opt-a for Q1, and expects the given newer answer to win. */
+async function expectSentAndShownAfterReload(selectedOptionId: string) {
+  const after = mount({ ...EXAM, initialAnswers: serverHas('opt-a') })
+  await pass()
+
+  expect(sentSaves()).toEqual([
+    expect.objectContaining({ questionId: Q1, answer: { selectedOptionId } }),
+  ])
+  expect(after.result.current.existingAnswer?.selectedOptionId).toBe(selectedOptionId)
+}
+
+describe('the answers that an exam answer replaced', () => {
+  it('are still known after a later answer was refused for good', async () => {
+    const before = mount(EXAM)
+    await giveFaulted(before, 'opt-a')
+    mockSave.mockResolvedValue({ success: false, error: BAD_ANSWER })
+    await press(before, (s) => s.handleSelectAnswer('opt-b'))
+    expect(before.result.current.refusal).toBe(BAD_ANSWER)
+    await giveFaulted(before, 'opt-c')
+    expect(stored()).toHaveProperty(Q1)
+    before.unmount()
+    resetPage()
+
+    await expectSentAndShownAfterReload('opt-c')
+  })
+
+  it('are still known after the tab storage refused a later answer', async () => {
+    const before = mount(EXAM)
+    await giveFaulted(before, 'opt-a')
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    await giveFaulted(before, 'opt-b')
+    expect(write).toHaveBeenCalledWith(KEY, expect.stringContaining('opt-b'))
+    write.mockRestore()
+    await giveFaulted(before, 'opt-c')
+    expect(stored()).toHaveProperty(Q1)
+    before.unmount()
+    resetPage()
+
+    await expectSentAndShownAfterReload('opt-c')
+  })
+
+  it('are still known after a stored answer was refused for good on a reload', async () => {
+    await giveWithNoOutcome(['opt-a', 'opt-b'], EXAM)
+    mockSave.mockResolvedValue({ success: false, error: BAD_ANSWER })
+    const second = mount({ ...EXAM, initialAnswers: serverHas('opt-a') })
+    await pass()
+    expect(sentSaves()).toEqual([
+      expect.objectContaining({ answer: { selectedOptionId: 'opt-b' } }),
+    ])
+    expect(stored()).toEqual({})
+    await giveFaulted(second, 'opt-c')
+    expect(stored()).toHaveProperty(Q1)
+    second.unmount()
+    resetPage()
+
+    await expectSentAndShownAfterReload('opt-c')
+  })
+
+  it('are still known after a stored answer was refused by a server fault on a reload', async () => {
+    await giveWithNoOutcome(['opt-a'], EXAM)
+    mockSave.mockResolvedValue(FAULTED)
+    const second = mount(EXAM)
+    await pass(RESENDS_OVER_MS)
+    expect(stored()).toHaveProperty(Q1)
+    await giveFaulted(second, 'opt-b')
+    await giveFaulted(second, 'opt-c')
+    second.unmount()
+    resetPage()
+
+    await expectSentAndShownAfterReload('opt-c')
+  })
+
+  it('are not used by the page of another session', async () => {
+    const first = mount(EXAM)
+    await giveFaulted(first, 'opt-a')
+    first.unmount()
+    // The same tab goes to another session with the same question; the module state stays.
+    const other = '00000000-0000-4000-a000-000000000002'
+    const second = mount({ ...EXAM, sessionId: other })
+    await giveFaulted(second, 'opt-b')
+    expect(stored(`quiz-unsent:user-1:${other}`)).toHaveProperty(Q1)
+    second.unmount()
+    resetPage()
+
+    // The server of the other session has opt-a from a device, not from this page.
+    const after = mount({ ...EXAM, sessionId: other, initialAnswers: serverHas('opt-a') })
+    await pass()
+
+    expect(mockSave).not.toHaveBeenCalled()
+    expect(after.result.current.existingAnswer?.selectedOptionId).toBe('opt-a')
+  })
+})
+
 describe('a stored answer with no earlier answers', () => {
   it('is still read and sent after a load', async () => {
     sessionStorage.setItem(

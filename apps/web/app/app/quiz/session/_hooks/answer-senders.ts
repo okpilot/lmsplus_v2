@@ -13,7 +13,11 @@ import { withReconnect } from '../_utils/with-reconnect'
 
 export type Answer = UnsentAnswer['answer']
 
-export type AnswerToSend = UnsentAnswer & { questionId: string }
+export type AnswerToSend = UnsentAnswer & {
+  questionId: string
+  /** True for the last send before an automatic submit. */
+  isLastSend?: boolean
+}
 
 export type SendOutcome =
   | { kind: 'checked'; feedback: AnswerFeedback }
