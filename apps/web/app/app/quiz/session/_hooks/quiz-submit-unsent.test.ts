@@ -13,7 +13,7 @@ vi.mock('../../actions/discard', () => ({
 }))
 vi.mock('../../actions/saved-quiz', () => ({ saveQuizForLater: vi.fn() }))
 
-import { _resetRunnerExit } from '../_utils/runner-exit'
+import { _resetRunnerExit, resetRunnerExit } from '../_utils/runner-exit'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
 import { handleDiscardSession, handleSubmitSession } from './quiz-submit'
 
@@ -70,6 +70,19 @@ describe('the stored answers of a session at its end', () => {
     confirmTimeOver.mockResolvedValueOnce('ended')
     await submit({ isExam: true, timeOver: true, confirmTimeOver })
 
+    expect(sessionStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('are removed by a discard that ends after the student left the page', async () => {
+    mockDiscard.mockImplementationOnce(async () => {
+      resetRunnerExit()
+      return { success: true }
+    })
+    const opts = base()
+
+    await handleDiscardSession(opts)
+
+    expect((opts.router as { replace: unknown }).replace).not.toHaveBeenCalled()
     expect(sessionStorage.getItem(KEY)).toBeNull()
   })
 

@@ -202,6 +202,46 @@ describe('a resend of a failed call', () => {
   })
 })
 
+describe('the last send before an automatic submit', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    _resetConnectionState()
+    _resetRefusedSave()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('is tried again inside 6 s of its fault and gives up at 6 s, with the other last sends', async () => {
+    const start = Date.now()
+    const first = saveHold(true)
+    const other = saveHold(true)
+    await failAt(first, start, 0)
+    await vi.advanceTimersByTimeAsync(2000)
+    const inside = await failAt(first, start, 5_999)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(inside.verdict).toBe('retry')
+
+    const outside = await failAt(other, start, 6_000)
+
+    expect(outside.verdict).toBe('done')
+  })
+
+  it.each([
+    ['the earlier saves are in a fault', () => saveHold(), () => {}],
+    ['a session page was opened after a last send failed', () => saveHold(true), clearSaveFault],
+  ])('has its own 6 s when %s', async (_name, createEarlier, openPage) => {
+    const start = Date.now()
+    await failAt(createEarlier(), start, 0)
+    openPage()
+    vi.setSystemTime(start + 5_000)
+    const last = saveHold(true)
+
+    const later = await failAt(last, start, 6_000)
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(later.verdict).toBe('retry')
+  })
+})
+
 describe.each([
   ['a save', saveHold],
   ['an automatic submit', submitHold],
