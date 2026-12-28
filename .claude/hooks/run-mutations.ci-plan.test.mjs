@@ -51,7 +51,8 @@ commit({
   'src/beta.test.mjs': '// beta\n',
 })
 
-const plan = (...args) => runNode('--ci-plan', [HARNESS, '--ci-plan', ...args], { cwd: dir })
+const planIn = (cwd, ...args) => runNode('--ci-plan', [HARNESS, '--ci-plan', ...args], { cwd })
+const plan = (...args) => planIn(dir, ...args)
 
 function listOf(run) {
   assert.equal(run.status, 0, run.stderr)
@@ -88,10 +89,23 @@ test('lists every guard when a settings file changes', () => {
   }
 })
 
-// GROUP: ci-plan-base-ignored, ci-plan-git-failure-empty
-test('refuses an unknown base and prints no list', () => {
-  const run = plan('--base', 'no-such-ref')
+function assertRefused(run, message) {
   assert.equal(run.status, 2, run.stderr)
-  assert.match(run.stderr, /git diff .*no-such-ref.* failed/)
+  assert.match(run.stderr, message)
   assert.equal(run.stdout, '')
+}
+
+// GROUP: ci-plan-base-ignored, ci-plan-git-failure-empty, ci-plan-no-guards-refusal-dropped,
+// ci-plan-guard-name-check-dropped
+test('refuses to print a list that it cannot trust', () => {
+  assertRefused(plan('--base', 'no-such-ref'), /git diff .*no-such-ref.* failed/)
+
+  const other = join(dir, 'other')
+  const hooks = join(other, '.claude/hooks')
+  mkdirSync(hooks, { recursive: true })
+  execFileSync('git', ['init', '-q'], { cwd: other })
+  assertRefused(planIn(other), /no \*\.mutations\.json data files found/)
+
+  writeFileSync(join(hooks, 'Bad Name.mutations.json'), guard('bad'))
+  assertRefused(planIn(other), /guard name fails .*: Bad Name/)
 })

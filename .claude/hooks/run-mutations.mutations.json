@@ -361,7 +361,7 @@
         "lists a touched guard and not an untouched one",
         "prints an empty list when the change touches no guard",
         "lists every guard when a settings file changes",
-        "refuses an unknown base and prints no list"
+        "refuses to print a list that it cannot trust"
       ],
       "note": "Any test asserting run-mutations' own OUTPUT reddens under this break and joins the set. A superset here means the claim was under-specific (§7); exact-set comparison is what surfaces it. Widen rather than trim — `--update-expected` writes the set actually observed."
     },
@@ -1574,7 +1574,7 @@
       "expectRed": [
         "lists a touched guard and not an untouched one",
         "prints an empty list when the change touches no guard",
-        "refuses an unknown base and prints no list"
+        "refuses to print a list that it cannot trust"
       ],
       "note": "A pull request must get only the guards that it touches."
     },
@@ -1582,7 +1582,7 @@
       "id": "ci-plan-git-failure-empty",
       "find": "git(['diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--'], root)",
       "replace": "spawnSync('git', ['diff', '--no-renames', '--name-only', '-z', base, 'HEAD', '--'], { cwd: root, encoding: 'utf8' }).stdout",
-      "expectRed": ["refuses an unknown base and prints no list"],
+      "expectRed": ["refuses to print a list that it cannot trust"],
       "note": "A failed git call must not read as a change that touches no guard."
     },
     {
@@ -1591,6 +1591,20 @@
       "replace": "",
       "expectRed": ["lists every guard when a settings file changes"],
       "note": "A change to the workflow, the tools or the harness must grade every guard."
+    },
+    {
+      "id": "ci-plan-no-guards-refusal-dropped",
+      "find": "  if (files.length === 0) throw new Error('no *.mutations.json data files found')\n  // CI puts",
+      "replace": "  // CI puts",
+      "expectRed": ["refuses to print a list that it cannot trust"],
+      "note": "An empty list skips the harness, so a lost corpus must not print one."
+    },
+    {
+      "id": "ci-plan-guard-name-check-dropped",
+      "find": "  if (bad) throw new Error(`guard name fails ^[a-z0-9][a-z0-9.-]*$: ${bad.basename}`)\n",
+      "replace": "",
+      "expectRed": ["refuses to print a list that it cannot trust"],
+      "note": "CI puts the guard name into a job name."
     }
   ],
   "notEncoded": [

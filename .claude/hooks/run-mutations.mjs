@@ -25,7 +25,8 @@
 //                                                               With `--base`: only the guards that
 //                                                               the diff `<ref>..HEAD` touches; a
 //                                                               change in `.claude/hooks/` or a
-//                                                               settings file lists every guard
+//                                                               settings file lists every guard.
+//                                                               Only `--ci-plan` reads `--base`
 //         [--jobs N]                                            run up to N mutations concurrently
 //                                                               (default 1). Report lines, exit code
 //                                                               and `onResult` order are the same for
@@ -538,11 +539,6 @@ function modeConflict(modes, opts) {
   if (new Set(modes).size > 1) {
     return { error: `${[...new Set(modes)].join(' and ')} are separate modes — run one` }
   }
-  if (modes.includes('--ci-plan')) {
-    const { base: _, ...others } = opts
-    return Object.values(others).some(Boolean) ? { error: '--ci-plan takes only --base' } : null
-  }
-  if (opts.base !== undefined) return { error: '--base only applies to --ci-plan' }
   // `--staged` picks the ref the plain run grades against; the other modes (`--list`, `--coverage`,
   // `--update-expected`) have no ref-dependent behavior to redirect, so combining it with one is a
   // request that names a mechanism the mode never consults — refuse rather than silently ignore it.
