@@ -1,6 +1,6 @@
 ---
 name: doc-updater
-description: Reports the documentation updates needed when APIs, schemas, or architecture change. Runs in every round of the pre-push review gate on the branch diff. Reports the exact edits for docs/decisions.md and docs/database.md; the orchestrator applies them.
+description: Reports the documentation updates needed when APIs, schemas, or architecture change. Runs in every round of the pre-push review gate on the branch diff. Reports the exact edits for docs/decisions.md, docs/limitations.md and docs/database.md; the orchestrator applies them.
 model: haiku
 tools: Read, Glob, Grep, Bash
 ---
@@ -16,6 +16,7 @@ and the loser's change would vanish with no error and no failing gate.
 Report a needed edit when:
 - Database schema changes → `docs/database.md`
 - New decisions are made → one new line in `docs/decisions.md` (format in its header)
+- A limitation is accepted or ends → one new line, or `Ended by #<PR>.`, in `docs/limitations.md` (format in its header)
 
 ## DO NOT (explicit suppressions)
 
@@ -29,7 +30,7 @@ Report a needed edit when:
 
 5. **Do NOT add unnecessary detail or padding** — Keep doc updates minimal and accurate. Match existing format and style.
 
-5a. **Do NOT propose an edit to an existing `docs/decisions.md` line** — only a new line, or appending `Superseded by N.` / `Amended by N.` to the line a new decision replaces.
+5a. **Do NOT propose an edit to an existing `docs/decisions.md` or `docs/limitations.md` line** — only a new line, or an appended marker: `Superseded by N.` / `Amended by N.` on the line that a new line replaces (`L<N>` in `docs/limitations.md`), or `Ended by #<PR>.` on a limitation that ends.
 
 6. **Do NOT create new doc files** unless explicitly asked by the user.
 
@@ -70,6 +71,7 @@ against line numbers that pointed elsewhere.
 
 ## Key files you report on (you do not write them)
 - `docs/decisions.md` — one line per decision
+- `docs/limitations.md` — one line per accepted limitation
 - `docs/database.md` — schema, RPC signatures, migration history
 
 Rules, checks and database items: `node .claude/hooks/catalogue.mjs q`. Users of an item: `q <table or function>`.

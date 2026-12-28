@@ -9,14 +9,14 @@
   "mutations": [
     {
       "id": "unchanged-file-skip-dropped",
-      "find": "  if (oldText === newText) return { problems: [], ...applyWaivers([], waivers) }\n",
+      "find": "  if (oldText === newText) return { problems: [], ...applyWaivers([], waivers, ledger) }\n",
       "replace": "",
       "expectRed": ["a commit that leaves a malformed ledger untouched is clean"]
     },
     {
       "id": "marker-anchor-not-end-of-line",
-      "find": "const MARKER_ONE_RE = / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\.$/",
-      "replace": "const MARKER_ONE_RE = / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\./",
+      "find": "    markerRe: / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\.$/,",
+      "replace": "    markerRe: / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\./,",
       "expectRed": ["strips two trailing marker sentences chained together"]
     },
     {
@@ -30,9 +30,12 @@
     },
     {
       "id": "marker-loop-single-pass",
-      "find": "    body = body.slice(0, m.index)\n    m = MARKER_ONE_RE.exec(body)\n  }",
+      "find": "    body = body.slice(0, m.index)\n    m = markerRe.exec(body)\n  }",
       "replace": "    body = body.slice(0, m.index)\n    m = null\n  }",
-      "expectRed": ["strips two trailing marker sentences chained together"]
+      "expectRed": [
+        "strips two trailing marker sentences chained together",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
     },
     {
       "id": "header-split-loop-off-by-one",
@@ -63,13 +66,17 @@
         "appending a marker to an existing line with no other edit is clean",
         "a Ledger-edit-ok: header trailer waives a changed header",
         "a waiver carried by an earlier branch commit still covers its edit",
-        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "both range modes refuse an edited limitation, and its waiver passes",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended",
+        "a waiver covers only the line or header of the ledger that it names",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
       "id": "check-decisions-ledger-numbering-skips-malformed",
-      "find": "export function checkNumbering(entries) {\n  const parsed = parsedEntries(entries)",
-      "replace": "export function checkNumbering(entries) {\n  const parsed = entries.map((raw) => ({ num: Number(ENTRY_RE.exec(raw)?.[1]), raw }))",
+      "find": "  const parsed = parsedEntries(entries, ledger)",
+      "replace": "  const parsed = entries.map((raw) => ({ num: Number(entryRe(ledger).exec(raw)?.[1]), raw }))",
       "expectRed": [
         "does not let a malformed entry line break numbering for the well-formed ones around it"
       ]
@@ -145,7 +152,10 @@
         "a commit that does not touch the ledger passes with no origin/master",
         "a waiver carried by an earlier branch commit still covers its edit",
         "a punctuation-only waiver reason still blocks the commit",
-        "--base-merge-parent exits 2 on a non-merge HEAD"
+        "--base-merge-parent exits 2 on a non-merge HEAD",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended",
+        "a waiver covers only the line or header of the ledger that it names",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
@@ -171,7 +181,11 @@
         "an edit of a line present at the merge-base fails without a trailer",
         "--base-merge-parent on a merge commit ignores a newer master ledger edit",
         "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
-        "--base-merge-parent still catches the PR own ledger edit in a merge checkout"
+        "--base-merge-parent still catches the PR own ledger edit in a merge checkout",
+        "both range modes refuse an edited limitation, and its waiver passes",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended",
+        "a waiver covers only the line or header of the ledger that it names",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
@@ -197,17 +211,22 @@
         "a waiver carried by an earlier branch commit still covers its edit",
         "--base-merge-parent on a merge commit ignores a newer master ledger edit",
         "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
-        "--base-merge-parent combined with --base or a value exits 2 usage"
+        "--base-merge-parent combined with --base or a value exits 2 usage",
+        "both range modes refuse an edited limitation, and its waiver passes",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended",
+        "a waiver covers only the line or header of the ledger that it names",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
       "id": "header-token-not-waivable",
-      "find": "    offenders.push({ token: 'header', kind: 'header', detail: 'docs/decisions.md header changed' })",
-      "replace": "    offenders.push({ token: null, kind: 'header', detail: 'docs/decisions.md header changed' })",
+      "find": "      token: ledger.headerToken,",
+      "replace": "      token: null,",
       "expectRed": [
         "flags a changed header (I3)",
         "a Ledger-edit-ok: header trailer waives a changed header",
-        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "a waiver covers only the line or header of the ledger that it names"
       ]
     },
     {
@@ -256,14 +275,15 @@
     },
     {
       "id": "f1-format-check-dropped",
-      "find": "  return entries.filter((raw) => !ENTRY_RE.test(raw))",
+      "find": "  return entries.filter((raw) => !re.test(raw))",
       "replace": "  return []",
       "expectRed": [
         "blocks a malformed new entry line even with a matching waiver token",
         "flags an entry line missing the second em-dash separator",
         "flags an entry line with a malformed date",
         "OLD absent (new file, or unborn HEAD) skips immutability checks but still runs F1/F2",
-        "a format or numbering finding is never waivable (token is always null)"
+        "a format or numbering finding is never waivable (token is always null)",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
@@ -273,7 +293,8 @@
       "expectRed": [
         "blocks a numbering gap in a newly appended line",
         "flags a gap in decision numbering",
-        "flags a duplicated decision number"
+        "flags a duplicated decision number",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
@@ -294,7 +315,10 @@
         "flags an OLD entry whose body text changed (I2)",
         "a Ledger-edit-ok trailer for one token does not waive a finding on a different token",
         "--base-merge-parent on a merge commit ignores a newer master ledger edit",
-        "--base-merge-parent still catches the PR own ledger edit in a merge checkout"
+        "--base-merge-parent still catches the PR own ledger edit in a merge checkout",
+        "both range modes refuse an edited limitation, and its waiver passes",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended",
+        "a waiver covers only the line or header of the ledger that it names"
       ]
     },
     {
@@ -304,7 +328,8 @@
       "expectRed": [
         "blocks changing an existing marker to a different number",
         "flags an OLD entry whose marker was dropped, not just changed (I2)",
-        "changing a marker number without waiving it is flagged"
+        "changing a marker number without waiving it is flagged",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
       ]
     },
     {
@@ -313,16 +338,18 @@
       "replace": "  if (false) {",
       "expectRed": [
         "flags a changed header (I3)",
-        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "a waiver covers only the line or header of the ledger that it names"
       ]
     },
     {
       "id": "deleted-file-finding-dropped",
-      "find": "      offenders: [{ token: null, kind: 'deleted', detail: 'docs/decisions.md deleted' }],",
+      "find": "      offenders: [{ token: null, kind: 'deleted', detail: `${ledger.path} deleted` }],",
       "replace": "      offenders: [],",
       "expectRed": [
         "a file deletion is blocked",
-        "flags a whole-file deletion when OLD is present and NEW is absent"
+        "flags a whole-file deletion when OLD is present and NEW is absent",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
@@ -330,13 +357,14 @@
       "find": "    if (f.token !== null && waivers.has(f.token)) {",
       "replace": "    if (f.token !== null && waivers.size > 0) {",
       "expectRed": [
-        "a Ledger-edit-ok trailer for one token does not waive a finding on a different token"
+        "a Ledger-edit-ok trailer for one token does not waive a finding on a different token",
+        "a waiver covers only the line or header of the ledger that it names"
       ]
     },
     {
       "id": "commitmsg-index-read-swapped",
-      "find": "  const newText = readIndex(DECISIONS_PATH)",
-      "replace": "  const newText = readAtTree('HEAD', DECISIONS_PATH)",
+      "find": "  const newText = readIndex(path)",
+      "replace": "  const newText = readAtTree('HEAD', path)",
       "expectRed": [
         "blocks an edit to an existing line staged for commit",
         "blocks changing an existing marker to a different number",
@@ -344,18 +372,21 @@
         "blocks a numbering gap in a newly appended line",
         "a file deletion is blocked",
         "an edit of a line present at the merge-base fails without a trailer",
-        "a staged ledger with no origin/master exits 2"
+        "a staged ledger with no origin/master exits 2",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended",
+        "a waiver covers only the line or header of the ledger that it names",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
       ]
     },
     {
       "id": "commitmsg-note-drops-unused",
-      "find": "reportUnit(res.offenders, res.unusedWaivers)",
-      "replace": "reportUnit(res.offenders, [])",
+      "find": "reportUnit(LEDGERS[i], res.offenders, res.unusedWaivers)",
+      "replace": "reportUnit(LEDGERS[i], res.offenders, [])",
       "expectRed": ["a waiver on a newly appended line is reported as matching no finding"]
     },
     {
       "id": "commitmsg-old-is-head",
-      "find": "    oldText: readAtTree(mb, DECISIONS_PATH),",
+      "find": "    oldText: readAtTree(mb, path),",
       "replace": "    oldText: headText,",
       "expectRed": ["a self-edit of a line added earlier on the branch passes without a trailer"]
     },
@@ -377,13 +408,14 @@
       "replace": "    .filter((m) => m.trim() !== '')\n    .slice(-1)",
       "expectRed": [
         "a waiver trailer in a later commit covers an edit made in an earlier commit",
-        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "both range modes refuse an edited limitation, and its waiver passes"
       ]
     },
     {
       "id": "base-old-is-merge-base",
-      "find": "oldText: readAtTree(mergeBase(ref, 'HEAD'), DECISIONS_PATH),",
-      "replace": "oldText: readAtTree(ref, DECISIONS_PATH),",
+      "find": "oldText: readAtTree(mergeBase(ref, 'HEAD'), path),",
+      "replace": "oldText: readAtTree(ref, path),",
       "expectRed": ["a line added to the base after the fork is not read as removed"]
     },
     {
@@ -413,7 +445,8 @@
         "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
         "--base-merge-parent still catches the PR own ledger edit in a merge checkout",
         "--base-merge-parent exits 2 on a non-merge HEAD",
-        "--base-merge-parent combined with --base or a value exits 2 usage"
+        "--base-merge-parent combined with --base or a value exits 2 usage",
+        "both range modes refuse an edited limitation, and its waiver passes"
       ]
     },
     {
@@ -423,7 +456,8 @@
       "expectRed": [
         "--base-merge-parent on a merge commit ignores a newer master ledger edit",
         "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
-        "--base-merge-parent still catches the PR own ledger edit in a merge checkout"
+        "--base-merge-parent still catches the PR own ledger edit in a merge checkout",
+        "both range modes refuse an edited limitation, and its waiver passes"
       ]
     },
     {
@@ -437,6 +471,77 @@
       "find": "  if (args.length === 1 && args[0] === '--base-merge-parent') {",
       "replace": "  if (args[0] === '--base-merge-parent') {",
       "expectRed": ["--base-merge-parent combined with --base or a value exits 2 usage"]
+    },
+    {
+      "id": "limitations-ledger-not-checked",
+      "find": "  const results = LEDGERS.map((ledger) =>",
+      "replace": "  const results = [DECISIONS].map((ledger) =>",
+      "expectRed": [
+        "both range modes refuse an edited limitation, and its waiver passes",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended",
+        "a waiver covers only the line or header of the ledger that it names",
+        "a new limitations file is checked for form and numbering, and cannot be deleted"
+      ]
+    },
+    {
+      "id": "ended-marker-allowed-in-decisions",
+      "find": "    markerRe: / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\.$/,",
+      "replace": "    markerRe: / (Superseded|Amended|Ended) by (#?\\d+(?:, \\d+)*)\\.$/,",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "limitations-marker-without-prefix",
+      "find": "(?<!Ended by )L\\d+(?:, L\\d+)*)",
+      "replace": "(?<!Ended by )L?\\d+(?:, L?\\d+)*)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "waiver-prefix-ignored",
+      "find": "    if (f.token !== null && waivers.has(f.token)) {",
+      "replace": "    if (f.token !== null && (waivers.has(f.token) || waivers.has(f.token.replace('L', '')))) {",
+      "expectRed": ["a waiver covers only the line or header of the ledger that it names"]
+    },
+    {
+      "id": "used-waiver-reported-by-other-ledger",
+      "find": "!applied.has(t) && ledgerOf(t) === ledger)",
+      "replace": "!applied.has(t))",
+      "expectRed": ["a waiver covers only the line or header of the ledger that it names"]
+    },
+    {
+      "id": "limitations-marker-kinds-mixed",
+      "find": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+(?:, L\\d+)*)",
+      "replace": "(#\\d+|L\\d+(?:, L\\d+)*)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "limitations-amended-marker-dropped",
+      "find": "(Superseded|Amended|Ended)",
+      "replace": "(Superseded|Ended)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "limitations-marker-list-dropped",
+      "find": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+(?:, L\\d+)*)",
+      "replace": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "limitations-marker-anchor-not-end-of-line",
+      "find": "L\\d+(?:, L\\d+)*)\\.$/,",
+      "replace": "L\\d+(?:, L\\d+)*)\\./,",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
     }
   ]
 }

@@ -3,7 +3,7 @@
 > Model: haiku | Trigger: pre-push review gate — every round | Non-blocking (it PRODUCES doc edits, it does not gate)
 
 ## Purpose
-Keeps project documentation in sync with code changes: schema changes, new RPCs, new routes, dependency updates, architecture shifts. REPORTS the edits needed to `docs/decisions.md` and `docs/database.md` — the orchestrator applies them; the agent has no Write/Edit tool.
+Keeps project documentation in sync with code changes: schema changes, new RPCs, new routes, dependency updates, architecture shifts. REPORTS the edits needed to `docs/decisions.md`, `docs/limitations.md` and `docs/database.md` — the orchestrator applies them; the agent has no Write/Edit tool.
 
 ## Handling Results
 
@@ -28,6 +28,7 @@ Keeps project documentation in sync with code changes: schema changes, new RPCs,
 |----------|------------------------|
 | `docs/database.md` | New migration, new RPC, schema change |
 | `docs/decisions.md` | New decision — one new line (format in its header) |
+| `docs/limitations.md` | A limitation is accepted or ends — one new line, or `Ended by #<PR>.` (format in its header) |
 
 ## File Rename Protocol
 When the agent detects a renamed file (e.g., `middleware.ts` → `proxy.ts`), it must grep all docs for stale references. This is documented in `.claude/skills/code-style/docs-and-comments.md` Section 9 and the agent enforces it.

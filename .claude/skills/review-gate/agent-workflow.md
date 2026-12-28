@@ -48,7 +48,7 @@ User approves → Tests first (test-author) → Execute
 | **Pattern scan** | How similar code is written elsewhere in the repo; for every new helper, query or external-API call, the existing implementation of the same operation (`git grep` the SDK method, table or RPC) | Explore agents: find 2-3 similar files; `git grep` the SDK method, table or RPC of each new operation | Your approach diverges from established patterns, or reimplements an existing operation |
 | **Sibling file audit** | When updating a function that provisions users, seeds fixtures, or manages test records, find ALL functions with the same semantic purpose (e.g., all `ensure*User` helpers, all seed functions) and update them together | Grep for function name patterns, check all helper files | A sibling function is missed and breaks at runtime |
 | **Gitignore placement** | Every NEW file under a root-level dir — confirm it is not silently ignored before choosing its path | Run `git check-ignore <path>` on each new file path | The path is ignored (exit 0). Root `/scripts/` is gitignored — put CI workflow helper scripts in `.github/scripts/`, dev hooks in `.claude/hooks/`, app/eval/seed scripts in `apps/web/scripts/` (note `apps/web/scripts/probe-*.py` is also ignored) |
-| **Doc/schema check** | docs/database.md, docs/decisions.md | Read relevant doc sections | A doc table/matrix will become inaccurate |
+| **Doc/schema check** | docs/database.md, docs/decisions.md, docs/limitations.md | Read relevant doc sections | A doc table/matrix will become inaccurate |
 | **Security surface** | Auth checks, RLS policies, answer exposure, input validation | Read docs/security.md + check against plan | Change touches security boundary without matching rules |
 ### Plan output format:
 ```
@@ -285,7 +285,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CL
 Lefthook enforces mechanical gates (blocking). Command list is DATA in `.claude/pipeline.json` — do
 not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml` disagree).
 - **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path is refused. The new, changed or failing unit tests run at `/fullpush` § Actions step 4, the full set and the integration tier only in CI.
-- **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` line is never edited except to append a marker (Decision 86) — escape hatch: `Ledger-edit-ok: <N|header> — <reason>` trailer.
+- **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` or `docs/limitations.md` line is never edited except to append a marker (Decisions 86, 413) — escape hatch: `Ledger-edit-ok: <N|header|L<N>|limitations-header> — <reason>` trailer.
 - **CI `lint` (pull_request only):** docs-freshness guard (`.claude/hooks/check-docs-freshness.mjs`) — a change to covered code needs its page `.md` changed or trailer `Docs-unchanged: <page> — <reason>`.
 - **CI `lint` (pull_request only):** migration-immutable guard (R-MIG-01, `.claude/hooks/check-migration-immutable.mjs`) and definer-list guard (R-FN-02, `.claude/hooks/check-definer-list.mjs`).
 - **CI `Secret Scan` (every PR, push to master, weekly, manual):** gitleaks, `.gitleaks.toml` + `.gitleaksignore`.

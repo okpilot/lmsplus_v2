@@ -10,7 +10,13 @@
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { GOOD_REASON, GUARD, LEDGER_V1, withRepo } from './check-decisions-ledger.testkit.mjs'
+import {
+  GOOD_REASON,
+  GUARD,
+  LEDGER_V1,
+  LIMITS_V1,
+  withRepo,
+} from './check-decisions-ledger.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 /** Run the --base-mode guard in `dir`. */
@@ -328,4 +334,41 @@ test('--base-merge-parent combined with --base or a value exits 2 usage', () =>
     assert.equal(runArgs(r, [MP, '--base', 'HEAD^1']).status, 2)
     assert.equal(runArgs(r, ['--base', 'HEAD^1', MP]).status, 2)
     assert.equal(runArgs(r, [MP, 'HEAD^1']).status, 2)
+  }))
+
+// ---------------------------------------------------------------- the limitations ledger (#2162)
+
+const EDIT_L1 = LIMITS_V1.replace('first limit.', 'first limit, EDITED.')
+
+/** Both ledgers on `master`, then a `work` branch with the given limitations committed. */
+function branchWithBoth(r, limits) {
+  r.write('docs/decisions.md', LEDGER_V1)
+  r.write('docs/limitations.md', LIMITS_V1)
+  commitAll(r, 'init')
+  r.git('branch', '-m', 'master')
+  r.git('checkout', '-qb', 'work')
+  r.write('docs/limitations.md', limits)
+  commitAll(r, 'edit limitations')
+}
+
+// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked
+test('both range modes refuse an edited limitation, and its waiver passes', () =>
+  withRepo((r) => {
+    branchWithBoth(r, EDIT_L1)
+    const range = runArgs(r, ['--base', 'master'])
+    assert.equal(range.status, 1)
+    assert.match(range.stderr, /## L1 — body edited/)
+
+    r.git('checkout', '-q', '--detach', 'master')
+    r.write('README.md', 'master work\n')
+    commitAll(r, 'master work')
+    r.git('merge', '-q', '--no-ff', 'work', '-m', 'Merge work into master')
+    const merged = runArgs(r, [MP])
+    assert.equal(merged.status, 1)
+    assert.match(merged.stderr, /## L1 — body edited/)
+
+    r.git('checkout', '-q', 'work')
+    r.git('commit', '-q', '--allow-empty', '-m', `waive\n\nLedger-edit-ok: L1 — ${GOOD_REASON}`)
+    const waived = runArgs(r, ['--base', 'master'])
+    assert.equal(waived.status, 0, waived.stderr)
   }))

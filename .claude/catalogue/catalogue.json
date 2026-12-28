@@ -258,7 +258,7 @@
     },
     {
       "id": "CHK-DOC-03",
-      "description": "Blocks an edit to an existing decisions ledger line",
+      "description": "Blocks an edit to an existing decisions or limitations ledger line",
       "file": ".claude/hooks/check-decisions-ledger.mjs",
       "kind": "guard",
       "runs": [

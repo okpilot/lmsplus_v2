@@ -1,31 +1,32 @@
 #!/usr/bin/env node
 
-// Mechanical guard: mechanises Decision 86 — docs/decisions.md holds one line per decision,
-// never edited; a later decision adds a new line and marks the old one `Superseded by N.`
-// (or `Amended by N.`). Blocks any edit to an EXISTING line other than an appended marker,
-// plus any line-format or numbering break in the new file.
+// Mechanical guard: mechanises Decisions 86 and 413 — docs/decisions.md holds one line per
+// decision and docs/limitations.md one line per limitation (`L<N>`), never edited; a later line
+// marks the old one `Superseded by N.` or `Amended by N.` (`L<N>` in docs/limitations.md, which
+// also allows `Ended by #<PR>.`). Blocks any edit to an EXISTING line other than an appended
+// marker, plus any line-format or numbering break in the new file.
 //
 // Usage:  node .claude/hooks/check-decisions-ledger.mjs <commit-msg-file>   (commit-msg)
 //         node .claude/hooks/check-decisions-ledger.mjs --base <ref>        (CI: merge-base <ref> HEAD vs HEAD)
 //         node .claude/hooks/check-decisions-ledger.mjs --base-merge-parent (CI: --base HEAD^1 on the PR merge checkout)
-// Exit:   0 = docs/decisions.md was not edited outside the allowed shape
+// Exit:   0 = no ledger was edited outside the allowed shape
 //         1 = at least one finding — fix it, or waive it (see below)
 //         2 = the check COULD NOT RUN (usage, git failure, unreadable message file)
 //
 // Checks:
-//   F1 every entry line matches `## <N> — <YYYY-MM-DD> — <text>`             — never waivable
+//   F1 every entry line matches `## <N|L<N>> — <YYYY-MM-DD> — <text>`        — never waivable
 //   F2 entry numbers strictly consecutive (each = previous + 1)              — never waivable
 //   I1 every OLD entry number still exists in NEW                           — waivable per number
 //   I2 an OLD entry's body is byte-identical in NEW, and NEW's trailing      — waivable per number
-//      `Superseded by N.`/`Amended by N.` markers are a SUPERSET of OLD's
-//   I3 the header (everything before the first `## ` line) is unchanged      — waivable as `header`
+//      markers are a SUPERSET of OLD's
+//   I3 the header (everything before the first `## ` line) is unchanged      — waivable as `header`/`limitations-header`
 // NEW absent while OLD present is a whole-file deletion — always a finding, never waivable.
 // Both absent (path never existed) is a clean run: nothing to check.
 // A unit whose NEW is byte-identical to OLD is clean: F1/F2 grade only a commit that touches the file.
 //
 // Escape hatch, one per token: a commit-message trailer
-//     Ledger-edit-ok: <N|header> — <reason>
-// naming ONE token (a decision number, or the literal `header`), carrying a written reason
+//     Ledger-edit-ok: <N|header|L<N>|limitations-header> — <reason>
+// naming ONE token, carrying a written reason
 // (at least MIN_REASON letters; see TRAILER_RE and letterCount below). A waiver naming a token no finding needs is reported, not an error.
 //
 // Absent-vs-fault: `git ls-tree`/`git ls-files --stage` decide presence — empty stdout is
@@ -51,15 +52,34 @@ import { argv, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
 
 const MAX_BUFFER = 64 * 1024 * 1024
-const DECISIONS_PATH = 'docs/decisions.md'
 const ORIGIN_REF = 'origin/master'
 
-const ENTRY_RE = /^## (\d+) — (\d{4}-\d{2}-\d{2}) — (.+)$/
-
-// Anchored to the END of the line, deliberately: Decision 86's own text contains the phrase
+// `markerRe` is anchored to the END of the line: Decision 86's own text contains the phrase
 // "Superseded by N (or Amended by N)" MID-SENTENCE, followed by more prose — this pattern
 // requires the marker sentence to be the line's last characters, so it never matches there.
-const MARKER_ONE_RE = / (Superseded|Amended) by (\d+(?:, \d+)*)\.$/
+const LEDGERS = [
+  {
+    path: 'docs/decisions.md',
+    prefix: '',
+    headerToken: 'header',
+    markerRe: / (Superseded|Amended) by (\d+(?:, \d+)*)\.$/,
+  },
+  {
+    path: 'docs/limitations.md',
+    prefix: 'L',
+    headerToken: 'limitations-header',
+    markerRe:
+      / (Superseded|Amended|Ended) by ((?<=Ended by )#\d+|(?<!Ended by )L\d+(?:, L\d+)*)\.$/,
+  },
+]
+const [DECISIONS] = LEDGERS
+
+const entryRe = ({ prefix }) => new RegExp(`^## ${prefix}(\\d+) — (\\d{4}-\\d{2}-\\d{2}) — (.+)$`)
+
+/** The one ledger that a waiver token names: `L…` and `limitations-header` name the limitations,
+ *  every other token the decisions. */
+const ledgerOf = (token) =>
+  LEDGERS.findLast((l) => token === l.headerToken || token.startsWith(l.prefix))
 
 const TRAILER_RE = /^Ledger-edit-ok:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
 
@@ -78,20 +98,19 @@ function git(args, input) {
 // ---------------------------------------------------------------- pure: parsing
 
 /**
- * Strip trailing `Superseded by N.`/`Amended by N.` marker sentences off a line, one at a
- * time (so `Superseded by 30. Amended by 40.` yields two markers). Returns the remaining
- * body and the set of `<Kind> <N>` pairs found — one pair per number in a comma list, since
+ * Strip the ledger's trailing marker sentences off a line, one at a time (so
+ * `Superseded by 30. Amended by 40.` yields two markers). Returns the remaining body and the set of `<Kind> <N>` pairs found — one pair per number in a comma list, since
  * `Amended by 20, 82.` names two decisions amending this one.
  */
-export function splitMarkers(line) {
+export function splitMarkers(line, { markerRe } = DECISIONS) {
   let body = line
   const markers = new Set()
-  let m = MARKER_ONE_RE.exec(body)
+  let m = markerRe.exec(body)
   while (m) {
     const kind = m[1]
     for (const n of m[2].split(',').map((s) => s.trim())) markers.add(`${kind} ${n}`)
     body = body.slice(0, m.index)
-    m = MARKER_ONE_RE.exec(body)
+    m = markerRe.exec(body)
   }
   return { body, markers }
 }
@@ -120,16 +139,18 @@ export function parseLedger(text) {
   return { header: headerLines.join('\n'), entries }
 }
 
-/** Entry lines that do not match `## <N> — <date> — <text>`. F1 — never waivable. */
-export function checkFormat(entries) {
-  return entries.filter((raw) => !ENTRY_RE.test(raw))
+/** Entry lines that do not match the ledger's entry form. F1 — never waivable. */
+export function checkFormat(entries, ledger = DECISIONS) {
+  const re = entryRe(ledger)
+  return entries.filter((raw) => !re.test(raw))
 }
 
-/** Parsed `{num, raw}` for every entry that DOES match ENTRY_RE, in file order. */
-function parsedEntries(entries) {
+/** Parsed `{num, raw}` for every entry that DOES match `entryRe`, in file order. */
+function parsedEntries(entries, ledger) {
+  const re = entryRe(ledger)
   const out = []
   for (const raw of entries) {
-    const m = ENTRY_RE.exec(raw)
+    const m = re.exec(raw)
     if (m) out.push({ num: Number(m[1]), raw })
   }
   return out
@@ -139,13 +160,14 @@ function parsedEntries(entries) {
  * Non-consecutive numbers among the entries that DID parse (a malformed line is F1's
  * business, not F2's). F2 — never waivable.
  */
-export function checkNumbering(entries) {
-  const parsed = parsedEntries(entries)
+export function checkNumbering(entries, ledger = DECISIONS) {
+  const { prefix } = ledger
+  const parsed = parsedEntries(entries, ledger)
   const offenders = []
   for (let i = 1; i < parsed.length; i++) {
     if (parsed[i].num !== parsed[i - 1].num + 1) {
       offenders.push(
-        `## ${parsed[i].num} follows ## ${parsed[i - 1].num}, expected ## ${parsed[i - 1].num + 1}`,
+        `## ${prefix}${parsed[i].num} follows ## ${prefix}${parsed[i - 1].num}, expected ## ${prefix}${parsed[i - 1].num + 1}`,
       )
     }
   }
@@ -153,18 +175,18 @@ export function checkNumbering(entries) {
 }
 
 /** One OLD entry vs its NEW counterpart (or absence) — `null` when nothing changed. */
-function checkEntry(num, oldRaw, newRaw) {
-  const token = String(num)
+function checkEntry(num, oldRaw, newRaw, ledger) {
+  const token = `${ledger.prefix}${num}`
   if (newRaw === undefined) {
-    return { token, kind: 'missing', detail: `## ${num} — line removed entirely` }
+    return { token, kind: 'missing', detail: `## ${token} — line removed entirely` }
   }
-  const oldSplit = splitMarkers(oldRaw)
-  const newSplit = splitMarkers(newRaw)
+  const oldSplit = splitMarkers(oldRaw, ledger)
+  const newSplit = splitMarkers(newRaw, ledger)
   if (oldSplit.body !== newSplit.body) {
     return {
       token,
       kind: 'body',
-      detail: `## ${num} — body edited (only an appended marker is allowed)`,
+      detail: `## ${token} — body edited (only an appended marker is allowed)`,
     }
   }
   const droppedMarkers = [...oldSplit.markers].filter((mk) => !newSplit.markers.has(mk))
@@ -172,7 +194,7 @@ function checkEntry(num, oldRaw, newRaw) {
     return {
       token,
       kind: 'marker',
-      detail: `## ${num} — lost marker(s): ${droppedMarkers.join(', ')}`,
+      detail: `## ${token} — lost marker(s): ${droppedMarkers.join(', ')}`,
     }
   }
   return null
@@ -180,19 +202,23 @@ function checkEntry(num, oldRaw, newRaw) {
 
 /**
  * I1/I2/I3: OLD entries must all survive in NEW, unedited except for an appended marker; the
- * header must be unchanged. Returns `{token, kind, detail}` findings — `token` is a decision
- * number (as a string) or `'header'`, matching what a `Ledger-edit-ok:` trailer names.
+ * header must be unchanged. Returns `{token, kind, detail}` findings — `token` is an entry
+ * number with its prefix or the ledger's `headerToken`, matching what a `Ledger-edit-ok:` trailer names.
  */
-export function checkImmutability(oldLedger, newLedger) {
+export function checkImmutability(oldLedger, newLedger, ledger = DECISIONS) {
   const offenders = []
   if (oldLedger.header !== newLedger.header) {
-    offenders.push({ token: 'header', kind: 'header', detail: 'docs/decisions.md header changed' })
+    offenders.push({
+      token: ledger.headerToken,
+      kind: 'header',
+      detail: `${ledger.path} header changed`,
+    })
   }
   const newByNum = new Map()
-  for (const { num, raw } of parsedEntries(newLedger.entries)) newByNum.set(num, raw)
+  for (const { num, raw } of parsedEntries(newLedger.entries, ledger)) newByNum.set(num, raw)
 
-  for (const { num, raw: oldRaw } of parsedEntries(oldLedger.entries)) {
-    const finding = checkEntry(num, oldRaw, newByNum.get(num))
+  for (const { num, raw: oldRaw } of parsedEntries(oldLedger.entries, ledger)) {
+    const finding = checkEntry(num, oldRaw, newByNum.get(num), ledger)
     if (finding) offenders.push(finding)
   }
   return offenders
@@ -245,25 +271,28 @@ function parseAllWaivers(messages) {
 }
 
 /** F1/F2 (always) plus I1-I3 (only when OLD is present) findings, before waivers are applied. */
-function collectFindings(oldText, newLedger) {
+function collectFindings(oldText, newLedger, ledger) {
   const findings = [
-    ...checkFormat(newLedger.entries).map((raw) => ({
+    ...checkFormat(newLedger.entries, ledger).map((raw) => ({
       token: null,
       kind: 'format',
       detail: `malformed entry line: ${raw}`,
     })),
-    ...checkNumbering(newLedger.entries).map((detail) => ({
+    ...checkNumbering(newLedger.entries, ledger).map((detail) => ({
       token: null,
       kind: 'numbering',
       detail,
     })),
   ]
-  if (oldText !== null) findings.push(...checkImmutability(parseLedger(oldText), newLedger))
+  if (oldText !== null) {
+    findings.push(...checkImmutability(parseLedger(oldText), newLedger, ledger))
+  }
   return findings
 }
 
-/** Drop every finding whose token is waived; a waiver matching nothing surfaces separately. */
-function applyWaivers(findings, waivers) {
+/** Drop every finding whose token is waived; a waiver of this ledger that matches nothing
+ *  surfaces separately. */
+function applyWaivers(findings, waivers, ledger) {
   const applied = new Set()
   const offenders = []
   for (const f of findings) {
@@ -273,7 +302,7 @@ function applyWaivers(findings, waivers) {
     }
     offenders.push(f)
   }
-  const unusedWaivers = [...waivers.keys()].filter((t) => !applied.has(t))
+  const unusedWaivers = [...waivers.keys()].filter((t) => !applied.has(t) && ledgerOf(t) === ledger)
   return { offenders, unusedWaivers }
 }
 
@@ -282,7 +311,7 @@ function applyWaivers(findings, waivers) {
  * `messages` are the commit messages whose trailers waive per-token immutability findings.
  * Pure — no git, no fs — so every branch is covered by check-decisions-ledger.test.mjs.
  */
-export function checkUnit({ oldText, newText, messages }) {
+export function checkUnit({ oldText, newText, messages, ledger = DECISIONS }) {
   const { waivers, problems } = parseAllWaivers(messages)
   if (problems.length > 0) return { problems, offenders: [], unusedWaivers: [] }
 
@@ -290,15 +319,15 @@ export function checkUnit({ oldText, newText, messages }) {
     if (oldText === null) return { problems: [], offenders: [], unusedWaivers: [] }
     return {
       problems: [],
-      offenders: [{ token: null, kind: 'deleted', detail: 'docs/decisions.md deleted' }],
+      offenders: [{ token: null, kind: 'deleted', detail: `${ledger.path} deleted` }],
       unusedWaivers: [],
     }
   }
 
-  if (oldText === newText) return { problems: [], ...applyWaivers([], waivers) }
+  if (oldText === newText) return { problems: [], ...applyWaivers([], waivers, ledger) }
 
-  const findings = collectFindings(oldText, parseLedger(newText))
-  return { problems: [], ...applyWaivers(findings, waivers) }
+  const findings = collectFindings(oldText, parseLedger(newText), ledger)
+  return { problems: [], ...applyWaivers(findings, waivers, ledger) }
 }
 
 // ---------------------------------------------------------------- git-facing reads
@@ -336,10 +365,10 @@ function readIndex(path) {
 
 // ---------------------------------------------------------------- reporting
 
-function reportUnit(offenders, unusedWaivers) {
+function reportUnit({ path }, offenders, unusedWaivers) {
   if (offenders.length > 0) {
     console.error(
-      '✖ decisions-ledger guard (Decision 86): docs/decisions.md was edited outside the allowed shape\n',
+      `✖ decisions-ledger guard (Decisions 86, 413): ${path} was edited outside the allowed shape\n`,
     )
     for (const o of offenders) {
       console.error(`  ${o.detail}`)
@@ -363,11 +392,15 @@ function reportProblems(problems) {
   return 1
 }
 
-function runUnit(unit) {
-  const res = checkUnit(unit)
-  if (res.problems.length > 0) return reportProblems(res.problems)
-  reportUnit(res.offenders, res.unusedWaivers)
-  return res.offenders.length > 0 ? 1 : 0
+/** Check every ledger; `unitOf(path)` reads the unit of one ledger. */
+function runLedgers(unitOf) {
+  const results = LEDGERS.map((ledger) => checkUnit({ ...unitOf(ledger.path), ledger }))
+  const problems = new Set(results.flatMap((res) => res.problems))
+  if (problems.size > 0) return reportProblems(problems)
+  results.forEach((res, i) => {
+    reportUnit(LEDGERS[i], res.offenders, res.unusedWaivers)
+  })
+  return results.some((res) => res.offenders.length > 0) ? 1 : 0
 }
 
 /** `git merge-base a b`; no common ancestor or any git failure throws (exit 2). */
@@ -392,19 +425,19 @@ function rangeMessages(ref) {
     .filter((m) => m.trim() !== '')
 }
 
-/** The single commit-msg-mode unit: staged INDEX vs the merge-base with origin/master, waived by
+/** One ledger's commit-msg-mode unit: staged INDEX vs the merge-base with origin/master, waived by
  *  the message file and the trailers of every non-merge commit since the merge-base. A commit that
  *  leaves the ledger as HEAD has it (and a first commit) needs no ref. */
-function commitMsgUnit(path) {
-  const newText = readIndex(DECISIONS_PATH)
-  const headText = readAtTree('HEAD', DECISIONS_PATH)
-  const message = readFileSync(path, 'utf8')
+function commitMsgUnit(path, messagePath) {
+  const newText = readIndex(path)
+  const headText = readAtTree('HEAD', path)
+  const message = readFileSync(messagePath, 'utf8')
   if (!refExists('HEAD') || headText === newText) {
     return { oldText: headText, newText, messages: [message] }
   }
   const mb = originMergeBase()
   return {
-    oldText: readAtTree(mb, DECISIONS_PATH),
+    oldText: readAtTree(mb, path),
     newText,
     messages: [message, ...rangeMessages(mb)],
   }
@@ -422,26 +455,27 @@ function mergeParentBase() {
 
 /** The range unit: ledger at `merge-base <ref> HEAD` vs HEAD, waived by the trailers of every
  *  non-merge commit in `<ref>..HEAD`. */
-function baseUnit(ref) {
+function baseUnit(path, ref) {
   return {
-    oldText: readAtTree(mergeBase(ref, 'HEAD'), DECISIONS_PATH),
-    newText: readAtTree('HEAD', DECISIONS_PATH),
+    oldText: readAtTree(mergeBase(ref, 'HEAD'), path),
+    newText: readAtTree('HEAD', path),
     messages: rangeMessages(ref),
   }
 }
 
 export function main(args) {
   if (args.length === 1 && args[0] === '--base-merge-parent') {
-    return runUnit(baseUnit(mergeParentBase()))
+    const ref = mergeParentBase()
+    return runLedgers((path) => baseUnit(path, ref))
   } else if (args[0] === '--base' && args.length <= 2) {
     if (!args[1]) {
       console.error('✖ decisions-ledger guard: --base requires a ref')
       return 2
     }
-    return runUnit(baseUnit(args[1]))
+    return runLedgers((path) => baseUnit(path, args[1]))
   } else if (args.length === 1 && !args[0].startsWith('--')) {
     if (refExists('MERGE_HEAD')) return 0
-    return runUnit(commitMsgUnit(args[0]))
+    return runLedgers((path) => commitMsgUnit(path, args[0]))
   } else {
     console.error(
       '✖ decisions-ledger guard: usage: <commit-msg-file> | --base <ref> | --base-merge-parent',
@@ -458,4 +492,4 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     exit(2)
   }
 }
-// Check-id: CHK-DOC-03 — Blocks an edit to an existing decisions ledger line
+// Check-id: CHK-DOC-03 — Blocks an edit to an existing decisions or limitations ledger line

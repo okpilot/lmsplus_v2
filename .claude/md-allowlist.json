@@ -12,6 +12,7 @@
     "docs/security.md",
     "docs/database.md",
     "docs/decisions.md",
+    "docs/limitations.md",
     "apps/web/e2e/redteam/attack-surface.md"
   ],
   "basenames": ["CLAUDE.md", "AGENTS.md", "README.md"]
