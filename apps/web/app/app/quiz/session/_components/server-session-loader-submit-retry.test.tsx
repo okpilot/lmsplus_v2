@@ -75,7 +75,7 @@ function mountExam() {
     seed: { answers: {}, pinnedQuestionIds: [], currentIndex: 0 },
   }
   const runner = { questions: [QUESTION], flaggedIds: [], feedback: {} }
-  render(<ServerSessionLoader userId="user-1" entry={entry} runner={runner} />)
+  return render(<ServerSessionLoader userId="user-1" entry={entry} runner={runner} />)
 }
 
 /** One second at a time: the screen renders between the steps of a countdown. */
@@ -191,6 +191,25 @@ describe('the automatic submit of an internal exam', () => {
     expect(net.finish).not.toHaveBeenCalled()
     await seconds(3)
     expect(net.finish).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens no report when the student left the quiz before the status read answered', async () => {
+    const view = mountExam()
+    await seconds(19)
+    let answerRead: (response: unknown) => void = () => {}
+    net.read.mockReturnValue(
+      new Promise((resolve) => {
+        answerRead = resolve
+      }),
+    )
+    await seconds(2)
+    expect(screen.getByRole('button', { name: /submitting/i })).toBeDisabled()
+
+    view.unmount()
+    answerRead(respond(200, { extraSeconds: 0, ended: true }))
+    await seconds(10)
+
+    expect(router.replace).not.toHaveBeenCalled()
   })
 
   it('goes out when the extra time that the server gives is already over', async () => {

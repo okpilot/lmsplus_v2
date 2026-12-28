@@ -4,8 +4,9 @@ import {
   isServerActionPost,
   readServerAnsweredCount,
 } from './helpers/quiz-session'
+import { sessionIdFromUrl } from './helpers/quiz-session-id'
 import { selectMode, subjectTrigger } from './helpers/subject-trigger'
-import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
+import { cleanupStudentActiveSessions, getAdminClient, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
 
@@ -31,6 +32,20 @@ async function startPracticeExam(page: Page): Promise<void> {
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
   await page.waitForURL(SESSION_URL, { timeout: 15_000 })
+  await expect(page.getByText('Question 1 of')).toBeVisible({ timeout: 10_000 })
+}
+
+/** The seeded exam lasts 60 s, shorter than the fault minute: gives the running attempt 30 minutes. */
+async function giveMoreTime(page: Page): Promise<void> {
+  const id = sessionIdFromUrl(page.url())
+  const { data, error } = await getAdminClient()
+    .from('quiz_sessions')
+    .update({ time_limit_seconds: 1_800 })
+    .eq('id', id)
+    .select('id')
+  if (error) throw new Error(`giveMoreTime: ${error.message}`)
+  if (!data?.length) throw new Error(`giveMoreTime: no session ${id}`)
+  await page.reload()
   await expect(page.getByText('Question 1 of')).toBeVisible({ timeout: 10_000 })
 }
 
@@ -95,6 +110,7 @@ test.describe('Quiz answer save while the server has a fault', () => {
   test('a long fault names the question and an answer given again is saved', async ({ page }) => {
     test.setTimeout(180_000)
     await startPracticeExam(page)
+    await giveMoreTime(page)
     const failing = await failAnswerSaves(page)
 
     await confirmFirstOption(page)

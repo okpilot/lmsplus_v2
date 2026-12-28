@@ -62,6 +62,7 @@ When reviewing a diff for test coverage, flag these patterns explicitly:
 
 ### After writing tests
 **Always run the tests you wrote (tier 1)** using the Bash tool: `cd <package-dir> && npx vitest run <test-file>`.
+Never run a whole test suite or a whole test folder. Run only the new, changed or failing tests. The full set runs on GitHub.
 If any test fails, fix it immediately. Never leave broken tests — the whole point is a green suite.
 
 #### Mutation-check every test that pins a mechanism — this is your terminal duty
@@ -70,6 +71,7 @@ A green test proves NOTHING on its own. Before reporting a new test as passing, 
 protects and confirm exactly that test goes red, then discard the break. On PR #1225 a test passed
 every reviewer in the gate and could not fail: forcing its function to return a constant left
 16/16 green. `.claude/skills/code-style/testing.md` R-TEST-01 states the rule; executing it is yours, not a reviewer's to catch.
+After each deliberate break, run only the test file that holds the test you check, not the whole test set.
 
 **Write any text ANCHOR after a format pass, never before.** An anchor — a `find` string in a
 `<guard>.mutations.json`, or any quoted fragment a later tool must re-locate — is matched
