@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { startTransition } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockSearch, mockReplace } = vi.hoisted(() => ({
@@ -112,5 +113,41 @@ describe('StudentsTabs', () => {
     expect(address.get('search')).toBe('anna')
     expect(address.get('tab')).toBe('groups')
     expect(mockReplace).not.toHaveBeenCalled()
+  })
+})
+
+describe('a tab click while the list loads', () => {
+  let release: () => void
+
+  beforeEach(() => {
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockReplace.mockImplementation(() => startTransition(async () => await gate))
+  })
+  afterEach(() => mockReplace.mockReset())
+
+  const selected = () => screen.getByRole('tab', { selected: true }).textContent
+
+  it('shows the clicked tab at once and follows the address after the navigation', async () => {
+    const user = userEvent.setup({ delay: null })
+    setup('', 'search=anna')
+    await user.click(screen.getByRole('tab', { name: 'Groups' }))
+    expect(selected()).toBe('Groups')
+
+    // The navigation ends without the tab in the address.
+    await act(async () => release())
+    expect(selected()).toBe('Students')
+  })
+
+  it('goes to the last clicked tab', async () => {
+    const user = userEvent.setup({ delay: null })
+    setup('', 'search=anna')
+    await user.click(screen.getByRole('tab', { name: 'Groups' }))
+    await user.click(screen.getByRole('tab', { name: 'Students' }))
+    expect(selected()).toBe('Students')
+    expect(window.location.search).toBe('?search=anna')
+    expect(mockReplace).toHaveBeenCalledTimes(2)
+    await act(async () => release())
   })
 })

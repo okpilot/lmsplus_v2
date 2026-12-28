@@ -554,12 +554,14 @@ test.describe('Admin Student Management — Filters', () => {
 
       await page.getByPlaceholder('Search students...').fill('xyznonexistent2178')
       await expect(page).toHaveURL(/search=xyznonexistent2178/)
+      await expect(noStudents).toBeHidden()
       await page.getByRole('tab', { name: 'Groups' }).click()
 
+      // The delayed list request takes at least 1500 ms.
       await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute(
         'aria-selected',
         'true',
-        { timeout: 10_000 },
+        { timeout: 1_000 },
       )
       await expect(page).toHaveURL(/tab=groups/)
       await expect(page).toHaveURL(/search=xyznonexistent2178/)
