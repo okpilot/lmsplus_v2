@@ -131,7 +131,7 @@ Sources: https://web.dev/articles/offline-ux-design-guidelines ("queue tasks tha
 - An expired sign-in is a refusal that a new sign-in repairs. The data stays, and the app sends it after the person signs in again.
 - Never store a password, a one-time code or an access code on the device. Only the person who entered the data can see it or send it later.
 - The person may still choose to discard work, for example a saved quiz.
-- The timer and the automatic submit of an exam never wait for a save (R-ASSESS-09, Decision 370).
+- The automatic submit of an exam and its waiting answers: R-ASSESS-09.
 - A new retry or timeout also needs the source that R6 in `.claude/skills/code-style/nextjs.md` asks for.
 - Review: follow both paths in the code: an answer with a known reason, and a call that breaks or times out.
 

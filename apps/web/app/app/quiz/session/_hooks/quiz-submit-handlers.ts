@@ -1,6 +1,7 @@
 import type { useRouter } from 'next/navigation'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import { reportUrl } from '@/lib/constants/report-paths'
+import type { ConfirmTimeOver } from '../../session-types'
 import type { DraftAnswer } from '../../types'
 import { getConnectionStatus, isWaiting, subscribeConnection } from '../_utils/connection-state'
 import { runnerToken } from '../_utils/runner-exit'
@@ -53,12 +54,14 @@ function dispatchSubmission({
   answers,
   onSuccess,
   token,
+  timeOver,
 }: {
   deps: SubmitDeps
   sharedFor: ReturnType<typeof buildSharedFor>
   answers: Map<string, DraftAnswer>
   onSuccess: () => void
   token: number
+  timeOver: boolean
 }) {
   return handleSubmitSession({
     userId: deps.userId,
@@ -68,6 +71,8 @@ function dispatchSubmission({
     isExam: deps.isExam,
     examMode: deps.examMode,
     token,
+    timeOver,
+    confirmTimeOver: deps.confirmTimeOver,
     ...sharedFor('submit'),
   })
 }
@@ -148,6 +153,7 @@ export function buildHandleSubmit(
     setShowFinishDialog: (v: boolean) => void
     isExam?: boolean
     examMode?: DbQuizMode
+    confirmTimeOver?: ConfirmTimeOver
   },
 ) {
   const sharedFor = buildSharedFor(deps)
@@ -167,6 +173,7 @@ export function buildHandleSubmit(
       answers: deps.storeRef.current.answers,
       onSuccess,
       token,
+      timeOver,
     }).finally(() => {
       // A throw can come before setSubmitting(false): release the lock for a new try.
       if (!deps.submitted.current) deps.inFlight.current = false

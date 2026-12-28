@@ -12,6 +12,8 @@ export type UseFinishQuizDialogOpts = {
   answeredCount: number
   totalQuestions: number
   submitting: boolean
+  /** The last submit failed. */
+  failed?: boolean
   onSubmit: () => void
   onCancel: () => void
   isExam?: boolean

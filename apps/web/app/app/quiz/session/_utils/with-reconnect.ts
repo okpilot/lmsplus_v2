@@ -64,6 +64,11 @@ async function awaitRequest<T>(request: Promise<T>): Promise<T> {
   return await request
 }
 
+/** A failed `fetch` throws a TypeError; a call that its time limit ends throws an AbortError. */
+function gotNoAnswer(err: unknown): boolean {
+  return err instanceof TypeError || (err instanceof DOMException && err.name === 'AbortError')
+}
+
 async function attempt<T>(
   fn: () => Promise<T>,
   trustTypeError: boolean,
@@ -78,7 +83,7 @@ async function attempt<T>(
     didThrow = true
     thrown = err
   }
-  const responded = !(didThrow && thrown instanceof TypeError)
+  const responded = !(didThrow && gotNoAnswer(thrown))
   const kind = await classifyFailure(didThrow && trustTypeError ? thrown : undefined, responded)
   if (kind !== 'server') return { kind }
   return didThrow ? { kind: 'rethrow', err: thrown } : { kind: 'done', value: value as T }
@@ -104,10 +109,7 @@ async function retryUntilSettled<T>(fn: () => Promise<T>): Promise<Attempt<T>> {
     if (getConnectionStatus() === 'signed-out') return { kind: 'signed-out' }
     if (!linkUp) await waitForRetry(waits++)
     const result = await attempt(fn, waits < TRUSTED_NETWORK_FAILS)
-    if (result.kind !== 'offline') {
-      markAnswered()
-      return result
-    }
+    if (result.kind !== 'offline') return result
     markOffline()
   }
 }
@@ -119,14 +121,18 @@ function settle<T>(result: Attempt<T>): T | SignedOutResult {
 }
 
 async function settleWithHold<T>(fn: () => Promise<T>, hold?: Hold<T>): Promise<Attempt<T>> {
-  let result = await retryUntilSettled(fn)
-  while (hold && result.kind !== 'signed-out') {
+  for (;;) {
+    const result = await retryUntilSettled(fn)
+    // A call that still breaks after the outage got no answer, so it must not start a new minute.
+    const broke = result.kind === 'rethrow' && result.err instanceof TypeError
+    const afterOutage = getConnectionStatus() === 'offline' && !broke
+    // No `await` between this and `hold`: a hold that sets `slow` again leaves no render between.
+    markAnswered()
+    if (!hold || result.kind === 'signed-out') return result
     const outcome =
       result.kind === 'done' ? { kind: 'value' as const, value: result.value } : THROWN
-    if ((await hold(outcome)) !== 'retry') break
-    result = await retryUntilSettled(fn)
+    if ((await hold(outcome, afterOutage)) !== 'retry') return result
   }
-  return result
 }
 
 async function runJob<T>(fn: () => Promise<T>, hold?: Hold<T>): Promise<T | SignedOutResult> {

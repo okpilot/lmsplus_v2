@@ -1,4 +1,4 @@
-export type ConnectionStatus = 'ok' | 'offline' | 'slow' | 'signed-out' | 'save-failed'
+export type ConnectionStatus = 'ok' | 'offline' | 'slow' | 'signed-out'
 export type ConnectionSnapshot = {
   status: ConnectionStatus
   pending: number

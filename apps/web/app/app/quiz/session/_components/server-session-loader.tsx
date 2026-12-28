@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { useOnlineRetry } from '@/app/_hooks/use-online-retry'
 import type { SessionQuestion } from '@/app/app/_types/session'
+import type { ConfirmTimeOver } from '@/app/app/quiz/session-types'
 import type { AnswerFeedback } from '@/app/app/quiz/types'
 import type { SessionEntry } from '@/lib/queries/load-quiz-session-state'
 import { useServerSessionBootstrap } from '../_hooks/use-server-session-bootstrap'
@@ -52,7 +53,7 @@ function ClaimedSession({
   runner,
 }: Readonly<{ userId: string; entry: SessionEntry; runner: LoadedData }>) {
   const { claimError } = useServerSessionBootstrap({ userId, sessionId: entry.sessionId })
-  const { extraSeconds } = useSessionStatusPoll({
+  const { extraSeconds, confirmTimeOver } = useSessionStatusPoll({
     userId,
     sessionId: entry.sessionId,
     enabled: entry.mode === 'internal_exam',
@@ -70,6 +71,7 @@ function ClaimedSession({
       feedback={runner.feedback}
       claimError={claimError}
       extraSeconds={extraSeconds}
+      confirmTimeOver={confirmTimeOver}
     />
   )
 }
@@ -82,6 +84,7 @@ type RunnerProps = {
   feedback: Record<string, AnswerFeedback>
   claimError: string | null
   extraSeconds: number
+  confirmTimeOver?: ConfirmTimeOver
 }
 
 /** The runner seeded with the server's answers, restricted to the questions actually served. */
@@ -93,6 +96,7 @@ function RestoredRunner({
   feedback,
   claimError,
   extraSeconds,
+  confirmTimeOver,
 }: Readonly<RunnerProps>) {
   const { seed } = entry
   const restored = restrictDraftToQuestions(
@@ -117,6 +121,7 @@ function RestoredRunner({
       {...toRunnerMode(entry.mode)}
       timeLimitSeconds={entry.timeLimitSeconds}
       extraSeconds={extraSeconds}
+      confirmTimeOver={confirmTimeOver}
       passMark={entry.passMark}
       startedAt={entry.startedAt}
       subjectName={entry.subjectName}

@@ -15,6 +15,7 @@ vi.mock('./quiz-submit', () => ({
 }))
 vi.mock('../_utils/with-reconnect', () => ({ whenQueueIdle: () => mockWhenQueueIdle() }))
 
+import { _resetConnectionState, setConnectionStatus } from '../_utils/connection-state'
 import { buildHandleDiscard, buildHandleSave, buildHandleSubmit } from './quiz-submit-handlers'
 
 function openGate() {
@@ -51,6 +52,7 @@ function submitDeps() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  _resetConnectionState()
   mockWhenQueueIdle.mockResolvedValue(undefined)
   mockSubmit.mockResolvedValue(undefined)
   mockSave.mockResolvedValue(undefined)
@@ -110,5 +112,35 @@ describe('finish actions wait for queued saves', () => {
     gate.open()
     await run
     expect(mockDiscard).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the submit after the time is over', () => {
+  it('waits for the queued saves, also while the connection is lost', async () => {
+    const gate = openGate()
+    const deps = submitDeps()
+    const run = buildHandleSubmit(deps)(true)
+
+    setConnectionStatus('offline')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mockSubmit).not.toHaveBeenCalled()
+    expect(deps.setStopped).not.toHaveBeenCalledWith(true)
+    expect(deps.setPendingAction).toHaveBeenLastCalledWith('submit')
+
+    gate.open()
+    await run
+    expect(mockSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes out although an answer was refused during the wait', async () => {
+    const gate = openGate()
+    const deps = submitDeps()
+    const run = buildHandleSubmit(deps)(true)
+
+    deps.storeRef.current.refusals.set('q1', 'refused')
+    gate.open()
+    await run
+
+    expect(mockSubmit).toHaveBeenCalledTimes(1)
   })
 })

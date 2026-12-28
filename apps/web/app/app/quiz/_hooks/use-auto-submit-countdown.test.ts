@@ -268,4 +268,70 @@ describe('useAutoSubmitCountdown', () => {
     expect(result.current).toBe(0)
     expect(onSubmit).toHaveBeenCalledTimes(2)
   })
+
+  it.each([
+    ['counts down and submits again after a submit that ended without a failure', false, 2],
+    ['does not submit again after a submit that failed', true, 1],
+  ])('%s', (_name, failed, submits) => {
+    const onSubmit = vi.fn()
+    const { rerender } = renderHook(
+      (p: { submitting: boolean; failed: boolean }) =>
+        useAutoSubmitCountdown({ active: true, seconds: 3, onSubmit, ...p }),
+      { initialProps: { submitting: false, failed: false } },
+    )
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    rerender({ submitting: true, failed: false })
+    rerender({ submitting: false, failed })
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(onSubmit).toHaveBeenCalledTimes(submits)
+  })
+
+  function mountCountdown(failed: boolean) {
+    const onSubmit = vi.fn()
+    const view = renderHook(
+      (p: { submitting: boolean; failed: boolean }) =>
+        useAutoSubmitCountdown({ active: true, seconds: 3, onSubmit, ...p }),
+      { initialProps: { submitting: false, failed } },
+    )
+    return { ...view, onSubmit }
+  }
+  const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+  it('stays at 0 after an automatic submit that failed, also after a press that failed', () => {
+    const { result, rerender, onSubmit } = mountCountdown(false)
+    pass(3000)
+
+    for (const _submit of ['automatic', 'press']) {
+      rerender({ submitting: true, failed: false })
+      rerender({ submitting: false, failed: true })
+      expect(result.current).toBe(0)
+      pass(5000)
+      expect(result.current).toBe(0)
+    }
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs and submits when an earlier submit has failed', () => {
+    const { result, onSubmit } = mountCountdown(true)
+    expect(result.current).toBe(3)
+    pass(3000)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs from the start and submits after a press during the countdown that failed', () => {
+    const { result, rerender, onSubmit } = mountCountdown(false)
+    pass(1000)
+    rerender({ submitting: true, failed: false })
+    rerender({ submitting: false, failed: true })
+
+    expect(result.current).toBe(3)
+    pass(3000)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
 })

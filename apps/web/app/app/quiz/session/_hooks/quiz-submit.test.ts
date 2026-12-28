@@ -28,18 +28,27 @@ const { mockClearActiveSession } = vi.hoisted(() => ({
   mockClearActiveSession: vi.fn(),
 }))
 
+// The auth probe is outside the app.
+const { mockClassify } = vi.hoisted(() => ({ mockClassify: vi.fn() }))
+vi.mock('../_utils/classify-failure', () => ({
+  classifyFailure: mockClassify,
+  linkIsDown: async () => false,
+}))
+
 vi.mock('../_utils/quiz-session-storage', () => ({
   clearActiveSessionIfCurrent: mockClearActiveSession,
 }))
 
 // ---- Subject under test ---------------------------------------------------
 
+import { reportUrl } from '@/lib/constants/report-paths'
 import {
   _resetRunnerExit,
   isRunnerExiting,
   resetRunnerExit,
   runnerToken,
 } from '../_utils/runner-exit'
+import { _resetWithReconnect } from '../_utils/with-reconnect'
 import {
   handleDiscardSession,
   handleSaveSession,
@@ -126,12 +135,15 @@ describe('submitQuizSession', () => {
     expect(mockClearActiveSession).not.toHaveBeenCalled()
   })
 
-  it('returns a generic failure when the finish throws unexpectedly', async () => {
+  it('says that the server has a fault when the finish throws unexpectedly', async () => {
     mockFinishQuizSession.mockRejectedValue(new Error('network error'))
 
     const result = await submitQuizSession(SESSION_ID, USER_ID)
 
-    expect(result).toEqual({ success: false, error: 'Something went wrong. Please try again.' })
+    expect(result).toEqual({
+      success: false,
+      error: 'The server has a fault. Wait a moment and press the button again.',
+    })
     expect(mockClearActiveSession).not.toHaveBeenCalled()
   })
 
@@ -329,11 +341,13 @@ describe('handleSaveSession', () => {
     expect(mockClearActiveSession).not.toHaveBeenCalled()
   })
 
-  it('shows a generic error and stays on the page when the save throws', async () => {
+  it('says that the server has a fault and stays on the page when the save throws', async () => {
     mockSaveQuizForLater.mockRejectedValue(new Error('network error'))
     const opts = makeOpts()
     await handleSaveSession(opts)
-    expect(opts.setError).toHaveBeenCalledWith('Something went wrong. Please try again.')
+    expect(opts.setError).toHaveBeenCalledWith(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
     expect(opts.setSubmitting).toHaveBeenLastCalledWith(false)
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(mockClearActiveSession).not.toHaveBeenCalled()
@@ -397,7 +411,9 @@ describe('handleDiscardSession', () => {
     mockDiscardQuiz.mockRejectedValue(new Error('network failure'))
     const opts = makeOpts()
     await handleDiscardSession(opts)
-    expect(opts.setError).toHaveBeenCalledWith('Something went wrong. Please try again.')
+    expect(opts.setError).toHaveBeenCalledWith(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
     expect(opts.setSubmitting).toHaveBeenLastCalledWith(false)
   })
 })
@@ -602,5 +618,104 @@ describe('takeover refusals', () => {
     const opts = saveOpts()
     await handleSaveSession(opts)
     expect(opts.setError).toHaveBeenCalledWith('Not allowed')
+  })
+})
+
+// ---- the submit after the time is over -------------------------------------
+
+describe('handleSubmitSession after the time is over', () => {
+  function submitAtTimeOver(check: 'over' | 'running' | 'ended') {
+    const calls = { setSubmitting: vi.fn(), setError: vi.fn(), onSuccess: vi.fn() }
+    const done = handleSubmitSession({
+      userId: USER_ID,
+      sessionId: SESSION_ID,
+      answers: TWO_ANSWERS,
+      router: makeRouter() as never,
+      isExam: true,
+      examMode: 'internal_exam',
+      timeOver: true,
+      confirmTimeOver: async () => check,
+      ...calls,
+    })
+    return { done, ...calls }
+  }
+
+  beforeEach(() => _resetWithReconnect())
+
+  it('sends the finish when the server says that the time is over', async () => {
+    const run = submitAtTimeOver('over')
+    await run.done
+
+    expect(mockFinishQuizSession).toHaveBeenCalledTimes(1)
+    expect(mockRouterReplace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION_ID))
+  })
+
+  it('submits nothing and shows no error when the exam still runs', async () => {
+    const run = submitAtTimeOver('running')
+    await run.done
+
+    expect(mockFinishQuizSession).not.toHaveBeenCalled()
+    expect(mockClearActiveSession).not.toHaveBeenCalled()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+    expect(run.onSuccess).not.toHaveBeenCalled()
+    expect(run.setError).toHaveBeenLastCalledWith(null)
+    expect(run.setSubmitting).toHaveBeenLastCalledWith(false)
+  })
+
+  it('opens the report without a finish when the attempt has already ended', async () => {
+    const run = submitAtTimeOver('ended')
+    await run.done
+
+    expect(mockFinishQuizSession).not.toHaveBeenCalled()
+    expect(mockRouterReplace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION_ID))
+  })
+})
+
+describe('the text for a call that broke', () => {
+  const UNREACHABLE =
+    'The server could not be reached. Check your internet and press the button again.'
+
+  it.each([
+    ['submit', mockFinishQuizSession, handleSubmitSession],
+    ['save for later', mockSaveQuizForLater, handleSaveSession],
+    ['discard', mockDiscardQuiz, handleDiscardSession],
+  ])('says on %s that the server could not be reached', async (_name, action, handler) => {
+    action.mockRejectedValue(new TypeError('Failed to fetch'))
+    const setError = vi.fn()
+
+    await handler({
+      userId: USER_ID,
+      sessionId: SESSION_ID,
+      answers: TWO_ANSWERS,
+      router: makeRouter() as never,
+      setSubmitting: vi.fn(),
+      setError,
+      onSuccess: vi.fn(),
+    })
+
+    expect(setError).toHaveBeenLastCalledWith(UNREACHABLE)
+  })
+
+  it.each([
+    ['submit', mockFinishQuizSession, handleSubmitSession],
+    ['save for later', mockSaveQuizForLater, handleSaveSession],
+    ['discard', mockDiscardQuiz, handleDiscardSession],
+  ])('says on %s that the server has a fault', async (_name, action, handler) => {
+    action.mockRejectedValue(new Error('500'))
+    const setError = vi.fn()
+
+    await handler({
+      userId: USER_ID,
+      sessionId: SESSION_ID,
+      answers: TWO_ANSWERS,
+      router: makeRouter() as never,
+      setSubmitting: vi.fn(),
+      setError,
+      onSuccess: vi.fn(),
+    })
+
+    expect(setError).toHaveBeenLastCalledWith(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
   })
 })
