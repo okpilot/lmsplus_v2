@@ -15,6 +15,7 @@ const { mockCheck, mockCheckNonMc, mockSave, mockPosition, mockClaim, mockClassi
     mockClassify: vi.fn(),
   }),
 )
+const mockFinish = vi.hoisted(() => vi.fn())
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
@@ -29,6 +30,9 @@ vi.mock('../../actions/quiz-progress', () => ({
   saveQuizAnswer: (...a: unknown[]) => mockSave(...a),
   saveQuizPosition: (...a: unknown[]) => mockPosition(...a),
   claimQuizSession: (...a: unknown[]) => mockClaim(...a),
+}))
+vi.mock('../../actions/finish', () => ({
+  finishQuizSession: (...a: unknown[]) => mockFinish(...a),
 }))
 vi.mock('../_utils/classify-failure', () => ({
   classifyFailure: (...a: unknown[]) => mockClassify(...a),
@@ -318,7 +322,7 @@ describe('answers that wait when the page reloads', () => {
     expect(stored()).toEqual({})
   })
 
-  it('are sent once when React runs the mount effects twice', async () => {
+  it('are each sent only once when the page is set up twice', async () => {
     await leaveWithUnsent(['opt-a', 'opt-b'], EXAM)
 
     mount(EXAM, true)
@@ -466,6 +470,27 @@ describe('a stored answer that the server refuses after the load', () => {
     mount(opts)
     await pass()
     expect(send).not.toHaveBeenCalled()
+  })
+})
+
+describe('a saved answer that the tab storage could not remove', () => {
+  it('is not sent a second time by the automatic submit', async () => {
+    const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    mockFinish.mockResolvedValue({ success: true })
+    const m = mount(EXAM)
+    await press(m)
+    expect(remove).toHaveBeenCalledWith(KEY)
+    expect(stored()).toHaveProperty(Q1)
+
+    act(() => {
+      void m.result.current.handleSubmit(true)
+    })
+    await pass()
+
+    expect(mockFinish).toHaveBeenCalledTimes(1)
+    expect(mockSave).toHaveBeenCalledTimes(1)
   })
 })
 

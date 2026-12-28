@@ -127,6 +127,7 @@ test.describe('answers that are not sent yet', () => {
 
     await expect.poll(readServerAnsweredCount, { timeout: 15_000 }).toBe(2)
     await expect(page.getByText(/Question \d+ of/)).toBeVisible()
+    await expect(page.locator('button[data-answer-option][data-result]').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Submit Answer' })).toHaveCount(0)
     held.state.drop()
   })
