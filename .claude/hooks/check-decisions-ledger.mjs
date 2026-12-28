@@ -76,7 +76,8 @@ const [DECISIONS] = LEDGERS
 
 const entryRe = ({ prefix }) => new RegExp(`^## ${prefix}(\\d+) — (\\d{4}-\\d{2}-\\d{2}) — (.+)$`)
 
-/** The one ledger that a waiver token names; a token of no known form belongs to the decisions. */
+/** The one ledger that a waiver token names: `L…` and `limitations-header` name the limitations,
+ *  every other token the decisions. */
 const ledgerOf = (token) =>
   LEDGERS.findLast((l) => token === l.headerToken || token.startsWith(l.prefix))
 

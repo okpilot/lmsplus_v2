@@ -48,7 +48,7 @@ User approves → Tests first (test-author) → Execute
 | **Pattern scan** | How similar code is written elsewhere in the repo; for every new helper, query or external-API call, the existing implementation of the same operation (`git grep` the SDK method, table or RPC) | Explore agents: find 2-3 similar files; `git grep` the SDK method, table or RPC of each new operation | Your approach diverges from established patterns, or reimplements an existing operation |
 | **Sibling file audit** | When updating a function that provisions users, seeds fixtures, or manages test records, find ALL functions with the same semantic purpose (e.g., all `ensure*User` helpers, all seed functions) and update them together | Grep for function name patterns, check all helper files | A sibling function is missed and breaks at runtime |
 | **Gitignore placement** | Every NEW file under a root-level dir — confirm it is not silently ignored before choosing its path | Run `git check-ignore <path>` on each new file path | The path is ignored (exit 0). Root `/scripts/` is gitignored — put CI workflow helper scripts in `.github/scripts/`, dev hooks in `.claude/hooks/`, app/eval/seed scripts in `apps/web/scripts/` (note `apps/web/scripts/probe-*.py` is also ignored) |
-| **Doc/schema check** | docs/database.md, docs/decisions.md | Read relevant doc sections | A doc table/matrix will become inaccurate |
+| **Doc/schema check** | docs/database.md, docs/decisions.md, docs/limitations.md | Read relevant doc sections | A doc table/matrix will become inaccurate |
 | **Security surface** | Auth checks, RLS policies, answer exposure, input validation | Read docs/security.md + check against plan | Change touches security boundary without matching rules |
 ### Plan output format:
 ```

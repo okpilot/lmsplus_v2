@@ -385,7 +385,7 @@ function stageBoth(r, { decisions = LEDGER_V1, limits = LIMITS_V1 }, message = '
 
 const ENDED_L1 = LIMITS_V1.replace('first limit.', 'first limit. Ended by #12.')
 
-// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked, ended-marker-allowed-in-decisions, limitations-marker-without-prefix, limitations-marker-kinds-mixed, limitations-amended-marker-dropped, limitations-marker-list-dropped
+// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked, ended-marker-allowed-in-decisions, limitations-marker-without-prefix, limitations-marker-kinds-mixed, limitations-amended-marker-dropped, limitations-marker-list-dropped, limitations-marker-anchor-not-end-of-line, marker-loop-single-pass
 test('a limitation line can only gain a marker, and only a limitation can be marked as ended', () =>
   withRepo((r) => {
     seedBoth(r)
@@ -410,7 +410,7 @@ test('a limitation line can only gain a marker, and only a limitation can be mar
     assert.equal(bare.status, 1)
     assert.match(bare.stderr, /## L1 — body edited/)
 
-    for (const marker of ['Ended by L2.', 'Superseded by #12.']) {
+    for (const marker of ['Ended by L2.', 'Superseded by #12.', 'Ended by #12. More.']) {
       const mixed = stageBoth(r, {
         limits: LIMITS_V1.replace('first limit.', `first limit. ${marker}`),
       })

@@ -32,6 +32,6 @@
 ## L25 — 2026-12-28 — A deleted question cannot be restored in the app. Decision 413.
 ## L26 — 2026-12-28 — A deleted subject, topic or subtopic cannot be restored, and its code cannot be used again in the same place. Decision 221.
 ## L27 — 2026-12-28 — Only admins can read the help pages in the app. Decision 332.
-## L28 — 2026-12-28 — All dates and times are in UTC. Decisions 231, 232, 233.
+## L28 — 2026-12-28 — The app shows all dates and times in UTC. Decisions 231, 232, 233.
 ## L29 — 2026-12-28 — Training data is never fully erased. Decision 33.
 ## L30 — 2026-12-28 — A guard that gets weaker through a file that the selection does not see is found one night later. Decision 411.

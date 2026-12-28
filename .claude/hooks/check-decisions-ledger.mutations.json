@@ -32,7 +32,10 @@
       "id": "marker-loop-single-pass",
       "find": "    body = body.slice(0, m.index)\n    m = markerRe.exec(body)\n  }",
       "replace": "    body = body.slice(0, m.index)\n    m = null\n  }",
-      "expectRed": ["strips two trailing marker sentences chained together"]
+      "expectRed": [
+        "strips two trailing marker sentences chained together",
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
     },
     {
       "id": "header-split-loop-off-by-one",
@@ -528,6 +531,14 @@
       "id": "limitations-marker-list-dropped",
       "find": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+(?:, L\\d+)*)",
       "replace": "((?<=Ended by )#\\d+|(?<!Ended by )L\\d+)",
+      "expectRed": [
+        "a limitation line can only gain a marker, and only a limitation can be marked as ended"
+      ]
+    },
+    {
+      "id": "limitations-marker-anchor-not-end-of-line",
+      "find": "L\\d+(?:, L\\d+)*)\\.$/,",
+      "replace": "L\\d+(?:, L\\d+)*)\\./,",
       "expectRed": [
         "a limitation line can only gain a marker, and only a limitation can be marked as ended"
       ]
