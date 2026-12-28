@@ -87,10 +87,16 @@ test.describe('answers that are not sent yet', () => {
     await expect(overlay.getByText('Your sign-in has expired')).toBeVisible({ timeout: 20_000 })
     await held.stop()
     await overlay.getByRole('button', { name: 'Sign in' }).click()
-    await page.getByLabel('Email address').fill(TEST_EMAIL)
-    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD)
-    await page.getByRole('button', { name: 'Sign in' }).click()
-    await page.waitForURL(SESSION_ID_URL, { timeout: 20_000 })
+    await page.waitForURL(/\/\?next=/, { timeout: 15_000 })
+    // React clears a value that is typed before hydration.
+    await expect(async () => {
+      if (new URL(page.url()).pathname === '/') {
+        await page.getByLabel('Email address').fill(TEST_EMAIL, { timeout: 2_000 })
+        await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD, { timeout: 2_000 })
+        await page.getByRole('button', { name: 'Sign in' }).click({ timeout: 2_000 })
+      }
+      await page.waitForURL(SESSION_ID_URL, { timeout: 10_000 })
+    }).toPass({ timeout: 45_000 })
 
     expect(new URL(page.url()).pathname).toBe(sessionPath)
     await expect.poll(readServerAnsweredCount, { timeout: 15_000 }).toBe(4)
