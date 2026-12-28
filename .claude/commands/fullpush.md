@@ -34,10 +34,10 @@ Before doing anything else, answer these questions honestly. Do NOT skip any. Pr
 After answering the checklist:
 
 1. **If any answer is "no"** — fix it before proceeding. Do not rationalize.
-2. **Lint (does not modify tracked files)**: `git fetch origin && pnpm lint:ci` — a failed fetch aborts. Runs the CI job `lint` steps only; other `ci.yml` jobs are not run (single guard: `node .claude/hooks/run-mutations.mjs --guard <name>`). Report every FAIL or ABORT line. It is NOT `biome check .`. ⚠️ Do NOT use `pnpm check` here — that is `biome check --write .`, a fixer that rewrites files repo-wide. The gate must not modify tracked files.
+2. **Style check**: do not run `pnpm lint:ci`. GitHub CI runs it (job `lint`, `ci.yml`). The pre-commit hook checks the staged files. Do not run `pnpm check`: it rewrites files repo-wide.
 3. **Run type check**: `pnpm check-types`
 4. **Run the new, changed or failing unit tests**, each file by path: `pnpm --filter @repo/web exec vitest run <file> …` (a `packages/db` file: `--filter @repo/db`) — report pass/fail count. The files: the `*.test.*` files of `git diff --name-only --diff-filter=d origin/master...HEAD`, the test files next to its changed source files, and each file that a CI run reported failing. None: run nothing and print `4: no new, changed or failing unit test`. The full set runs on GitHub CI. UNIT ONLY: `vitest.config.ts` excludes `**/*.integration.test.ts`. The integration tier is a separate config (`test:integration`) that runs real query code against a REAL local Postgres with NO Supabase mocking, and this gate never invokes it — CI's `integration-tests` job is where those first execute.
-5. **Build the app**: `pnpm build` (`turbo run build`). Always run it — catches RSC / Server-vs-Client boundary / static-generation errors that `tsc` misses. Turbo caches unchanged packages, so incremental builds are fast. A build failure blocks the push.
+5. **Build**: do not run `pnpm build`. GitHub CI builds the app (`e2e.yml`, `redteam.yml`). A local build is allowed only for a manual evaluation.
 5b. **Fetch and capture the changed-path list ONCE, fail-closed.** Before the conditionals below, run:
 
     ```bash
@@ -95,6 +95,7 @@ These run in CI and are intentionally not replicated locally — they are slow/i
 - CodeQL deep static/security analysis (`codeql.yml`)
 - Dead-code / unused-export scan (`dead-code.yml`)
 - Weekly coverage trend (`coverage-trend.yml`)
+- Full style check (`ci.yml`) and app build (`e2e.yml`, `redteam.yml`)
 - Full unit, E2E and red-team suites (`ci.yml`, `e2e.yml`, `redteam.yml`)
 
-The local gate ensures the code compiles, lints, type-checks, passes the named unit tests, and builds — i.e. that it is not *broken*. What it does NOT establish, in two distinct senses: **integration tests** never run here at all (step 4 is unit-only — `vitest.config.ts` excludes `**/*.integration.test.ts`; CI's `integration-tests` job runs them first); and **migrations** are only a preflight even when step 6 does fire — CI's clean-reset job is authoritative, so never read a green local reset as "migrations pass". The CI-only checks above track quality/perf trends and are fine to surface post-push.
+The local gate ensures that the code type-checks and passes the named unit tests. What it does NOT establish, in two distinct senses: **integration tests** never run here at all (step 4 is unit-only — `vitest.config.ts` excludes `**/*.integration.test.ts`; CI's `integration-tests` job runs them first); and **migrations** are only a preflight even when step 6 does fire — CI's clean-reset job is authoritative, so never read a green local reset as "migrations pass". The CI-only checks above track quality/perf trends and are fine to surface post-push.
