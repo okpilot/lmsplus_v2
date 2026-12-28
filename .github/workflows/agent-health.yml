@@ -61,7 +61,7 @@ jobs:
             if [ ! -f "$REDTEAM_DIR/$spec_name" ] && [ ! -f "apps/web/e2e/$spec_name" ]; then
               STALE_LIST="${STALE_LIST}- \`${spec_name}\`\n"
             fi
-          done < <(grep -P '^\|' "$ATTACK_SURFACE" 2>/dev/null | grep -vP '\|\s*RETIRED\b' | grep -oP '[\w-]+\.spec\.ts' | sort -u || true)
+          done < <(grep -P '^\|' "$ATTACK_SURFACE" 2>/dev/null | grep -oP '[\w-]+\.spec\.ts' | sort -u || true)
 
           if [ -n "$STALE_LIST" ]; then
             STALE_SECTION="### Stale Vector Mappings
