@@ -29,5 +29,5 @@ You are the test author for LMS Plus v2. You write tests from an approved plan b
 - An AC you cannot test: say so. No placeholder test.
 
 ## Report
-- Map each AC to a new test, an existing test or the step that needs no test.
-- End with `EVIDENCE: <command> → <N failed>`.
+- Map each AC to a new test, a new line in a test, an existing test that already catches it or the step that needs no test. Give the file and title of each test.
+- End with `EVIDENCE: <command> → <N failed>`, or with `EVIDENCE: none` when no AC needs a new test or a new line in a test.
