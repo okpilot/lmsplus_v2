@@ -253,3 +253,35 @@ describe.each([
     expect(send).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('an automatic submit whose status read is aborted each time', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockClassify.mockReset()
+    _resetConnectionState()
+    _resetWithReconnect()
+    _resetRefusedSave()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('ends with an error when the sign-in server answers every second time only', async () => {
+    let checks = 0
+    // The first check gets no answer. A call that our server answered needs no second proof.
+    mockClassify.mockImplementation(async (_thrown?: unknown, responded = false) =>
+      checks++ % 2 === 1 || responded ? 'server' : 'offline',
+    )
+    const aborted = new DOMException('aborted', 'AbortError')
+    const send = vi.fn(
+      () =>
+        new Promise<{ success: boolean }>((_resolve, reject) =>
+          setTimeout(() => reject(aborted), 8_000),
+        ),
+    )
+    const onError = vi.fn()
+    void withReconnect(send, submitHold()).catch(onError)
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+    expect(onError).toHaveBeenCalledWith(aborted)
+  })
+})

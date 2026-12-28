@@ -238,6 +238,32 @@ describe('an internal exam whose time is over in the browser', () => {
     expect(net.finish).toHaveBeenCalledTimes(1)
   })
 
+  it('closes the dialog of a failed submit at late extra time, shows its error on no question, and shows the next one', async () => {
+    mountExam()
+    net.finish.mockImplementation(() => {
+      throw new Error('500')
+    })
+    await seconds(100)
+    expect(screen.getByRole('dialog')).toHaveTextContent(FAULT_TEXT)
+
+    server.answer = running(200)
+    await seconds(15)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toContain(FAULT_TEXT)
+    await press(/^Next/)
+    expect(screen.getByText('Stem 2')).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain(FAULT_TEXT)
+
+    await answer(2)
+    await press(/^Finish/)
+    await press(/^Submit Internal Exam$/)
+    await press(/^Submit anyway$/)
+    await seconds(2)
+    expect(screen.getByRole('dialog')).toHaveTextContent(FAULT_TEXT)
+    // More than 100 s of the fake clock: too long for the default limit on a slow machine.
+  }, 30_000)
+
   it.each([
     ['a 500', respond(500, { error: 'server_error' }), 4],
     ['a 403', respond(403, { error: 'consent_required' }), 4],
