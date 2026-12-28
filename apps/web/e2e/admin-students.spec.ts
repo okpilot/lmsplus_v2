@@ -529,6 +529,45 @@ test.describe('Admin Student Management — Filters', () => {
       page.getByText('No students found. Adjust filters or create a new student.'),
     ).toBeVisible({ timeout: 5_000 })
   })
+
+  test.describe('pending navigation', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route('**/*', async (route) => {
+        if (route.request().headers().rsc) await new Promise((r) => setTimeout(r, 1500))
+        await route.continue()
+      })
+    })
+    test.afterEach(async ({ page }) => {
+      await page.unrouteAll({ behavior: 'wait' })
+    })
+
+    test('keeps the search when Groups is opened before the list has refreshed', async ({
+      page,
+    }) => {
+      const rows = page.getByTestId('tabpanel-students').locator('tbody tr')
+      const noStudents = page.getByText(
+        'No students found. Adjust filters or create a new student.',
+      )
+      // There is a list to filter.
+      await expect(rows.first()).toBeVisible()
+      await expect(noStudents).toBeHidden()
+
+      await page.getByPlaceholder('Search students...').fill('xyznonexistent2178')
+      await expect(page).toHaveURL(/search=xyznonexistent2178/)
+      await page.getByRole('tab', { name: 'Groups' }).click()
+
+      await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+        { timeout: 10_000 },
+      )
+      await expect(page).toHaveURL(/tab=groups/)
+      await expect(page).toHaveURL(/search=xyznonexistent2178/)
+
+      await page.getByRole('tab', { name: 'Students' }).click()
+      await expect(noStudents).toBeVisible({ timeout: 10_000 })
+    })
+  })
 })
 
 // ── Section 9: Non-admin access ───────────────────────────────────────────────
