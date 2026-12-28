@@ -98,7 +98,7 @@ branch. Re-lettering a spec's self-labels: grep ALL cross-reference forms (`Vect
 `vs X`, bare `(X)`). A vector that already has a matrix row
 keeps its ID — fill that row, allocate nothing.
 A row past `GAP` must point at a spec file holding no static skip.
-`pnpm --filter @repo/web exec vitest run e2e/redteam` must pass after any matrix edit.
+`pnpm --filter @repo/web exec vitest run e2e/redteam/attack-surface.test.ts e2e/redteam/matrix.test.ts e2e/redteam/spec-skips.test.ts` must pass after any matrix edit.
 
 ### Red-Team RPC Specs Must Assert the Full Output Contract
 A red-team spec exercising an RPC's **success or idempotent-replay** path must assert the RPC's documented **return payload**, not merely that it executed without error:
