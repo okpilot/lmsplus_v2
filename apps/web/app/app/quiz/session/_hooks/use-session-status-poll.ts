@@ -12,6 +12,7 @@ import {
   runnerToken,
 } from '../_utils/runner-exit'
 import { sessionStatusSchema } from '../_utils/session-status-schema'
+import { clearUnsent } from '../_utils/unsent-answers-clear'
 import { armHardNavFallback } from './quiz-submit-handlers'
 
 const SESSION_STATUS_POLL_MS = 10_000
@@ -144,6 +145,7 @@ function applyStatus(ctx: ApplyCtx, status: { extraSeconds: number; ended: boole
   if (!status.ended) return
   markRunnerExiting()
   clearActiveSessionIfCurrent(ctx.userId, ctx.sessionId)
+  clearUnsent(ctx.userId, ctx.sessionId)
   ctx.replace(reportUrl('internal_exam', ctx.sessionId))
 }
 

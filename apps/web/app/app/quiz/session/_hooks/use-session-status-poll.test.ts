@@ -630,6 +630,21 @@ describe('useSessionStatusPoll', () => {
   })
 })
 
+describe('the stored answers when the attempt has ended', () => {
+  it('stay while the attempt runs and are removed when the server says it ended', async () => {
+    const key = `quiz-unsent:${USER}:${SESSION}`
+    sessionStorage.setItem(key, '{}')
+    mountPoll()
+    await tick()
+    expect(sessionStorage.getItem(key)).toBe('{}')
+
+    mockFetch.mockResolvedValue(OK(0, true))
+    await tick()
+
+    expect(sessionStorage.getItem(key)).toBeNull()
+  })
+})
+
 describe('the check that the time of an exam is over', () => {
   it('is not offered to an exam that is not polled', () => {
     const { result } = mountPoll({ enabled: false })
@@ -665,5 +680,24 @@ describe('the check that the time of an exam is over', () => {
 
     expect(answer).toBe('ended')
     expect(mockReplace.mock.calls).toEqual(navigations)
+  })
+
+  it.each([
+    ['keeps the exam running with the extra time that the page was opened with', 300, 'running'],
+    ['says that the time is over when the page was opened without extra time', 0, 'over'],
+  ])('%s, when the read gives less', async (_name, initialExtraSeconds, expected) => {
+    mockFetch.mockResolvedValue(OK(0))
+    const { result } = mountPoll({
+      initialExtraSeconds,
+      startedAt: new Date(Date.now() - 100_000).toISOString(),
+      timeLimitSeconds: 60,
+    })
+
+    let answer: string | undefined
+    await act(async () => {
+      answer = await result.current.confirmTimeOver?.(runnerToken())
+    })
+
+    expect(answer).toBe(expected)
   })
 })

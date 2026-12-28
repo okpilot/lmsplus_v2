@@ -31,7 +31,11 @@ type BaseDeps = {
   inFlight: React.RefObject<boolean>
 }
 
-type AnswerDeps = BaseDeps & { storeRef: React.RefObject<AnswerStore> }
+type AnswerDeps = BaseDeps & {
+  storeRef: React.RefObject<AnswerStore>
+  /** Puts the refused answers that are still stored into the queue again. */
+  sendRefused?: () => void
+}
 
 export function buildSharedFor(deps: BaseDeps) {
   return (action: Exclude<QuizPendingAction, null>) => ({
@@ -120,10 +124,12 @@ async function waitForQueuedSaves(
 /**
  * `waitForQueuedSaves` for an action that needs the answers. It also stops when the session is taken
  * over or signed out, and when an answer was refused during the wait. The screen shows each cause.
+ * After the time is over it sends the refused answers one more time. The queue puts them before the submit.
  */
 async function waitForAnswers(deps: AnswerDeps, shared: Shared, timeOver = false) {
   const refusedBefore = deps.storeRef.current.refusals.size
   if (!(await waitForQueuedSaves(deps, shared, timeOver))) return false
+  if (timeOver) deps.sendRefused?.()
   const refused = !timeOver && deps.storeRef.current.refusals.size > refusedBefore
   const ended = isTakenOver(deps.sessionId) || getConnectionStatus() === 'signed-out'
   if (!refused && !ended) return true

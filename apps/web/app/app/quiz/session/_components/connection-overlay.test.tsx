@@ -31,7 +31,7 @@ describe('ConnectionOverlay', () => {
     act(() => setConnectionStatus('signed-out'))
     expect(
       screen.getByText(
-        'Sign in again to continue. Answers not yet saved will need to be entered again.',
+        'Sign in again to continue. Your answers that are not saved yet are sent after that.',
       ),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))

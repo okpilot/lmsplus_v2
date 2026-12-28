@@ -20,6 +20,7 @@ export function useQuizSubmit(opts: {
   userId: string
   sessionId: string
   storeRef: React.RefObject<AnswerStore>
+  sendRefused?: () => void
   router: AppRouterInstance
   isExam?: boolean
   examMode?: DbQuizMode
@@ -40,7 +41,10 @@ export function useQuizSubmit(opts: {
   const [stopped, setStopped] = useState(false)
 
   const setShowFinishDialog = useCallback((next: SetStateAction<boolean>) => {
-    if (next === false) setStopped(false)
+    if (next === false) {
+      setStopped(false)
+      setError(null)
+    }
     setShowDialog(next)
   }, [])
 

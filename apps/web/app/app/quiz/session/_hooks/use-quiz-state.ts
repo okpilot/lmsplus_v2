@@ -1,6 +1,7 @@
 import { useRouter } from 'next/navigation'
 import { useMemo } from 'react'
 import type { QuizStateOpts } from '../../session-types'
+import { unsentKey } from '../_utils/unsent-answers-clear'
 import { checkSender, saveSender } from './answer-senders'
 import { assembleQuizState } from './quiz-state-assembly'
 import { useAnswerEngine } from './use-answer-engine'
@@ -17,9 +18,12 @@ export function useQuizState(opts: QuizStateOpts) {
   const { nav } = sync
   const question = opts.questions[nav.currentIndex]
   const questionId = question?.id ?? ''
+  const questionIds = useMemo(() => opts.questions.map((q) => q.id), [opts.questions])
 
   const engine = useAnswerEngine({
     questionId,
+    questionIds,
+    storageKey: opts.mode === 'discovery' ? undefined : unsentKey(userId, sessionId),
     visitStartedAt: nav.answerStartTime,
     sender: isExam ? saveSender(sync.saveAnswer) : checkSender(sessionId),
     initialAnswers: opts.initialAnswers,
@@ -30,6 +34,7 @@ export function useQuizState(opts: QuizStateOpts) {
     userId,
     sessionId,
     storeRef: engine.storeRef,
+    sendRefused: engine.sendRefused,
     router,
     isExam,
     examMode,
@@ -39,7 +44,6 @@ export function useQuizState(opts: QuizStateOpts) {
     if (!isExam) submit.clearError()
     move(n)
   }
-  const questionIds = useMemo(() => opts.questions.map((q) => q.id), [opts.questions])
 
   return assembleQuizState({
     nav,

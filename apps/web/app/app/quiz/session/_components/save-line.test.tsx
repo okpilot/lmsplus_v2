@@ -43,19 +43,47 @@ describe('SaveLine', () => {
     expect(region).toHaveTextContent('All answers saved')
   })
 
-  it('reloads the page when the student presses Reload page, and offers it no more once the calls go out', () => {
+  it('offers no reload without internet, however long it lasts', () => {
     render(
       <SaveLine
         s={{ isExam: false, answerSaves: { unsaved: 1, refusedNumbers: [], hasAnswers: true } }}
       />,
     )
     act(() => setConnectionStatus('offline'))
+    act(() => vi.advanceTimersByTime(STALL_ESCAPE_MS * 2))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No internet.')
+    expect(screen.queryByRole('button', { name: 'Reload page' })).not.toBeInTheDocument()
+  })
+
+  it('says at the reload offer that unsaved answers are sent again after the reload', () => {
+    render(
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved: 1, refusedNumbers: [], hasAnswers: true } }}
+      />,
+    )
+    act(() => setConnectionStatus('slow'))
+    act(() => vi.advanceTimersByTime(STALL_ESCAPE_MS))
+
+    expect(
+      screen.getByText('Answers that are not saved yet are sent again after the reload.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Reloading loses/)).not.toBeInTheDocument()
+  })
+
+  it('reloads the page when the student presses Reload page, and offers it no more once the calls go out', () => {
+    render(
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved: 1, refusedNumbers: [], hasAnswers: true } }}
+      />,
+    )
+    act(() => setConnectionStatus('slow'))
     act(() => vi.advanceTimersByTime(STALL_ESCAPE_MS))
     fireEvent.click(screen.getByRole('button', { name: 'Reload page' }))
     expect(reload).toHaveBeenCalledTimes(1)
 
     act(() => setConnectionStatus('ok'))
-    act(() => setConnectionStatus('offline'))
+    act(() => setConnectionStatus('slow'))
     expect(screen.queryByRole('button', { name: 'Reload page' })).not.toBeInTheDocument()
   })
 })

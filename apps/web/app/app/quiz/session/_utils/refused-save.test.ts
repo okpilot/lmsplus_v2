@@ -7,12 +7,13 @@ vi.mock('./classify-failure', () => ({
   linkIsDown: async () => false,
 }))
 
-import { mapProgressRpcError } from '../../actions/progress-error-messages'
+import { mapProgressRpcError, SIGN_IN } from '../../actions/progress-error-messages'
 import { _resetConnectionState, getConnectionStatus } from './connection-state'
 import {
   _resetRefusedSave,
   checkHold,
   clearSaveFault,
+  isFinalRefusal,
   isTransientRefusal,
   saveHold,
   submitHold,
@@ -40,6 +41,18 @@ describe('isTransientRefusal over the save_quiz_answer error tokens', () => {
 
   it('does not retry a failed input parse', () => {
     expect(isTransientRefusal('Invalid input')).toBe(false)
+  })
+})
+
+describe('whether the same answer is refused again after a new page', () => {
+  it.each([
+    ['the session has ended', refusal('session_ended').error, true],
+    ['the answer is not valid', refusal('invalid_answer').error, true],
+    ['another device holds the session', refusal('session_taken_over').error, false],
+    ['the sign-in has expired', SIGN_IN, false],
+    ['the server has a fault', GENERIC, false],
+  ])('is decided when %s', (_name, error, final) => {
+    expect(isFinalRefusal(error)).toBe(final)
   })
 })
 
@@ -189,6 +202,46 @@ describe('a resend of a failed call', () => {
   })
 })
 
+describe('the last send before an automatic submit', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    _resetConnectionState()
+    _resetRefusedSave()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('is tried again inside 6 s of its fault and gives up at 6 s, with the other last sends', async () => {
+    const start = Date.now()
+    const first = saveHold(true)
+    const other = saveHold(true)
+    await failAt(first, start, 0)
+    await vi.advanceTimersByTimeAsync(2000)
+    const inside = await failAt(first, start, 5_999)
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(inside.verdict).toBe('retry')
+
+    const outside = await failAt(other, start, 6_000)
+
+    expect(outside.verdict).toBe('done')
+  })
+
+  it.each([
+    ['the earlier saves are in a fault', () => saveHold(), () => {}],
+    ['a session page was opened after a last send failed', () => saveHold(true), clearSaveFault],
+  ])('has its own 6 s when %s', async (_name, createEarlier, openPage) => {
+    const start = Date.now()
+    await failAt(createEarlier(), start, 0)
+    openPage()
+    vi.setSystemTime(start + 5_000)
+    const last = saveHold(true)
+
+    const later = await failAt(last, start, 6_000)
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(later.verdict).toBe('retry')
+  })
+})
+
 describe.each([
   ['a save', saveHold],
   ['an automatic submit', submitHold],
@@ -251,5 +304,37 @@ describe.each([
 
     await expect(result).resolves.toBe(OK)
     expect(send).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('an automatic submit whose status read is aborted each time', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockClassify.mockReset()
+    _resetConnectionState()
+    _resetWithReconnect()
+    _resetRefusedSave()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('ends with an error when the sign-in server answers every second time only', async () => {
+    let checks = 0
+    // The first check gets no answer. A call that our server answered needs no second proof.
+    mockClassify.mockImplementation(async (_thrown?: unknown, responded = false) =>
+      checks++ % 2 === 1 || responded ? 'server' : 'offline',
+    )
+    const aborted = new DOMException('aborted', 'AbortError')
+    const send = vi.fn(
+      () =>
+        new Promise<{ success: boolean }>((_resolve, reject) =>
+          setTimeout(() => reject(aborted), 8_000),
+        ),
+    )
+    const onError = vi.fn()
+    void withReconnect(send, submitHold()).catch(onError)
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+    expect(onError).toHaveBeenCalledWith(aborted)
   })
 })

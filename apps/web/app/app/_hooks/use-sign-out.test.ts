@@ -55,6 +55,35 @@ describe('useSignOut', () => {
     expect(mockAssign).toHaveBeenCalledWith('/')
   })
 
+  it('removes the unsent answers of every session from the tab', async () => {
+    sessionStorage.clear()
+    sessionStorage.setItem('quiz-unsent:user-1:s1', '{}')
+    sessionStorage.setItem('quiz-unsent:user-2:s2', '{}')
+    sessionStorage.setItem('unrelated', 'x')
+    const { result } = renderHook(() => useSignOut())
+
+    await act(async () => {
+      await result.current.signOut()
+    })
+
+    expect(Object.keys(sessionStorage)).toEqual(['unrelated'])
+  })
+
+  it('still loads the login page when the tab storage cannot be used', async () => {
+    const storage = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    const { result } = renderHook(() => useSignOut())
+
+    await act(async () => {
+      await result.current.signOut()
+    })
+
+    expect(storage).toHaveBeenCalled()
+    expect(mockAssign).toHaveBeenCalledWith('/')
+    storage.mockRestore()
+  })
+
   it('reports pending while sign-out is in flight', async () => {
     mockSignOut.mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() => useSignOut())

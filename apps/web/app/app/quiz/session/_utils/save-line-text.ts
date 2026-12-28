@@ -47,7 +47,8 @@ export function saveLineText(input: SaveLineInput): { problem: boolean; text: st
   const { status, timeOver, unsaved, refusedNumbers, hasAnswers } = input
   if (isWaiting(status)) {
     const { start, timeOver: submitted } = WAITING[status]
-    const middle = timeOver ? [submitted] : ['You can continue.', ...unsavedText(input)]
+    const refused = refusedNumbers.length > 0 ? [refusedText(refusedNumbers)] : []
+    const middle = timeOver ? [submitted] : ['You can continue.', ...unsavedText(input), ...refused]
     return { problem: true, text: [start, ...middle, KEEP_OPEN].join(' ') }
   }
   if (refusedNumbers.length > 0) return { problem: true, text: refusedText(refusedNumbers) }

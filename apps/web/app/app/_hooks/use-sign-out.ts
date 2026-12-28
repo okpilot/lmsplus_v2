@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { clearAllUnsent } from '@/app/app/quiz/session/_utils/unsent-answers-clear'
 import { isStaleDeploymentError, reloadOnceForStaleDeployment } from '@/lib/stale-deployment'
 import { afterPageLoad } from '@/lib/utils/after-page-load'
 
@@ -47,6 +48,7 @@ export function useSignOut() {
       if (isStaleDeploymentError(error) && reloadOnceForStaleDeployment()) return
       return failSignOut(error)
     }
+    clearAllUnsent()
     // Full document load: drops the signed-out user's client router cache.
     window.location.assign('/')
   }

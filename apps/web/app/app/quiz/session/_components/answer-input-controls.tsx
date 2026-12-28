@@ -11,6 +11,11 @@ export type Question = NonNullable<QuizState['question']>
 
 type ControlProps = Readonly<{ s: QuizState; question: Question }>
 
+/** For an input that reads the answer only at its mount: an answer that is sent again mounts it again. */
+function inputKey(s: QuizState, question: Question) {
+  return `${question.id}-${s.resentCount}`
+}
+
 // Fail-closed placeholder shared by the ordering/diagram_label controls when the
 // delivered payload violates its render invariant (a data-import bug, since prod
 // data is CHECK-enforced). Extracted so the two clones can't drift in wording.
@@ -43,7 +48,7 @@ export function DialogFillAnswer({ s, question }: Readonly<ControlProps>) {
   const fb = s.currentFeedback?.questionType === 'dialog_fill' ? s.currentFeedback : null
   return (
     <DialogFillInput
-      key={question.id}
+      key={inputKey(s, question)}
       template={question.dialog_template ?? ''}
       onSubmit={s.handleDialogFillAnswer}
       disabled={s.submitting}
@@ -65,7 +70,7 @@ export function OrderingAnswer({ s, question }: Readonly<ControlProps>) {
   if (!items || items.length < 2) return <MissingConfigAlert />
   return (
     <OrderingInput
-      key={question.id}
+      key={inputKey(s, question)}
       items={items}
       onSubmit={s.handleOrderingAnswer}
       disabled={s.submitting}
@@ -89,7 +94,7 @@ export function DiagramLabelAnswer({ s, question }: Readonly<ControlProps>) {
     return <MissingConfigAlert />
   return (
     <DiagramLabelInput
-      key={question.id}
+      key={inputKey(s, question)}
       imageRef={config.image_ref}
       zones={config.zones}
       labels={config.labels}

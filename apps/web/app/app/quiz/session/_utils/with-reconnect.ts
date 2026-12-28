@@ -124,7 +124,7 @@ async function settleWithHold<T>(fn: () => Promise<T>, hold?: Hold<T>): Promise<
   for (;;) {
     const result = await retryUntilSettled(fn)
     // A call that still breaks after the outage got no answer, so it must not start a new minute.
-    const broke = result.kind === 'rethrow' && result.err instanceof TypeError
+    const broke = result.kind === 'rethrow' && gotNoAnswer(result.err)
     const afterOutage = getConnectionStatus() === 'offline' && !broke
     // No `await` between this and `hold`: a hold that sets `slow` again leaves no render between.
     markAnswered()
