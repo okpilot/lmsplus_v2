@@ -18,7 +18,7 @@ jobs:
   lighthouse:
     name: Lighthouse Audit
     runs-on: ubuntu-24.04
-    timeout-minutes: 10 # measured max 4.0 min
+    timeout-minutes: 15 # measured max 4.0 min without the student pages
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,6 +68,9 @@ jobs:
             "SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}" \
             > apps/web/.env.local
 
+      - name: Seed test data
+        run: pnpm --filter @repo/web exec tsx scripts/seed-e2e.ts
+
       - name: Restore Next.js build cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -80,9 +83,40 @@ jobs:
       - name: Build app
         run: pnpm build
 
+      - name: Install Playwright browsers
+        run: pnpm --filter @repo/web exec playwright install chromium
+
+      - name: Sign in the test student
+        id: sign-in
+        run: pnpm --filter @repo/web exec playwright test --project=setup
+
       - name: Run Lighthouse CI
         uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13.9.0
         with:
           configPath: .github/lighthouse/lighthouserc.json
           uploadArtifacts: true
           temporaryPublicStorage: true
+
+      - name: Remove the reports of the public pages
+        if: ${{ !cancelled() && steps.sign-in.outcome == 'success' }}
+        run: rm -rf .lighthouseci
+
+      - name: Run Lighthouse CI on the student pages
+        if: ${{ !cancelled() && steps.sign-in.outcome == 'success' }}
+        uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # v13.9.0
+        with:
+          configPath: .github/lighthouse/student.cjs
+          uploadArtifacts: true
+          artifactName: lighthouse-student
+
+      - name: Check the student pages
+        if: ${{ !cancelled() && steps.sign-in.outcome == 'success' }}
+        run: |
+          jq -rs 'def path: sub("^https?://[^/]+"; "") | sub("[?#].*"; "");
+            "| Page | Opened | Form factor | Performance | Accessibility | Best practices |", "|---|---|---|---|---|---|",
+            (.[] | "| \(.requestedUrl | path) | \(.finalDisplayedUrl | path) | \(.configSettings.formFactor) | \(.categories.performance.score) | \(.categories.accessibility.score) | \(.categories["best-practices"].score) |")
+          ' .lighthouseci/lhr-*.json | tee -a "$GITHUB_STEP_SUMMARY"
+          urls=$(node -p 'JSON.stringify(require("./.github/lighthouse/student.cjs").ci.collect.url)')
+          jq -es --argjson urls "$urls" 'def path: sub("^https?://[^/]+"; "") | sub("[?#].*"; "");
+            all(.[]; (.finalDisplayedUrl | path) == (.requestedUrl | path)) and (map(.requestedUrl) | unique) == ($urls | unique)
+          ' .lighthouseci/lhr-*.json > /dev/null || { echo "::error::A student page has no report, or the run opened another page."; exit 1; }
