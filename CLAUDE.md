@@ -67,7 +67,7 @@ State what is true. Delete the rest.
 - **NEVER** skip plan + plan-critic — every change except a single-file edit under 10 lines (fixup after a review round: always)
 - Explore and execute via subagents (parallel when independent); read every subagent result before acting.
 - **NEVER** execute before tests first (test-author), unless the plan records `Tests first: SKIP — <reason>`
-- **NEVER** run locally what GitHub runs on each PR: no app build, no full style check (`pnpm lint:ci`), no whole test suite, no whole test folder. Local: the type check and the new, changed or failing tests. A local build or app is allowed only for a manual evaluation.
+- **NEVER** run locally what GitHub runs on each PR: no app build, no full style check (`pnpm lint:ci`), no whole test suite, no whole test folder. Local: the type check and the new, changed or failing tests. A local build is allowed only for a manual evaluation.
 - **NEVER** skip the pre-push gate, or drop an agent from a round — branch size never exempts
 - **NEVER** run a review round on an UNCHANGED artifact to chase a clean result — a round follows a FIX
 - **NEVER** push or merge without explicit product owner approval
