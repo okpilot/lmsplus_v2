@@ -92,7 +92,7 @@ Four steps before each test:
 3. Can an existing test catch it with one more line? Yes: add the line, no new test.
 4. Otherwise write one short test. It covers as many cases as it can and stays easy to read.
 
-The steps never remove a test that a security or database rule asks for. A test of a refusal tries one forbidden thing at a time. For all other tests the steps decide.
+The steps never remove a test for security, for a new database call or for a guard. A test of a refusal tries one forbidden thing at a time. For all other tests the steps decide.
 
 Case list:
 1. one value from each group that must behave the same

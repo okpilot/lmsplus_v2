@@ -4,7 +4,7 @@
 - `subagent_type: test-author`, no `isolation`.
 - Brief = the `test-author` template in `.claude/hooks/gate-briefs.json`, `{plan}` and `{branch}` filled. `guard-agent-brief.js` blocks any other brief; SendMessage to test-author is blocked.
 - `{plan}` is `.work/<path>.md`, no segment starting with `.`, an existing regular file inside `.work/`.
-- Skip only when the plan records `Tests first: SKIP — <reason>`: no behaviour change (docs, rules, comments).
+- Skip only when the plan records `Tests first: SKIP — <reason>`: no behaviour change (docs, rules, comments), or the four steps of R-TEST-10 need no new test.
 ## Handling Results
 ### DO
 - Read the terminal message's `EVIDENCE:` line: the failing run's command and summary.
