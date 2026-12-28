@@ -1891,7 +1891,7 @@
     {
       "id": "R-TEST-10",
       "title": "New behaviour comes with its test",
-      "rule": "New or changed behaviour has a test in the same pull request, next to the source file. Logic, a hook or a utility: a unit test. Each new database call of the app (`apps/web/lib/queries/**`, Server Actions): a `*.integration.test.ts` against the real local database. A user flow: a browser test. The cases of the case list below are chosen before the code is written, in the plan or, without a plan, in the pull request. One test for each case is enough.",
+      "rule": "New or changed behaviour has a test in the same pull request, next to the source file. Logic, a hook or a utility: a unit test. Each new database call of the app (`apps/web/lib/queries/**`, Server Actions): a `*.integration.test.ts` against the real local database. A user flow: a browser test. The cases of the case list below are chosen before the code is written, in the plan or, without a plan, in the pull request. The four steps below decide which tests are written.",
       "file": ".claude/skills/code-style/testing.md",
       "line": 79,
       "checkStatus": "not mechanisable",
