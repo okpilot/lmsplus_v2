@@ -62,6 +62,7 @@ When reviewing a diff for test coverage, flag these patterns explicitly:
 
 ### After writing tests
 **Always run the tests you wrote (tier 1)** using the Bash tool: `cd <package-dir> && npx vitest run <test-file>`.
+Never run a whole test suite or a whole test folder. Run only the new, changed or failing tests. The full set runs on GitHub.
 If any test fails, fix it immediately. Never leave broken tests — the whole point is a green suite.
 
 #### Mutation-check every test that pins a mechanism — this is your terminal duty
