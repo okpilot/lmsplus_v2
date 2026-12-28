@@ -600,6 +600,146 @@ describe('the stored answer after the outcome of its send', () => {
   })
 })
 
+/** Gives the options of Q1 in turn. No send has a known outcome: a server fault ate each one. */
+async function giveWithNoOutcome(options: string[], opts: Over) {
+  mockSave.mockResolvedValue({ success: false, error: 'Could not save progress' })
+  mockCheck.mockResolvedValue({ success: false, error: 'Could not save progress' })
+  const m = mount(opts)
+  for (const option of options) {
+    await press(m, (s) => s.handleSelectAnswer(option))
+    await pass(RESENDS_OVER_MS)
+  }
+  m.unmount()
+  resetPage()
+}
+
+const serverHas = (selectedOptionId: string) => ({
+  [Q1]: { selectedOptionId, responseTimeMs: 1 },
+})
+
+describe('a new answer that the tab storage refuses', () => {
+  it('does not leave the older answer to be sent after a reload', async () => {
+    mockSave.mockResolvedValue({ success: false, error: 'Could not save progress' })
+    const before = mount(EXAM)
+    await press(before)
+    await pass(RESENDS_OVER_MS)
+    expect(stored()).toHaveProperty(Q1)
+    const realWrite = Storage.prototype.setItem
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (value.includes('opt-b')) throw new DOMException('full', 'QuotaExceededError')
+      realWrite.call(this, key, value)
+    })
+    holdSends()
+    await press(before, (s) => s.handleSelectAnswer('opt-b'))
+    expect(write).toHaveBeenCalledWith(KEY, expect.stringContaining('opt-b'))
+    write.mockRestore()
+    before.unmount()
+    resetPage()
+
+    mount(EXAM)
+    await pass()
+
+    expect(mockSave).not.toHaveBeenCalled()
+  })
+})
+
+describe('an answer that replaced one with no known outcome', () => {
+  it.each([
+    ['the answer before it', ['opt-a', 'opt-b']],
+    ['the first of two answers before it', ['opt-a', 'opt-b', 'opt-c']],
+  ])('is sent and shown in an exam when the server has %s', async (_l, given) => {
+    await giveWithNoOutcome(given, EXAM)
+
+    const after = mount({ ...EXAM, initialAnswers: serverHas('opt-a') })
+    await pass()
+
+    const newest = { selectedOptionId: given.at(-1) }
+    expect(sentSaves()).toEqual([expect.objectContaining({ questionId: Q1, answer: newest })])
+    expect(after.result.current.existingAnswer).toMatchObject(newest)
+    expect(stored()).toEqual({})
+  })
+
+  it('is sent when the server gives the earlier answer with its keys in another order', async () => {
+    const questions = [question(Q1, 'diagram_label')]
+    const place = (labelId: string) => (s: State) =>
+      s.handleDiagramLabelAnswer([{ zoneId: 'z', labelId }])
+    mockSave.mockResolvedValue({ success: false, error: 'Could not save progress' })
+    const before = mount({ ...EXAM, questions })
+    for (const labelId of ['l1', 'l2']) {
+      await press(before, place(labelId))
+      await pass(RESENDS_OVER_MS)
+    }
+    before.unmount()
+    resetPage()
+
+    mount({
+      ...EXAM,
+      questions,
+      initialAnswers: { [Q1]: { mapping: [{ labelId: 'l1', zoneId: 'z' }], responseTimeMs: 1 } },
+    })
+    await pass()
+
+    expect(sentSaves()).toEqual([
+      expect.objectContaining({ answer: { mapping: [{ zoneId: 'z', labelId: 'l2' }] } }),
+    ])
+  })
+
+  it('is dropped in an exam when the server has an answer that this tab never sent', async () => {
+    await giveWithNoOutcome(['opt-a', 'opt-b'], EXAM)
+    expect(stored()).toHaveProperty(Q1)
+
+    const after = mount({ ...EXAM, initialAnswers: serverHas('opt-z') })
+    await pass()
+
+    expect(mockSave).not.toHaveBeenCalled()
+    expect(after.result.current.existingAnswer?.selectedOptionId).toBe('opt-z')
+    expect(stored()).toEqual({})
+  })
+
+  it('is dropped in practice when the server has an answer', async () => {
+    await giveWithNoOutcome(['opt-a', 'opt-b'], PRACTICE)
+    expect(stored()).toHaveProperty(Q1)
+
+    const after = mount({ ...PRACTICE, initialAnswers: serverHas('opt-a') })
+    await pass()
+
+    expect(mockCheck).not.toHaveBeenCalled()
+    expect(after.result.current.existingAnswer?.selectedOptionId).toBe('opt-a')
+    expect(stored()).toEqual({})
+  })
+})
+
+describe('a stored answer with no earlier answers', () => {
+  it('is still read and sent after a load', async () => {
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({
+        [Q1]: {
+          questionType: 'multiple_choice',
+          answer: { selectedOptionId: 'opt-b' },
+          responseTimeMs: 3_000,
+        },
+      }),
+    )
+
+    const after = mount(EXAM)
+    await pass()
+
+    expect(sentSaves()).toEqual([
+      expect.objectContaining({
+        questionId: Q1,
+        answer: { selectedOptionId: 'opt-b' },
+        timeSpentMs: 3_000,
+      }),
+    ])
+    expect(after.result.current.existingAnswer?.selectedOptionId).toBe('opt-b')
+  })
+})
+
 describe('Discovery', () => {
   it('stores nothing, where practice does', async () => {
     holdSends()

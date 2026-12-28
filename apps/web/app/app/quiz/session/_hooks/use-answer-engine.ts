@@ -1,6 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
-import { putUnsent, readUnsent, removeUnsent } from '../_utils/unsent-answers'
+import {
+  putUnsent,
+  readUnsent,
+  removeUnsent,
+  replacesAnswer,
+  startUnsent,
+} from '../_utils/unsent-answers'
 import type { Answer, AnswerSender, AnswerToSend, SendOutcome } from './answer-senders'
 
 export type RecordedAnswer = DraftAnswer & { state: 'sending' | 'saved' | 'stale' }
@@ -66,18 +72,24 @@ type UnsentOpts = Pick<StartValues, 'initialAnswers'> & {
   storageKey?: string
 }
 
-/** Sends the answers that an earlier page stored, one time per mount. The server's answer wins. */
+/**
+ * Sends the answers that an earlier page stored, one time per mount. The server's answer wins,
+ * unless it is one that the stored exam answer replaced.
+ */
 function useStoredAnswers(
   { initialAnswers = {}, questionIds, storageKey }: UnsentOpts,
+  isPractice: boolean,
   send: (input: AnswerToSend) => Promise<unknown>,
 ) {
   const sent = useRef(false)
   const sendStored = useEffectEvent(() => {
+    startUnsent(storageKey !== undefined)
     if (!storageKey) return
     for (const [questionId, stored] of Object.entries(readUnsent(storageKey))) {
-      if (initialAnswers[questionId] || !questionIds.includes(questionId)) {
-        removeUnsent(storageKey, questionId)
-      } else void send({ ...stored, questionId })
+      const onServer = initialAnswers[questionId]
+      const wins = !onServer || (!isPractice && replacesAnswer(stored, onServer))
+      if (wins && questionIds.includes(questionId)) void send({ ...stored, questionId })
+      else removeUnsent(storageKey, questionId)
     }
   })
   // Not a layout effect: the claim of the device goes out in one, and it must be first.
@@ -110,7 +122,7 @@ export function useAnswerEngine({ questionId, visitStartedAt, sender, ...start }
     applyOutcome(input.questionId, draft, outcome)
     return outcome.kind === 'checked'
   }
-  useStoredAnswers(start, sendAnswer)
+  useStoredAnswers(start, sender.waits, sendAnswer)
 
   /** Resolves true when the answer is accepted: after the check, or at once without a wait. */
   async function recordAnswer(questionType: AnswerToSend['questionType'], answer: Answer) {

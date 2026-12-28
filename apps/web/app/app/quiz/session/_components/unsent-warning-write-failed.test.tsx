@@ -82,3 +82,29 @@ describe('when an unsent answer could not be stored', () => {
     expect(screen.getByText('Reloading loses answers that are not saved.')).toBeInTheDocument()
   })
 })
+
+describe('a session opened after one whose write failed', () => {
+  it('says that its unsaved answers are sent after the sign-in', async () => {
+    await answerWithAFailedWrite()
+    vi.restoreAllMocks()
+    renderHook(() =>
+      useQuizState({
+        userId: 'user-1',
+        sessionId: '00000000-0000-4000-a000-000000000002',
+        questions: QUESTIONS as never,
+        mode: 'exam',
+        examMode: 'mock_exam',
+      }),
+    )
+    _resetConnectionState()
+    render(<ConnectionOverlay />)
+
+    act(() => setConnectionStatus('signed-out'))
+
+    expect(
+      screen.getByText(
+        'Sign in again to continue. Your answers that are not saved yet are sent after that.',
+      ),
+    ).toBeInTheDocument()
+  })
+})

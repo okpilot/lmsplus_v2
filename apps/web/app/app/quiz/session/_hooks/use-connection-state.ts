@@ -21,7 +21,7 @@ export function useConnectionBlocked(): boolean {
   return useSyncExternalStore(subscribeConnection, isConnectionBlocked, isConnectionBlocked)
 }
 
-/** False when the last answer could not be stored. The send that follows each write updates it. */
+/** False when a new page would lose an answer that is not sent yet. The send that follows each write updates it. */
 export function useUnsentAreStored(): boolean {
   return useSyncExternalStore(subscribeConnection, unsentAreStored, () => true)
 }
