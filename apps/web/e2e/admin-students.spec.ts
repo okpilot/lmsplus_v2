@@ -531,13 +531,19 @@ test.describe('Admin Student Management — Filters', () => {
   })
 
   test.describe('pending navigation', () => {
+    // The list request is held until the test releases it.
+    let release: () => void
     test.beforeEach(async ({ page }) => {
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
       await page.route('**/*', async (route) => {
-        if (route.request().headers().rsc) await new Promise((r) => setTimeout(r, 1500))
+        if (route.request().headers().rsc) await held
         await route.continue()
       })
     })
     test.afterEach(async ({ page }) => {
+      release()
       await page.unrouteAll({ behavior: 'wait' })
     })
 
@@ -557,15 +563,15 @@ test.describe('Admin Student Management — Filters', () => {
       await expect(noStudents).toBeHidden()
       await page.getByRole('tab', { name: 'Groups' }).click()
 
-      // The delayed list request takes at least 1500 ms.
+      // The list has not refreshed: its request is still held.
       await expect(page.getByRole('tab', { name: 'Groups' })).toHaveAttribute(
         'aria-selected',
         'true',
-        { timeout: 1_000 },
       )
       await expect(page).toHaveURL(/tab=groups/)
       await expect(page).toHaveURL(/search=xyznonexistent2178/)
 
+      release()
       await page.getByRole('tab', { name: 'Students' }).click()
       await expect(noStudents).toBeVisible({ timeout: 10_000 })
     })

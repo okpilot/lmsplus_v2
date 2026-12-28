@@ -93,6 +93,7 @@ describe('StudentsTabs', () => {
     expect(address.get('search')).toBe('anna')
     expect(address.get('tab')).toBe('groups')
     expect(mockReplace).toHaveBeenCalledTimes(1)
+    expect(mockReplace).toHaveBeenCalledWith('/app/admin/students?search=anna&tab=groups')
   })
 
   it('#2178 AC2: keeps a search that is still loading when Students is opened', async () => {
@@ -103,6 +104,7 @@ describe('StudentsTabs', () => {
     expect(address.get('search')).toBe('anna')
     expect(address.has('tab')).toBe(false)
     expect(mockReplace).toHaveBeenCalledTimes(1)
+    expect(mockReplace).toHaveBeenCalledWith('/app/admin/students?search=anna')
   })
 
   it('#2178 AC3: changes the tab without a server request when nothing is loading', async () => {
@@ -148,6 +150,7 @@ describe('a tab click while the list loads', () => {
     expect(selected()).toBe('Students')
     expect(window.location.search).toBe('?search=anna')
     expect(mockReplace).toHaveBeenCalledTimes(2)
+    expect(mockReplace).toHaveBeenLastCalledWith('/app/admin/students?search=anna')
     await act(async () => release())
   })
 })
