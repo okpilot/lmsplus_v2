@@ -46,7 +46,7 @@ function fakeAdmin(over: Record<string, Spec> = {}) {
               const single = used.includes('single') || used.includes('maybeSingle')
               const data = single ? (rows[0] ?? null) : rows
               const error = isRead && spec.readRows ? null : (spec.error ?? null)
-              Promise.resolve({ data: error ? null : data, error }).then(r)
+              void Promise.resolve({ data: error ? null : data, error }).then(r)
             }
           }
           return (...args: unknown[]) => {

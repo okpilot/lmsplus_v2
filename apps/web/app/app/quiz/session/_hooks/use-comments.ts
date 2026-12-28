@@ -82,7 +82,7 @@ export function useComments(questionId: string) {
     if (questionId !== refs.current.questionId) return
     setError(null)
     setIsLoading(true)
-    fetchInto(questionId, refs.current, {
+    void fetchInto(questionId, refs.current, {
       setComments,
       setError,
       done: () => setIsLoading(false),
