@@ -7,7 +7,7 @@ Writes Vitest unit and integration tests for the functions and React components 
 - Let the agent discover gaps — it often finds untested files.
 - Commit new tests in the round's ONE pooled fixup commit, alongside every other agent's applied findings, after verifying they pass (`agent-workflow.md § PR Batching`). Not a commit of their own.
 - If a new test reveals a bug in production code, treat it as an ISSUE — fix production code first, then commit the test.
-- Run `pnpm test` after committing the agent's tests to confirm nothing regressed; run the new or changed specs, each by path.
+- Run the new or changed tests and specs, each by path. The full set runs on GitHub CI.
 - Review test names and spec titles against `.claude/skills/code-style/testing.md` R-TEST-02.
 - A helper the agent added or changed → re-run test-writer next round for its Vitest unit test (`.claude/skills/code-style/testing.md` R-TEST-05).
 - After test-writer has landed, check `git status --porcelain --untracked-files=all` and reject any path outside its scope: co-located `*.test.*` files, plus files under `apps/web/e2e/` excluding `redteam/`. The scope is brief-enforced, not hook-enforced.
@@ -30,4 +30,4 @@ Writes Vitest unit and integration tests for the functions and React components 
 If the test-writer creates a test that fails because the production code has a bug:
 1. Real issue — fix the production code first (ISSUE-level fix).
 2. Commit both the fix and the test together.
-3. Re-run the full test suite to verify.
+3. Run the tests of the fix again, each by path.

@@ -284,7 +284,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CL
 ## QA pipeline
 Lefthook enforces mechanical gates (blocking). Command list is DATA in `.claude/pipeline.json` — do
 not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml` disagree).
-- **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path is refused. The unit suite runs at `/fullpush` § Actions step 4, the integration tier only in CI.
+- **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path is refused. The new, changed or failing unit tests run at `/fullpush` § Actions step 4, the full set and the integration tier only in CI.
 - **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` line is never edited except to append a marker (Decision 86) — escape hatch: `Ledger-edit-ok: <N|header> — <reason>` trailer.
 - **CI `lint` (pull_request only):** docs-freshness guard (`.claude/hooks/check-docs-freshness.mjs`) — a change to covered code needs its page `.md` changed or trailer `Docs-unchanged: <page> — <reason>`.
 - **CI `lint` (pull_request only):** migration-immutable guard (R-MIG-01, `.claude/hooks/check-migration-immutable.mjs`) and definer-list guard (R-FN-02, `.claude/hooks/check-definer-list.mjs`).

@@ -3,10 +3,10 @@
 import { type ReactNode, useId, useRef } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
-import { ProblemAlert } from '../session/_components/save-line'
 import { useConnectionBlocked, useConnectionState } from '../session/_hooks/use-connection-state'
 import type { QuizPendingAction } from '../session/_hooks/use-quiz-submit'
 import { unavailableText } from '../session/_utils/save-line-text'
+import { ActionStopped } from './finish-quiz-dialog/action-stopped'
 import { DialogBody } from './finish-quiz-dialog/dialog-body'
 import { DialogFooter } from './finish-quiz-dialog/dialog-footer'
 import { isSubmitWarningShown } from './finish-quiz-dialog/finish-quiz-dialog-helpers'
@@ -75,6 +75,7 @@ export function FinishQuizDialog({
     answeredCount,
     totalQuestions,
     submitting,
+    failed: !!error,
     onSubmit,
     onCancel,
     isExam,
@@ -127,18 +128,7 @@ export function FinishQuizDialog({
           cancelDiscardConfirm={cancelDiscardConfirm}
           unavailableId={unavailableId}
         />
-        {unavailable && (
-          <p id={reasonId} className="mt-4 text-caption text-muted-foreground">
-            {unavailable}
-          </p>
-        )}
-        {stopped && !unavailable && !timeExpired && (
-          <div className="mt-4">
-            <ProblemAlert>
-              Stopped: the connection was lost or slow. Press the button again.
-            </ProblemAlert>
-          </div>
-        )}
+        <ActionStopped id={reasonId} unavailable={unavailable} stopped={stopped && !timeExpired} />
 
         <DialogFooter
           answeredCount={answeredCount}

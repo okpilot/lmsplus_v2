@@ -15,7 +15,7 @@ Per acceptance criterion, one slice at a time:
 3. Minimal code to pass. GREEN.
 4. Next criterion.
 
-Done: every criterion has a passing test; `pnpm lint`, `pnpm check-types` and the touched tiers are green. Refactoring belongs to the review stage.
+Done: every criterion has a passing test; `pnpm check-types` and the new or changed tests of the touched tiers are green. Refactoring belongs to the review stage.
 
 ## Seams
 

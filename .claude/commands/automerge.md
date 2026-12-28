@@ -19,14 +19,14 @@ Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Think Firs
 - **Think First** — the answer and its size go into the plan; at "Stop again" the item stops. In autonomous mode, ask the user only when an ambiguity genuinely blocks correctness.
 - **Plan-critic** — an ISSUE or CRITICAL you cannot resolve is NOT self-resolved: stop that item and leave it for the user in the handoff report.
 - **Approval** — the active `/goal` IS the approval. Do not block on user sign-off; record assumptions in the plan and proceed.
-- **Commit** — the authoritative stage-to-command enumeration of hooks is `.claude/pipeline.json` `hooks`; unit tests do NOT run pre-commit (`/fullpush` runs them). End messages with the `Co-Authored-By` trailer.
+- **Commit** — the authoritative stage-to-command enumeration of hooks is `.claude/pipeline.json` `hooks`; unit tests do NOT run pre-commit (`/fullpush` runs the new, changed or failing ones). End messages with the `Co-Authored-By` trailer.
 - **Red-team, ONCE per branch** — if the BRANCH DIFF matches `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger` or the extra path in `.claude/skills/review-gate/agent-red-team.md § Trigger Conditions`.
 
 ## Pre-push gate
 
 The review loop (`.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate) is the pre-push gate and reads the full branch diff; there is no separate PR-level sweep.
 
-- **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration, and the new, changed or failing E2E and red-team specs.
+- **`/fullpush`** — run the full self-audit + check-types, plus conditional migration, and the new, changed or failing unit tests, E2E and red-team specs.
 - **Push** — NEVER push to `master`; always a feature branch + PR. The pre-push hook (security-auditor + dep audit) must pass. After every successful push, with no further round pending, run `/fullpush` § Actions step 11.
 - **Open the PR** — descriptive title + body per `.claude/skills/review-gate/agent-workflow.md` § PR body. End the body with the Claude Code attribution line.
 

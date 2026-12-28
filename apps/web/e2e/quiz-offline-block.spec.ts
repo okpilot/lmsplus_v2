@@ -56,7 +56,7 @@ test.describe('A quiz goes on without internet', () => {
     await page.getByRole('button', { name: 'Next ›' }).click()
     await confirmFirstOption(page)
     await expect(problemLine(page)).toHaveText(
-      'No internet. You can continue. 2 answers are not saved yet. They count only if the connection is back before the time ends. Keep this page open.',
+      'No internet. You can continue. 2 answers are not saved yet. They count only if they are saved before the time ends. Keep this page open.',
     )
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     await page.getByRole('button', { name: 'Next ›' }).click()

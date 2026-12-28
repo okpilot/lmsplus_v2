@@ -3,7 +3,7 @@ import { saveQuizAnswer, saveQuizPosition } from '../../actions/quiz-progress'
 import type { DraftAnswer } from '../../types'
 import { withTakeoverCheck } from './claim-quiz-device'
 import { getConnectionStatus } from './connection-state'
-import { refusedAnswerHold } from './refused-save'
+import { saveHold } from './refused-save'
 import { isTakenOver } from './session-takeover'
 import { withReconnect } from './with-reconnect'
 
@@ -85,7 +85,7 @@ export async function fireProgressSave(opts: {
 }): Promise<SaveResult> {
   if (isTakenOver(opts.sessionId)) return { outcome: 'refused' }
   const save = opts.kind === 'answer' ? saveQuizAnswer : saveQuizPosition
-  const hold = opts.kind === 'answer' ? refusedAnswerHold() : undefined
+  const hold = opts.kind === 'answer' ? saveHold() : undefined
   try {
     const r = await withTakeoverCheck(opts.sessionId, () =>
       withReconnect(() => save(opts.input), hold),

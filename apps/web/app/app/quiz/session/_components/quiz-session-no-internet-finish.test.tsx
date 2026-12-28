@@ -306,31 +306,6 @@ describe('a quiz without internet: finishing', () => {
     expect(net.save).toHaveBeenCalledTimes(1)
     expect(net.finish).toHaveBeenCalledTimes(1)
   })
-
-  it('sends a waiting Submit after the save once Try again works, without a still-saving block', async () => {
-    // A server fault: the call breaks while the link is up.
-    net.save.mockImplementation(() => {
-      throw new Error('500')
-    })
-    mount(EXAM)
-    await answer(1)
-    await openFinishDialog()
-    await confirmSubmit()
-    await pass(10_000)
-    const prompt = screen.getByRole('alertdialog')
-    expect(within(prompt).getByText('Your answer was not saved')).toBeInTheDocument()
-
-    net.hold = true
-    net.save.mockImplementation(() => ({ success: true }))
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Try again' }))
-    await pass(100)
-
-    expect(screen.queryByText('Still saving…')).not.toBeInTheDocument()
-    expect(net.finish).not.toHaveBeenCalled()
-    net.hold = false
-    await release()
-    expect(net.finish).toHaveBeenCalledTimes(1)
-  })
 })
 
 const STOPPED = 'Stopped: the connection was lost or slow. Press the button again.'

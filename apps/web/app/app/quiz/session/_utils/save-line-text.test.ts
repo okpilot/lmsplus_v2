@@ -21,11 +21,11 @@ describe('saveLineText for a problem', () => {
     ],
     [
       { ...OFFLINE, ...EXAM, unsaved: 2 },
-      'No internet. You can continue. 2 answers are not saved yet. They count only if the connection is back before the time ends. Keep this page open.',
+      'No internet. You can continue. 2 answers are not saved yet. They count only if they are saved before the time ends. Keep this page open.',
     ],
     [
       { ...OFFLINE, ...EXAM, unsaved: 1 },
-      'No internet. You can continue. 1 answer is not saved yet. It counts only if the connection is back before the time ends. Keep this page open.',
+      'No internet. You can continue. 1 answer is not saved yet. It counts only if it is saved before the time ends. Keep this page open.',
     ],
     [
       { ...OFFLINE, unsaved: 2 },
@@ -76,7 +76,6 @@ describe('unavailableText', () => {
     ['slow', 'Not available: saving is not finished.'],
     ['ok', null],
     ['signed-out', null],
-    ['save-failed', null],
   ] as const)('of %s is %s', (status, text) => {
     expect(unavailableText(status)).toBe(text)
   })
