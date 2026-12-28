@@ -1022,7 +1022,8 @@
         "touchesStaged follows a suite import chain two hops deep",
         "touchesStaged follows the target's own imports, not only a suite's",
         "touchesStaged terminates on an import cycle instead of looping forever",
-        "touchesStaged does not throw when a reached file imports outside the repo root"
+        "touchesStaged does not throw when a reached file imports outside the repo root",
+        "lists a touched guard and not an untouched one"
       ],
       "note": "#1329 made the import hop TRANSITIVE and shared between the target and suite walks (`reachable`), so neutering it widened from one test to every test that depends on following an import at all."
     },
@@ -1049,7 +1050,8 @@
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",
-        "a --staged run keeps a guard in scope when its target is renamed away"
+        "a --staged run keeps a guard in scope when its target is renamed away",
+        "lists a touched guard and not an untouched one"
       ]
     },
     {
@@ -1585,7 +1587,7 @@
     },
     {
       "id": "ci-plan-every-guard-paths-ignored",
-      "find": "  if (EVERY_GUARD_PATHS.some((p) => changed.has(p))) return loaded\n",
+      "find": "  if (all) return loaded\n",
       "replace": "",
       "expectRed": ["lists every guard when a settings file changes"],
       "note": "A change to the workflow, the tools or the harness must grade every guard."

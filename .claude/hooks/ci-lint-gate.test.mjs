@@ -3,6 +3,7 @@
 // The mutation plan, the required gate and the concurrency of `ci.yml` (#2162). The `run:` blocks
 // run in bash as GitHub runs them (`bash -e`).
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -27,7 +28,7 @@ function runStep(job, env, before = '') {
 
 test('the gate accepts a skipped harness only when the plan succeeded with an empty list', () => {
   assert.match(CI, /PLAN_ENTRIES: \$\{\{ needs\.mutation-plan\.outputs\.entries \}\}/)
-  for (const [plan, harness, entries, passes] of [
+  for (const [plan, harness, entries, passes, lint = 'success'] of [
     ['success', 'success', LIST, true],
     ['success', 'skipped', '[]', true],
     ['success', 'skipped', LIST, false],
@@ -35,14 +36,19 @@ test('the gate accepts a skipped harness only when the plan succeeded with an em
     ['failure', 'skipped', '[]', false],
     ['success', 'failure', '[]', false],
     ['success', 'cancelled', '[]', false],
+    ['success', 'success', LIST, false, 'failure'],
   ]) {
     const r = runStep('lint-gate', {
-      LINT_RESULT: 'success',
+      LINT_RESULT: lint,
       PLAN_RESULT: plan,
       HARNESS_RESULT: harness,
       PLAN_ENTRIES: entries,
     })
-    assert.equal(r.status === 0, passes, `plan ${plan}, harness ${harness}, list ${entries}`)
+    assert.equal(
+      r.status === 0,
+      passes,
+      `lint ${lint}, plan ${plan}, harness ${harness}, list ${entries}`,
+    )
   }
 })
 

@@ -44,6 +44,11 @@ execFileSync('git', ['init', '-q'], { cwd: dir })
 commit({
   '.claude/hooks/alpha.mutations.json': guard('alpha', { ciShards: 2 }),
   '.claude/hooks/beta.mutations.json': guard('beta'),
+  'src/alpha.mjs': 'a\n',
+  'src/alpha.test.mjs': "import './alpha.testkit.mjs'\n",
+  'src/alpha.testkit.mjs': '// kit\n',
+  'src/beta.mjs': 'a\n',
+  'src/beta.test.mjs': '// beta\n',
 })
 
 const plan = (...args) => runNode('--ci-plan', [HARNESS, '--ci-plan', ...args], { cwd: dir })
@@ -59,7 +64,7 @@ test('lists every guard with every shard without a base', () => {
 
 // GROUP: ci-plan-base-ignored
 test('lists a touched guard and not an untouched one', () => {
-  commit({ 'src/alpha.mjs': 'a\n' })
+  commit({ 'src/alpha.testkit.mjs': '// edited\n' })
   assert.deepEqual(listOf(plan('--base', 'HEAD^1')), ALPHA)
 })
 
@@ -76,7 +81,7 @@ test('lists every guard when a settings file changes', () => {
     'package.json',
     'pnpm-lock.yaml',
     'lefthook.yml',
-    '.claude/hooks/run-mutations.mjs',
+    '.claude/hooks/new-file.mjs',
   ]) {
     commit({ [path]: 'changed\n' })
     assert.deepEqual(listOf(plan('--base', 'HEAD^1')), EVERY, path)

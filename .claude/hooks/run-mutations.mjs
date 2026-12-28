@@ -23,7 +23,9 @@
 //                                                               print the CI job list as JSON
 //                                                               `[{ guard, shard }]`, run nothing.
 //                                                               With `--base`: only the guards that
-//                                                               the diff `<ref>..HEAD` touches
+//                                                               the diff `<ref>..HEAD` touches; a
+//                                                               change in `.claude/hooks/` or a
+//                                                               settings file lists every guard
 //         [--jobs N]                                            run up to N mutations concurrently
 //                                                               (default 1). Report lines, exit code
 //                                                               and `onResult` order are the same for
@@ -109,14 +111,14 @@ const BOOLEAN_FLAGS = new Set(['--staged'])
 
 const DATA_SUFFIX = '.mutations.json'
 
-/** A change to one of these can change the grading of every guard. */
+/** A change to one of these, or in `HOOKS_DIR`, can change the grading of every guard. */
 const EVERY_GUARD_PATHS = [
   '.github/workflows/ci.yml',
   'package.json',
   'pnpm-lock.yaml',
   'lefthook.yml',
-  '.claude/hooks/run-mutations.mjs',
 ]
+const HOOKS_DIR = '.claude/hooks/'
 
 // ---------------------------------------------------------------- pure helpers
 
@@ -1229,7 +1231,8 @@ function modeList(root, guard) {
 function selectChanged(root, loaded, base) {
   if (base === undefined) return loaded
   const changed = changedPaths(root, base)
-  if (EVERY_GUARD_PATHS.some((p) => changed.has(p))) return loaded
+  const all = [...changed].some((p) => p.startsWith(HOOKS_DIR) || EVERY_GUARD_PATHS.includes(p))
+  if (all) return loaded
   const readAt = (path) => blobAt(root, 'HEAD', path)
   return loaded.filter(({ file, data }) => touchesStaged(root, file, data, changed, readAt))
 }
