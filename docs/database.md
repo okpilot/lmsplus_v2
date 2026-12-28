@@ -12,7 +12,10 @@ project: lmsplusv2
 > immutability, idempotency, RPC conventions, and the full table schema.
 > Read alongside `docs/security.md` — they are companion documents.
 
-Older texts name a migration by a short number, such as `mig 120`. Numbers 001, 002 and 026 to 157 are file numbers of a deleted folder; list them with `git ls-tree -r --name-only b6505c884 packages/db/migrations`. The live file in `supabase/migrations/` has the same name after its time stamp. The list does not hold 003 to 025 and 158 to 160.
+Older texts name a migration by a short number, such as `mig 120`. Compare the object in the text with each candidate file:
+- 001 to 062: the end of a time stamp of March 2026. List for 041, two files: `ls supabase/migrations | grep '^202603..000041_'`.
+- 001, 002 and 026 to 157: also a file number of a deleted folder. List: `git ls-tree -r --name-only b6505c884 packages/db/migrations`. The live file in `supabase/migrations/` has the same name after its time stamp.
+- 158 to 160: the header of a live file names the number. List: `git grep -lE '[Mm]igration (158|159|160)' -- supabase/migrations`.
 
 ---
 
