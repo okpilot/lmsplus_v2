@@ -637,6 +637,18 @@ describe('the check that the time of an exam is over', () => {
     expect(result.current.confirmTimeOver).toBeUndefined()
   })
 
+  it('fails, so that the sign-in server is asked, when the read gets a 401', async () => {
+    mockFetch.mockResolvedValue(respond(401, { error: 'unauthenticated' }))
+    const { result } = mountPoll()
+
+    let answer: unknown
+    await act(async () => {
+      answer = await result.current.confirmTimeOver?.(runnerToken()).catch((e: unknown) => e)
+    })
+
+    expect(answer).toBeInstanceOf(Error)
+  })
+
   it.each([
     ['opens the report of an ended attempt for the screen that asked', false, [[REPORT]]],
     ['does not move a screen that was opened after the question was asked', true, []],

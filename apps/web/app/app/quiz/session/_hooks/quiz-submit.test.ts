@@ -135,12 +135,15 @@ describe('submitQuizSession', () => {
     expect(mockClearActiveSession).not.toHaveBeenCalled()
   })
 
-  it('returns a generic failure when the finish throws unexpectedly', async () => {
+  it('says that the server has a fault when the finish throws unexpectedly', async () => {
     mockFinishQuizSession.mockRejectedValue(new Error('network error'))
 
     const result = await submitQuizSession(SESSION_ID, USER_ID)
 
-    expect(result).toEqual({ success: false, error: 'Something went wrong. Please try again.' })
+    expect(result).toEqual({
+      success: false,
+      error: 'The server has a fault. Wait a moment and press the button again.',
+    })
     expect(mockClearActiveSession).not.toHaveBeenCalled()
   })
 
@@ -338,11 +341,13 @@ describe('handleSaveSession', () => {
     expect(mockClearActiveSession).not.toHaveBeenCalled()
   })
 
-  it('shows a generic error and stays on the page when the save throws', async () => {
+  it('says that the server has a fault and stays on the page when the save throws', async () => {
     mockSaveQuizForLater.mockRejectedValue(new Error('network error'))
     const opts = makeOpts()
     await handleSaveSession(opts)
-    expect(opts.setError).toHaveBeenCalledWith('Something went wrong. Please try again.')
+    expect(opts.setError).toHaveBeenCalledWith(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
     expect(opts.setSubmitting).toHaveBeenLastCalledWith(false)
     expect(mockRouterReplace).not.toHaveBeenCalled()
     expect(mockClearActiveSession).not.toHaveBeenCalled()
@@ -406,7 +411,9 @@ describe('handleDiscardSession', () => {
     mockDiscardQuiz.mockRejectedValue(new Error('network failure'))
     const opts = makeOpts()
     await handleDiscardSession(opts)
-    expect(opts.setError).toHaveBeenCalledWith('Something went wrong. Please try again.')
+    expect(opts.setError).toHaveBeenCalledWith(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
     expect(opts.setSubmitting).toHaveBeenLastCalledWith(false)
   })
 })
@@ -617,7 +624,7 @@ describe('takeover refusals', () => {
 // ---- the submit after the time is over -------------------------------------
 
 describe('handleSubmitSession after the time is over', () => {
-  function submitAtTimeOver(check: 'over' | 'running' | 'ended' | 'signed-out') {
+  function submitAtTimeOver(check: 'over' | 'running' | 'ended') {
     const calls = { setSubmitting: vi.fn(), setError: vi.fn(), onSuccess: vi.fn() }
     const done = handleSubmitSession({
       userId: USER_ID,
@@ -662,16 +669,6 @@ describe('handleSubmitSession after the time is over', () => {
     expect(mockFinishQuizSession).not.toHaveBeenCalled()
     expect(mockRouterReplace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION_ID))
   })
-
-  it('asks for a new sign-in and sends no finish when the student is signed out', async () => {
-    mockClassify.mockResolvedValue('server')
-    const run = submitAtTimeOver('signed-out')
-    await run.done
-
-    expect(mockFinishQuizSession).not.toHaveBeenCalled()
-    expect(mockRouterReplace).not.toHaveBeenCalled()
-    expect(run.setError).toHaveBeenLastCalledWith(PROGRESS_ERROR_MESSAGES.not_authenticated)
-  })
 })
 
 describe('the text for a call that broke', () => {
@@ -697,5 +694,28 @@ describe('the text for a call that broke', () => {
     })
 
     expect(setError).toHaveBeenLastCalledWith(UNREACHABLE)
+  })
+
+  it.each([
+    ['submit', mockFinishQuizSession, handleSubmitSession],
+    ['save for later', mockSaveQuizForLater, handleSaveSession],
+    ['discard', mockDiscardQuiz, handleDiscardSession],
+  ])('says on %s that the server has a fault', async (_name, action, handler) => {
+    action.mockRejectedValue(new Error('500'))
+    const setError = vi.fn()
+
+    await handler({
+      userId: USER_ID,
+      sessionId: SESSION_ID,
+      answers: TWO_ANSWERS,
+      router: makeRouter() as never,
+      setSubmitting: vi.fn(),
+      setError,
+      onSuccess: vi.fn(),
+    })
+
+    expect(setError).toHaveBeenLastCalledWith(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
   })
 })

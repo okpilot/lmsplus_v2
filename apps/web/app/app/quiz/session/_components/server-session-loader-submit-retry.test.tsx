@@ -127,11 +127,15 @@ describe('the automatic submit of an internal exam', () => {
     mountExam()
     await seconds(70)
     expect(screen.getByRole('button', { name: /submitting/i })).toBeDisabled()
-    expect(screen.queryByText('Something went wrong. Please try again.')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('The server has a fault. Wait a moment and press the button again.'),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveTextContent(SUBMITS_AUTOMATICALLY)
 
     await seconds(20)
-    expect(screen.getByRole('dialog')).toHaveTextContent('Something went wrong. Please try again.')
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
     expect(screen.getByRole('dialog')).toHaveTextContent(NOT_SUBMITTED)
     expect(screen.getByRole('dialog')).not.toHaveTextContent('Auto-submitting in')
     const sent = net.finish.mock.calls.length
@@ -145,6 +149,18 @@ describe('the automatic submit of an internal exam', () => {
     expect(router.replace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION))
   })
 
+  it('is sent again when the server answers that it could not finish', async () => {
+    net.finish.mockReturnValueOnce({
+      success: false,
+      error: 'Could not finish the quiz. Please try again.',
+    })
+    mountExam()
+    await seconds(30)
+
+    expect(net.finish).toHaveBeenCalledTimes(2)
+    expect(router.replace).toHaveBeenCalledWith(reportUrl('internal_exam', SESSION))
+  })
+
   it('goes out after its countdown when a submit from before the end of the time failed', async () => {
     net.finish.mockImplementationOnce(fault)
     mountExam()
@@ -154,7 +170,9 @@ describe('the automatic submit of an internal exam', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Finish/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit Internal Exam' }))
     await seconds(1)
-    expect(screen.getByRole('dialog')).toHaveTextContent('Something went wrong. Please try again.')
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'The server has a fault. Wait a moment and press the button again.',
+    )
 
     await seconds(12)
     expect(screen.getByRole('dialog')).toHaveTextContent(SUBMITS_AUTOMATICALLY)

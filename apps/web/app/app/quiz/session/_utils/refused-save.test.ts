@@ -219,6 +219,24 @@ describe.each([
     expect(send.mock.calls.length).toBeLessThanOrEqual(3)
   })
 
+  it('ends, and the next call runs, when each send breaks and the sign-in server answers', async () => {
+    // As the real check: a thrown TypeError that is passed to it reads as no connection.
+    mockClassify.mockImplementation(async (thrown?: unknown) =>
+      thrown instanceof TypeError ? 'offline' : 'server',
+    )
+    const send = vi.fn().mockRejectedValue(NO_CONNECTION)
+    const onRefused = vi.fn()
+    void withReconnect<typeof OK>(send, createHold()).catch(onRefused)
+    const next = vi.fn().mockResolvedValue(OK)
+    void withReconnect<typeof OK>(next)
+
+    // About 14 s of trusted network errors in each run, and one minute of faults.
+    await vi.advanceTimersByTimeAsync(180_000)
+
+    expect(onRefused).toHaveBeenCalledWith(NO_CONNECTION)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
   it('is sent again after a fault that follows more than a minute without a connection', async () => {
     const send = vi.fn().mockRejectedValueOnce(FAULT).mockRejectedValue(NO_CONNECTION)
     const result = withReconnect<typeof OK>(send, createHold())

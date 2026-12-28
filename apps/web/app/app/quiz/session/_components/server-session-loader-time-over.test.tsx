@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const net = vi.hoisted(() => ({
   down: false,
   signedOut: false,
+  signInSilent: false,
   hold: false,
   held: [] as Array<() => void>,
   check: vi.fn(),
@@ -50,8 +51,15 @@ vi.mock('../../actions/end-discovery', () => ({
 }))
 // The auth probe is outside the app: it answers what the network state says.
 vi.mock('../_utils/classify-failure', () => ({
-  classifyFailure: () =>
-    Promise.resolve(net.signedOut ? 'signed-out' : net.down ? 'offline' : 'server'),
+  // It uses its arguments as the real check does: a passed TypeError is a lost connection, and
+  // without an answer of the sign-in server only a call that our server answered is a server fault.
+  classifyFailure: (thrown?: unknown, responded = false) => {
+    if (thrown instanceof TypeError) return Promise.resolve('offline')
+    if (net.signedOut) return Promise.resolve('signed-out')
+    if (net.down) return Promise.resolve('offline')
+    if (net.signInSilent) return Promise.resolve(responded ? 'server' : 'offline')
+    return Promise.resolve('server')
+  },
   linkIsDown: () => Promise.resolve(net.down),
 }))
 
@@ -95,14 +103,17 @@ const server = {
 }
 const respond = (status: number, body: unknown) => () =>
   Promise.resolve({ ok: status === 200, status, json: async () => body })
-const running = (extraSeconds = 0) => respond(200, { extraSeconds, ended: false })
+const running =
+  (extraSeconds = 0) =>
+  (_signal?: AbortSignal) =>
+    respond(200, { extraSeconds, ended: false })()
 const hangs = (signal: AbortSignal) =>
   new Promise((_resolve, reject) => {
     signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
   })
 
-/** An internal exam whose time, as the browser knows it, ends 10 s after it is opened. */
-function mountExam() {
+/** An internal exam whose time, as the browser knows it, ends `left` s after it is opened. */
+function mountExam(left = 10) {
   const sessionId = `00000000-0000-4000-b000-${String(++sessions).padStart(12, '0')}`
   // A reload was already done once, so a 401 or 403 does not reload the test page again.
   const blockReload = () => sessionStorage.setItem(`session-status-reload:${sessionId}`, '1')
@@ -111,7 +122,7 @@ function mountExam() {
     sessionId,
     mode: 'internal_exam' as const,
     questionIds: QUESTIONS.map((q) => q.id),
-    startedAt: new Date(Date.now() - 50_000).toISOString(),
+    startedAt: new Date(Date.now() - (60 - left) * 1_000).toISOString(),
     timeLimitSeconds: 60,
     passMark: 75,
     extraSeconds: 0,
@@ -171,6 +182,7 @@ beforeEach(() => {
   localStorage.clear()
   net.down = false
   net.signedOut = false
+  net.signInSilent = false
   net.hold = false
   net.held = []
   for (const fake of [net.save, net.finish]) fake.mockReset()
@@ -189,6 +201,7 @@ afterEach(async () => {
   cleanup()
   net.down = false
   net.signedOut = false
+  net.signInSilent = false
   server.answer = running()
   window.dispatchEvent(new Event('online'))
   await seconds(75)
@@ -197,6 +210,7 @@ afterEach(async () => {
 })
 
 const EXPIRED = 'Time expired!'
+const FAULT_TEXT = 'The server has a fault. Wait a moment and press the button again.'
 
 describe('an internal exam whose time is over in the browser', () => {
   it('goes on when extra time was given without a connection, and is submitted at the new end', async () => {
@@ -215,6 +229,7 @@ describe('an internal exam whose time is over in the browser', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     // The submit that was not needed leaves no error behind.
     expect(document.body.textContent).not.toContain('Something went wrong')
+    expect(document.body.textContent).not.toContain('The server has a fault')
     await press(/^Next/)
     expect(screen.getByText('Stem 2')).toBeInTheDocument()
 
@@ -272,5 +287,51 @@ describe('an internal exam whose time is over in the browser', () => {
 
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Your sign-in has expired')
     expect(net.finish).not.toHaveBeenCalled()
+  })
+
+  it('shows no error while neither the status read nor the sign-in server answers, and is submitted after the reconnect', async () => {
+    mountExam()
+    server.answer = hangs
+    net.signInSilent = true
+    // More than one minute after the first read that got no answer.
+    await seconds(130)
+
+    expect(document.body.textContent).not.toContain('Something went wrong. Please try again.')
+    expect(document.body.textContent).not.toContain(FAULT_TEXT)
+    expect(net.finish).not.toHaveBeenCalled()
+
+    server.answer = running()
+    net.signInSilent = false
+    window.dispatchEvent(new Event('online'))
+    await seconds(20)
+    expect(net.finish).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the error after one minute when the status read hangs and the sign-in server answers', async () => {
+    mountExam()
+    server.answer = hangs
+    await seconds(70)
+    expect(document.body.textContent).not.toContain(FAULT_TEXT)
+
+    await seconds(60)
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(FAULT_TEXT)
+    expect(net.finish).not.toHaveBeenCalled()
+  })
+
+  it('is submitted without a press after a 401 of the status read when the student is signed in', async () => {
+    const { blockReload } = mountExam()
+    blockReload()
+    server.answer = respond(401, { error: 'unauthenticated' })
+    // The automatic submit starts at 20 s, so its first status read gets the 401.
+    await seconds(21)
+    expect(screen.getByRole('button', { name: /submitting/i })).toBeDisabled()
+    expect(net.finish).not.toHaveBeenCalled()
+
+    server.answer = running()
+    await seconds(20)
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(net.finish).toHaveBeenCalledTimes(1)
   })
 })

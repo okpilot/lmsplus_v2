@@ -16,9 +16,7 @@ export type SessionMode = QuizMode
  * Asks the server if the time of the exam is over. `token` is the runner that submits (`runnerToken`).
  * It rejects when the server gives no usable answer.
  */
-export type ConfirmTimeOver = (
-  token: number,
-) => Promise<'over' | 'running' | 'ended' | 'signed-out'>
+export type ConfirmTimeOver = (token: number) => Promise<'over' | 'running' | 'ended'>
 
 export type QuizStateOpts = {
   userId: string
