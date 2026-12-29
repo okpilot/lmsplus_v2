@@ -32,7 +32,7 @@ export async function ensureNoConsentUser(user: NoConsentUser): Promise<string> 
   return userId
 }
 
-async function deleteConsents(
+export async function deleteConsents(
   admin: ReturnType<typeof getAdminClient>,
   userId: string,
   label: string,
