@@ -188,8 +188,14 @@ const specs: Record<string, Spec> = {
     hostile: { questionId: badUuid, body: fc.oneof(overLimitText(2000), fc.constant('')) },
   },
   deleteComment: { valid: { commentId: UUID }, hostile: { commentId: badUuid } },
-  discardQuiz: { valid: { sessionId: UUID }, hostile: { sessionId: badUuid } },
-  discardQuizAndRefresh: { valid: { sessionId: UUID }, hostile: { sessionId: badUuid } },
+  discardQuiz: {
+    valid: { sessionId: UUID, deviceId: UUID },
+    hostile: { sessionId: badUuid, deviceId: badUuid },
+  },
+  discardQuizAndRefresh: {
+    valid: { sessionId: UUID, deviceId: UUID },
+    hostile: { sessionId: badUuid, deviceId: badUuid },
+  },
   discardSavedQuizAndRefresh: sessionOnly,
   deleteDraft: draftOnly,
   deleteDraftAndRefresh: draftOnly,
