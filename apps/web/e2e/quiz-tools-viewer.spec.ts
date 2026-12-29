@@ -234,7 +234,7 @@ test.describe('Quiz figure viewer', () => {
   })
 
   test.describe('phone', () => {
-    test.use({ hasTouch: true })
+    test.use({ isMobile: true, hasTouch: true })
 
     test('phone: viewer and calculator fill the screen and the + button zooms', async ({
       page,
