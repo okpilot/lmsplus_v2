@@ -1,3 +1,4 @@
+import { AuthApiError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetClaims, mockGetUser } = vi.hoisted(() => ({
@@ -115,14 +116,14 @@ describe('verifySessionUser', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('returns null and logs without a user lookup when claims verification errors', async () => {
+  it('returns null and logs the code, not the message, when claims verification errors', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    mockGetClaims.mockResolvedValue({ data: null, error: new Error('Invalid JWT signature') })
+    mockGetClaims.mockResolvedValue({
+      data: null,
+      error: new AuthApiError('text of the request\nsecond line', 403, 'bad_jwt'),
+    })
     await expect(verify()).resolves.toBeNull()
-    expect(spy).toHaveBeenCalledWith(
-      '[verifySessionUser] getClaims failed:',
-      'Invalid JWT signature',
-    )
+    expect(spy.mock.calls).toEqual([['[verifySessionUser] getClaims failed:', 'bad_jwt', 403]])
     expect(mockGetUser).not.toHaveBeenCalled()
   })
 

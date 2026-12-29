@@ -10,7 +10,7 @@
  *          null (route.ts). record_login() is only called AFTER the
  *          user check passes, so an unauthenticated request
  *          never reaches the RPC. The proxy matcher includes /auth/login-complete
- *          (proxy.ts line 126) but does not redirect that path itself — the
+ *          (proxy.ts) but does not redirect that path itself — the
  *          route handler is the guard.
  *
  * Closes: GitHub issue #296 (PR-5 redteam auth-callback).
