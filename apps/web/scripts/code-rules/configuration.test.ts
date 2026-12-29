@@ -1,5 +1,8 @@
 // @vitest-environment node
 // R-AUTH-01, R-AUTH-06, R-SECRET-02: three configuration values stay as they are listed here.
+// Import boundaries (`.claude/skills/code-style/components.md`, `.claude/skills/nextjs-patterns/SKILL.md`):
+// `apps/web/lib` holds no `.tsx` file, the workspace lists no state library and `packages/db` lists
+// no `react`.
 // R-SECRET-02 forbids each new line in the ignore list of the secret scanner. Only remove lines from
 // ALLOWED_IGNORE_LINES.
 // Not covered:
@@ -12,7 +15,8 @@
 //   example after destructuring;
 // - that the password of a listed call still comes from its schema;
 // - the password minimum of production (R-AUTH-08);
-// - a pull request that changes the ignore list and ALLOWED_IGNORE_LINES together. A review flags it.
+// - a pull request that changes the ignore list and ALLOWED_IGNORE_LINES together. A review flags it;
+// - a library that a `package.json` lists under another name (`npm:` alias).
 // Not covered yet (#2321): the minimum of 8 characters and the refusal of a leaked password. #2321
 // changes every place, the list and PASSWORD_MINIMUM together.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -374,5 +378,64 @@ describe('ignore list of the secret scanner', () => {
     ['the same lines', 'a\nb\n', ['a', 'b']],
   ])('counts %s', (_case, text, lines) => {
     expect(ignoreLines(text)).toEqual(lines)
+  })
+})
+
+// ---- Import boundaries ----
+
+const STATE_LIBRARIES = [
+  'redux',
+  '@reduxjs/toolkit',
+  'zustand',
+  'jotai',
+  'mobx',
+  'recoil',
+  'valtio',
+]
+const DEPENDENCY_GROUPS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+]
+const DB_MANIFEST = 'packages/db/package.json'
+
+/** The `package.json` of the root and of each folder in `apps` and `packages` that has one. */
+function packageManifests(): string[] {
+  const folders = ['apps', 'packages'].flatMap((parent) =>
+    readdirSync(join(REPO, parent)).map((name) => `${parent}/${name}`),
+  )
+  return ['package.json', ...folders.map((folder) => `${folder}/package.json`)].filter((path) =>
+    existsSync(join(REPO, path)),
+  )
+}
+
+function listedDependencies(manifest: string): string[] {
+  const json: Record<string, object | undefined> = JSON.parse(readRepoFile(manifest))
+  return DEPENDENCY_GROUPS.flatMap((group) => Object.keys(json[group] ?? {}))
+}
+
+describe('import boundaries', () => {
+  it('keep component files out of the library folder of the app', () => {
+    const files = filesUnder(join(REPO, 'apps/web/lib')).map((path) =>
+      relative(REPO, path).split(sep).join('/'),
+    )
+    expect(files).toContain(RECOVERY_CODE)
+    expect(files.filter((file) => file.endsWith('.tsx'))).toEqual([])
+  })
+
+  it('keep state libraries out of the workspace and React out of the database package', () => {
+    const manifests = packageManifests()
+    expect(manifests).toEqual(
+      expect.arrayContaining(['package.json', 'apps/web/package.json', DB_MANIFEST]),
+    )
+    expect(listedDependencies(DB_MANIFEST)).toContain('zod')
+    const stateLibraries = manifests.flatMap((manifest) =>
+      listedDependencies(manifest)
+        .filter((name) => STATE_LIBRARIES.includes(name))
+        .map((name) => `${manifest} ${name}`),
+    )
+    expect(stateLibraries).toEqual([])
+    expect(listedDependencies(DB_MANIFEST)).not.toContain('react')
   })
 })
