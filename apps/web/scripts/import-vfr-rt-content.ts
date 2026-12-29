@@ -78,6 +78,13 @@ if (PRUNE && !REPLACE) {
   console.error('--prune only means anything with --replace.')
   process.exit(1)
 }
+const unknownFlag = process.argv
+  .slice(2)
+  .find((arg) => arg.startsWith('-') && arg !== '--replace' && arg !== '--prune')
+if (unknownFlag !== undefined) {
+  console.error(`Unknown argument: ${unknownFlag}`)
+  process.exit(1)
+}
 
 const db = createLocalClient()
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'

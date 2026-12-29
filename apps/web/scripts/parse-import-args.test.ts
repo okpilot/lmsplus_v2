@@ -21,26 +21,29 @@ describe('parseImportArgs', () => {
     expect(parseImportArgs([])).toEqual({ file: '', baseDir: '' })
   })
 
-  it('ignores a trailing flag that has no value after it', () => {
-    expect(parseImportArgs(['--file', 'q.json', '--base-dir'])).toEqual({
-      file: 'q.json',
-      baseDir: '',
-    })
+  it.each([
+    ['--file', ['--file']],
+    ['--base-dir', ['--file', 'q.json', '--base-dir']],
+    ['--file', ['--file', '']],
+  ])('stops when %s has no value: %j', (flag, argv) => {
+    expect(() => parseImportArgs(argv)).toThrow(new Error(`Missing value for ${flag}`))
   })
 
-  it('ignores arguments it does not recognise', () => {
-    expect(parseImportArgs(['--verbose', '--file', 'q.json'])).toEqual({
-      file: 'q.json',
-      baseDir: '',
-    })
+  it.each([
+    ['--sync-content', ['--sync-content', '--file', 'q.json']],
+    ['--sync-content', ['--file', 'q.json', '--sync-content']],
+    ['q.json', ['q.json']],
+  ])('stops on the unknown argument %s: %j', (unknown, argv) => {
+    expect(() => parseImportArgs(argv)).toThrow(new Error(`Unknown argument: ${unknown}`))
   })
 
-  // The case the `else if` exists for. With two flags it cannot change the outcome — the run dies
-  // on the bogus `file` first — so this pins the parser's contract rather than a live symptom:
-  // a value consumed by one flag is never re-read by another.
-  it('never lets one flag consume a value another flag already took', () => {
-    const { file, baseDir } = parseImportArgs(['--file', '--base-dir', '/d'])
-    expect(file).toBe('--base-dir')
-    expect(baseDir).toBe('')
+  it('accepts a value that starts with a dash', () => {
+    expect(parseImportArgs(['--file', '-q.json'])).toEqual({ file: '-q.json', baseDir: '' })
+  })
+
+  it('never reads the value of one flag as another flag', () => {
+    expect(() => parseImportArgs(['--file', '--base-dir', '/d'])).toThrow(
+      new Error('Unknown argument: /d'),
+    )
   })
 })

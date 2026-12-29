@@ -1,36 +1,21 @@
 /**
- * Argv parsing for scripts/import-questions.ts, extracted so it can be tested at all: that file
- * has ZERO exports and INVOKES `main()` at module scope (last line, no `require.main` guard), so
- * merely importing it runs the whole importer. Under Vitest that reaches `parseArgs`'s
- * `process.exit(1)` — argv carries no `--file` — and kills the worker. The same reason
- * `replace-planning.ts` exists.
+ * Argv parsing for scripts/import-questions.ts. It is a separate file because an import of that
+ * script runs the importer.
  *
- * Worth extracting because the branching here is genuinely fiddly. Two INDEPENDENT `if`s over a
- * hoisted `next` can pair a flag with a value a previous branch already consumed, because the
- * first branch advances `i` and the second then tests the new `args[i]` against the stale `next`.
- * `else if` makes the branches mutually exclusive so that cannot arise.
- *
- * Note what this does NOT claim: with only two flags the buggy form was not reachable in a way
- * that changed the outcome — `--file --base-dir /d` sets `file` to `'--base-dir'` either way, and
- * the run dies on that filename before `baseDir` is read. A flag-shaped VALUE is still consumed
- * as a value (`--base-dir --file x` yields `baseDir: '--file'`) in both forms; rejecting that is
- * a separate decision this parser deliberately does not make, since a path may legitimately
- * begin with a dash. The `else if` guards the third flag nobody has added yet.
+ * A value may start with a dash, because a path may.
  */
 export type ImportArgs = { file: string; baseDir: string }
 
 export function parseImportArgs(argv: readonly string[]): ImportArgs {
   let file = ''
   let baseDir = ''
-  for (let i = 0; i < argv.length; i++) {
-    const next = argv[i + 1]
-    if (argv[i] === '--file' && next) {
-      file = next
-      i++
-    } else if (argv[i] === '--base-dir' && next) {
-      baseDir = next
-      i++
-    }
+  for (let i = 0; i < argv.length; i += 2) {
+    const flag = argv[i]
+    const value = argv[i + 1]
+    if (flag !== '--file' && flag !== '--base-dir') throw new Error(`Unknown argument: ${flag}`)
+    if (!value) throw new Error(`Missing value for ${flag}`)
+    if (flag === '--file') file = value
+    else baseDir = value
   }
   return { file, baseDir }
 }
