@@ -112,7 +112,8 @@ describe('next.config — security headers', () => {
       expect(csp).toContain("frame-ancestors 'none'")
       const directives = csp.split(';').map((d) => d.trim())
       expect(directives).toContain("object-src 'none'")
-      expect(directives).toContain("base-uri 'self'")
+      expect(directives).toContain("base-uri 'none'")
+      expect(directives).toContain("form-action 'self'")
     })
   })
 
