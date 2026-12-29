@@ -543,6 +543,9 @@
 | TX | record_auth_event-p_metadata-caller-text-in-audit-log | MEDIUM | rpc-auth-event-metadata-forgery.spec.ts | BLOCKED | #2297 | input-injection |
 | TY | quiz-function-list-limits-nested-array | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | input-injection |
 | TZ | check_non_mc_answer-oversized-right-answer | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | answer-oracle |
+| UG | discardQuiz-taken-over-device-and-hostile-deviceId | MEDIUM | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | auth-bypass |
+| UH | discardQuiz-deviceId-foreign-session-takeover-answer | LOW | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | enumeration |
+| UI | discardQuiz-claim_quiz_session-parallel-takeover | MEDIUM | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | race |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
