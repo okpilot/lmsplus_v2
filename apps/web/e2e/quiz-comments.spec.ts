@@ -13,7 +13,12 @@ async function openComments(page: Page) {
   const read = page.waitForResponse(
     (r) => r.request().method() === 'GET' && r.url().includes('/api/quiz/comments'),
   )
-  await page.getByRole('button', { name: 'Comments', exact: true }).click()
+  const tab = page.getByRole('button', { name: 'Comments', exact: true })
+  // A click before the page is ready is lost.
+  await expect(async () => {
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-pressed', 'true', { timeout: 500 })
+  }).toPass({ timeout: 15_000 })
   expect((await read).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
 }
