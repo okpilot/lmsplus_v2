@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { Resend } from 'resend'
 
 type SendEmailArgs = {
@@ -96,39 +97,108 @@ type Chunk = {
   from: string
   messages: readonly EmailMessage[]
   offset: number
+  ids?: readonly string[]
 }
 
-/** One chunk; retries only a 429 (the SDK does not retry). */
-async function sendChunk(
-  resend: Resend,
-  { from, messages, offset }: Readonly<Chunk>,
-): Promise<BatchResult> {
-  const payload = messages.map((m) => ({ from, ...m }))
+/** Errors after which a chunk with an idempotency key is sent again: the outcome is unknown, or another run sends it now. */
+const KEYED_RETRY_ERRORS: readonly string[] = [
+  'concurrent_idempotent_requests',
+  'application_error',
+  'internal_server_error',
+  'service_unavailable',
+]
+
+const chunkKey = (ids: readonly string[], payload: readonly unknown[]) =>
+  `batch/${createHash('sha256')
+    .update(JSON.stringify([ids, payload]))
+    .digest('hex')}`
+
+type Payload = (EmailMessage & { from: string })[]
+
+/**
+ * Posts one chunk; returns the per-message errors, or null when the chunk failed.
+ * Retries a 429, and with `ids` also `KEYED_RETRY_ERRORS` and a throw (the SDK does not retry).
+ */
+async function postChunk(resend: Resend, payload: Payload, ids: Chunk['ids']) {
+  const keyed = ids && { idempotencyKey: chunkKey(ids, payload) }
   for (let attempt = 0; ; attempt++) {
+    let headers: Record<string, string> | null = null
     try {
-      const res = await resend.batch.send(payload, { batchValidation: 'permissive' })
-      if (!res.error) {
-        const bad = new Map((res.data.errors ?? []).map((e) => [e.index, e.message]))
-        for (const [i, message] of bad)
-          console.error('[sendEmailBatch] message failed', offset + i, message)
-        const rows = all(0, messages.length)
-        return {
-          sent: rows.filter((i) => !bad.has(i)).map((i) => offset + i),
-          failed: [...bad.keys()].map((i) => ({ index: offset + i, error: 'send_failed' })),
-        }
-      }
+      const res = await resend.batch.send(payload, { batchValidation: 'permissive', ...keyed })
+      if (!res.error) return res.data.errors ?? []
       console.error('[sendEmailBatch] Resend error:', res.error.message)
-      if (res.error.name !== 'rate_limit_exceeded' || attempt >= MAX_RETRIES) break
-      await new Promise((r) => setTimeout(r, retryWaitMs(res.headers)))
+      const { name } = res.error
+      if (name !== 'rate_limit_exceeded' && !(keyed && KEYED_RETRY_ERRORS.includes(name)))
+        return null
+      headers = res.headers
     } catch (e) {
       console.error(
         '[sendEmailBatch] Unexpected error:',
         e instanceof Error ? e.message : String(e),
       )
-      break
+      if (!keyed) return null
     }
+    if (attempt >= MAX_RETRIES) return null
+    const waitMs = retryWaitMs(headers)
+    await new Promise((r) => setTimeout(r, waitMs))
   }
-  return failAll(offset, messages.length)
+}
+
+async function sendChunk(
+  resend: Resend,
+  { from, messages, offset, ids }: Readonly<Chunk>,
+): Promise<BatchResult> {
+  const payload = messages.map((m) => ({ from, ...m }))
+  const errors = await postChunk(resend, payload, ids)
+  if (!errors) return failAll(offset, messages.length)
+  const bad = new Map(errors.map((e) => [e.index, e.message]))
+  for (const [i, message] of bad)
+    console.error('[sendEmailBatch] message failed', offset + i, message)
+  const rows = all(0, messages.length)
+  return {
+    sent: rows.filter((i) => !bad.has(i)).map((i) => offset + i),
+    failed: [...bad.keys()].map((i) => ({ index: offset + i, error: 'send_failed' })),
+  }
+}
+
+type BatchOptions = {
+  /** One per message: what the mail is about. Same ids and content within 24 hours: no second mail. */
+  ids?: readonly string[]
+  /** Called with positions in `messages` after each chunk with a sent mail, before the next chunk. */
+  onChunkSent?: (sent: number[]) => Promise<void>
+}
+
+async function reportSent(sent: number[], onChunkSent: BatchOptions['onChunkSent']) {
+  if (!onChunkSent || sent.length === 0) return
+  try {
+    await onChunkSent(sent)
+  } catch (e) {
+    console.error(
+      '[sendEmailBatch] onChunkSent failed:',
+      e instanceof Error ? e.message : String(e),
+    )
+  }
+}
+
+async function sendChunks(
+  resend: Resend,
+  { from, messages, ids }: Readonly<Omit<Chunk, 'offset'>>,
+  onChunkSent: BatchOptions['onChunkSent'],
+): Promise<BatchResult> {
+  const result: BatchResult = { sent: [], failed: [] }
+  for (let offset = 0; offset < messages.length; offset += BATCH_SIZE) {
+    const end = offset + BATCH_SIZE
+    const r = await sendChunk(resend, {
+      from,
+      messages: messages.slice(offset, end),
+      offset,
+      ids: ids?.slice(offset, end),
+    })
+    result.sent.push(...r.sent)
+    result.failed.push(...r.failed)
+    await reportSent(r.sent, onChunkSent)
+  }
+  return result
 }
 
 /**
@@ -136,7 +206,10 @@ async function sendChunk(
  * Same no-key / no-EMAIL_FROM behaviour as `sendEmail`.
  * Indexes in the result are positions in `messages`.
  */
-export async function sendEmailBatch(messages: readonly EmailMessage[]): Promise<BatchResult> {
+export async function sendEmailBatch(
+  messages: readonly EmailMessage[],
+  { ids, onChunkSent }: BatchOptions = {},
+): Promise<BatchResult> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) {
     if (process.env.NODE_ENV === 'production') {
@@ -144,23 +217,14 @@ export async function sendEmailBatch(messages: readonly EmailMessage[]): Promise
       return failAll(0, messages.length)
     }
     console.log('[email] (dev, no RESEND_API_KEY) would send batch:', { count: messages.length })
-    return { sent: all(0, messages.length), failed: [] }
+    const sent = all(0, messages.length)
+    await reportSent(sent, onChunkSent)
+    return { sent, failed: [] }
   }
   const from = process.env.EMAIL_FROM
   if (!from) {
     console.warn('[sendEmailBatch] EMAIL_FROM not configured')
     return failAll(0, messages.length)
   }
-  const resend = new Resend(apiKey)
-  const result: BatchResult = { sent: [], failed: [] }
-  for (let offset = 0; offset < messages.length; offset += BATCH_SIZE) {
-    const r = await sendChunk(resend, {
-      from,
-      messages: messages.slice(offset, offset + BATCH_SIZE),
-      offset,
-    })
-    result.sent.push(...r.sent)
-    result.failed.push(...r.failed)
-  }
-  return result
+  return sendChunks(new Resend(apiKey), { from, messages, ids }, onChunkSent)
 }

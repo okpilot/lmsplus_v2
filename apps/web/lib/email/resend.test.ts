@@ -336,4 +336,150 @@ describe('sendEmailBatch', () => {
     expect(result.sent).toEqual([])
     expect(result.failed.map((f) => f.index)).toEqual([0, 1])
   })
+
+  const idsFor = (n: number) => range(0, n).map((i) => `code-${i}`)
+  const failedWith = (name: string) => ({
+    data: null,
+    error: { name, message: 'x' },
+    headers: null,
+  })
+  const keys = () =>
+    mockBatchSend.mock.calls.map((c) => (c[1] as { idempotencyKey?: string }).idempotencyKey)
+  const keysOfRun = async (messages: ReturnType<typeof msgs>, ids: string[]) => {
+    mockBatchSend.mockClear()
+    await sendEmailBatch(messages, { ids })
+    return keys()
+  }
+
+  it('gives a packet the same key for the same codes and content, and another key otherwise', async () => {
+    mockBatchSend.mockImplementation(async (chunk: unknown[]) => ok(chunk.length))
+    const ids = idsFor(101)
+    const first = await keysOfRun(msgs(101), ids)
+    const repeat = await keysOfRun(msgs(101), [...ids])
+    const otherId = await keysOfRun(msgs(101), [...ids.slice(0, 100), 'code-new'])
+    const changed = msgs(101).map((m, i) => (i === 100 ? { ...m, text: 'new text' } : m))
+    const otherContent = await keysOfRun(changed, ids)
+
+    expect(first).toEqual([
+      expect.stringMatching(/^batch\/[0-9a-f]{64}$/),
+      expect.stringMatching(/^batch\/[0-9a-f]{64}$/),
+    ])
+    expect(first[0]).not.toBe(first[1])
+    expect(repeat).toEqual(first)
+    expect(otherId[0]).toBe(first[0])
+    expect(otherId[1]).not.toBe(first[1])
+    expect(otherContent[0]).toBe(first[0])
+    expect(otherContent[1]).not.toBe(first[1])
+    expect(mockBatchSend.mock.calls[0]?.[1]).toMatchObject({ batchValidation: 'permissive' })
+  })
+
+  it.each([
+    ['another run sending the same packet', 'concurrent_idempotent_requests'],
+    ['a network failure', 'application_error'],
+    ['a server error', 'internal_server_error'],
+    ['an unavailable service', 'service_unavailable'],
+    ['a thrown error', null],
+    ['a rate limit', 'rate_limit_exceeded'],
+  ])('repeats a keyed packet under the same key after %s, twice at most', async (_, name) => {
+    vi.useFakeTimers()
+    const fail = async () => {
+      if (name === null) throw new Error('network down')
+      return failedWith(name)
+    }
+
+    // Never recovers: the first attempt and two retries.
+    mockBatchSend.mockImplementation(fail)
+    const lost = sendEmailBatch(msgs(2), { ids: idsFor(2) })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect((await lost).failed.map((f) => f.index)).toEqual([0, 1])
+    expect(mockBatchSend).toHaveBeenCalledTimes(3)
+    expect(new Set(keys()).size).toBe(1)
+    expect(keys()[0]).toEqual(expect.stringMatching(/^batch\//))
+
+    // Recovers on the second attempt.
+    mockBatchSend.mockReset()
+    mockBatchSend.mockImplementationOnce(fail).mockResolvedValue(ok(2))
+    const saved = sendEmailBatch(msgs(2), { ids: idsFor(2) })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect((await saved).sent).toEqual([0, 1])
+    expect(mockBatchSend).toHaveBeenCalledTimes(2)
+
+    // Without ids only a rate limit is repeated: any other repeat could mail twice.
+    mockBatchSend.mockReset()
+    mockBatchSend.mockImplementation(fail)
+    const unkeyed = sendEmailBatch(msgs(2))
+    await vi.advanceTimersByTimeAsync(30_000)
+    await unkeyed
+    expect(mockBatchSend).toHaveBeenCalledTimes(name === 'rate_limit_exceeded' ? 3 : 1)
+    expect(keys()[0]).toBeUndefined()
+  })
+
+  it('does not repeat a keyed packet that the service refuses', async () => {
+    vi.useFakeTimers()
+    mockBatchSend.mockResolvedValue(failedWith('validation_error'))
+    const p = sendEmailBatch(msgs(1), { ids: idsFor(1) })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect((await p).failed.map((f) => f.index)).toEqual([0])
+    expect(mockBatchSend).toHaveBeenCalledTimes(1)
+    expect(keys()[0]).toEqual(expect.stringMatching(/^batch\//))
+  })
+
+  it('reports the sent mails of a packet and waits for that before it sends the next one', async () => {
+    mockBatchSend
+      .mockResolvedValueOnce(ok(100))
+      .mockResolvedValueOnce(ok(99, [{ index: 3, message: 'Invalid `to` field' }]))
+      .mockResolvedValueOnce(failedWith('validation_error'))
+    let release = () => {}
+    const recorded = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onChunkSent = vi.fn(async (_sent: number[]) => {})
+    onChunkSent.mockImplementationOnce(() => recorded)
+
+    const p = sendEmailBatch(msgs(250), { onChunkSent })
+    await vi.waitFor(() => expect(onChunkSent).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mockBatchSend).toHaveBeenCalledTimes(1)
+    release()
+    await p
+
+    expect(mockBatchSend).toHaveBeenCalledTimes(3)
+    // The third packet sent nothing, so it is not reported.
+    expect(onChunkSent.mock.calls.map((c) => c[0])).toEqual([
+      range(0, 100),
+      range(100, 200).filter((i) => i !== 103),
+    ])
+  })
+
+  it('reports all mails at once without an API key in development, and none when no mail can go out', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const onChunkSent = vi.fn(async (_sent: number[]) => {})
+
+    vi.stubEnv('RESEND_API_KEY', '')
+    await sendEmailBatch(msgs(150), { onChunkSent })
+    expect(onChunkSent.mock.calls).toEqual([[range(0, 150)]])
+
+    onChunkSent.mockClear()
+    vi.stubEnv('NODE_ENV', 'production')
+    await sendEmailBatch(msgs(2), { onChunkSent })
+    vi.stubEnv('RESEND_API_KEY', 'test-key')
+    vi.stubEnv('EMAIL_FROM', '')
+    await sendEmailBatch(msgs(2), { onChunkSent })
+    expect(onChunkSent).not.toHaveBeenCalled()
+  })
+
+  it('neither repeats a send nor stops when the report of a packet fails', async () => {
+    mockBatchSend.mockImplementation(async (chunk: unknown[]) => ok(chunk.length))
+    const onChunkSent = vi.fn(async (_sent: number[]) => {})
+    onChunkSent.mockRejectedValueOnce(new Error('record down'))
+
+    const result = await sendEmailBatch(msgs(101), { ids: idsFor(101), onChunkSent })
+
+    expect(onChunkSent).toHaveBeenCalledTimes(2)
+    expect(mockBatchSend).toHaveBeenCalledTimes(2)
+    expect(result.sent).toEqual(range(0, 101))
+    expect(result.failed).toEqual([])
+    expect(console.error).toHaveBeenCalled()
+  })
 })
