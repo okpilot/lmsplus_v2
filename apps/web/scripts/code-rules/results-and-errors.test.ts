@@ -56,11 +56,6 @@ import { type KnownFunction, ResultReader, serverFiles } from './result-analysis
 const ACTIONS = 'apps/web/app/app/quiz/actions'
 const INTERNAL_EXAMS = 'apps/web/app/app/admin/internal-exams'
 
-/** Known fault, open in #2307: no log line when the sign-in service fails; the person goes to the sign-in page. */
-const OPEN_PLACES = [
-  'apps/web/app/auth/login-complete/route.ts:GET does not look at the error of a response',
-]
-
 // ---- Functions that may get raw error text ----
 
 const RAW = 'zz raw text'
@@ -589,8 +584,8 @@ describe('server code', () => {
 })
 
 describe('database errors', () => {
-  it('are looked at, except in the known open place', () => {
-    expect(app.uncheckedResponses.sort()).toEqual(OPEN_PLACES)
+  it('are looked at', () => {
+    expect(app.uncheckedResponses).toEqual([])
   })
 
   it('are read in the whole app', () => {

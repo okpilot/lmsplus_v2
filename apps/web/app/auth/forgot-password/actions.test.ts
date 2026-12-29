@@ -70,6 +70,10 @@ import { requestRecoveryCode, verifyRecoveryCode } from './actions'
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000001'
 const EMAIL = 'student@example.com'
 const CODE = '123456'
+// 254 characters is the longest address a mail command can carry (RFC 3696, erratum 1690).
+const DOMAIN_START = `${'b'.repeat(63)}.${'c'.repeat(63)}`
+const EMAIL_OF_254 = `${'a'.repeat(64)}@${DOMAIN_START}.${'d'.repeat(57)}.com`
+const EMAIL_OF_255 = `${'a'.repeat(64)}@${DOMAIN_START}.${'d'.repeat(58)}.com`
 
 /** `after()` schedules its callback; runs it immediately so send-path assertions can await it. */
 async function runScheduledCallbacks(): Promise<void> {
@@ -93,6 +97,20 @@ beforeEach(() => {
 describe('requestRecoveryCode', () => {
   it('returns an invalid-email error for malformed input without looking anything up', async () => {
     const result = await requestRecoveryCode({ email: 'not-an-email' })
+
+    expect(result).toEqual({ ok: false, error: 'Invalid email' })
+    expect(mockFindActiveUserIdByEmail).not.toHaveBeenCalled()
+  })
+
+  it('looks up an address of 254 characters', async () => {
+    const result = await requestRecoveryCode({ email: EMAIL_OF_254 })
+
+    expect(result).toEqual({ ok: true })
+    expect(mockFindActiveUserIdByEmail).toHaveBeenCalledWith(EMAIL_OF_254)
+  })
+
+  it('refuses an address of 255 characters without looking anything up', async () => {
+    const result = await requestRecoveryCode({ email: EMAIL_OF_255 })
 
     expect(result).toEqual({ ok: false, error: 'Invalid email' })
     expect(mockFindActiveUserIdByEmail).not.toHaveBeenCalled()
@@ -185,6 +203,24 @@ describe('verifyRecoveryCode', () => {
     const result = await verifyRecoveryCode({ email: EMAIL, code: 'abc' })
 
     expect(result).toEqual({ ok: false, error: 'That code is invalid or has expired.' })
+    expect(mockVerifyOtp).not.toHaveBeenCalled()
+  })
+
+  it('accepts a valid code for an address of 254 characters', async () => {
+    mockVerifyOtp.mockResolvedValue({ error: null })
+
+    const result = await verifyRecoveryCode({ email: EMAIL_OF_254, code: CODE })
+
+    expect(result).toEqual({ ok: true })
+  })
+
+  it('refuses an address of 255 characters with the invalid-code message and looks nothing up', async () => {
+    mockVerifyOtp.mockResolvedValue({ error: null })
+
+    const result = await verifyRecoveryCode({ email: EMAIL_OF_255, code: CODE })
+
+    expect(result).toEqual({ ok: false, error: 'That code is invalid or has expired.' })
+    expect(mockFindActiveUserIdByEmail).not.toHaveBeenCalled()
     expect(mockVerifyOtp).not.toHaveBeenCalled()
   })
 
