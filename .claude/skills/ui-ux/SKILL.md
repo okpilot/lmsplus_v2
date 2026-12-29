@@ -124,6 +124,7 @@ Sources: https://web.dev/articles/cls ("A layout shift occurs any time a visible
 - A list whose content changes by a filter, a search, a page step or a row that is added or removed may grow or shrink. What stands above it stays.
 - A step to another question or thing on the same screen shows new content. A difference in the length of that content may move what stands below it, also "Previous" and "Next". A control or a line that only some of them have still pushes nothing.
 - The next page is not covered: R-UI-13.
+- Two shared causes are not corrected yet (#2441): the busy label (`BusyLabel`, also inside `LoadingButton`) makes its button wider, and the scroll bar comes and goes with the length of the page. Until then, a move that only they cause is no finding.
 - Usual causes and answers: #2441.
 - Review: for each part that exists only in one state, find what stands after it.
 
@@ -149,12 +150,11 @@ Sources: https://www.nngroup.com/articles/modal-nonmodal-dialog/ ("Modal dialogs
 - The dialogs for a student and a question stay until they are reworked (#2017).
 
 ### R-UI-13 A page changes once
-Rule: On a new or changed screen, the old page stays until the new one is ready. The menu and the header stand still. A thin line under the header shows a wait. A grey shell is only for a page that takes long.
+Rule: On a new or changed screen, the old page stays until the new one is ready. The menu and the header stand still. A thin line under the header shows a wait. A grey shell is only for a page that needs more than 1 second.
 Why: Each extra change on the screen looks like a fault.
 Check: new check: a browser test that counts the changes of the page after a press (#1411). `apps/web/app/segment-boundaries.test.ts` lists each page without `loading.tsx`.
 Derive: `git ls-files 'apps/web/app/**/loading.tsx'`
 Sources: https://www.nngroup.com/articles/skeleton-screens/ ("skeleton screens should be used with a wait time that’s under 10 seconds"); https://nextjs.org/docs/app/api-reference/functions/use-link-status ("track the pending state of a `<Link>`"); Decision 418
-- Here a page takes long when it needs more than 1 second.
 - The line shows after 150 ms. It is the busy sign of a page change, in place of the sign of R-UF-09.
 - The held page and the line are not built yet: #1411. Until then a page follows the `loading.tsx` line in § UI Rules, and its grey shell is no finding.
 

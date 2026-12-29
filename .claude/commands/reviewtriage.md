@@ -40,7 +40,7 @@ Load the `review-gate` skill first.
    - **One-line summary** of the issue
 
 5. Triage into three buckets:
-   - **FIX NOW** — real bugs, security issues, rule violations from the `code-style` skill (`.claude/skills/code-style/`) / the `ui-ux` and `user-feedback` skills / `security.md`
+   - **FIX NOW** — real bugs, security issues, rule violations from the `code-style` skill (`.claude/skills/code-style/`) / `security.md`, or a screen rule that `.github/review/security-rules.md` marks CRITICAL
    - **DEFER** — valid improvements that don't block merge (create GitHub Issues)
    - **SKIP** — false positives, already handled, or disagree with reasoning
 
@@ -56,7 +56,7 @@ Load the `review-gate` skill first.
 ### Fix now if:
 - Real bug (wrong output, crash, data loss)
 - Security gap (auth bypass, injection, DoS, answer exposure)
-- Violates a rule in the `code-style` skill (`.claude/skills/code-style/`), the `ui-ux` and `user-feedback` skills or `security.md`
+- Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md`, or a screen rule that `.github/review/security-rules.md` marks CRITICAL
 - Any finding the default-APPLY rule covers (`.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline > When to APPLY)
 
 ### Defer if:
