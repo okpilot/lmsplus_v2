@@ -51,4 +51,7 @@ async function main() {
   console.log('Paste this URL in your browser to log in.\n')
 }
 
-main()
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

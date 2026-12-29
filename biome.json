@@ -64,6 +64,7 @@
         "noBarrelFile": "error"
       },
       "nursery": {
+        "noFloatingPromises": "error",
         "noJsRestrictedProperties": {
           "level": "error",
           "options": {
@@ -310,20 +311,6 @@
           "complexity": {
             "noExcessiveLinesPerFunction": "off",
             "useMaxParams": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "**/*.property.test.ts",
-        "**/*-properties.integration.test.ts",
-        "apps/web/lib/grading/normalize-answer.integration.test.ts"
-      ],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noFloatingPromises": "error"
           }
         }
       }

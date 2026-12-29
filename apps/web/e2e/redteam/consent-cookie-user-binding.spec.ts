@@ -161,6 +161,8 @@ test.describe('Red Team: consent cookie is bound to the signed-in user (Vector F
       await page.click('button[type="submit"]')
       await page.waitForURL('/app/dashboard', { timeout: 15_000 })
 
+      // An open app page loads links in the background; such a load can set the cookie again.
+      await page.goto('about:blank')
       // Overwrite the (correct, user-bound) cookie login-complete just set with
       // the OLD pre-#1377 two-segment format.
       await context.addCookies([
