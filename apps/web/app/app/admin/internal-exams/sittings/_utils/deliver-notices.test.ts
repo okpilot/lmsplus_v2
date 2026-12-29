@@ -40,6 +40,14 @@ const removed = (entry: string, user: string, subject: string) => ({
   passedAt: '2026-11-20T08:15:00.000Z',
 })
 
+type BatchOptions = { ids?: string[]; onChunkSent?: (sent: number[]) => Promise<void> }
+type BatchResult = { sent: number[]; failed: { index: number; error: string }[] }
+// The real sender reports the sent positions before it returns.
+async function reportSent(result: BatchResult, options?: BatchOptions) {
+  if (result.sent.length > 0) await options?.onChunkSent?.(result.sent)
+  return result
+}
+
 type Msg = { to: string; subject: string; html: string; text: string }
 const sentMsgs = () => mockSendBatch.mock.calls[0]?.[0] as Msg[]
 const recordCalls = () =>
@@ -59,10 +67,9 @@ beforeEach(() => {
       ['s2', 'Navigation'],
     ]),
   )
-  mockSendBatch.mockImplementation(async (msgs: unknown[]) => ({
-    sent: msgs.map((_, i) => i),
-    failed: [],
-  }))
+  mockSendBatch.mockImplementation(async (msgs: unknown[], options?: BatchOptions) =>
+    reportSent({ sent: msgs.map((_, i) => i), failed: [] }, options),
+  )
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => vi.unstubAllEnvs())
@@ -138,7 +145,9 @@ describe('deliverNotices', () => {
   })
 
   it('records only the emails that were sent and lists the failed students', async () => {
-    mockSendBatch.mockResolvedValue({ sent: [0], failed: [{ index: 1, error: 'bad' }] })
+    mockSendBatch.mockImplementation(async (_msgs: unknown[], options?: BatchOptions) =>
+      reportSent({ sent: [0], failed: [{ index: 1, error: 'bad' }] }, options),
+    )
     const r = await deliverNotices({
       ...BASE,
       kind: 'sitting_cancelled',
@@ -304,6 +313,85 @@ describe('deliverNotices', () => {
       }),
     ).resolves.toMatchObject({ sent: 0 })
     expect(recordCalls()).toHaveLength(0)
+  })
+})
+
+describe('deliverNotices and repeated sends', () => {
+  const idsOfSend = async (kind: string, items: unknown[]) => {
+    mockSendBatch.mockClear()
+    await deliverNotices({
+      ...BASE,
+      kind: kind as never,
+      sitting: { ...SITTING, oldScheduledAt: SITTING.scheduledAt, oldMode: 'remote' } as never,
+      items: items as never,
+    })
+    expect(mockSendBatch).toHaveBeenCalledTimes(1)
+    return (mockSendBatch.mock.calls[0]?.[1] as BatchOptions | undefined)?.ids
+  }
+
+  it('identifies a cancellation and a removal notice by what it is about, a change notice not at all', async () => {
+    const c1 = cancelled('c1', 'u1', 's1')
+    const c2 = cancelled('c2', 'u1', 's2')
+    const both = await idsOfSend('sitting_cancelled', [c1, c2])
+    expect(both).toEqual([expect.stringContaining('sitting_cancelled')])
+    expect(both?.[0]).toContain('c1')
+    expect(both?.[0]).toContain('c2')
+    expect(await idsOfSend('sitting_cancelled', [c2, c1])).toEqual(both)
+    expect(await idsOfSend('sitting_cancelled', [c1])).not.toEqual(both)
+
+    const removal = await idsOfSend('entry_auto_removed', [
+      removed('e1', 'u1', 's1'),
+      removed('e2', 'u2', 's2'),
+    ])
+    expect(removal).toEqual([
+      expect.stringContaining('entry_auto_removed'),
+      expect.stringContaining('entry_auto_removed'),
+    ])
+    expect(removal?.[0]).toContain('e1')
+    expect(removal?.[1]).toContain('e2')
+
+    // The same move saved twice in a day must reach the student twice.
+    expect(
+      await idsOfSend('changed', [{ codeId: 'c1', userId: 'u1', subjectId: 's1' }]),
+    ).toBeUndefined()
+  })
+
+  it.each([
+    [
+      'cancellation',
+      'sitting_cancelled',
+      [cancelled('c1', 'u1', 's1'), cancelled('c3', 'u2', 's1')],
+    ],
+    ['removal', 'entry_auto_removed', [removed('e1', 'u1', 's1'), removed('e2', 'u2', 's2')]],
+    [
+      'change',
+      'changed',
+      [
+        { codeId: 'c1', userId: 'u1', subjectId: 's1' },
+        { codeId: 'c3', userId: 'u2', subjectId: 's1' },
+      ],
+    ],
+  ])('records a %s notice as soon as its packet is sent', async (_, kind, items) => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+    const recordedAfterEachPacket: number[] = []
+    mockSendBatch.mockImplementation(async (_msgs: unknown[], options?: BatchOptions) => {
+      await options?.onChunkSent?.([0])
+      recordedAfterEachPacket.push(recordCalls().length)
+      await options?.onChunkSent?.([1])
+      recordedAfterEachPacket.push(recordCalls().length)
+      return { sent: [0, 1], failed: [] }
+    })
+
+    const r = await deliverNotices({
+      ...BASE,
+      kind: kind as never,
+      sitting: { ...SITTING, oldScheduledAt: SITTING.scheduledAt, oldMode: 'remote' } as never,
+      items: items as never,
+    })
+
+    expect(recordedAfterEachPacket).toEqual([1, 2])
+    expect(recordCalls()).toHaveLength(2)
+    expect(r).toMatchObject({ sent: 2, failed: [], unrecorded: 2 })
   })
 })
 
