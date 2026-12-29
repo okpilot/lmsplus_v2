@@ -115,6 +115,41 @@ describe('the discard write (app-layer integration)', () => {
     expect(await readDeletedAt(sessionId)).not.toBeNull()
   })
 
+  // The service role bypasses RLS, so only the filters of the write can refuse.
+  it('changes nothing for a user id that does not own the quiz, without RLS', async () => {
+    const sessionId = await seedOpenRow(DEVICE_A)
+    expect(await readDeletedAt(sessionId)).toBeNull()
+
+    const rows = await softDeleteSession(admin, {
+      sessionId,
+      userId: otherStudentId,
+      deviceId: DEVICE_A,
+    })
+
+    expect(rows).toBe(0)
+    expect(await readDeletedAt(sessionId)).toBeNull()
+  })
+
+  it('changes nothing on a quiz that has ended, without RLS', async () => {
+    const sessionId = await seedOpenRow(DEVICE_A)
+    const { data, error } = await admin
+      .from('quiz_sessions')
+      .update({ ended_at: new Date().toISOString() })
+      .eq('id', sessionId)
+      .select('id')
+    if (error) throw new Error(`end session: ${error.message}`)
+    expect(data).toHaveLength(1)
+
+    const rows = await softDeleteSession(admin, {
+      sessionId,
+      userId: studentId,
+      deviceId: DEVICE_A,
+    })
+
+    expect(rows).toBe(0)
+    expect(await readDeletedAt(sessionId)).toBeNull()
+  })
+
   it("leaves another student's quiz open", async () => {
     const sessionId = await seedOpenRow(DEVICE_A)
     expect(await readDeletedAt(sessionId)).toBeNull()

@@ -251,7 +251,7 @@ describe('discardQuiz', () => {
   const DEVICE_ID = '00000000-0000-4000-a000-0000000000d1'
   const OTHER_DEVICE_ID = '00000000-0000-4000-a000-0000000000d2'
 
-  const openRow = (activeDeviceId: string) => ({
+  const openRow = (activeDeviceId: string | null) => ({
     data: {
       id: SESSION_ID,
       mode: 'quick_quiz',
@@ -286,6 +286,11 @@ describe('discardQuiz', () => {
     expect(await discardQuiz(input)).toEqual(notFound)
     mockRefusedWrite({ data: null, error: null })
     expect(await discardQuiz(input)).toEqual(notFound)
+    mockRefusedWrite(openRow(null))
+    expect(await discardQuiz(input)).toEqual(notFound)
+    // A call without a device id cannot have lost the quiz to another device.
+    mockRefusedWrite(openRow(OTHER_DEVICE_ID))
+    expect(await discardQuiz({ sessionId: SESSION_ID })).toEqual(notFound)
   })
 
   it('logs and returns the general failure when the quiz cannot be read after a refused write', async () => {
