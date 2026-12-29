@@ -14,35 +14,13 @@
  * Usage: cd apps/web && npx tsx scripts/seed-internal-exam-eval.ts
  */
 
-import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
-import { createClient } from '@supabase/supabase-js'
-import { config } from 'dotenv'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { createLocalClient } from './local-client'
+import { ensureSingleDistribution } from './single-distribution'
 
-config({ path: resolve(__dirname, '../.env.local') })
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local')
-  process.exit(1)
-}
-
-const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
-if (!isLocal && !process.argv.includes('--force-remote')) {
-  console.error(
-    `Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
-  )
-  process.exit(1)
-}
-
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
 
 const ADMIN_EMAIL = 'admin@lmsplus.local'
 const ADMIN_PASSWORD = 'admin123!'
@@ -247,16 +225,6 @@ async function seed() {
 
   let cfg: { id: string }
   if (existingCfg) {
-    const { error: cfgUpdErr } = await db
-      .from('exam_configs')
-      .update({
-        enabled: true,
-        total_questions: TOTAL_QUESTIONS,
-        time_limit_seconds: 1800,
-        pass_mark: 70,
-      })
-      .eq('id', existingCfg.id)
-    if (cfgUpdErr) throw new Error(`Exam config update: ${cfgUpdErr.message}`)
     cfg = existingCfg
   } else {
     const { data: newCfg, error: cfgErr } = await db
@@ -275,22 +243,24 @@ async function seed() {
     cfg = newCfg
   }
 
-  const { data: existingDist, error: distLookupErr } = await db
-    .from('exam_config_distributions')
-    .select('id')
-    .eq('exam_config_id', cfg.id)
-    .eq('topic_id', topicId)
-    .is('subtopic_id', null)
-    .maybeSingle()
-  if (distLookupErr) throw new Error(`Exam distribution lookup: ${distLookupErr.message}`)
-  if (!existingDist) {
-    const { error: distErr } = await db.from('exam_config_distributions').insert({
-      exam_config_id: cfg.id,
-      topic_id: topicId,
-      subtopic_id: null,
-      question_count: TOTAL_QUESTIONS,
-    })
-    if (distErr) throw new Error(`Distribution: ${distErr.message}`)
+  await ensureSingleDistribution(db, {
+    configId: cfg.id,
+    topicId,
+    questionCount: TOTAL_QUESTIONS,
+  })
+  if (existingCfg) {
+    const { data: updated, error: cfgUpdErr } = await db
+      .from('exam_configs')
+      .update({
+        enabled: true,
+        total_questions: TOTAL_QUESTIONS,
+        time_limit_seconds: 1800,
+        pass_mark: 70,
+      })
+      .eq('id', existingCfg.id)
+      .select('id')
+    if (cfgUpdErr) throw new Error(`Exam config update: ${cfgUpdErr.message}`)
+    if (!updated.length) throw new Error('Exam config update: no rows updated')
   }
   console.log(`  Exam config: ${cfg.id} (enabled, ${TOTAL_QUESTIONS}Q / 30min / 70%)`)
 

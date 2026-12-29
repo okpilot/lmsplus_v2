@@ -5,47 +5,15 @@
  * Usage: cd apps/web && npx tsx scripts/seed-test-user.ts
  */
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
-import { createClient } from '@supabase/supabase-js'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
-
-// Load .env.local from apps/web/ (sibling of this scripts/ folder)
-function loadEnv() {
-  const envPath = resolve(__dirname, '../.env.local')
-  const lines = readFileSync(envPath, 'utf-8').split('\n')
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) continue
-    const eqIdx = trimmed.indexOf('=')
-    if (eqIdx === -1) continue
-    const key = trimmed.slice(0, eqIdx)
-    const val = trimmed.slice(eqIdx + 1)
-    if (!process.env[key]) process.env[key] = val
-  }
-}
-
-loadEnv()
+import { createLocalClient } from './local-client'
 
 const TEST_EMAIL = 'pilot.oleksandr@proton.me'
 
 async function main() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !serviceKey) {
-    throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
-  }
-
-  if (!isLocalSupabaseUrl(url)) {
-    throw new Error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(url)}`)
-  }
-
-  const admin = createClient(url, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  })
+  const admin = createLocalClient()
 
   console.log(`Seeding test user: ${TEST_EMAIL}`)
 

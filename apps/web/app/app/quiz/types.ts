@@ -15,7 +15,7 @@ export type CheckAnswerResult =
     }
   | { success: false; error: string }
 
-export type DialogBlankResult = {
+type DialogBlankResult = {
   index: number
   isCorrect: boolean
   canonical: string

@@ -5,30 +5,9 @@
  * Usage: cd apps/web && pnpm exec tsx scripts/seed-more-questions.ts
  */
 
-import { resolve } from 'node:path'
-import { createClient } from '@supabase/supabase-js'
-import { config } from 'dotenv'
-import { isLocalSupabaseUrl } from './content-assertions'
+import { createLocalClient } from './local-client'
 
-config({ path: resolve(__dirname, '..', '.env.local') })
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local')
-  process.exit(1)
-}
-
-const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
-if (!isLocal) {
-  console.error('Refusing to seed against non-local Supabase URL')
-  process.exit(1)
-}
-
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
 
 type SubjectSeed = {
   code: string

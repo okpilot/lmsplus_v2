@@ -23,39 +23,17 @@
  * Usage: cd apps/web && npx tsx scripts/seed-vfr-rt-training-eval.ts
  */
 
-import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
-import { createClient } from '@supabase/supabase-js'
-import { config } from 'dotenv'
+import type { Database } from '@repo/db/types'
 import { RWY_2709_IMAGE_REF } from '../app/app/quiz/session/_components/diagrams/rwy-2709-layout'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { assertDiagramConfig } from './diagram-content'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { createLocalClient } from './local-client'
 import { assertOrderingItems, buildOrderingItems } from './ordering-content'
 import { RWY_2709_LABELS, RWY_2709_ZONES } from './rwy-2709-answer-key'
 
-config({ path: resolve(__dirname, '../.env.local') })
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local')
-  process.exit(1)
-}
-
-const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
-if (!isLocal && !process.argv.includes('--force-remote')) {
-  console.error(
-    `Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
-  )
-  process.exit(1)
-}
-
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
 
 const ADMIN_EMAIL = 'admin@lmsplus.local'
 const ADMIN_PASSWORD = 'admin123!'
@@ -319,7 +297,11 @@ async function ensureUser(
   if (role === 'student') await enrolStudent(db, { userId: id, orgId })
 }
 
-async function lookupId(table: string, column: string, value: string): Promise<string> {
+async function lookupId(
+  table: 'easa_subjects' | 'easa_topics',
+  column: 'code',
+  value: string,
+): Promise<string> {
   const { data, error } = await db
     .from(table)
     .select('id')
@@ -463,7 +445,7 @@ const DIAGRAM_LABEL: DiagramLabelQuestion[] = [
   },
 ]
 
-type QuestionRow = Record<string, unknown> & { question_number: string }
+type QuestionRow = Database['public']['Tables']['questions']['Insert'] & { question_number: string }
 
 async function insertQuestionIfMissing(bankId: string, row: QuestionRow): Promise<boolean> {
   const { data: existing } = await db

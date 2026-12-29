@@ -133,48 +133,58 @@ describe('log-check fixtures', () => {
   })
 })
 
-const CLIENT_CALL = /\bcreateClient\s*(<[^>]*>)?\s*\(/
-
-function guardBeforeClientViolations(src: string, file: string): string[] {
-  const code = stripComments(src)
-  const client = code.search(CLIENT_CALL)
-  if (client < 0) return []
-  const guard = code.indexOf('isLocalSupabaseUrl(')
-  if (guard < 0) return [`${file}: builds a client without isLocalSupabaseUrl(`]
-  return guard < client ? [] : [`${file}: client before isLocalSupabaseUrl(`]
-}
+const CLIENT_CALL = /\bcreateClient\s*[<(]/
 
 function clientScriptFiles(dir: string): string[] {
   return scriptFiles(dir).filter((p) => CLIENT_CALL.test(stripComments(readFileSync(p, 'utf8'))))
 }
 
-describe('guard-before-client fixtures', () => {
-  it('flags a client built before the guard', () => {
-    const src = `const db = createClient(u, k)\nif (!isLocalSupabaseUrl(u)) process.exit(1)`
-    expect(guardBeforeClientViolations(src, 'a.ts')).toHaveLength(1)
+const UNTYPED_CLIENT_CALL = /\bcreateClient\s*(?!\s*<\s*Database\s*>\s*\()[<(]/
+
+function untypedClientViolations(src: string, file: string): string[] {
+  return UNTYPED_CLIENT_CALL.test(stripComments(src))
+    ? [`${file}: createClient without <Database>`]
+    : []
+}
+
+describe('typed-client fixtures', () => {
+  it('flags a client built without a type argument', () => {
+    expect(untypedClientViolations(`const db = createClient(u, k)`, 'a.ts')).toHaveLength(1)
   })
-  it('flags a typed client built without any guard', () => {
-    const src = `const db = createClient<Database>(u, k)`
-    expect(guardBeforeClientViolations(src, 'a.ts')).toHaveLength(1)
+  it('flags a client built with another type argument', () => {
+    expect(untypedClientViolations(`const db = createClient<any>(u, k)`, 'a.ts')).toHaveLength(1)
   })
-  it('passes a guard before the client', () => {
-    const src = `if (!isLocalSupabaseUrl(u)) process.exit(1)\nconst db = createClient(u, k)`
-    expect(guardBeforeClientViolations(src, 'a.ts')).toEqual([])
+  it('flags a client built with a nested type argument', () => {
+    const src = `const db = createClient<Record<string, unknown>>(u, k)`
+    expect(untypedClientViolations(src, 'a.ts')).toHaveLength(1)
   })
-  it('flags a client that stands between two import lines, before the guard', () => {
-    const src = `import 'dotenv/config'\nconst db = createClient(u, k)\nimport { isLocalSupabaseUrl } from './content-assertions'\nif (!isLocalSupabaseUrl(u)) process.exit(1)`
-    expect(guardBeforeClientViolations(src, 'a.ts')).toHaveLength(1)
-  })
-  it('counts createClient in a comment or an import line as no client', () => {
-    const src = `import { createClient } from '@supabase/supabase-js'\n// createClient(u, k)\nconst a = 1`
-    expect(guardBeforeClientViolations(src, 'a.ts')).toEqual([])
-    expect(clientScriptFilesOf(src)).toBe(false)
+  it('passes a client built with the database type', () => {
+    expect(untypedClientViolations(`const db = createClient<Database>(u, k)`, 'a.ts')).toEqual([])
   })
 })
 
-function clientScriptFilesOf(src: string): boolean {
-  return CLIENT_CALL.test(stripComments(src))
+// These scripts work on real content; only the product owner runs them (R-REC-05).
+const REMOTE_SCRIPTS = [
+  'cleanup-orphaned-draft-sessions.ts',
+  'import-questions.ts',
+  'import-vfr-rt-content.ts',
+]
+
+function remoteSwitchViolations(src: string, file: string): string[] {
+  return src.includes('--force-remote') && !REMOTE_SCRIPTS.includes(file)
+    ? [`${file}: accepts --force-remote`]
+    : []
 }
+
+describe('remote-switch fixtures', () => {
+  const src = `if (!isLocal && !process.argv.includes('--force-remote')) process.exit(1)`
+  it('flags a seed with the switch', () => {
+    expect(remoteSwitchViolations(src, 'seed-a.ts')).toHaveLength(1)
+  })
+  it('passes a listed script with the switch', () => {
+    expect(remoteSwitchViolations(src, 'import-questions.ts')).toEqual([])
+  })
+})
 
 function passesIntegrationGuard(url: string): boolean {
   try {
@@ -223,19 +233,21 @@ describe('apps/web/scripts', () => {
     expect(violations).toEqual([])
   })
 
-  it('guards each script that builds a client with isLocalSupabaseUrl( before the first client', () => {
-    const files = clientScriptFiles(DIR)
-    const names = files.map((p) => p.slice(DIR.length + 1))
-    for (const f of [
-      'seed-eval.ts',
-      'seed-e2e.ts',
-      'seed-test-user.ts',
-      'dev-login.ts',
-      'seed-quiz-tools-eval.ts',
-    ])
-      expect(names, `derived list holds ${f}`).toContain(f)
-    const violations = files.flatMap((p) =>
-      guardBeforeClientViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
+  it('builds a client only in local-client.ts and the listed scripts', () => {
+    const names = clientScriptFiles(DIR).map((p) => p.slice(DIR.length + 1))
+    expect(names.sort()).toEqual([...REMOTE_SCRIPTS, 'local-client.ts'])
+  })
+
+  it('gives each client the database type', () => {
+    const violations = clientScriptFiles(DIR).flatMap((p) =>
+      untypedClientViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
+    )
+    expect(violations).toEqual([])
+  })
+
+  it('lets only the listed scripts accept a remote database', () => {
+    const violations = scriptFiles(DIR).flatMap((p) =>
+      remoteSwitchViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
     )
     expect(violations).toEqual([])
   })
@@ -251,18 +263,7 @@ describe('apps/web/scripts', () => {
   })
 
   it('logs only urlHostForLog(...) in each refusal of a non-local URL', () => {
-    const files = [
-      'cleanup-orphaned-draft-sessions.ts',
-      'import-questions.ts',
-      'import-vfr-rt-content.ts',
-      'seed-admin-eval.ts',
-      'seed-dashboard-eval.ts',
-      'seed-internal-exam-eval.ts',
-      'seed-invigilation-eval.ts',
-      'seed-quiz-setup-eval.ts',
-      'seed-quiz-tools-eval.ts',
-      'seed-vfr-rt-training-eval.ts',
-    ]
+    const files = [...REMOTE_SCRIPTS, 'local-client.ts']
     for (const f of files) {
       const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
       expect(code, `${f}: imports urlHostForLog`).toMatch(/\burlHostForLog\b[^(]/)

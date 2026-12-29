@@ -11,8 +11,9 @@
  * - A VFR RT exam pool (via the e2e helper) whose questions carry the chart, plus
  *   one diagram_label question without an image
  *
- * Run this seed LAST (after seed-internal-exam-eval.ts). Re-run works without a db reset;
- * `pnpm supabase db reset` (repo root) first only gives a clean MET pool.
+ * Run this seed LAST (after seed-internal-exam-eval.ts). Re-run works without a db reset,
+ * unless the exam config has more than one distribution: then reset, or save one distribution in the app.
+ * `pnpm supabase db reset` (repo root) first also gives a clean MET pool.
  * Updates the MET exam_config in place and resets the RT exam_config parts_config to {}.
  * Idempotent (safe to re-run).
  * Local Supabase stack only: every non-local URL is refused.
@@ -23,31 +24,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
-import { createClient } from '@supabase/supabase-js'
-import { config } from 'dotenv'
 import { cleanupVfrRtPool, seedVfrRtPool } from '../e2e/redteam/helpers/seed-vfr-rt-pool'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { createLocalClient } from './local-client'
 import { savedSessionDrifted } from './quiz-tools-seed-plan'
+import { ensureSingleDistribution } from './single-distribution'
 
-config({ path: resolve(__dirname, '../.env.local') })
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local')
-  process.exit(1)
-}
-
-if (!isLocalSupabaseUrl(SUPABASE_URL)) {
-  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`)
-  process.exit(1)
-}
-
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
 
 const ADMIN_EMAIL = 'admin@lmsplus.local'
 const ADMIN_PASSWORD = 'admin123!'
@@ -325,71 +308,19 @@ async function insertConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
   return data.id
 }
 
-async function findFirstDistribution(cfgId: string, topicId: string): Promise<string | null> {
-  const { data: dist, error: distLookupErr } = await db
-    .from('exam_config_distributions')
-    .select('id')
-    .eq('exam_config_id', cfgId)
-    .eq('topic_id', topicId)
-    .is('subtopic_id', null)
-    .order('id')
-    .limit(1)
-  if (distLookupErr) throw new Error(`Distribution lookup: ${distLookupErr.message}`)
-  return dist?.[0]?.id ?? null
-}
-
-async function updateDistribution(id: string): Promise<void> {
-  const { data, error } = await db
-    .from('exam_config_distributions')
-    .update({ question_count: TOTAL_QUESTIONS })
-    .eq('id', id)
-    .select('id')
-  if (error) throw new Error(`Distribution update: ${error.message}`)
-  if (!data?.length) throw new Error('Distribution update: no rows updated')
-}
-
-async function insertDistribution(cfgId: string, topicId: string): Promise<string> {
-  const { data, error } = await db
-    .from('exam_config_distributions')
-    .insert({
-      exam_config_id: cfgId,
-      topic_id: topicId,
-      subtopic_id: null,
-      question_count: TOTAL_QUESTIONS,
-    })
-    .select('id')
-    .single()
-  if (error) throw new Error(`Distribution: ${error.message}`)
-  return data.id
-}
-
-// exam_config_distributions has no deleted_at: hard delete by design (docs/database.md §3).
-async function pruneDistributions(cfgId: string, keptId: string): Promise<void> {
-  const { error: pruneErr } = await db
-    .from('exam_config_distributions')
-    .delete()
-    .eq('exam_config_id', cfgId)
-    .neq('id', keptId)
-    .select('id')
-  if (pruneErr) throw new Error(`Distribution prune: ${pruneErr.message}`)
-}
-
-async function ensureSingleDistribution(cfgId: string, topicId: string): Promise<void> {
-  const existingId = await findFirstDistribution(cfgId, topicId)
-  if (existingId) await updateDistribution(existingId)
-  const keptId = existingId ?? (await insertDistribution(cfgId, topicId))
-  await pruneDistributions(cfgId, keptId)
-}
-
 /**
  * Updates the live MET exam_config in place (a replaced config would trip exam_config_in_use
  * while a sitting entry exists) and leaves exactly one distribution on the QT topic.
  */
 async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
   const liveId = await findLiveConfig(ctx, refs)
-  if (liveId) await updateConfigInPlace(liveId)
   const cfgId = liveId ?? (await insertConfig(ctx, refs))
-  await ensureSingleDistribution(cfgId, refs.topicId)
+  await ensureSingleDistribution(db, {
+    configId: cfgId,
+    topicId: refs.topicId,
+    questionCount: TOTAL_QUESTIONS,
+  })
+  if (liveId) await updateConfigInPlace(liveId)
   return cfgId
 }
 

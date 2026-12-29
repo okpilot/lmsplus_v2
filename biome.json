@@ -207,6 +207,54 @@
       }
     },
     {
+      "includes": [
+        "apps/web/scripts/**",
+        "!apps/web/scripts/local-client.ts",
+        "!apps/web/scripts/cleanup-orphaned-draft-sessions.ts",
+        "!apps/web/scripts/import-questions.ts",
+        "!apps/web/scripts/import-vfr-rt-content.ts",
+        "!**/*.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@repo/db/test-helpers": "test-helpers wraps the service-role key (getAdminClient). Import it only from integration tests or a lib/integration-support/** dir \u2014 never production code (#925).",
+                  "@supabase/supabase-js": {
+                    "importNames": ["createClient"],
+                    "message": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05)."
+                  },
+                  "@supabase/ssr": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
+                  "@repo/db/admin": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
+                  "@repo/db/server": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
+                  "@repo/db/middleware": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
+                  "@repo/db/client": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05)."
+                },
+                "patterns": [
+                  {
+                    "group": ["next/dist/**"],
+                    "message": "Import from public next/* entry points."
+                  },
+                  {
+                    "group": [
+                      "**/e2e/**",
+                      "!**/e2e/redteam/helpers/seed-vfr-rt-pool",
+                      "**/packages/db/src/**",
+                      "**/integration-support/**"
+                    ],
+                    "message": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/db/src/test-helpers.ts"],
       "linter": {
         "rules": {

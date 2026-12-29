@@ -6,26 +6,11 @@
  * Env vars: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
  */
 
-import { createClient } from '@supabase/supabase-js'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { createLocalClient } from './local-client'
+import { ensureSingleDistribution } from './single-distribution'
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY')
-  process.exit(1)
-}
-
-if (!isLocalSupabaseUrl(SUPABASE_URL)) {
-  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`)
-  process.exit(1)
-}
-
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
 
 // options[].correct here is a transient authoring flag — converted to correct_option_id at insert and stripped from stored JSONB by trg_sanitize_question_options (#823).
 const SEED_QUESTIONS = [
@@ -429,7 +414,7 @@ async function seed() {
   // 60s timer + 10 questions + 70% pass mark to match what the specs assert.
   const { data: existingCfg, error: examConfigLookupErr } = await db
     .from('exam_configs')
-    .select('id, total_questions, time_limit_seconds, pass_mark')
+    .select('id')
     .eq('organization_id', org.id)
     .eq('subject_id', subject.id)
     .is('deleted_at', null)
@@ -439,19 +424,6 @@ async function seed() {
   let examConfigId: string
   if (existingCfg) {
     examConfigId = existingCfg.id
-    // Warn loudly if a reused config drifts from the values the specs assert,
-    // so a "tests pass on master, fail on this branch" mystery is easy to debug.
-    if (
-      existingCfg.total_questions !== 10 ||
-      existingCfg.time_limit_seconds !== 60 ||
-      existingCfg.pass_mark !== 70
-    ) {
-      console.warn(
-        `  WARNING: reusing existing MET exam_config with drifted params ` +
-          `(total=${existingCfg.total_questions}, time=${existingCfg.time_limit_seconds}s, ` +
-          `pass=${existingCfg.pass_mark}%). Specs expect 10/60/70.`,
-      )
-    }
   } else {
     const { data: newCfg, error: cfgErr } = await db
       .from('exam_configs')
@@ -469,23 +441,15 @@ async function seed() {
     examConfigId = newCfg.id
   }
 
-  const { data: existingDist, error: distLookupErr } = await db
-    .from('exam_config_distributions')
-    .select('id')
-    .eq('exam_config_id', examConfigId)
-    .eq('topic_id', topicId)
-    .is('subtopic_id', null)
-    .maybeSingle()
-  if (distLookupErr) throw new Error(`Exam distribution lookup: ${distLookupErr.message}`)
-
-  if (!existingDist) {
-    const { error: distErr } = await db.from('exam_config_distributions').insert({
-      exam_config_id: examConfigId,
-      topic_id: topicId,
-      subtopic_id: null,
-      question_count: 10,
-    })
-    if (distErr) throw new Error(`Exam distribution: ${distErr.message}`)
+  await ensureSingleDistribution(db, { configId: examConfigId, topicId, questionCount: 10 })
+  if (existingCfg) {
+    const { data: updated, error: cfgUpdErr } = await db
+      .from('exam_configs')
+      .update({ enabled: true, total_questions: 10, time_limit_seconds: 60, pass_mark: 70 })
+      .eq('id', examConfigId)
+      .select('id')
+    if (cfgUpdErr) throw new Error(`Exam config update: ${cfgUpdErr.message}`)
+    if (!updated.length) throw new Error('Exam config update: no rows updated')
   }
   console.log(`  Exam config: MET (10Q / 60s / 70%) → ${examConfigId}`)
 
