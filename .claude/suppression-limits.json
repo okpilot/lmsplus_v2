@@ -1,5 +1,5 @@
 {
-  "-all lint/suspicious/noConditionalExpect": 86,
+  "-all lint/suspicious/noConditionalExpect": 85,
   "@ts-expect-error": 6,
   "lint/a11y/noLabelWithoutControl": 2,
   "lint/a11y/noStaticElementInteractions": 5,
