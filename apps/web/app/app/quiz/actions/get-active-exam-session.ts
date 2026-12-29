@@ -2,23 +2,10 @@
 
 import { createServerSupabaseClient } from '@repo/db/server'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
-import {
-  extractPassMark,
-  extractQuestionIds,
-  isExamOverdue,
-  MAX_ACTIVE_EXAM_SESSIONS,
-} from './_overdue-helpers'
+import { type ActiveExamSession, classifyActiveExamRow } from './_active-exam-row'
+import { MAX_ACTIVE_EXAM_SESSIONS } from './_overdue-helpers'
 
-export type ActiveExamSession = {
-  sessionId: string
-  subjectId: string
-  subjectName: string
-  subjectCode: string
-  startedAt: string
-  timeLimitSeconds: number
-  passMark: number
-  questionIds: string[]
-}
+export type { ActiveExamSession }
 
 export type GetActiveExamSessionResult =
   | {
@@ -29,7 +16,6 @@ export type GetActiveExamSessionResult =
     }
   | { success: false; error: string }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export async function getActiveExamSession(): Promise<GetActiveExamSessionResult> {
   try {
     const supabase = await createServerSupabaseClient()
@@ -38,11 +24,13 @@ export async function getActiveExamSession(): Promise<GetActiveExamSessionResult
 
     const { data, error } = await supabase
       .from('quiz_sessions')
-      .select('id, subject_id, started_at, time_limit_seconds, config, easa_subjects(name, short)')
+      .select(
+        'id, mode, subject_id, started_at, time_limit_seconds, config, easa_subjects(name, short)',
+      )
       .eq('student_id', user.id)
       .is('ended_at', null)
       .is('deleted_at', null)
-      .eq('mode', 'mock_exam')
+      .in('mode', ['mock_exam', 'vfr_rt_exam'])
       .order('started_at', { ascending: false })
       // Deliberate bound; see MAX_ACTIVE_EXAM_SESSIONS.
       .limit(MAX_ACTIVE_EXAM_SESSIONS)
@@ -56,41 +44,10 @@ export async function getActiveExamSession(): Promise<GetActiveExamSessionResult
     const orphanedSessionIds: string[] = []
     const expiredSessionIds: string[] = []
     for (const row of data ?? []) {
-      const questionIds = extractQuestionIds(row.config)
-      const passMark = extractPassMark(row.config)
-      if (!questionIds || passMark === null) {
-        const reason = !questionIds ? 'malformed questionIds' : 'malformed pass_mark'
-        console.error(`[getActiveExamSession] Skipping row (${reason}):`, row.id)
-        orphanedSessionIds.push(row.id)
-        continue
-      }
-      const timeLimitSeconds = row.time_limit_seconds ?? 0
-      if (isExamOverdue(row.started_at, timeLimitSeconds)) {
-        const { error: rpcErr } = await supabase.rpc('complete_overdue_exam_session', {
-          p_session_id: row.id,
-        })
-        if (rpcErr) {
-          // Auto-complete failed: the session has no ended_at yet, so the report page
-          // would redirect back to /app/quiz and the user would see this banner again.
-          // Route to orphanedSessionIds so the discard-only banner handles it.
-          console.error('[getActiveExamSession] Auto-complete failed:', row.id, rpcErr.message)
-          orphanedSessionIds.push(row.id)
-          continue
-        }
-        expiredSessionIds.push(row.id)
-        continue
-      }
-      const rel = row.easa_subjects as { name?: unknown; short?: unknown } | null
-      sessions.push({
-        sessionId: row.id,
-        subjectId: row.subject_id ?? '',
-        subjectName: typeof rel?.name === 'string' ? rel.name : 'Unknown subject',
-        subjectCode: typeof rel?.short === 'string' ? rel.short : '',
-        startedAt: row.started_at,
-        timeLimitSeconds,
-        passMark,
-        questionIds,
-      })
+      const result = await classifyActiveExamRow(supabase, row)
+      if (result.kind === 'session') sessions.push(result.session)
+      else if (result.kind === 'orphaned') orphanedSessionIds.push(row.id)
+      else if (result.kind === 'expired') expiredSessionIds.push(row.id)
     }
 
     return { success: true, sessions, orphanedSessionIds, expiredSessionIds }
