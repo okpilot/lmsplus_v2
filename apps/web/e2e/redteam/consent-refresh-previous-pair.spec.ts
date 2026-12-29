@@ -17,6 +17,7 @@ import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import {
   acceptOnlyPreviousDocuments,
+  deleteConsents,
   ensureNoConsentUser,
   removeNoConsentUser,
 } from '../helpers/no-consent-user'
@@ -154,7 +155,8 @@ test.describe('Red Team: consent refresh with only the previous consent (UA, UB,
       expect(await refresh('GET', LIVE_PAGE, cookie)).toEqual(answer(LIVE_PAGE, previous))
     }
 
-    await removeConsents()
+    // A password reset would end the session, so only the rows go
+    await deleteConsents(exam.admin, own.studentId, 'clear consents')
     for (const cookie of forged) {
       for (const next of RUNNING_PAGES) {
         for (const method of ['GET', 'POST'] as const) {
@@ -188,15 +190,4 @@ test.describe('Red Team: consent refresh with only the previous consent (UA, UB,
       expect(await refresh('GET', next, previous), next).toEqual(answer('/consent'))
     }
   })
-
-  /** Removes the consent rows without a password reset, which would end the session. */
-  async function removeConsents(): Promise<void> {
-    const { data, error } = await exam.admin
-      .from('user_consents')
-      .delete()
-      .eq('user_id', own.studentId)
-      .select('id')
-    if (error) throw new Error(`clear consents: ${error.message}`)
-    expect(data).toHaveLength(2)
-  }
 })
