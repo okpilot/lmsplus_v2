@@ -148,11 +148,11 @@ function clientScriptFiles(dir: string): string[] {
   return scriptFiles(dir).filter((p) => CLIENT_CALL.test(stripComments(readFileSync(p, 'utf8'))))
 }
 
-const UNTYPED_CLIENT_CALL = /\bcreateClient\s*\(/
+const UNTYPED_CLIENT_CALL = /\bcreateClient\s*(?!<\s*Database\s*>)(<[^>]*>)?\s*\(/
 
 function untypedClientViolations(src: string, file: string): string[] {
   return UNTYPED_CLIENT_CALL.test(stripComments(src))
-    ? [`${file}: createClient( without <Database>`]
+    ? [`${file}: createClient without <Database>`]
     : []
 }
 
@@ -160,8 +160,34 @@ describe('typed-client fixtures', () => {
   it('flags a client built without a type argument', () => {
     expect(untypedClientViolations(`const db = createClient(u, k)`, 'a.ts')).toHaveLength(1)
   })
-  it('passes a client built with a type argument', () => {
+  it('flags a client built with another type argument', () => {
+    expect(untypedClientViolations(`const db = createClient<any>(u, k)`, 'a.ts')).toHaveLength(1)
+  })
+  it('passes a client built with the database type', () => {
     expect(untypedClientViolations(`const db = createClient<Database>(u, k)`, 'a.ts')).toEqual([])
+  })
+})
+
+// These scripts work on real content; only the product owner runs them (R-REC-05).
+const REMOTE_SCRIPTS = [
+  'cleanup-orphaned-draft-sessions.ts',
+  'import-questions.ts',
+  'import-vfr-rt-content.ts',
+]
+
+function remoteSwitchViolations(src: string, file: string): string[] {
+  return src.includes('--force-remote') && !REMOTE_SCRIPTS.includes(file)
+    ? [`${file}: accepts --force-remote`]
+    : []
+}
+
+describe('remote-switch fixtures', () => {
+  const src = `if (!isLocal && !process.argv.includes('--force-remote')) process.exit(1)`
+  it('flags a seed with the switch', () => {
+    expect(remoteSwitchViolations(src, 'seed-a.ts')).toHaveLength(1)
+  })
+  it('passes a listed script with the switch', () => {
+    expect(remoteSwitchViolations(src, 'import-questions.ts')).toEqual([])
   })
 })
 
@@ -257,9 +283,16 @@ describe('apps/web/scripts', () => {
     expect(violations).toEqual([])
   })
 
-  it('gives each client a type argument', () => {
+  it('gives each client the database type', () => {
     const violations = clientScriptFiles(DIR).flatMap((p) =>
       untypedClientViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
+    )
+    expect(violations).toEqual([])
+  })
+
+  it('lets only the listed scripts accept a remote database', () => {
+    const violations = scriptFiles(DIR).flatMap((p) =>
+      remoteSwitchViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
     )
     expect(violations).toEqual([])
   })

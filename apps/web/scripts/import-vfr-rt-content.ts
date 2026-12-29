@@ -1327,13 +1327,12 @@ async function fetchSyncTarget(bankId: string, questionNumber: string): Promise<
     .eq('question_type', 'short_answer')
     .is('deleted_at', null)
   if (error) throw new Error(`--sync-content lookup '${questionNumber}': ${error.message}`)
-  if (!Array.isArray(data) || data.length !== 1) {
+  const row = data[0]
+  if (!Array.isArray(data) || data.length !== 1 || !row) {
     throw new Error(
       `--sync-content: expected exactly 1 live row for question_number '${questionNumber}' in bank ${bankId}, found ${Array.isArray(data) ? data.length : 0} — 0 means it was never imported (use the import path), and >1 means idx_questions_bank_number is not doing its job. Either way, aborting before any write.`,
     )
   }
-  // The length check above proves that the row exists; the compiler does not see it.
-  const row = data[0] as SyncRow
   requireText(row.id, `--sync-content: live row for '${questionNumber}' — 'id'`)
   return row
 }
@@ -1424,6 +1423,9 @@ async function syncOneQuestion(target: SyncRow, want: SyncFields, at: string): P
     `  ${at}: ${changes.join(' | ')}${SYNC_APPLY ? '' : '   [dry run — pass --apply to write]'}`,
   )
   if (!SYNC_APPLY) return true
+  if (target.canonical_answer === null) {
+    throw new Error(`--sync-content ${at}: the live canonical_answer is null`)
+  }
   // Optimistic predicate on the column assertSyncPreconditions checked at plan time. Planning now
   // spans every file, so the check-then-act window is the whole run rather than one file; matching
   // on the canonical_answer we READ means a concurrent edit yields zero rows and trips the throw
@@ -1436,7 +1438,7 @@ async function syncOneQuestion(target: SyncRow, want: SyncFields, at: string): P
     .from('questions')
     .update(want)
     .eq('id', target.id)
-    .eq('canonical_answer', target.canonical_answer as string)
+    .eq('canonical_answer', target.canonical_answer)
     // fetchSyncTarget selected with `.is('deleted_at', null)`, so re-assert it here or the same
     // widened window lets a row soft-deleted between planning and writing be updated anyway —
     // and with 1 row affected, nothing would throw.

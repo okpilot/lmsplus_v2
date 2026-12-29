@@ -46,11 +46,8 @@ if (!SERVICE_ROLE_KEY) {
   process.exit(1)
 }
 
-const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
-if (!isLocal && !process.argv.includes('--force-remote')) {
-  console.error(
-    `Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
-  )
+if (!isLocalSupabaseUrl(SUPABASE_URL)) {
+  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`)
   process.exit(1)
 }
 

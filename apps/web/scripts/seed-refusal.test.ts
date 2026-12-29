@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const KEY = 'service-role-key-abc123'
 const REMOTE = 'https://abcd1234.supabase.co'
+const ORIG_ARGV = process.argv
 
 class Halt extends Error {}
 class ClientReached extends Error {}
 
 async function run(script: string, url: string, haltOnExit: boolean) {
   vi.resetModules()
+  process.argv = ['node', script, '--force-remote']
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url)
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', KEY)
   vi.stubGlobal('fetch', () => {
@@ -40,6 +42,7 @@ const logArgs = (errors: { mock: { calls: unknown[][] } }) =>
   errors.mock.calls.flat().map((a) => (a instanceof Error ? a.message : String(a)))
 
 function cleanup() {
+  process.argv = ORIG_ARGV
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.doUnmock('@supabase/supabase-js')
@@ -48,54 +51,62 @@ function cleanup() {
   vi.doUnmock('@repo/db/enrol-students')
 }
 
-describe.each(['seed-e2e', 'seed-eval', 'dev-login', 'seed-test-user', 'seed-quiz-tools-eval'])(
-  '%s local-URL guard',
-  (script) => {
-    const haltOnExit = script !== 'seed-test-user'
+describe.each([
+  'seed-e2e',
+  'seed-eval',
+  'dev-login',
+  'seed-test-user',
+  'seed-quiz-tools-eval',
+  'seed-admin-eval',
+  'seed-dashboard-eval',
+  'seed-internal-exam-eval',
+  'seed-quiz-setup-eval',
+  'seed-vfr-rt-training-eval',
+])('%s local-URL guard', (script) => {
+  const haltOnExit = script !== 'seed-test-user'
 
-    beforeEach(() => {
-      vi.restoreAllMocks()
-    })
-    afterEach(cleanup)
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+  afterEach(cleanup)
 
-    it('refuses a remote URL, logs the host only, and never builds a client', async () => {
-      const { exit, errors, createClient, imported } = await run(script, REMOTE, haltOnExit)
-      if (haltOnExit) {
-        expect(await imported).toBeInstanceOf(Halt)
-      } else {
-        await imported
-        await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
-      }
-      expect(exit).toHaveBeenCalledWith(1)
-      expect(createClient).not.toHaveBeenCalled()
-      const args = logArgs(errors)
-      expect(
-        args.some((a) => a.includes('Refusing')),
-        'Refusing log',
-      ).toBe(true)
-      expect(
-        args.some((a) => a.includes('abcd1234.supabase.co')),
-        'host logged',
-      ).toBe(true)
-      for (const a of args) {
-        expect(a).not.toContain(KEY)
-        expect(a).not.toContain('https://')
-      }
-    })
-
-    it('accepts http://127.0.0.1:54321 and reaches createClient', async () => {
-      const { errors, createClient, imported } = await run(
-        script,
-        'http://127.0.0.1:54321',
-        haltOnExit,
-      )
+  it('refuses a remote URL also with --force-remote, logs the host only, and never builds a client', async () => {
+    const { exit, errors, createClient, imported } = await run(script, REMOTE, haltOnExit)
+    if (haltOnExit) {
+      expect(await imported).toBeInstanceOf(Halt)
+    } else {
       await imported
-      await vi.waitFor(() => expect(createClient).toHaveBeenCalled())
-      expect(createClient).toHaveBeenCalledWith('http://127.0.0.1:54321', KEY, expect.anything())
-      expect(logArgs(errors).some((a) => a.includes('Refusing'))).toBe(false)
-    })
-  },
-)
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
+    }
+    expect(exit).toHaveBeenCalledWith(1)
+    expect(createClient).not.toHaveBeenCalled()
+    const args = logArgs(errors)
+    expect(
+      args.some((a) => a.includes('Refusing')),
+      'Refusing log',
+    ).toBe(true)
+    expect(
+      args.some((a) => a.includes('abcd1234.supabase.co')),
+      'host logged',
+    ).toBe(true)
+    for (const a of args) {
+      expect(a).not.toContain(KEY)
+      expect(a).not.toContain('https://')
+    }
+  })
+
+  it('accepts http://127.0.0.1:54321 and reaches createClient', async () => {
+    const { errors, createClient, imported } = await run(
+      script,
+      'http://127.0.0.1:54321',
+      haltOnExit,
+    )
+    await imported
+    await vi.waitFor(() => expect(createClient).toHaveBeenCalled())
+    expect(createClient).toHaveBeenCalledWith('http://127.0.0.1:54321', KEY, expect.anything())
+    expect(logArgs(errors).some((a) => a.includes('Refusing'))).toBe(false)
+  })
+})
 
 describe('seed-e2e accepts other local hosts', () => {
   beforeEach(() => {
@@ -203,31 +214,6 @@ describe.each(FLAG_SCRIPTS)('$script --force-remote guard', ({ script, args }) =
       await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
       expect(createClient).not.toHaveBeenCalled()
       expect(logArgs(errors).some((a) => a.includes('Refusing'))).toBe(true)
-    } finally {
-      restore()
-    }
-  })
-})
-
-describe('seed-quiz-tools-eval ignores --force-remote', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks()
-  })
-  afterEach(cleanup)
-
-  it('still refuses a non-local URL when --force-remote is passed', async () => {
-    const { exit, errors, createClient, restore } = await runWithFlags(
-      'seed-quiz-tools-eval',
-      REMOTE,
-      ['--force-remote'],
-    )
-    try {
-      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
-      expect(createClient).not.toHaveBeenCalled()
-      const lines = logArgs(errors)
-      expect(lines.some((a) => a.includes('Refusing'))).toBe(true)
-      expect(lines.some((a) => a.includes('abcd1234.supabase.co'))).toBe(true)
-      for (const a of lines) expect(a).not.toContain(KEY)
     } finally {
       restore()
     }
