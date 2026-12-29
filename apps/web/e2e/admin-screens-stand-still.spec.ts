@@ -56,30 +56,45 @@ for (const { path, role, name } of PAGES) {
   })
 }
 
+const TABLE = '[data-slot="table-container"]'
+/** The row with "New Question", directly above the table. */
+const ABOVE_TABLE = `:has(+ ${TABLE})`
+const QUESTION_LIST = `${ABOVE_TABLE}, ${TABLE}, ${TABLE} ~ *`
+const SOON = { timeout: 2_000 }
+
+function firstQuestion(page: Page) {
+  const row = page.getByRole('checkbox', { name: /^Select question/ }).first()
+  const count = page.getByText('1 selected')
+  return {
+    row,
+    tick: async () => {
+      await row.check(SOON)
+      await expect(count).toBeVisible(SOON)
+    },
+    clear: async () => {
+      await row.uncheck(SOON)
+      await expect(count).toBeHidden(SOON)
+    },
+  }
+}
+
 test.describe('nothing moves', () => {
   test('when a question is ticked', async ({ page }) => {
     await openQuestions(page)
-    const row = page.getByRole('checkbox', { name: /^Select question/ }).first()
+    const { row, tick } = firstQuestion(page)
     await expectNothingMoves(page, row, {
-      known: '#2441: the bar with the actions pushes the list down',
-      press: async () => {
-        await row.click()
-        await expect(page.getByText('1 selected')).toBeVisible()
-      },
+      known: { issue: '#2441: the bar with the actions moves the list', area: QUESTION_LIST },
+      press: tick,
     })
   })
 
   test('when the tick of a question is cleared', async ({ page }) => {
     await openQuestions(page)
-    const row = page.getByRole('checkbox', { name: /^Select question/ }).first()
-    await row.click()
-    await expect(page.getByText('1 selected')).toBeVisible()
+    const { row, tick, clear } = firstQuestion(page)
+    await expect(tick).toPass({ timeout: 10_000 })
     await expectNothingMoves(page, row, {
-      known: '#2441: the list goes up when the bar with the actions closes',
-      press: async () => {
-        await row.click()
-        await expect(page.getByText('1 selected')).toBeHidden()
-      },
+      known: { issue: '#2441: the bar with the actions moves the list', area: QUESTION_LIST },
+      press: clear,
     })
   })
 
@@ -88,28 +103,21 @@ test.describe('nothing moves', () => {
     const filter = page.getByRole('combobox', { name: 'Status' })
     await expectNothingMoves(page, filter, {
       press: async () => {
-        await filter.click()
-        await expect(page.getByRole('option', { name: 'Active' })).toBeVisible()
+        if (!(await page.getByRole('listbox').isVisible())) await filter.click(SOON)
+        await expect(page.getByRole('option', { name: 'Active' })).toBeVisible(SOON)
       },
     })
   })
 
-  test('when a filter empties the list', async ({ page }) => {
+  test('when a search empties the list', async ({ page }) => {
     await openQuestions(page)
-    const filter = page.getByRole('combobox', { name: 'Status' })
-    await expectNothingMoves(page, filter, {
-      known: '#2441: "New Question" goes right when the scroll bar goes away',
+    const search = page.getByRole('searchbox', { name: 'Search questions' })
+    await expectNothingMoves(page, search, {
+      known: { issue: '#2441: the scroll bar goes away', area: ABOVE_TABLE },
       press: async () => {
-        await filter.click()
-        const option = page.getByRole('option', { name: 'Draft' })
-        await expect(option).toBeVisible()
-        // Playwright scrolls the page when it clicks in a list that is still opening.
-        await page.evaluate(() =>
-          Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
-        )
-        await option.click()
-        await expect(page.getByRole('listbox')).toBeHidden()
-        await expect(page.getByText('No questions found')).toBeVisible()
+        await search.fill('no question holds this text')
+        await search.press('Enter')
+        await expect(page.getByText('No questions found')).toBeVisible(SOON)
       },
     })
   })
@@ -120,8 +128,8 @@ test.describe('nothing moves', () => {
     await expectNothingMoves(page, tab, {
       ignore: '[role="tabpanel"]',
       press: async () => {
-        await tab.click()
-        await expect(page.getByRole('button', { name: 'New Group' })).toBeVisible()
+        await tab.click(SOON)
+        await expect(page.getByRole('button', { name: 'New Group' })).toBeVisible(SOON)
       },
     })
   })
@@ -131,10 +139,10 @@ test.describe('nothing moves', () => {
     const tab = page.getByRole('tab', { name: 'Codes' })
     await expectNothingMoves(page, tab, {
       ignore: '[role="tabpanel"]',
-      known: '#2441: the tabs go up when "New sitting" goes away',
+      known: { issue: '#2441: "New sitting" goes away', area: '[role="tablist"]' },
       press: async () => {
-        await tab.click()
-        await expect(page.getByRole('combobox', { name: 'Status filter' })).toBeVisible()
+        await tab.click(SOON)
+        await expect(page.getByRole('combobox', { name: 'Status filter' })).toBeVisible(SOON)
       },
     })
   })

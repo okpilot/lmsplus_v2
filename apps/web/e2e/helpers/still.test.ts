@@ -11,6 +11,12 @@ describe('movedParts', () => {
     expect(movedParts([tab], [{ ...tab, top: 47 }])).toEqual([
       'tab "Codes" 1: 0.0 px right, -3.0 px down',
     ])
+    expect(movedParts([tab], [{ ...tab, left: 97 }])).toEqual([
+      'tab "Codes" 1: -3.0 px right, 0.0 px down',
+    ])
+    expect(movedParts([tab], [{ ...tab, top: 53 }])).toEqual([
+      'tab "Codes" 1: 0.0 px right, 3.0 px down',
+    ])
   })
 
   it('allows a move of 2 pixels', () => {
