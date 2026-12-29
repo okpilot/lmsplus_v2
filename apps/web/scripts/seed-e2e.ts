@@ -6,9 +6,11 @@
  * Env vars: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
  */
 
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { ensureSingleDistribution } from './single-distribution'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
@@ -23,7 +25,7 @@ if (!isLocalSupabaseUrl(SUPABASE_URL)) {
   process.exit(1)
 }
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 
@@ -469,24 +471,7 @@ async function seed() {
     examConfigId = newCfg.id
   }
 
-  const { data: existingDist, error: distLookupErr } = await db
-    .from('exam_config_distributions')
-    .select('id')
-    .eq('exam_config_id', examConfigId)
-    .eq('topic_id', topicId)
-    .is('subtopic_id', null)
-    .maybeSingle()
-  if (distLookupErr) throw new Error(`Exam distribution lookup: ${distLookupErr.message}`)
-
-  if (!existingDist) {
-    const { error: distErr } = await db.from('exam_config_distributions').insert({
-      exam_config_id: examConfigId,
-      topic_id: topicId,
-      subtopic_id: null,
-      question_count: 10,
-    })
-    if (distErr) throw new Error(`Exam distribution: ${distErr.message}`)
-  }
+  await ensureSingleDistribution(db, { configId: examConfigId, topicId, questionCount: 10 })
   console.log(`  Exam config: MET (10Q / 60s / 70%) → ${examConfigId}`)
 
   console.log('\nE2E seed complete.')

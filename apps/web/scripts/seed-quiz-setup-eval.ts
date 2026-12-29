@@ -15,6 +15,7 @@
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
@@ -38,7 +39,7 @@ if (!isLocal && !process.argv.includes('--force-remote')) {
   process.exit(1)
 }
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 
@@ -529,14 +530,14 @@ async function seed() {
   // 5. Student response history — answer first 10 questions (makes them "seen")
   //    Make some correct, some incorrect (for filter testing)
   const answeredIds = allQuestionIds.slice(0, 10)
-  for (let i = 0; i < answeredIds.length; i++) {
+  for (const [i, questionId] of answeredIds.entries()) {
     const isCorrect = i % 3 !== 0 // every 3rd answer is wrong
     // UNIQUE NULLS NOT DISTINCT (session_id, question_id, blank_index) rejects a second session-less row; look up first (second run).
     const { data: seenResp, error: seenErr } = await db
       .from('student_responses')
       .select('id')
       .eq('student_id', studentId)
-      .eq('question_id', answeredIds[i])
+      .eq('question_id', questionId)
       .is('session_id', null)
       .limit(1)
     if (seenErr) throw new Error(`Response ${i} lookup: ${seenErr.message}`)
@@ -544,7 +545,7 @@ async function seed() {
     const { error: respErr } = await db.from('student_responses').insert({
       organization_id: org.id,
       student_id: studentId,
-      question_id: answeredIds[i],
+      question_id: questionId,
       selected_option_id: isCorrect ? 'b' : 'a',
       is_correct: isCorrect,
       response_time_ms: 3000 + Math.floor(Math.random() * 5000),
@@ -556,12 +557,12 @@ async function seed() {
   )
 
   // 6. FSRS cards — track last_was_correct for the "incorrect" filter
-  for (let i = 0; i < answeredIds.length; i++) {
+  for (const [i, questionId] of answeredIds.entries()) {
     const isCorrect = i % 3 !== 0
     const { error: fsrsErr } = await db.from('fsrs_cards').upsert(
       {
         student_id: studentId,
-        question_id: answeredIds[i],
+        question_id: questionId,
         last_was_correct: isCorrect,
         state: isCorrect ? 'review' : 'learning',
         reps: 1,

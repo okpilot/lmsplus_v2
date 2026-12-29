@@ -17,10 +17,12 @@
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { ensureSingleDistribution } from './single-distribution'
 
 config({ path: resolve(__dirname, '../.env.local') })
 
@@ -40,7 +42,7 @@ if (!isLocal && !process.argv.includes('--force-remote')) {
   process.exit(1)
 }
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 
@@ -275,23 +277,11 @@ async function seed() {
     cfg = newCfg
   }
 
-  const { data: existingDist, error: distLookupErr } = await db
-    .from('exam_config_distributions')
-    .select('id')
-    .eq('exam_config_id', cfg.id)
-    .eq('topic_id', topicId)
-    .is('subtopic_id', null)
-    .maybeSingle()
-  if (distLookupErr) throw new Error(`Exam distribution lookup: ${distLookupErr.message}`)
-  if (!existingDist) {
-    const { error: distErr } = await db.from('exam_config_distributions').insert({
-      exam_config_id: cfg.id,
-      topic_id: topicId,
-      subtopic_id: null,
-      question_count: TOTAL_QUESTIONS,
-    })
-    if (distErr) throw new Error(`Distribution: ${distErr.message}`)
-  }
+  await ensureSingleDistribution(db, {
+    configId: cfg.id,
+    topicId,
+    questionCount: TOTAL_QUESTIONS,
+  })
   console.log(`  Exam config: ${cfg.id} (enabled, ${TOTAL_QUESTIONS}Q / 30min / 70%)`)
 
   console.log('\n--- INTERNAL EXAM EVAL READY ---')

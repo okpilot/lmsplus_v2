@@ -10,6 +10,7 @@
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 
@@ -42,7 +43,7 @@ if (!isLocalSupabaseUrl(url)) {
   process.exit(1)
 }
 
-const db = createClient(url, serviceKey, {
+const db = createClient<Database>(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 

@@ -6,6 +6,7 @@
  */
 
 import { resolve } from 'node:path'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { isLocalSupabaseUrl } from './content-assertions'
@@ -26,7 +27,7 @@ if (!isLocal) {
   process.exit(1)
 }
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 

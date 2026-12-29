@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 /**
  * Dev-only script: generates a magic link for local login without sending an email.
@@ -26,7 +27,7 @@ if (!isLocalSupabaseUrl(url)) {
 }
 
 const email = process.argv[2] || 'pilot.oleksandr@proton.me'
-const supabase = createClient(url, serviceKey, {
+const supabase = createClient<Database>(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 

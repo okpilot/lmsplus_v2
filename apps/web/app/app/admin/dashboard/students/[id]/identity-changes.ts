@@ -3,7 +3,7 @@ import { isPastEndPage } from '@/lib/utils/past-end-page'
 import { IDENTITY_CHANGES_PAGE_SIZE, type IdentityChange } from '../../types'
 import { getPeopleNames, type PersonName } from './queries'
 
-export const FORMER_USER = 'Former user'
+const FORMER_USER = 'Former user'
 const THE_STUDENT = 'The student'
 
 export type IdentityChangesResult = { changes: IdentityChange[]; totalCount: number; page: number }

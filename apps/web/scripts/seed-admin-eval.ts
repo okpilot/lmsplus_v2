@@ -12,6 +12,7 @@
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
@@ -36,7 +37,7 @@ if (!isLocal && !process.argv.includes('--force-remote')) {
   process.exit(1)
 }
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 

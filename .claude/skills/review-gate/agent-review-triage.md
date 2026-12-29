@@ -109,8 +109,8 @@ Patterns observed triaging reviewer findings — what it catches that internal a
    non-existent call site, any severity. Before acting on a claimed SYNTAX/TYPE error, grep for the
    construct and check `tsc` is green under a config that INCLUDES the file (`apps/web/tsconfig.json`
    excludes integration tests; `apps/web/e2e/**` is under `tsconfig.e2e.json`; `apps/web/scripts/**` uses
-   `tsconfig.scripts.json` but not every script passes `<Database>` — derive via
-   `grep -rlE 'createClient<\s*Database' apps/web/scripts/`). A green suite proves nothing unless a
+   `tsconfig.scripts.json` and each script client passes `<Database>`
+   (`scripts-guards.test.ts`)). A green suite proves nothing unless a
    test loads the file. Mirror risk: the reviewer can also assert ABSENCE of a guard that exists — grep either way.
    **And a referent OUTSIDE repo-grep visibility** — an issue or PR number, a ticket, a dashboard.
    The reviewer reads the repository, so it may call a live `#1026` "unsupported" or "stale". Watch the

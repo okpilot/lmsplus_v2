@@ -69,6 +69,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { DIAGRAM_IMAGE_REFS } from '../app/app/quiz/session/_components/diagrams/diagram-refs'
@@ -204,7 +205,7 @@ if (SYNC_APPLY && !SYNC_CONTENT) {
   process.exit(1)
 }
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 
@@ -735,7 +736,18 @@ function resolveDiagramConfig(authored: AuthoredDiagram, at: string): ResolvedDi
 
 // ---- row building ------------------------------------------------------------
 
-type QuestionRow = Record<string, unknown> & { question_number: string }
+type QuestionInsert = Database['public']['Tables']['questions']['Insert']
+type QuestionRow = QuestionInsert & { question_number: string }
+type BaseRow = Pick<
+  QuestionInsert,
+  | 'organization_id'
+  | 'bank_id'
+  | 'subject_id'
+  | 'explanation_text'
+  | 'difficulty'
+  | 'status'
+  | 'created_by'
+>
 
 /**
  * The syllabus placement of ONE row. An object rather than two positional params because
@@ -748,7 +760,7 @@ type RowScope = { topicId: string; subtopicId: string | null }
 function buildRow(
   file: ContentFile,
   q: AuthoredQuestion,
-  base: Record<string, unknown>,
+  base: BaseRow,
   scope: RowScope,
 ): QuestionRow {
   // `common` sets every questions_question_type_columns_check discriminator EXPLICITLY, and each
@@ -928,9 +940,8 @@ async function findLiveNumbersInScope(scope: ReplaceScope): Promise<string[]> {
   if (error) throw new Error(`--replace live-number lookup (${scope.rel}): ${error.message}`)
   // question_number is nullable in the schema; a NULL one cannot be authored by a content file,
   // so it is not a candidate for update OR for pruning. Dropping it here keeps it out of both.
-  // `typeof n === 'string'`, not `n !== null`: `db` is the UNTYPED client, so the row shape is an
-  // unchecked assertion and a row missing the key yields `undefined`, which passes a null-check and
-  // lands in liveNums as `undefined` — matching no authored number and falling into `unaccounted`.
+  // `typeof n === 'string'`, not `n !== null`: the client types are not checked at run time. A row
+  // without the key gives `undefined`, which passes a null check and falls into `unaccounted`.
   return data.map((r) => r.question_number).filter((n): n is string => typeof n === 'string')
 }
 
@@ -1091,9 +1102,8 @@ async function insertIfMissing(bankId: string, row: QuestionRow): Promise<Insert
   if (existingErr) throw new Error(`Question ${row.question_number} lookup: ${existingErr.message}`)
   const hit = existing?.[0]
   if (hit !== undefined) {
-    // The authored value is `string | null` by construction (scopeFor returns one or the other),
-    // but this row came back from the DB as `unknown`-ish, so normalize both sides before
-    // comparing rather than trusting the column's declared type.
+    // The insert type lets `subtopic_id` be absent, and the client types are not checked at run
+    // time. An absent value counts as null on both sides.
     const stored = (hit.subtopic_id ?? null) as string | null
     const authored = (row.subtopic_id ?? null) as string | null
     return { kind: 'skipped', drift: stored === authored ? null : { stored, authored } }
@@ -1161,7 +1171,7 @@ type ResolvedFile = {
   /** Every distinct subtopic code the file uses -> its id. Empty for a file that names none. */
   subtopicIds: ReadonlyMap<string, string>
 }
-type ImportContext = { bankId: string; adminId: string; base: Record<string, unknown> }
+type ImportContext = { bankId: string; adminId: string; base: Omit<BaseRow, 'subject_id'> }
 
 /** The syllabus placement of one question, read off the map resolveSubtopicIds already built. */
 function scopeFor(entry: ResolvedFile, q: AuthoredQuestion): RowScope {
@@ -1322,17 +1332,16 @@ async function fetchSyncTarget(bankId: string, questionNumber: string): Promise<
       `--sync-content: expected exactly 1 live row for question_number '${questionNumber}' in bank ${bankId}, found ${Array.isArray(data) ? data.length : 0} — 0 means it was never imported (use the import path), and >1 means idx_questions_bank_number is not doing its job. Either way, aborting before any write.`,
     )
   }
-  // Guard the cast rather than trusting it (code-style §5): `db` is an untyped client, so the
-  // shape here is an assumption until something checks it.
-  const row = data[0] as unknown as SyncRow
+  // The length check above proves that the row exists; the compiler does not see it.
+  const row = data[0] as SyncRow
   requireText(row.id, `--sync-content: live row for '${questionNumber}' — 'id'`)
   return row
 }
 
 /**
  * Read the three synced values off the row buildRow would INSERT, so the update path and the
- * insert path can never disagree about what the file says. Re-guarded because QuestionRow is a
- * `Record<string, unknown>` — nothing structural stops a future branch writing another shape.
+ * insert path can never disagree about what the file says. Re-guarded because the insert type lets
+ * `canonical_answer` be null and `accepted_synonyms` be absent.
  */
 function desiredSyncFields(row: QuestionRow, at: string): SyncFields {
   const canonical = row.canonical_answer
@@ -1427,7 +1436,7 @@ async function syncOneQuestion(target: SyncRow, want: SyncFields, at: string): P
     .from('questions')
     .update(want)
     .eq('id', target.id)
-    .eq('canonical_answer', target.canonical_answer)
+    .eq('canonical_answer', target.canonical_answer as string)
     // fetchSyncTarget selected with `.is('deleted_at', null)`, so re-assert it here or the same
     // widened window lets a row soft-deleted between planning and writing be updated anyway —
     // and with 1 row affected, nothing would throw.
@@ -1944,8 +1953,8 @@ async function main(): Promise<void> {
 
   // Every key here EXCEPT explanation_text is an INSERT default, not content. Add a key and add
   // it to updateReplacedRow's strip list, or local --replace will start writing it as content —
-  // nothing mechanical catches that (QuestionRow is Record<string, unknown> and this module is
-  // not unit-testable).
+  // nothing mechanical catches that (the types accept the extra column and this module is not
+  // unit-testable).
   const base = {
     organization_id: orgId,
     bank_id: bank.id,

@@ -26,6 +26,7 @@
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
+import type { Database } from '@repo/db/types'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { RWY_2709_IMAGE_REF } from '../app/app/quiz/session/_components/diagrams/rwy-2709-layout'
@@ -53,7 +54,7 @@ if (!isLocal && !process.argv.includes('--force-remote')) {
   process.exit(1)
 }
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
 
@@ -319,7 +320,11 @@ async function ensureUser(
   if (role === 'student') await enrolStudent(db, { userId: id, orgId })
 }
 
-async function lookupId(table: string, column: string, value: string): Promise<string> {
+async function lookupId(
+  table: 'easa_subjects' | 'easa_topics',
+  column: 'code',
+  value: string,
+): Promise<string> {
   const { data, error } = await db
     .from(table)
     .select('id')
@@ -463,7 +468,7 @@ const DIAGRAM_LABEL: DiagramLabelQuestion[] = [
   },
 ]
 
-type QuestionRow = Record<string, unknown> & { question_number: string }
+type QuestionRow = Database['public']['Tables']['questions']['Insert'] & { question_number: string }
 
 async function insertQuestionIfMissing(bankId: string, row: QuestionRow): Promise<boolean> {
   const { data: existing } = await db

@@ -148,6 +148,23 @@ function clientScriptFiles(dir: string): string[] {
   return scriptFiles(dir).filter((p) => CLIENT_CALL.test(stripComments(readFileSync(p, 'utf8'))))
 }
 
+const UNTYPED_CLIENT_CALL = /\bcreateClient\s*\(/
+
+function untypedClientViolations(src: string, file: string): string[] {
+  return UNTYPED_CLIENT_CALL.test(stripComments(src))
+    ? [`${file}: createClient( without <Database>`]
+    : []
+}
+
+describe('typed-client fixtures', () => {
+  it('flags a client built without a type argument', () => {
+    expect(untypedClientViolations(`const db = createClient(u, k)`, 'a.ts')).toHaveLength(1)
+  })
+  it('passes a client built with a type argument', () => {
+    expect(untypedClientViolations(`const db = createClient<Database>(u, k)`, 'a.ts')).toEqual([])
+  })
+})
+
 describe('guard-before-client fixtures', () => {
   it('flags a client built before the guard', () => {
     const src = `const db = createClient(u, k)\nif (!isLocalSupabaseUrl(u)) process.exit(1)`
@@ -236,6 +253,13 @@ describe('apps/web/scripts', () => {
       expect(names, `derived list holds ${f}`).toContain(f)
     const violations = files.flatMap((p) =>
       guardBeforeClientViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
+    )
+    expect(violations).toEqual([])
+  })
+
+  it('gives each client a type argument', () => {
+    const violations = clientScriptFiles(DIR).flatMap((p) =>
+      untypedClientViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
     )
     expect(violations).toEqual([])
   })
