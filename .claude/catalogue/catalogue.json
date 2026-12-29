@@ -2021,7 +2021,7 @@
     {
       "id": "R-UI-01",
       "title": "Build screens from tokens and shared parts",
-      "rule": "A new or changed screen uses only the tokens and the shared parts. A new look is a new token or a new shared part, never a style on one screen.",
+      "rule": "A new or changed screen uses only the tokens and the shared parts. A new look is a new token or a new shared part, never a style on one screen. A new token, or a change to a decided look, needs a yes from the product owner first.",
       "file": ".claude/skills/ui-ux/SKILL.md",
       "line": 12,
       "checkStatus": "existing",

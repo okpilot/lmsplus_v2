@@ -233,6 +233,8 @@ test.describe('a new privacy notice during a running session', () => {
     await expect(page).toHaveURL(SESSION_ID_URL, { timeout: 15_000 })
     const sessionUrl = page.url()
 
+    // An open app page loads links in the background; such a load can set the cookie again.
+    await page.goto('about:blank')
     await releaseNewNotice(context, userId)
     await context.clearCookies({ name: '__consent_u' })
     await page.goto('/app/dashboard')
@@ -240,6 +242,7 @@ test.describe('a new privacy notice during a running session', () => {
     await page.getByRole('link', { name: 'Return to exam' }).click()
     await expect(page).toHaveURL(sessionUrl)
 
+    await page.goto('about:blank')
     await endSittingSessions(sittingId)
     await context.clearCookies({ name: '__consent_u' })
     await page.goto('/app/dashboard')

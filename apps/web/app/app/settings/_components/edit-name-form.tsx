@@ -42,7 +42,7 @@ function useIdentityForm({ currentName, dateOfBirth }: Readonly<EditNameFormProp
       fullName: 'fullName' in changed ? undefined : prev.fullName,
       dateOfBirth: 'dateOfBirth' in changed ? undefined : prev.dateOfBirth,
     }))
-    submit(parsed.data)
+    void submit(parsed.data)
   }
 
   const unsaved = Object.keys(changed).length > 0
