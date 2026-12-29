@@ -24,7 +24,7 @@ export type NoticeResult = {
   sent: number
   failed: { studentName: string | null; subjectName?: string }[]
   skipped: number
-  /** Sent, but the `notice_emailed` row failed: the next Send emails them again. */
+  /** Sent, but the `notice_emailed` row failed: the next Send includes a cancellation or removal notice again. The student gets a second mail only after 24 hours or in a changed packet. */
   unrecorded: number
   /** A read or the app URL failed: some notices were not attempted. */
   error?: true
@@ -155,12 +155,34 @@ async function record(
   return failed
 }
 
-async function send(messages: Built[]) {
+/** What the email is about. None for a change: the same change can be saved again within 24 hours and must go out again. */
+function noticeIds(kind: DeliverArgs['kind'], groups: readonly NoticeGroup[]) {
+  if (kind === 'changed') return undefined
+  return groups.map((g) => {
+    const ids = kind === 'entry_auto_removed' ? g.entryIds : g.codeIds
+    return [kind, ...ids.toSorted()].join(':')
+  })
+}
+
+/** Sends the messages (one per group) and records the groups of each packet before the next one. */
+async function sendAndRecord(args: DeliverArgs, groups: readonly NoticeGroup[], messages: Built[]) {
+  let unrecorded = 0
   try {
-    return await sendEmailBatch(messages)
+    const result = await sendEmailBatch(messages, {
+      ids: noticeIds(args.kind, groups),
+      onChunkSent: async (sent) => {
+        const failed = await record(
+          args,
+          sent.flatMap((i) => groups[i] ?? []),
+        )
+        unrecorded += failed
+      },
+    })
+    return { ...result, unrecorded }
   } catch (e) {
     console.error('[deliverNotices] send failed:', e instanceof Error ? e.message : String(e))
-    return { sent: [], failed: messages.map((_, index) => ({ index, error: 'send_failed' })) }
+    const failed = messages.map((_, index) => ({ index, error: 'send_failed' }))
+    return { sent: [], failed, unrecorded }
   }
 }
 
@@ -175,9 +197,7 @@ async function deliver(args: DeliverArgs, examUrl: string): Promise<NoticeResult
   const messages = deliverable.map((g) =>
     buildEmail(args, g, { to: people.get(g.userId) as Recipient, subjects, examUrl }),
   )
-  const { sent, failed } = await send(messages)
-  const sentGroups = sent.flatMap((i) => deliverable[i] ?? [])
-  const unrecorded = await record(args, sentGroups)
+  const { sent, failed, unrecorded } = await sendAndRecord(args, deliverable, messages)
   return {
     sent: sent.length,
     failed: failed.map((f) => {
@@ -193,7 +213,7 @@ async function deliver(args: DeliverArgs, examUrl: string): Promise<NoticeResult
   }
 }
 
-/** Emails the notices, then records each sent email. Logs failures; rethrows Next control-flow errors only. */
+/** Emails the notices and records each sent email. Logs failures; rethrows Next control-flow errors only. */
 export async function deliverNotices(args: DeliverArgs): Promise<NoticeResult> {
   if (args.items.length === 0) return EMPTY
   const base = process.env.NEXT_PUBLIC_APP_URL

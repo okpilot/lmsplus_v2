@@ -98,6 +98,11 @@ type NoticeCounts = {
   error?: boolean
 }
 
+function unrecordedLine(n: number): string {
+  if (n === 0) return ''
+  return `${n} sent but not recorded. Press Send notices to record ${n === 1 ? 'it' : 'them'}. A student may get the notice twice.`
+}
+
 /** Result of Send notices: `Sent N · Failed M`, then the failed names. */
 export function sendNoticesBanner(
   d: NoticeCounts & { skipped: number; unrecorded: number },
@@ -105,9 +110,7 @@ export function sendNoticesBanner(
   const lines = [
     d.failed.length > 0 ? `Failed: ${failedNames(d.failed)}. Send notices tries them again.` : '',
     d.skipped > 0 ? `Skipped ${d.skipped} (no email or deactivated)` : '',
-    d.unrecorded > 0
-      ? `${d.unrecorded} sent but not recorded. Send notices will send them again.`
-      : '',
+    unrecordedLine(d.unrecorded),
     d.error ? 'Some notices could not be sent. Try Send notices again.' : '',
   ].filter(Boolean)
   return {
@@ -121,9 +124,8 @@ export function sendNoticesBanner(
 export function cancelledBanner(codesVoided: number, notices?: NoticeCounts): ResultBannerData {
   const sent = notices && notices.sent > 0 ? ` ${plural(notices.sent, 'notice')} sent.` : ''
   const detail = `${plural(codesVoided, 'code')} voided.${sent}`
-  const unrecorded = notices?.unrecorded ?? 0
   const extra = [
-    unrecorded > 0 ? `${unrecorded} sent but not recorded. Send notices will send them again.` : '',
+    unrecordedLine(notices?.unrecorded ?? 0),
     notices?.error ? 'Notices could not be sent. Use Send notices.' : '',
   ].filter(Boolean)
   if (!notices || (notices.failed.length === 0 && extra.length === 0)) {
