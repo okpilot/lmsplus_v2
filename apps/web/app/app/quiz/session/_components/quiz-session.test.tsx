@@ -661,13 +661,18 @@ describe('QuizSession', () => {
     expect(screen.getByTestId('finish-dialog')).toHaveAttribute('data-is-exam', 'true')
   })
 
-  it('calls discardQuiz via onDiscard when Discard Session is clicked in exam mode', async () => {
+  it('discards the quiz for this device when Discard Session is clicked in exam mode', async () => {
     render(
       <QuizSession sessionId="sess-exam" questions={QUESTIONS} userId="test-user-id" mode="exam" />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Finish Practice Exam' }))
     fireEvent.click(screen.getByRole('button', { name: 'Discard Session' }))
-    await waitFor(() => expect(mockDiscardQuiz).toHaveBeenCalledWith({ sessionId: 'sess-exam' }))
+    await waitFor(() =>
+      expect(mockDiscardQuiz).toHaveBeenCalledWith({
+        sessionId: 'sess-exam',
+        deviceId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      }),
+    )
     await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith('/app/quiz'))
   })
 

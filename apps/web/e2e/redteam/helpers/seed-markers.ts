@@ -245,3 +245,5 @@ export const E2E_REDTEAM_HOUSEKEEPING_RACE_MARKER = '[E2E_REDTEAM_HOUSEKEEPING_R
 export const E2E_REDTEAM_ROW_CAP_PREFIX = 'RTCAP-'
 // saved-quiz-list-foreign-draft.spec.ts (Vector TV, #2303): quiz_drafts `session_config.subjectName`.
 export const E2E_REDTEAM_DRAFT_LIST_MARKER = '[E2E_REDTEAM_DRAFT_LIST]'
+// server-action-discard-taken-over.spec.ts (Vectors UG, UH, UI, #1759): fixture quiz_sessions, `config.e2e_marker`.
+export const E2E_REDTEAM_DISCARD_DEVICE_MARKER = '[E2E_REDTEAM_DISCARD_DEVICE]'
