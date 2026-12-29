@@ -546,6 +546,9 @@
 | UA | auth-consent-refresh-previous-pair-cookie-next-lookalike-of-running-page-GET-POST | MEDIUM | consent-refresh-previous-pair.spec.ts | BLOCKED | #2343 | cookie-state |
 | UB | auth-consent-refresh-no-consent-forged-own-id-cookie-running-page-next | MEDIUM | consent-refresh-previous-pair.spec.ts | BLOCKED | #2343 | auth-bypass |
 | UC | auth-consent-refresh-exam-redirect-foreign-live-exam-and-hostile-next | LOW | consent-refresh-previous-pair.spec.ts | BLOCKED | #2343 | idor |
+| UG | discardQuiz-taken-over-device-and-hostile-deviceId | MEDIUM | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | auth-bypass |
+| UH | discardQuiz-deviceId-foreign-session-takeover-answer | LOW | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | enumeration |
+| UI | discardQuiz-claim_quiz_session-parallel-takeover | MEDIUM | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | race |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
