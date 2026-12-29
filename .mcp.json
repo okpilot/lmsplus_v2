@@ -8,7 +8,8 @@
         "--access-token",
         "${SUPABASE_ACCESS_TOKEN}",
         "--project-ref",
-        "uepvblipahxizozxvwjn"
+        "uepvblipahxizozxvwjn",
+        "--read-only"
       ]
     },
     "context7": {

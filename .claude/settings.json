@@ -1,7 +1,7 @@
 {
   "autoMemoryEnabled": false,
   "permissions": {
-    "deny": ["Agent(Plan)"]
+    "deny": ["Agent(Plan)", "mcp__plugin_supabase_supabase"]
   },
   "hooks": {
     "PreToolUse": [

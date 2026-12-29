@@ -35,4 +35,4 @@
 ## L28 — 2026-12-28 — The app shows all dates and times in UTC. Decisions 231, 232, 233.
 ## L29 — 2026-12-28 — Training data is never fully erased. Decision 33.
 ## L30 — 2026-12-28 — A guard that gets weaker through a file that the selection does not see is found one night later. Decision 411.
-## L31 — 2026-12-29 — An admin can make only multiple-choice questions with four options, on the screen. Other question types cannot be added to the real app until the API exists. Decision 415, #1400.
+## L31 — 2026-12-29 — An admin can make only multiple-choice questions with four options, on the screen. Other question types cannot be added to the real app or corrected there until the API exists. Decision 415, #1400.
