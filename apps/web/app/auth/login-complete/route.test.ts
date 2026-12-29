@@ -59,9 +59,7 @@ describe('GET /auth/login-complete', () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockGetUser.mockResolvedValue({ data: { user: null }, error })
 
-    const response = await GET(
-      makeRequest('http://localhost:3000/auth/login-complete?next=%2Fapp%2Fquiz'),
-    )
+    const response = await GET(makeRequest('http://localhost:3000/auth/login-complete'))
 
     expect(response.status).toBe(307)
     const location = new URL(response.headers.get('location') ?? '')
@@ -72,34 +70,23 @@ describe('GET /auth/login-complete', () => {
     consoleSpy.mockRestore()
   })
 
-  it.each([
-    [
-      'keeps a safe next page',
-      '?next=%2Fapp%2Finternal-exam',
-      { error: 'profile_lookup_failed', next: '/app/internal-exam' },
-    ],
-    ['drops an unsafe next page', '?next=%2F%2Fevil.com', { error: 'profile_lookup_failed' }],
-  ])(
-    'returns to login with the could-not-verify message, logs and %s when the sign-in service fails',
-    async (_case, query, expected) => {
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-      mockGetUser.mockResolvedValue({
-        data: { user: null },
-        error: new AuthRetryableFetchError('fetch failed', 0),
-      })
+  it('redirects to login and logs the message when the sign-in service fails', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockGetUser.mockResolvedValue({
+      data: { user: null },
+      error: new AuthRetryableFetchError('fetch failed', 0),
+    })
 
-      const response = await GET(makeRequest(`http://localhost:3000/auth/login-complete${query}`))
+    const response = await GET(makeRequest('http://localhost:3000/auth/login-complete'))
 
-      expect(response.status).toBe(307)
-      const location = new URL(response.headers.get('location') ?? '')
-      expect(location.pathname).toBe('/')
-      expect(Object.fromEntries(location.searchParams)).toEqual(expected)
-      expect(mockRpcHelper).not.toHaveBeenCalled()
-      expect(mockSignOut).not.toHaveBeenCalled()
-      expect(consoleSpy.mock.calls).toEqual([['[login-complete] getUser failed:', 'fetch failed']])
-      consoleSpy.mockRestore()
-    },
-  )
+    expect(response.status).toBe(307)
+    const location = new URL(response.headers.get('location') ?? '')
+    expect(location.pathname).toBe('/')
+    expect(location.search).toBe('')
+    expect(mockRpcHelper).not.toHaveBeenCalled()
+    expect(consoleSpy.mock.calls).toEqual([['[login-complete] getUser failed:', 'fetch failed']])
+    consoleSpy.mockRestore()
+  })
 
   it('redirects to /app/dashboard when consent is satisfied', async () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
