@@ -30,7 +30,7 @@ since the finding arrives pre-argued and reads as already-checked).
 | "file X writes / reads column Y" | `grep` the column in that file. Absence is proof; do not infer from the filename. |
 | "constraint / index / policy Z enforces W" | Read the constraint body. Which constraint carries a rule is frequently NOT the one its name suggests. |
 | "this is a type error" / "this is a syntax error" | Run a **scoped** type-check that actually INCLUDES the file (see `agent-workflow.md § Plan Validation`). A green `tsc` from a config that excludes the path proves nothing. |
-| "cite X instead" | Verify X exists AND is current. The reviewer has proposed citing `packages/db/migrations/`, which is FROZEN and carries false history. |
+| "cite X instead" | Verify X exists AND is current. |
 | A count, total, line number, or an EXTENT quantifier (`most`, `every`, `neither`) | Recompute the count; establish the extent against a case that could falsify it (`.claude/skills/code-style/docs-and-comments.md` §10 cl.7). Line numbers drift; prefer citing a grep-able predicate. |
 
 ### Which may be applied on the strength of a green test
@@ -99,7 +99,7 @@ Patterns observed triaging reviewer findings — what it catches that internal a
 5. **Helper functions defined inside a `for`-loop iteration.** Hoist out, pass as parameter.
 6. **The reviewer flags a Postgres guard "missing" without tracing the supersession chain** (EVERY form,
    `agent-workflow.md`). Trace to the LATEST definition for the MATCHING SIGNATURE.
-   `packages/db/migrations/` is FROZEN with false history — recheck against `supabase/migrations/`.
+   Recheck against `supabase/migrations/`.
 7. **The reviewer proposes a fix CONTRADICTING a documented rule/decision — verify first.** Check
    `.claude/skills/code-style/*.md`/`security.md`/`agent-*.md` before applying any guard-removing or
    value-relocating suggestion (the CI reviewer too). The contradiction may live in a code comment, not a

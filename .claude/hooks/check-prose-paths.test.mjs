@@ -179,16 +179,14 @@ test('names the pattern-shaped classes rather than reporting them', () => {
 })
 
 // GROUP: parent-relative-class-removed, url-class-removed, npm-class-removed,
-// frozen-historical-class-removed, node-modules-class-removed
+// node-modules-class-removed
 test('names the provenance classes rather than reporting them', () => {
-  // MUTATION: neutralise any one of classify's context-relative, URL, npm-specifier,
-  // frozen-historical or node_modules branches → prose that cites a parent-relative path, a
-  // link, a package specifier, the FROZEN packages/db/migrations tree, or a dependency's own
-  // file is reported as a dead repo path.
+  // MUTATION: neutralise any one of classify's context-relative, URL, npm-specifier
+  // or node_modules branches → prose that cites a parent-relative path, a
+  // link, a package specifier, or a dependency's own file is reported as a dead repo path.
   assert.equal(cls('../x/y.md'), 'context-relative')
   assert.equal(cls('docs/x.md', 'see https://example.com/docs/x.md today'), 'URL')
   assert.equal(cls('@scope/pkg/x.ts'), 'npm-package-specifier')
-  assert.equal(cls('packages/db/migrations/old.sql'), 'frozen-historical')
   assert.equal(cls('node_modules/react/index.js'), 'node_modules')
 })
 

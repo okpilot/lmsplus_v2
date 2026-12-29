@@ -165,8 +165,7 @@ jobs:
               supersession form — `CREATE OR REPLACE`, `DROP` + `CREATE`, `ALTER FUNCTION`,
               `ALTER POLICY`, `DROP`/`CREATE TRIGGER`, and the constraint and index forms. Match
               the argument signature, not just the name: an overloaded function has a different
-              body per signature. `packages/db/migrations/` is frozen and carries false history —
-              read `supabase/migrations/`.
+              body per signature. Read `supabase/migrations/`.
             - **Search for a symbol before saying it is absent**, and before saying it exists. Use
               the file tools; you have no shell. `Bash` is denied outright, because every narrow
               grant tried so far turned out to admit a flag that hands a subprocess this job's

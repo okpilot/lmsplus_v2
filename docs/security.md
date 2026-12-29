@@ -442,7 +442,7 @@ Rule: R-ASSESS-01. The serving functions are `get_quiz_questions()` and `get_vfr
 
 ```sql
 -- Latest definition: supabase/migrations/20261226000300_list_limits_quiz_reads.sql
--- (supabase/migrations/ is the sole source of truth; packages/db/migrations/ is frozen/historical.
+-- (supabase/migrations/ is the sole source of truth.
 --  Snippet below is abridged — the current body also returns question_type, dialog_template,
 --  blanks_safe, ordering_items_shuffled, diagram_config_public.)
 

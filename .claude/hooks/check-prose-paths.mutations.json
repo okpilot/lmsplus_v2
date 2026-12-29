@@ -122,12 +122,6 @@
       "expectRed": ["names the provenance classes rather than reporting them"]
     },
     {
-      "id": "frozen-historical-class-removed",
-      "find": "  if (t.startsWith('packages/db/migrations')) return 'frozen-historical'",
-      "replace": "  if (false) return 'frozen-historical'",
-      "expectRed": ["names the provenance classes rather than reporting them"]
-    },
-    {
       "id": "node-modules-class-removed",
       "find": "  if (t.startsWith('node_modules/') || t.includes('/node_modules/')) return 'node_modules'",
       "replace": "  if (false) return 'node_modules'",
