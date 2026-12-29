@@ -16,8 +16,8 @@
  * green. Same for a blank ordering step, a one-step question, or two steps that normalize to one.
  *
  * The diagram half deliberately re-derives the layout lookup rather than importing the importer:
- * `import-vfr-rt-content.ts` has zero exports, calls `config(...)` and `createClient(...)` at
- * module load and ends in `main().catch(...)`, so importing it from Vitest would open a live DB
+ * `import-vfr-rt-content.ts` has zero exports, calls `createLocalClient()` at module
+ * load and ends in `main().catch(...)`, so importing it from Vitest would open a live DB
  * connection and call `process.exit`. The registry layout it validates against is the same one the
  * importer uses, so a label rename still fails here first.
  */

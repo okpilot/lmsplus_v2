@@ -4,8 +4,7 @@
  * Reads one or more content JSON files (see scripts/content/vfr-rt-*.json) and
  * inserts the corresponding `questions` rows. The DEFAULT path is insert-only + idempotent: a
  * question already present (matched by bank_id + question_number) is skipped, never mutated.
- * Two flags depart from that and are gated accordingly — `--replace` (local only) and
- * `--sync-content` (the narrow answer-key update); both are described below.
+ * `--replace` departs from that; it is described below.
  *
  * Syllabus placement: `subject_code` and `topic_code` are required; `subtopic_code` (file-level,
  * overridable per question with `subtopic`) is OPTIONAL, and a file declaring neither imports
@@ -13,12 +12,10 @@
  * trigger rejects NULL otherwise) — Parts 1 and 2 are flat by design, only Part 3 is split into subareas.
  * An unresolvable subtopic code aborts the run before anything is written.
  *
- * Local (default): bootstraps the shared eval org + admin/student logins + bank so
- * you can drill the content at /app/vfr-rt immediately.
- * Remote (--force-remote): looks up the target org + an existing admin (created_by)
- * and the bank; never creates auth users. Refuses non-local URLs without the flag.
+ * Writes only into the local database (R-REC-05). Bootstraps the shared eval org + admin/student
+ * logins + bank so you can drill the content at /app/vfr-rt immediately.
  *
- * --replace (LOCAL ONLY): reconciles a DB SCOPE (bank + topic + question_type) against every file
+ * --replace: reconciles a DB SCOPE (bank + topic + question_type) against every file
  * the run passes for that scope, via `planScope` (replace-planning.ts, pure — no DB I/O). A number
  * a file still authors and that is already live is UPDATED IN PLACE, preserving its id — never
  * soft-delete + re-insert, which used to mint a fresh id on every re-run and silently orphan any
@@ -30,39 +27,17 @@
  * scope is bank+topic+question_type, and several files share one — the three Part 3 MC files are
  * all P3_MC/multiple_choice — so "not in the file I passed" and "deleted from the content" are
  * indistinguishable here, and guessing wrong silently deleted 16 live sibling questions. --prune
- * is how you say you meant it. Refused outright when --force-remote is passed, and refused
- * whenever the RESOLVED target is not local (isLocalSupabaseUrl, which compares the hostname).
- *
- * --sync-content: the ONE narrow update path, for correcting an answer key on rows that are
- * already live. It exists because the two paths above cannot do it — insertIfMissing skips
- * anything already present, and --replace is refused under --force-remote because soft-deleting
- * live prod questions is not an acceptable way to edit one string. See runSyncContent for the
- * full contract; it is dry-run unless --apply is also passed.
- *
- * NOT motivated by an outstanding CAVOK drift — that was a false premise. A pre-push review
- * asserted prod still served `Ceiling and Visibility OK`; a read-only probe of prod on
- * 2026-08-15 disproved it (canonical, synonyms and explanation_text all already match the file,
- * because the Part 1 import ran AFTER the a58e4d49 correction). This mode is a general
- * capability for the NEXT such correction, not a repair for an existing one. Do not run it
- * against prod expecting to find drift; run the dry run first and believe it when it reports
- * nothing to do.
+ * is how you say you meant it.
  *
  * Usage:
  *   cd apps/web
  *   npx tsx scripts/import-vfr-rt-content.ts                       # imports Part 1 locally
  *   npx tsx scripts/import-vfr-rt-content.ts content/foo.json bar.json
- *   npx tsx scripts/import-vfr-rt-content.ts --force-remote        # prod (needs existing org+admin)
  *   npx tsx scripts/import-vfr-rt-content.ts scripts/content/foo.json --replace   # local re-import
  *   # pass EVERY file sharing the scope, or the run aborts naming the rows no file claims:
  *   npx tsx scripts/import-vfr-rt-content.ts scripts/content/vfr-rt-part3-mc-*.json --replace
  *   # ...and --prune only when you intend those unclaimed rows to be soft-deleted:
  *   npx tsx scripts/import-vfr-rt-content.ts scripts/content/foo.json --replace --prune
- *   # answer-key correction, dry run then apply. --expect-canonical is the value you expect to
- *   # find LIVE (the pre-correction one), not the value in the file. The placeholder below is
- *   # deliberately not the CAVOK string — that drift was the false premise disproved above, and
- *   # a copy-paste-ready invocation carrying it would re-teach the premise this docblock retires.
- *   npx tsx scripts/import-vfr-rt-content.ts --force-remote --sync-content --expect-canonical="<live value being replaced>"
- *   npx tsx scripts/import-vfr-rt-content.ts --force-remote --sync-content --expect-canonical="<live value being replaced>" --apply
  */
 
 import { readFileSync } from 'node:fs'
@@ -70,18 +45,10 @@ import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
 import type { Database } from '@repo/db/types'
-import { createClient } from '@supabase/supabase-js'
-import { config } from 'dotenv'
 import { DIAGRAM_IMAGE_REFS } from '../app/app/quiz/session/_components/diagrams/diagram-refs'
 import { RWY_2709_IMAGE_REF } from '../app/app/quiz/session/_components/diagrams/rwy-2709-layout'
 import { fetchAllRows } from '../lib/supabase-paginate'
-import {
-  assertReleasedForRemote,
-  isLocalSupabaseUrl,
-  requireRecord,
-  requireText,
-  urlHostForLog,
-} from './content-assertions'
+import { requireRecord, requireText, urlHostForLog } from './content-assertions'
 import { assertDiagramConfig, type DiagramLabel, type DiagramZone } from './diagram-content'
 import {
   assertDialogFillAuthoring,
@@ -91,63 +58,15 @@ import {
   toStoredBlanks,
 } from './dialog-fill-content'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { createLocalClient } from './local-client'
 import { type AuthoredMcQuestion, assertMcItem, assertMcKeyBalance } from './mc-content'
 import { assertOrderingItems, buildOrderingItems } from './ordering-content'
 import { decideUnaccounted, planScope, type ReplacePlan } from './replace-planning'
 import { RWY_2709_LABELS, RWY_2709_ZONES } from './rwy-2709-answer-key'
 
-config({ path: resolve(__dirname, '../.env.local') })
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local')
-  process.exit(1)
-}
-
-// TWO DIFFERENT THINGS, deliberately named apart (#1221).
-//   FORCE_REMOTE   = PERMISSION. "I accept that this may write to a remote database."
-//   isRemoteTarget = FACT.       "The resolved URL is not local."
-// The flag never redirects the target — only `.env.remote` does. Keying a branch or a label on
-// the flag therefore reports an INTENTION as if it were the target, which is how an operator who
-// passed --force-remote without sourcing .env.remote watched rows insert under a `[REMOTE]`
-// banner and believed production had the content.
-const FORCE_REMOTE = process.argv.includes('--force-remote')
-const isRemoteTarget = !isLocalSupabaseUrl(SUPABASE_URL)
-if (isRemoteTarget && !FORCE_REMOTE) {
-  console.error(
-    `Refusing to import against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
-  )
-  process.exit(1)
-}
-// The inverse mistake, and the one #1221 was filed for: the flag passed at a LOCAL target. Always
-// an error, never an intent — the operator meant to reach production and did not. Fail closed
-// rather than print `[REMOTE]` over a local write.
-if (FORCE_REMOTE && !isRemoteTarget) {
-  console.error(
-    `--force-remote was passed but the resolved Supabase URL is LOCAL: ${urlHostForLog(SUPABASE_URL)}\n` +
-      'The flag grants permission; it does not change the target. Source apps/web/.env.remote first.',
-  )
-  process.exit(1)
-}
-
-// --replace soft-deletes existing rows, so it is gated harder than the import itself and its
-// gates run HERE, at module load: the process exits before createClient below and therefore
-// before resolveOrgId / resolveAdminId / ensureBank perform any write.
+// The flag checks run HERE, at module load: the process exits before a client exists and
+// therefore before any write.
 const REPLACE = process.argv.includes('--replace')
-// Independent of --force-remote by design: that flag bypasses the refusal above only, and must
-// never unlock a destructive re-import. Rejected before the URL is even considered.
-if (REPLACE && FORCE_REMOTE) {
-  console.error('--replace is local-only and cannot be combined with --force-remote.')
-  process.exit(1)
-}
-if (REPLACE && isRemoteTarget) {
-  console.error(
-    `Refusing --replace against a non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`,
-  )
-  process.exit(1)
-}
 // Pruning (soft-deleting live rows that NO file in this run authors) is opt-in, because the
 // orphan scope is bank+topic+question_type and a POOL IS A FILE — three Part 3 MC files share
 // `P3_MC`/`multiple_choice`, so re-importing one of them alone sees the other two's 16 rows as
@@ -160,54 +79,8 @@ if (PRUNE && !REPLACE) {
   process.exit(1)
 }
 
-// --sync-content updates live rows in place. Its gates run here, at module load, for the same
-// reason --replace's do: the process exits before createClient below, so no resolver runs and
-// nothing is written on a mis-invocation.
-const SYNC_CONTENT = process.argv.includes('--sync-content')
-// Dry run unless --apply. The default is the safe one because the operator's mental model of
-// what is live is exactly what --sync-content exists to correct — so it must be possible to see
-// the intended writes before making them.
-const SYNC_APPLY = process.argv.includes('--apply')
-const EXPECT_CANONICAL_PREFIX = '--expect-canonical='
-// Trimmed at the parse site so the emptiness check below and the equality check in
-// assertSyncPreconditions test the SAME value. Validating `.trim()` while comparing the raw
-// string let `--expect-canonical=" Cleared to land "` pass validation and then fail the compare
-// against a live `Cleared to land`, reporting "not in the state you expected" for what is
-// actually a shell-quoting slip. A canonical never carries meaningful edge whitespace —
-// normalize_answer trims, and the DB CHECK stores authored content.
-const EXPECT_CANONICAL = process.argv
-  .find((a) => a.startsWith(EXPECT_CANONICAL_PREFIX))
-  ?.slice(EXPECT_CANONICAL_PREFIX.length)
-  ?.trim()
-// Both mutate the same rows by different means; combining them is never what anyone meant, and
-// the failure would be silent (--replace soft-deletes the rows --sync-content then cannot find).
-if (SYNC_CONTENT && REPLACE) {
-  console.error('--sync-content and --replace are mutually exclusive.')
-  process.exit(1)
-}
-// The optimistic guard. The content file carries only the NEW canonical, so the PREVIOUS value
-// is not derivable from it — the operator has to state it, and a row that has drifted from that
-// statement is refused rather than overwritten. An empty value is almost always shell quoting
-// gone wrong, and would compare equal to nothing, so it is rejected too.
-// SCOPE: EXPECT_CANONICAL is ONE value for the whole run, and assertSyncPreconditions requires
-// every row that differs from the file to match it. So an invocation corrects one drifted row —
-// or several that happen to share an identical live canonical — and correcting two rows whose
-// live canonicals differ aborts in the planning phase, before any write. Run it once per
-// distinct live value; that is a deliberate fail-closed, not a bug to work around.
-if (SYNC_CONTENT && (EXPECT_CANONICAL === undefined || EXPECT_CANONICAL.trim() === '')) {
-  console.error(
-    '--sync-content requires --expect-canonical="<the canonical_answer currently live>" — it is the optimistic guard, and a drifted row is refused with your own expectation quoted back.',
-  )
-  process.exit(1)
-}
-if (SYNC_APPLY && !SYNC_CONTENT) {
-  console.error('--apply only means anything with --sync-content.')
-  process.exit(1)
-}
-
-const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
 
 // Shared with the eval seeds so the same local login works everywhere.
 const ORG_SLUG = 'egmont-aviation'
@@ -291,15 +164,9 @@ type ContentFile = {
    */
   subtopic_code?: string
   question_type: 'short_answer' | 'multiple_choice' | 'dialog_fill' | 'ordering' | 'diagram_label'
-  /**
-   * The prod gate. `'released'` is the ONLY value that lets a file reach a remote database;
-   * everything else — including absence — is refused by `assertReleasedForRemote`. Typed
-   * `unknown` deliberately: this object is a cast over parsed JSON, so a `string` annotation
-   * would be an unchecked promise, and the assertion is meant to be the only reader.
-   */
+  /** `released` or `pilot`: whether the batch passed its evaluation. The importer does not read it. */
   lifecycle?: unknown
-  // Free-form prose describing the batch. Gates NOTHING — see assertReleasedForRemote's note on
-  // why the guard moved off this field. Read only by humans; the importer never inspects it.
+  // Free-form prose describing the batch. Read only by humans; the importer never inspects it.
   status?: string
   questions: AuthoredQuestion[]
 }
@@ -350,15 +217,6 @@ async function ensureUserRow(
 }
 
 async function resolveOrgId(): Promise<string> {
-  if (isRemoteTarget) {
-    const { data, error } = await db
-      .from('organizations')
-      .select('id')
-      .eq('slug', ORG_SLUG)
-      .single()
-    if (error || !data) throw new Error(`Org '${ORG_SLUG}' not found on remote: ${error?.message}`)
-    return data.id
-  }
   const { data, error } = await db
     .from('organizations')
     .upsert({ name: ORG_NAME, slug: ORG_SLUG }, { onConflict: 'slug' })
@@ -369,18 +227,6 @@ async function resolveOrgId(): Promise<string> {
 }
 
 async function resolveAdminId(orgId: string): Promise<string> {
-  if (isRemoteTarget) {
-    const { data, error } = await db
-      .from('users')
-      .select('id')
-      .eq('organization_id', orgId)
-      .eq('role', 'admin')
-      .is('deleted_at', null)
-      .limit(1)
-      .single()
-    if (error || !data) throw new Error(`No admin in org for created_by: ${error?.message}`)
-    return data.id
-  }
   const adminId = await createAuthUser(ADMIN_EMAIL, ADMIN_PASSWORD)
   await ensureUserRow(adminId, orgId, ADMIN_EMAIL, 'admin')
   const studentId = await createAuthUser(STUDENT_EMAIL, STUDENT_PASSWORD)
@@ -391,11 +237,10 @@ async function resolveAdminId(orgId: string): Promise<string> {
 async function ensureBank(orgId: string, adminId: string): Promise<{ id: string; name: string }> {
   // One bank per org (question_banks_organization_id_key) — reuse whatever bank the org
   // already has REGARDLESS OF NAME. Filtering on name here would miss an existing bank
-  // named differently (prod's org holds "EASA PPL(A) QDB") and fall through to an INSERT
+  // named differently (such as "EASA PPL(A) QDB") and fall through to an INSERT
   // that hits the UNIQUE(organization_id) constraint with a 23505. A soft-deleted bank is
   // restored, since that UNIQUE covers deleted rows too. BANK_NAME applies on first insert
-  // only. Local bootstraps (restore/create) as seed-vfr-rt-training-eval.ts:317 does;
-  // --force-remote is lookup-or-throw, like the two resolvers above.
+  // only. seed-vfr-rt-training-eval.ts restores and creates the bank in the same way.
   const { data: existing, error: lookupErr } = await db
     .from('question_banks')
     .select('id, name, deleted_at')
@@ -404,14 +249,6 @@ async function ensureBank(orgId: string, adminId: string): Promise<{ id: string;
   if (lookupErr) throw new Error(`Bank lookup: ${lookupErr.message}`)
   if (existing) {
     if (existing.deleted_at !== null) {
-      // Remote is lookup-only, matching resolveOrgId/resolveAdminId above: a soft-deleted
-      // prod bank can only be the result of a deliberate manual act, so the operator
-      // decides whether to revive it (same stance as import-questions.ts:147).
-      if (isRemoteTarget) {
-        throw new Error(
-          `Org bank "${existing.name}" (${existing.id}) is soft-deleted — restore it manually before importing.`,
-        )
-      }
       const { data: restored, error: restoreErr } = await db
         .from('question_banks')
         .update({ deleted_at: null, deleted_by: null })
@@ -421,11 +258,6 @@ async function ensureBank(orgId: string, adminId: string): Promise<{ id: string;
       if (!restored?.length) throw new Error('Bank restore: no rows updated')
     }
     return { id: existing.id, name: existing.name }
-  }
-  if (isRemoteTarget) {
-    throw new Error(
-      `No question bank for org ${orgId} on remote — create it deliberately before importing.`,
-    )
   }
   const { data, error } = await db
     .from('question_banks')
@@ -452,7 +284,7 @@ async function lookupSubjectByCode(code: string): Promise<string> {
 async function lookupTopicByCode(subjectId: string, code: string): Promise<string> {
   // easa_topics is UNIQUE (subject_id, code) — NOT unique on code alone — so the lookup
   // must be subject-scoped or it can resolve another subject's identically-coded topic.
-  // Same shape as import-questions.ts:234. A wrong topic_id inserts cleanly (subject_id and
+  // Same shape as the topic lookup in import-questions.ts. A wrong topic_id inserts cleanly (subject_id and
   // topic_id are independent FKs with no cross-consistency CHECK) and the row is then
   // invisible to every sampler, since all of them pin subject AND topic.
   const { data, error } = await db
@@ -830,7 +662,7 @@ function buildRow(
     const ord = q as OrderingItem
     const label = `question '${q.num}'`
     // Re-assert rather than trust the cast, the same way the dialog_fill branch does: this
-    // branch reads a nested structure and buildRow is also reached from the --sync-content plan.
+    // branch reads a nested structure.
     assertOrderingItems(ord.items, label)
     return {
       ...common,
@@ -866,7 +698,7 @@ function buildRow(
 }
 
 /**
- * Soft-delete ORPHANED rows under --replace (local only) — rows live in this file's DB scope
+ * Soft-delete ORPHANED rows under --replace — rows live in this file's DB scope
  * that `planScope` determined NO file in the run authors (see `planReplaceAll`; only reached
  * under --prune). Rows the file still authors are
  * UPDATED IN PLACE (see `updateReplacedRow`) instead of being soft-deleted here, so their id
@@ -1001,8 +833,7 @@ async function softDeleteForReplace(
 ): Promise<void> {
   const matched = await findReplaceTargets(scope)
   if (matched.length === 0) return
-  // Disclosure, not detection: a hostname check cannot see through an SSH tunnel, so print the
-  // target and exactly what is about to be soft-deleted before mutating.
+  // Print the target and exactly what is about to be soft-deleted before mutating.
   console.log(
     `  ${scope.rel}: --replace soft-deleting ${matched.length} row(s) on ${urlHostForLog(SUPABASE_URL)} — ${matched.map((r) => r.question_number).join(', ')}`,
   )
@@ -1073,12 +904,10 @@ async function restoreSoftDeleted(ids: readonly string[]): Promise<string[]> {
 /**
  * Why this reports subtopic drift instead of just `true`/`false`:
  *
- * `subtopic_id` is written at INSERT and — since #1191 — by local `--replace`'s in-place update
+ * `subtopic_id` is written at INSERT and — since #1191 — by `--replace`'s in-place update
  * (`updateReplacedRow` sends `buildRow`'s CONTENT fields, `subtopic_id` included — it strips `base`'s INSERT defaults; see that function). This function
- * matches on (bank_id, question_number) alone, `--sync-content` touches just the three answer
- * columns and refuses non-`short_answer` files, and `--replace` cannot run against a remote. So
- * on a REMOTE database it is INSERT-only and nothing can move an existing row to a different
- * subtopic; locally, `--replace` can.
+ * matches on (bank_id, question_number) alone, so a run without `--replace` cannot move an
+ * existing row to a different subtopic.
  *
  * That makes adding `subtopic_code` to an already-imported pool silently produce a HALF-FILED
  * pool: the questions added in the same edit get the new subtopic, the pre-existing ones keep
@@ -1256,7 +1085,7 @@ async function insertAll(
       )
     } else {
       throw new Error(
-        `${drifted.length} already-imported question(s) are filed under a different subtopic than the content file now declares, and the INSERT path can never move them:\n${listed}\nThe rows above kept the subtopic they were first inserted with. On a LOCAL database, --replace updates an in-scope match in place and leaves an out-of-scope one (different topic_id/question_type) untouched, exactly like this — it does not move rows across scopes either. Refile with a migration, on any database.`,
+        `${drifted.length} already-imported question(s) are filed under a different subtopic than the content file now declares, and the INSERT path can never move them:\n${listed}\nThe rows above kept the subtopic they were first inserted with. --replace updates an in-scope match in place and leaves an out-of-scope one (different topic_id/question_type) untouched, exactly like this — it does not move rows across scopes either. Refile with a migration.`,
       )
     }
   }
@@ -1266,264 +1095,6 @@ async function insertAll(
     skipped: totalSkipped,
     drifted: drifted.length,
   }
-}
-
-// ---- --sync-content ----------------------------------------------------------
-//
-// The only path in this file that MUTATES a live question row.
-//
-// Contract, deliberately narrow:
-//   - matches on (bank_id, question_number) with deleted_at IS NULL — that is
-//     idx_questions_bank_number, the real UNIQUE index, and the same key insertIfMissing uses.
-//     NOT (topic_code, question_number): topic_code is not part of any uniqueness guarantee.
-//   - requires EXACTLY ONE live row per content entry; 0 (never imported) and >1 (the unique
-//     index is gone) both abort. It never inserts the missing row — an absent question is an
-//     import job, not a correction.
-//   - writes ONLY canonical_answer, accepted_synonyms and explanation_text. It never touches
-//     `status`, so it can neither publish a draft nor retire a live question; and it never
-//     deletes.
-//   - refuses any file that is not short_answer. dialog_fill answers live in blanks_config, not
-//     in these three columns, so it would otherwise report success having changed nothing.
-//   - refuses a file that is not `"lifecycle": "released"` UNCONDITIONALLY — not only under
-//     --force-remote as the import path does. This path exists to touch already-live rows, so a
-//     pilot file is refused even against a local DB.
-//
-// DRY RUN IS NOT WHOLLY READ-ONLY, LOCALLY. Before it reaches any question, the run resolves an
-// org, an admin user and a bank — and against a LOCAL database those resolvers bootstrap
-// (upsert organizations, create the auth user, upsert users, create-or-restore question_banks).
-// Only the QUESTION writes are gated behind --apply. Against prod this does not apply: under
-// --force-remote all three resolvers are lookup-or-throw, so a prod dry run performs ZERO writes
-// of any kind. Stated because "dry run" otherwise implies read-only everywhere.
-//
-// AUDIT GAP, stated because it is real: this writes with the service-role key, straight past the
-// Server Action path every admin question mutation goes through, so it records NO `audit_events`
-// row. There is no operator-attributable trail of the change beyond this script's own output and
-// the commit that changed the content file. That is the accepted cost of a scripted correction;
-// anything broader than a keyed answer fix belongs in the admin UI, where it is audited.
-
-type SyncRow = {
-  id: string
-  canonical_answer: string | null
-  accepted_synonyms: string[] | null
-  explanation_text: string | null
-}
-type SyncFields = {
-  canonical_answer: string
-  accepted_synonyms: string[]
-  explanation_text: string
-}
-
-async function fetchSyncTarget(bankId: string, questionNumber: string): Promise<SyncRow> {
-  const { data, error } = await db
-    .from('questions')
-    .select('id, canonical_answer, accepted_synonyms, explanation_text')
-    .eq('bank_id', bankId)
-    .eq('question_number', questionNumber)
-    // syncFileContent refuses any non-short_answer FILE (see its guard), but that says nothing
-    // about the live ROW: a row of another type carrying this question_number would still match,
-    // and the UPDATE would then trip questions_question_type_columns_check mid-write-loop, after
-    // earlier rows are already committed — the exact partial write the two-phase plan prevents.
-    // Pinning the type here turns that into a clean phase-1 abort via the count check below.
-    .eq('question_type', 'short_answer')
-    .is('deleted_at', null)
-  if (error) throw new Error(`--sync-content lookup '${questionNumber}': ${error.message}`)
-  const row = Array.isArray(data) && data.length === 1 ? data[0] : undefined
-  if (!row) {
-    throw new Error(
-      `--sync-content: expected exactly 1 live row for question_number '${questionNumber}' in bank ${bankId}, found ${Array.isArray(data) ? data.length : 0} — 0 means it was never imported (use the import path), and >1 means idx_questions_bank_number is not doing its job. Either way, aborting before any write.`,
-    )
-  }
-  requireText(row.id, `--sync-content: live row for '${questionNumber}' — 'id'`)
-  return row
-}
-
-/**
- * Read the three synced values off the row buildRow would INSERT, so the update path and the
- * insert path can never disagree about what the file says. Re-guarded because the insert type lets
- * `canonical_answer` be null and `accepted_synonyms` be absent.
- */
-function desiredSyncFields(row: QuestionRow, at: string): SyncFields {
-  const canonical = row.canonical_answer
-  const synonyms = row.accepted_synonyms
-  const explanation = row.explanation_text
-  requireText(canonical, `${at}: 'canonical_answer'`)
-  requireText(explanation, `${at}: 'explanation_text'`)
-  if (!Array.isArray(synonyms)) {
-    throw new Error(`${at}: 'accepted_synonyms' must be an array (got ${JSON.stringify(synonyms)})`)
-  }
-  for (const [i, synonym] of synonyms.entries()) {
-    requireText(synonym, `${at}: accepted_synonyms[${i}]`)
-  }
-  // Every element passed requireText immediately above.
-  return {
-    canonical_answer: canonical,
-    accepted_synonyms: synonyms as string[],
-    explanation_text: explanation,
-  }
-}
-
-function alreadyInSync(row: SyncRow, want: SyncFields): boolean {
-  return (
-    row.canonical_answer === want.canonical_answer &&
-    row.explanation_text === want.explanation_text &&
-    // Order-sensitive on purpose: accepted_synonyms is a TEXT[] the file authors by hand, so a
-    // reorder IS a content change and should be written, not silently treated as equivalent.
-    JSON.stringify(row.accepted_synonyms ?? []) === JSON.stringify(want.accepted_synonyms)
-  )
-}
-
-type SyncPlanEntry = { target: SyncRow; want: SyncFields; at: string }
-
-/**
- * Phase-1 gate: throws if a row that WOULD be written is not in the state the operator declared.
- * Runs over every question before any write, so a mismatch late in the file cannot leave earlier
- * rows already updated.
- *
- * The optimistic check applies only to rows that actually differ, so the operator states the
- * pre-state of the row they came to fix — not of all 40 questions in the file. It guards ONE
- * column: a row whose canonical_answer matches the expectation but whose synonyms or
- * explanation_text have drifted is still overwritten, which is what the per-field dry-run log
- * exists to disclose.
- */
-function assertSyncPreconditions(target: SyncRow, want: SyncFields, at: string): void {
-  if (alreadyInSync(target, want)) return
-  if (target.canonical_answer !== EXPECT_CANONICAL) {
-    throw new Error(
-      `--sync-content ${at}: refusing to overwrite. The live canonical_answer is ${JSON.stringify(target.canonical_answer)}, but --expect-canonical said ${JSON.stringify(EXPECT_CANONICAL)}. The row is not in the state you expected; re-check before writing.`,
-    )
-  }
-}
-
-/** Returns true when the row needed a change (whether or not --apply actually wrote it). */
-async function syncOneQuestion(target: SyncRow, want: SyncFields, at: string): Promise<boolean> {
-  if (alreadyInSync(target, want)) return false
-  // Enumerate EVERY field the UPDATE will write, not just the canonical. The update sends all of
-  // `want`, so printing one field lets a row that differs only in synonyms or explanation_text log
-  // a line that reads as a no-op while a real write is queued — and the dry run exists precisely so
-  // the operator can see the intended writes before making them. A content correction typically
-  // moves more than the canonical — the CAVOK edit that prompted this mode changed all three
-  // fields (canonical, synonyms, explanation), even though prod turned out to already have it.
-  const changes: string[] = []
-  if (target.canonical_answer !== want.canonical_answer) {
-    changes.push(
-      `canonical ${JSON.stringify(target.canonical_answer)} -> ${JSON.stringify(want.canonical_answer)}`,
-    )
-  }
-  if (JSON.stringify(target.accepted_synonyms) !== JSON.stringify(want.accepted_synonyms)) {
-    changes.push(
-      `synonyms ${JSON.stringify(target.accepted_synonyms)} -> ${JSON.stringify(want.accepted_synonyms)}`,
-    )
-  }
-  if (target.explanation_text !== want.explanation_text) {
-    changes.push(
-      `explanation ${JSON.stringify(target.explanation_text)} -> ${JSON.stringify(want.explanation_text)}`,
-    )
-  }
-  console.log(
-    `  ${at}: ${changes.join(' | ')}${SYNC_APPLY ? '' : '   [dry run — pass --apply to write]'}`,
-  )
-  if (!SYNC_APPLY) return true
-  if (target.canonical_answer === null) {
-    throw new Error(`--sync-content ${at}: the live canonical_answer is null`)
-  }
-  // Optimistic predicate on the column assertSyncPreconditions checked at plan time. Planning now
-  // spans every file, so the check-then-act window is the whole run rather than one file; matching
-  // on the canonical_answer we READ means a concurrent edit yields zero rows and trips the throw
-  // below instead of silently clobbering. Never NULL here, which matters because PostgREST `.eq`
-  // cannot match NULL: `--sync-content` hard-exits without a non-empty `--expect-canonical`, and
-  // assertSyncPreconditions then either returned early on alreadyInSync (so it equals the non-null
-  // SyncFields value) or forced it to equal EXPECT_CANONICAL. Independent of the question_type
-  // refusal, which guards the FILE; fetchSyncTarget separately pins question_type on the ROW.
-  const { data, error } = await db
-    .from('questions')
-    .update(want)
-    .eq('id', target.id)
-    .eq('canonical_answer', target.canonical_answer)
-    // fetchSyncTarget selected with `.is('deleted_at', null)`, so re-assert it here or the same
-    // widened window lets a row soft-deleted between planning and writing be updated anyway —
-    // and with 1 row affected, nothing would throw.
-    .is('deleted_at', null)
-    .select('id')
-  if (error) throw new Error(`--sync-content ${at}: ${error.message}`)
-  if (data?.length !== 1) {
-    throw new Error(
-      `--sync-content ${at}: expected 1 row updated, got ${data?.length ?? 0} — the write was blocked (RLS/grant, see #815), or the row was soft-deleted or its canonical_answer changed between planning and writing, or the row moved.`,
-    )
-  }
-  return true
-}
-
-async function syncFileContent(entry: ResolvedFile, ctx: ImportContext): Promise<SyncPlanEntry[]> {
-  assertReleasedForRemote(entry.file, entry.rel)
-  if (entry.file.question_type !== 'short_answer') {
-    throw new Error(
-      `--sync-content refuses ${entry.rel}: it is ${entry.file.question_type}, and this path writes only canonical_answer / accepted_synonyms / explanation_text. A dialog_fill answer key lives in blanks_config, so syncing it here would report success and change nothing.`,
-    )
-  }
-  // TWO PHASES, deliberately. Resolving and CHECKING every row before writing any of them means a
-  // PRECONDITION mismatch on question 20 cannot leave questions 1-19 already updated: there is no
-  // transaction here (each update is its own statement), so a mid-loop throw would otherwise stand
-  // as a partial write on live rows. Mirrors the up-front validation the import path already does.
-  // This does NOT extend to write-phase failures: the optimistic predicate in syncOneQuestion
-  // throws from inside the write loop, so concurrent drift detected at question 20 does leave 1-19
-  // written. That is the deliberate trade — aborting beats silently clobbering a row someone else
-  // just changed — but it is a real partial write, so do not read phase 1 as full atomicity.
-  const planned: SyncPlanEntry[] = []
-  for (const q of entry.file.questions) {
-    const at = `${entry.rel} (${q.num})`
-    const row = buildRow(
-      entry.file,
-      q,
-      { ...ctx.base, subject_id: entry.subjectId },
-      scopeFor(entry, q),
-    )
-    const target = await fetchSyncTarget(ctx.bankId, q.num)
-    const want = desiredSyncFields(row, at)
-    assertSyncPreconditions(target, want, at)
-    planned.push({ target, want, at })
-  }
-
-  return planned
-}
-
-/** Phase 2 for one file: the ONLY place --sync-content writes. */
-async function writeSyncPlan(entry: ResolvedFile, planned: SyncPlanEntry[]): Promise<number> {
-  let changed = 0
-  for (const { target, want, at } of planned) {
-    if (await syncOneQuestion(target, want, at)) changed++
-  }
-  const verb = SYNC_APPLY ? 'updated' : 'would update'
-  console.log(
-    `  ${entry.rel}: ${verb} ${changed} row(s) / ${entry.file.questions.length - changed} already in sync`,
-  )
-  return changed
-}
-
-async function runSyncContent(
-  resolved: readonly ResolvedFile[],
-  ctx: ImportContext,
-): Promise<void> {
-  // Plan EVERY file before writing ANY of them. Per-file phasing was not enough: on a
-  // multi-file invocation, file 1's UPDATEs would land before file 2's question_type refusal
-  // (the short_answer-only guard at the top of syncFileContent — sync-path-only, since the
-  // up-front SUPPORTED_TYPES check admits all five types) and its
-  // assertSyncPreconditions ever ran, and those gates exist precisely to fire before anything is
-  // written. NOT the lifecycle refusal: main() already runs assertReleasedForRemote over every
-  // parsed file before any resolver, so on the --force-remote path — the only one that can write
-  // to prod — it has already fired. It is reachable here only on a local run. This is the parity
-  // with the import path that the phase comment claims.
-  const plans: { entry: ResolvedFile; planned: SyncPlanEntry[] }[] = []
-  for (const entry of resolved) plans.push({ entry, planned: await syncFileContent(entry, ctx) })
-
-  let changed = 0
-  for (const { entry, planned } of plans) changed += await writeSyncPlan(entry, planned)
-  console.log('\nVFR RT content sync complete.')
-  console.log(
-    `  Target:   ${urlHostForLog(SUPABASE_URL)}${isRemoteTarget ? '  [REMOTE]' : '  [local]'}`,
-  )
-  console.log(`  Mode:     ${SYNC_APPLY ? 'APPLIED' : 'DRY RUN (pass --apply to write)'}`)
-  console.log(`  Changed:  ${changed}`)
-  console.log('  No audit_events row was written — this is a service-role script write.')
 }
 
 /**
@@ -1771,13 +1342,6 @@ async function main(): Promise<void> {
         `${rel}: unsupported question_type ${JSON.stringify(file.question_type)} — this importer handles ${SUPPORTED_TYPES.join('/')}; add a buildRow branch first`,
       )
     }
-    // Importing makes rows immediately exam-eligible on the target DB, so an un-evaluated batch
-    // is the one thing --force-remote must not carry to prod. The gate is a structured
-    // `lifecycle` tag, allow-listed to the single value 'released'; a missing or unexpected
-    // value is refused. See assertReleasedForRemote for why it is not a prose check.
-    if (isRemoteTarget) {
-      assertReleasedForRemote(file, rel)
-    }
     if (!Array.isArray(file.questions) || file.questions.length === 0) {
       throw new Error(`${rel}: 'questions' must be a non-empty array`)
     }
@@ -1844,8 +1408,8 @@ async function main(): Promise<void> {
           //
           // buildRow runs per row INSIDE the write loop (see insertAll: buildRow then
           // insertIfMissing, per question), so leaving them there means a typo in question 2
-          // throws only after question 1 is committed — and under --force-remote, committed to
-          // production. That contradicts this pass's own guarantee that a bad content file
+          // throws only after question 1 is committed. That contradicts this pass's own guarantee
+          // that a bad content file
           // writes nothing. Resolution is pure and cheap, so doing it twice costs nothing.
           assertDiagramConfig(resolveDiagramConfig(authored, label), label)
           break
@@ -1918,12 +1482,9 @@ async function main(): Promise<void> {
   // lookups throw.
   //
   // These are SELECTs against the global easa_* tables and take no orgId/adminId, so they sit
-  // ahead of EVERY write in this function. Against a LOCAL target: resolveOrgId upserts
-  // `organizations`, resolveAdminId creates two auth users and upserts two `users` rows, and
-  // ensureBank may create a `question_banks` row. Against a REMOTE target all three take their
-  // isRemoteTarget branch, which is lookup-or-throw — so the only write in a remote run is the
-  // questions insert in insertAll. (That "local" qualifier governs all three, not just
-  // resolveOrgId; an earlier form of this comment attached it to the first clause only.)
+  // ahead of EVERY write in this function: resolveOrgId upserts `organizations`, resolveAdminId
+  // creates two auth users and upserts two `users` rows, and ensureBank may create a
+  // `question_banks` row.
   //
   // SCOPE OF THE ABORT GUARANTEE — narrower than the earlier wording claimed. Ordering this loop
   // ahead of the resolvers is what makes an abort write nothing, but that holds only for aborts
@@ -1954,7 +1515,7 @@ async function main(): Promise<void> {
   const bank = await ensureBank(orgId, adminId)
 
   // Every key here EXCEPT explanation_text is an INSERT default, not content. Add a key and add
-  // it to updateReplacedRow's strip list, or local --replace will start writing it as content —
+  // it to updateReplacedRow's strip list, or --replace will start writing it as content —
   // nothing mechanical catches that (the types accept the extra column and this module is not
   // unit-testable).
   const base = {
@@ -1968,13 +1529,6 @@ async function main(): Promise<void> {
 
   const ctx: ImportContext = { bankId: bank.id, adminId, base }
 
-  // Update-only mode: it shares every gate and every resolver above, then takes over instead of
-  // the insert path. Returning here is what keeps "never inserts" true.
-  if (SYNC_CONTENT) {
-    await runSyncContent(resolved, ctx)
-    return
-  }
-
   const {
     inserted: totalInserted,
     updated: totalUpdated,
@@ -1985,7 +1539,7 @@ async function main(): Promise<void> {
 
   console.log('\nVFR RT content import complete.')
   console.log(
-    `  Target:   ${urlHostForLog(SUPABASE_URL)}${isRemoteTarget ? '  [REMOTE]' : '  [local]'}${REPLACE ? '  [--replace]' : ''}`,
+    `  Target:   ${urlHostForLog(SUPABASE_URL)}  [local]${REPLACE ? '  [--replace]' : ''}`,
   )
   console.log(`  Org:      ${ORG_NAME} (${orgId})`)
   console.log(`  Bank:     ${bank.name} (${bank.id})`)
@@ -1996,11 +1550,9 @@ async function main(): Promise<void> {
   if (REPLACE) {
     console.log(`  Updated:  ${totalUpdated}   Orphaned removed: ${totalOrphaned}`)
   }
-  if (!isRemoteTarget) {
-    console.log(
-      `  Login:    ${STUDENT_EMAIL} / ${STUDENT_PASSWORD}  →  http://localhost:3000/app/vfr-rt`,
-    )
-  }
+  console.log(
+    `  Login:    ${STUDENT_EMAIL} / ${STUDENT_PASSWORD}  →  http://localhost:3000/app/vfr-rt`,
+  )
   // Set here rather than thrown from insertAll: under --replace a throw would reach runImport's
   // catch and trigger rollbackReplace against the orphaned rows this run already soft-deleted,
   // reporting a bogus incomplete rollback for a run that otherwise worked. Assigning

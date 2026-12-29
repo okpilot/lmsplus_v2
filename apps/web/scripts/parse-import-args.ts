@@ -5,11 +5,6 @@
  * `process.exit(1)` — argv carries no `--file` — and kills the worker. The same reason
  * `replace-planning.ts` exists.
  *
- * (An earlier draft of this paragraph said the file "builds a Supabase client at module load" and
- * "opens a real connection". Both false: `createAdminClient` is called inside `main()`, well after
- * `parseArgs`, and supabase-js opens nothing at construction. The module-scope `main()` call is
- * the real reason and a stronger one.)
- *
  * Worth extracting because the branching here is genuinely fiddly. Two INDEPENDENT `if`s over a
  * hoisted `next` can pair a flag with a value a previous branch already consumed, because the
  * first branch advances `i` and the second then tests the new `args[i]` against the stale `next`.

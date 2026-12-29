@@ -28,10 +28,11 @@
 ## L21 — 2026-12-28 — A student who is removed from a sitting after a pass gets the notice only when an admin sends it. Decisions 269, 270.
 ## L22 — 2026-12-28 — A closed sitting cannot be opened again. Decision 242.
 ## L23 — 2026-12-28 — An edited invigilation note does not keep its old text. Decision 281.
-## L24 — 2026-12-28 — On the screen an admin can make only multiple-choice questions with four options; other question types need the import script. #2205.
+## L24 — 2026-12-28 — On the screen an admin can make only multiple-choice questions with four options; other question types need the import script. #2205. Superseded by L31.
 ## L25 — 2026-12-28 — A deleted question cannot be restored in the app. Decision 413.
 ## L26 — 2026-12-28 — A deleted subject, topic or subtopic cannot be restored, and its code cannot be used again in the same place. Decision 221.
 ## L27 — 2026-12-28 — Only admins can read the help pages in the app. Decision 332.
 ## L28 — 2026-12-28 — The app shows all dates and times in UTC. Decisions 231, 232, 233.
 ## L29 — 2026-12-28 — Training data is never fully erased. Decision 33.
 ## L30 — 2026-12-28 — A guard that gets weaker through a file that the selection does not see is found one night later. Decision 411.
+## L31 — 2026-12-29 — An admin can make only multiple-choice questions with four options, on the screen. Other question types cannot be added to the real app until the API exists. Decision 415, #1400.

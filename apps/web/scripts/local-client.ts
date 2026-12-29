@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 
-/** Service-role client for test-data scripts. It reaches only the local database (R-REC-05). */
+/** Service-role client for scripts. It reaches only the local database (R-REC-05). */
 export function createLocalClient(): SupabaseClient<Database> {
   config({ path: resolve(__dirname, '../.env.local') })
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
