@@ -24,13 +24,13 @@ The skill pass's own labels are ADVISORY. Map to the gate's vocabulary before tr
 
 | What the finding carries | Gate severity |
 |---|---|
-| Security gap or data-loss path | CRITICAL |
+| Security gap or data-loss path, or a breach that `.github/review/security-rules.md` marks CRITICAL | CRITICAL |
 | A concrete scenario in which the code misbehaves | ISSUE |
 | No scenario named, or a style preference | SUGGESTION |
 
 | Level | Action |
 |---|---|
-| CRITICAL | Exploitable security gap or data-loss bug. Fix immediately; re-run on the fix. |
+| CRITICAL | Exploitable security gap or data-loss bug, or a breach that `.github/review/security-rules.md` marks CRITICAL. Fix immediately; re-run on the fix. |
 | ISSUE | Real bug or gap, even if not triggerable today. Fix now; defer only a non-security-branch ISSUE at the round-2 cap (`agent-critic.md` § Loop Round Discipline). |
 | SUGGESTION | Fix if under 10 lines; else `agent-workflow.md § Apply-vs-Defer Discipline`. |
 | GOOD | Acknowledge in summary. |

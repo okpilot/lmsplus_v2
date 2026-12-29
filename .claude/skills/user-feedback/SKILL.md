@@ -91,7 +91,7 @@ Why: The person must know why, and what to do about it.
 Check: new check: a `Button` prop `unavailableReason`; a lint rule asks for it on each `disabled` that is not a busy state (#2312).
 Derive: `git grep -nE "disabled=\{" -- apps/web/app apps/web/components ':!*.test.*' ':!*/lab/*'`
 Sources: https://design-system.service.gov.uk/components/button/ ("Disabled buttons have poor contrast and can confuse some users, so avoid them if possible"); https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/ ("Browsers remove HTML input elements with the disabled attribute from the tab sequence"); https://base-ui.com/react/components/button ("focusable when disabled"); Decisions 382 (the reason in text), 205 (tooltip), 217 (submit button) and 421 (left out, or the fact in its place)
-- A control stays when it is busy (R-UF-09), when it waits for the person's input or for the server, when a decision keeps it, or when its absence moves another control (R-UI-10).
+- A control stays when it is busy (R-UF-09), when it waits for the person's input or for the server, when a rule or a limit blocks it and the person needs to know why, when a decision keeps it, or when its absence moves another control (R-UI-10).
 - "Previous" and "Next" stay at the ends of a list, so that nothing jumps (R-UI-10).
 - Example of a fact: "Current revision" in place of a button that would change nothing.
 - Form of the text: "Not available: <cause>." Example: "Not available: the total would pass the 30-minute limit."

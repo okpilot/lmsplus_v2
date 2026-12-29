@@ -2033,7 +2033,7 @@
       "title": "Every control shows its state",
       "rule": "Every control on a new or changed screen looks different when it has the focus and when it is not available. A button also looks different when it is pointed at and pressed. The shared parts give these states; a screen does not build its own.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 35,
+      "line": 36,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2043,7 +2043,7 @@
       "title": "Everybody can use the screen",
       "rule": "A new or changed screen meets WCAG 2.2 level AA.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 46,
+      "line": 47,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2053,7 +2053,7 @@
       "title": "Fit every device and finger",
       "rule": "A new or changed screen works at a width of 320 pixels, upright and on its side, without scrolling sideways. A touch target is at least 24 by 24 pixels. Shared buttons and fields are 44 pixels high for a finger and 36 pixels high for a mouse. The screen also works in half a computer window. Something is hidden only when there is no space left, the least important first.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 57,
+      "line": 58,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2063,7 +2063,7 @@
       "title": "Everything has its place",
       "rule": "A person reaches a new screen from the app menu, in one or more steps. The menu and repeated controls keep the same order on every screen. The main thing on a page stands out. The actions of the page stand in one bar, and the actions for ticked rows stand at the table.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 71,
+      "line": 72,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2073,7 +2073,7 @@
       "title": "One thing, one word",
       "rule": "New or changed text uses the one word that the app already has for a thing. It never adds a second word for it. The spelling is British English. A word says what really happens, and it is clear where it stands.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 83,
+      "line": 84,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2083,7 +2083,7 @@
       "title": "One situation, one text",
       "rule": "The same situation has the same text and the same action on every new or changed screen. Reuse the text that exists; do not write a second one. Every date and time on the screen comes from the shared formatter, in UTC.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 94,
+      "line": 95,
       "checkStatus": "existing",
       "checks": ["CHK-SEC-03"],
       "tags": ["ui"]
@@ -2103,7 +2103,7 @@
       "title": "Trying is safe",
       "rule": "On a new or changed screen a person can undo an action or bring back what it changed. Where that is not possible, the app asks first and says what will happen.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 105,
+      "line": 106,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2113,7 +2113,7 @@
       "title": "Nothing jumps",
       "rule": "On a new or changed screen, after a press, the pressed control and everything that stays on the screen keep their place. No empty space is held for this: the part that changes stands where it pushes nothing away.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 115,
+      "line": 116,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2123,7 +2123,7 @@
       "title": "Show each thing once",
       "rule": "A new or changed screen shows each fact and each action once, and no field that nobody uses. A list row takes one line. The filters above a list take two lines at most.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 128,
+      "line": 129,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2133,7 +2133,7 @@
       "title": "A thing has its own page",
       "rule": "On a new or changed list, a press anywhere on a row opens the thing. The thing is read and changed on its own page, not in a dialog. Back leads to the list as it was.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 138,
+      "line": 139,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2143,7 +2143,7 @@
       "title": "A page changes once",
       "rule": "On a new or changed screen, the old page stays until the new one is ready. The menu and the header stand still. A thin line under the header shows a wait. A grey shell is only for a page that takes long.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 149,
+      "line": 150,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2153,7 +2153,7 @@
       "title": "Look at the whole page",
       "rule": "Before a screen is shown to the product owner, the builder looks at the whole page with realistic content: full and half window, light and dark, empty and full, first and last item.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 159,
+      "line": 160,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2163,7 +2163,7 @@
       "title": "Design again, do not patch",
       "rule": "After the second remark on the same part of a screen, the builder stops the repair and designs that area again.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 168,
+      "line": 169,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]

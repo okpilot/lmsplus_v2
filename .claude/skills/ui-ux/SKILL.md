@@ -7,7 +7,7 @@ description: Screen rules of this repo. Load before planning, writing or reviewi
 
 A shared part is a component in `apps/web/components/`, `apps/web/app/_components` or `apps/web/app/app/_components` that more than one screen uses. A token is a named colour, size or space in `apps/web/lib/design`.
 The rules apply to new and changed screens; § UI Rules applies to all app code. Older screens: #2312. Messages and feedback: `.claude/skills/user-feedback/SKILL.md` (R-UF).
-- Review: only a screen or a text that the diff adds or changes can be a finding.
+- Review: only a breach that the diff adds, changes or causes can be a finding. An old breach on a changed screen is no finding (#2312).
 - R-UI-14 and R-UI-15 are for the builder.
 
 ### R-UI-08 Learn one page, know them all
@@ -17,7 +17,7 @@ Check: not mechanisable: if a task needs a difference is a judgement. Shared par
 Derive: `git ls-files apps/web/app/page.tsx 'apps/web/app/**/page.tsx'`
 Sources: https://www.nngroup.com/articles/consistency-and-standards/ ("something against conventions will add to your users’ cognitive load"); https://www.nngroup.com/articles/ten-usability-heuristics/ ("forcing them to learn something new"); Decision 416
 - The rules below serve this rule. A screen rule wins over an older screen: a new screen never copies a breach (older screens: #2312). "The same" means the same as the screens that follow the rules.
-- A reason is a need of the task, such as "an exam shows no menu". "It looks better here" is no reason.
+- A reason is a need of the task, such as "an exam shows no menu". "It looks better here" is no reason. A comment in the code, at the place that differs, names it too.
 - The plan of a new screen names its page type, and the screen of that type that it follows.
 - Review: open a screen of the same type and compare the places, the words and the parts.
 
@@ -29,6 +29,7 @@ Derive: `node .claude/hooks/check-design-tokens.mjs --report`
 Sources: https://ui.shadcn.com/docs/theming ("Override those tokens in your CSS to change the look of your app without rewriting component classes"); https://www.nngroup.com/articles/consistency-and-standards/ ("they should use the same patterns everywhere inside the system"); Decisions 111, 171, 174, 212, 239
 - An exception to the token check goes in its allowlist with a reason and an owner. An exception to a Biome rule is one `biome-ignore` line with a reason or an issue.
 - A screen may join shared parts in its own components, such as a question card. How it places them (rows, columns, gaps from the tokens) is not a new look.
+- A decided variant or size for a different use, such as the main action and a secondary action, is not a second version. A second look or behaviour for the same use is.
 - § UI Rules of this skill is part of this rule. It applies to all app code and to e-mail templates.
 - Review: search the shared folders for a part that does the same job as a new component.
 

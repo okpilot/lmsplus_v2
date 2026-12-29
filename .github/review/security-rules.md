@@ -1,6 +1,6 @@
 # Security rules
 
-Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL, unless its line says SUGGESTION. SUGGESTION is for the breach of the rule alone. Data loss, a security gap or a concrete misbehaviour keeps its normal severity. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
+Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL, unless its line says SUGGESTION. SUGGESTION is for the breach of the rule alone. Data loss, a security gap or a concrete misbehaviour keeps its normal severity. A CRITICAL of this file stays CRITICAL, also without a concrete scenario. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
 
 Where a line names a rule id, read that rule, its bullets and its "Review:" bullets in the named file before you check it. A breach that the diff adds, changes or causes is a violation, unless the rule or one of its bullets exempts it.
 
