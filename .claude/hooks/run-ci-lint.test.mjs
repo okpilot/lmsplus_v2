@@ -1,4 +1,4 @@
-// Tests for .claude/hooks/run-ci-lint.mjs (#1296): /fullpush lint = CI `lint` job.
+// Tests for .claude/hooks/run-ci-lint.mjs (#1296).
 // Assumed CLI (plan leaves it open): `run-ci-lint.mjs [--workflow <file>] [--job <id>] [--list]`.
 // `--list` parses and prints the commands to run (after substitution), one per line, without running.
 // Fixture workflows only; the live ci.yml is parse-only (`--list`). `lint:ci` is never invoked here.

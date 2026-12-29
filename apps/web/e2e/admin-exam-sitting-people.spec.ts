@@ -60,10 +60,11 @@ test('search and Show filter live in the URL, survive reload and pagination', as
     extraPeople: 60,
   })
   await page.goto(`${BASE}/${sittingId}`)
-  await page.getByLabel('Search people in this sitting').fill('Bea')
-  await expect(page).toHaveURL(/q=Bea/)
+  // The search also matches the email, a random UUID: the text needs a non-hexadecimal letter.
+  await page.getByLabel('Search people in this sitting').fill('Bea Ready')
+  await expect(page).toHaveURL(/q=Bea\+Ready/)
   await page.reload()
-  await expect(page.getByLabel('Search people in this sitting')).toHaveValue('Bea')
+  await expect(page.getByLabel('Search people in this sitting')).toHaveValue('Bea Ready')
   await expect(personRow(page, 'E2E Bea Ready')).toBeVisible()
   await expect(personRow(page, 'E2E Ann Needs')).toHaveCount(0)
 
