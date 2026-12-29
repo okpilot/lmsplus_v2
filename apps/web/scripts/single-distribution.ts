@@ -33,7 +33,7 @@ export async function ensureSingleDistribution(db: Db, dist: Distribution): Prom
   if (error) throw new Error(`Distribution lookup: ${error.message}`)
   if (data.length > 1) {
     throw new Error(
-      `The exam config has ${data.length} distributions. In the app, put all questions of this subject on one topic (all other topics 0), save, then run the seed again.`,
+      `The exam config has ${data.length} distributions. Run \`pnpm supabase db reset\`, or in the app put all questions of this subject on one topic (all other topics 0) and save. Then run the seed again.`,
     )
   }
   const row = data[0]

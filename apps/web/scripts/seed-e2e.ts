@@ -441,13 +441,6 @@ async function seed() {
   let examConfigId: string
   if (existingCfg) {
     examConfigId = existingCfg.id
-    const { data: updated, error: cfgUpdErr } = await db
-      .from('exam_configs')
-      .update({ enabled: true, total_questions: 10, time_limit_seconds: 60, pass_mark: 70 })
-      .eq('id', examConfigId)
-      .select('id')
-    if (cfgUpdErr) throw new Error(`Exam config update: ${cfgUpdErr.message}`)
-    if (!updated.length) throw new Error('Exam config update: no rows updated')
   } else {
     const { data: newCfg, error: cfgErr } = await db
       .from('exam_configs')
@@ -466,6 +459,15 @@ async function seed() {
   }
 
   await ensureSingleDistribution(db, { configId: examConfigId, topicId, questionCount: 10 })
+  if (existingCfg) {
+    const { data: updated, error: cfgUpdErr } = await db
+      .from('exam_configs')
+      .update({ enabled: true, total_questions: 10, time_limit_seconds: 60, pass_mark: 70 })
+      .eq('id', examConfigId)
+      .select('id')
+    if (cfgUpdErr) throw new Error(`Exam config update: ${cfgUpdErr.message}`)
+    if (!updated.length) throw new Error('Exam config update: no rows updated')
+  }
   console.log(`  Exam config: MET (10Q / 60s / 70%) → ${examConfigId}`)
 
   console.log('\nE2E seed complete.')

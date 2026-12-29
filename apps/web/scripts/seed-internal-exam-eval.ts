@@ -246,16 +246,6 @@ async function seed() {
 
   let cfg: { id: string }
   if (existingCfg) {
-    const { error: cfgUpdErr } = await db
-      .from('exam_configs')
-      .update({
-        enabled: true,
-        total_questions: TOTAL_QUESTIONS,
-        time_limit_seconds: 1800,
-        pass_mark: 70,
-      })
-      .eq('id', existingCfg.id)
-    if (cfgUpdErr) throw new Error(`Exam config update: ${cfgUpdErr.message}`)
     cfg = existingCfg
   } else {
     const { data: newCfg, error: cfgErr } = await db
@@ -279,6 +269,20 @@ async function seed() {
     topicId,
     questionCount: TOTAL_QUESTIONS,
   })
+  if (existingCfg) {
+    const { data: updated, error: cfgUpdErr } = await db
+      .from('exam_configs')
+      .update({
+        enabled: true,
+        total_questions: TOTAL_QUESTIONS,
+        time_limit_seconds: 1800,
+        pass_mark: 70,
+      })
+      .eq('id', existingCfg.id)
+      .select('id')
+    if (cfgUpdErr) throw new Error(`Exam config update: ${cfgUpdErr.message}`)
+    if (!updated.length) throw new Error('Exam config update: no rows updated')
+  }
   console.log(`  Exam config: ${cfg.id} (enabled, ${TOTAL_QUESTIONS}Q / 30min / 70%)`)
 
   console.log('\n--- INTERNAL EXAM EVAL READY ---')

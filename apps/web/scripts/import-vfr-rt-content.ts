@@ -1327,8 +1327,8 @@ async function fetchSyncTarget(bankId: string, questionNumber: string): Promise<
     .eq('question_type', 'short_answer')
     .is('deleted_at', null)
   if (error) throw new Error(`--sync-content lookup '${questionNumber}': ${error.message}`)
-  const row = data[0]
-  if (!Array.isArray(data) || data.length !== 1 || !row) {
+  const row = Array.isArray(data) && data.length === 1 ? data[0] : undefined
+  if (!row) {
     throw new Error(
       `--sync-content: expected exactly 1 live row for question_number '${questionNumber}' in bank ${bankId}, found ${Array.isArray(data) ? data.length : 0} — 0 means it was never imported (use the import path), and >1 means idx_questions_bank_number is not doing its job. Either way, aborting before any write.`,
     )

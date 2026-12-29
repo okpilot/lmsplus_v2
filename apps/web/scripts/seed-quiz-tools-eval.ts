@@ -11,8 +11,9 @@
  * - A VFR RT exam pool (via the e2e helper) whose questions carry the chart, plus
  *   one diagram_label question without an image
  *
- * Run this seed LAST (after seed-internal-exam-eval.ts). Re-run works without a db reset;
- * `pnpm supabase db reset` (repo root) first only gives a clean MET pool.
+ * Run this seed LAST (after seed-internal-exam-eval.ts). Re-run works without a db reset,
+ * unless the exam config has more than one distribution: then reset, or save one distribution in the app.
+ * `pnpm supabase db reset` (repo root) first also gives a clean MET pool.
  * Updates the MET exam_config in place and resets the RT exam_config parts_config to {}.
  * Idempotent (safe to re-run).
  * Local Supabase stack only: every non-local URL is refused.
@@ -333,13 +334,13 @@ async function insertConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
  */
 async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
   const liveId = await findLiveConfig(ctx, refs)
-  if (liveId) await updateConfigInPlace(liveId)
   const cfgId = liveId ?? (await insertConfig(ctx, refs))
   await ensureSingleDistribution(db, {
     configId: cfgId,
     topicId: refs.topicId,
     questionCount: TOTAL_QUESTIONS,
   })
+  if (liveId) await updateConfigInPlace(liveId)
   return cfgId
 }
 
