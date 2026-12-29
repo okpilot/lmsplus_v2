@@ -5,8 +5,8 @@
   "mutations": [
     {
       "id": "e2e-import-accepted",
-      "find": "                      \"**/e2e/**\",\n",
-      "replace": "",
+      "find": "                      \"**/e2e/**\",\n                      \"**/integration-support/**\",\n",
+      "replace": "                      \"**/integration-support/**\",\n",
       "expectRed": [
         "Biome refuses an import of the e2e folder in an app file and in a package file"
       ]
