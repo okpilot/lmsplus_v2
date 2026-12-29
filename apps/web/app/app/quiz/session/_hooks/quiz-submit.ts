@@ -88,7 +88,9 @@ async function discardWithToken({
 }): Promise<ActionResult> {
   clearActiveSessionIfCurrent(userId, sessionId) // Always clear — respect discard intent even if Server Action fails
   try {
-    const result = await discardQuiz({ sessionId })
+    const result = await withTakeoverCheck(sessionId, () =>
+      discardQuiz({ sessionId, deviceId: getQuizDeviceId() }),
+    )
     if (!result.success) return result
     clearUnsent(userId, sessionId)
     if (!isCurrentRunner(token)) return { success: true }
@@ -191,7 +193,7 @@ export async function handleDiscardSession(opts: {
     token,
   })
   if (!r.success) {
-    opts.setError(r.error)
+    opts.setError(isTakeoverError(r.error) ? null : r.error)
     opts.setSubmitting(false)
   }
   // On success, router.replace navigates away — no further state update needed

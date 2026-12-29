@@ -247,3 +247,6 @@ export const E2E_REDTEAM_ROW_CAP_PREFIX = 'RTCAP-'
 export const E2E_REDTEAM_DRAFT_LIST_MARKER = '[E2E_REDTEAM_DRAFT_LIST]'
 // overdue-rt-exam-page-read.spec.ts (Vectors UD, UE, UF, #1403): fixture quiz_sessions, `config.e2e_marker`.
 export const E2E_REDTEAM_OVERDUE_RT_MARKER = '[E2E_REDTEAM_OVERDUE_RT]'
+
+// server-action-discard-taken-over.spec.ts (Vectors UG, UH, UI, #1759): fixture quiz_sessions, `config.e2e_marker`.
+export const E2E_REDTEAM_DISCARD_DEVICE_MARKER = '[E2E_REDTEAM_DISCARD_DEVICE]'

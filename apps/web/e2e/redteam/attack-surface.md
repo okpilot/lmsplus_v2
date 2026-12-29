@@ -546,6 +546,9 @@
 | UD | getActiveExamSession-page-read-foreign-overdue-vfr_rt_exam | HIGH | overdue-rt-exam-page-read.spec.ts | BLOCKED | #1403 | idor |
 | UE | getActiveExamSession-concurrent-page-reads-overdue-vfr_rt_exam | LOW | overdue-rt-exam-page-read.spec.ts | BLOCKED | #1403 | race |
 | UF | getActiveExamSession-page-read-inside-grace-vfr_rt_exam-results | MEDIUM | overdue-rt-exam-page-read.spec.ts | BLOCKED | #1403 | answer-oracle |
+| UG | discardQuiz-taken-over-device-and-hostile-deviceId | MEDIUM | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | auth-bypass |
+| UH | discardQuiz-deviceId-foreign-session-takeover-answer | LOW | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | enumeration |
+| UI | discardQuiz-claim_quiz_session-parallel-takeover | MEDIUM | server-action-discard-taken-over.spec.ts | BLOCKED | #1759 | race |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
