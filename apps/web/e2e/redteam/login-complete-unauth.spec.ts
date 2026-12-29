@@ -7,8 +7,8 @@
  *         post-login redirect chain without a valid user identity.
  * Defense: The route handler calls supabase.auth.getUser() and short-circuits
  *          with NextResponse.redirect(new URL('/', request.url)) when user is
- *          null (route.ts line 15-17). record_login() is only called AFTER the
- *          user check passes (route.ts line 20), so an unauthenticated request
+ *          null (route.ts). record_login() is only called AFTER the
+ *          user check passes, so an unauthenticated request
  *          never reaches the RPC. The proxy matcher includes /auth/login-complete
  *          (proxy.ts line 126) but does not redirect that path itself — the
  *          route handler is the guard.
@@ -27,7 +27,7 @@ test.describe('Red Team: Unauthenticated access to /auth/login-complete (Vector 
    * so the `page` fixture starts with an empty browser context (no auth cookies).
    * This is an unauthenticated browser by default.
    *
-   * Guard: route.ts lines 15-17 — `if (!user) return NextResponse.redirect(new URL('/', request.url))`
+   * Guard: route.ts — `if (!user) return NextResponse.redirect(new URL('/', request.url))`
    */
   test('cookieless GET to /auth/login-complete redirects to the login page', async ({
     browser,
