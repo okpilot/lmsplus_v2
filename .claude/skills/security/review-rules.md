@@ -34,7 +34,7 @@ Derive: none
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Secure_Code_Review_Cheat_Sheet.html (finding template: "[Security implications and potential attack scenarios]", "[Steps to reproduce or proof of concept]"); https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218.pdf (RV.2.1: "Analyze each vulnerability to gather sufficient information about risk"); Decision 388
 - File, line, severity and fix stay in the format.
 - A missing field never drops a finding. A low confidence never lowers the severity.
-- Two older rules stay: `.github/workflows/claude-review.yml` labels a finding without a scenario as a suggestion, and `.claude/agents/code-review-skill.md` asks for `EVIDENCE:` on a claim about runtime.
+- Two older rules stay: `.github/workflows/claude-review.yml` labels a finding without a scenario as a suggestion, unless `.github/review/security-rules.md` marks the breach CRITICAL, and `.claude/agents/code-review-skill.md` asks for `EVIDENCE:` on a claim about runtime.
 - The lines that the scripts read stay as they are: `BLOCKED`, `APPROVED` and the verdict marker of the CI reviewer.
 - Public text about an open gap follows R-SECRET-04. Findings of the CI reviewer may be public (Decision 358).
 

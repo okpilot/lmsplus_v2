@@ -183,7 +183,7 @@ Apply inline when ANY hold:
 - < 30 LOC, same-pattern-as-existing-code.
 - Context is already loaded — re-loading later costs more than the fix.
 - The finding is from any reviewer in the pre-push gate, or from plan-critic (pre-push triage is cheaper than post-push).
-- The finding addresses a project-rule violation (the `code-style` skill (`.claude/skills/code-style/`), `security.md`, `agent-*.md` under `.claude/skills/review-gate/`) — not deferrable, except at the round-2 cap.
+- The finding addresses a project-rule violation (the `code-style` skill (`.claude/skills/code-style/`), the `ui-ux` and `user-feedback` skills, `security.md`, `agent-*.md` under `.claude/skills/review-gate/`) — not deferrable, except at the round-2 cap.
 ### When to DEFER (exception — requires all three)
 A finding open at the round-2 cap is deferred regardless (`agent-critic.md` § Loop Round Discipline).
 File a GitHub Issue and defer only when ALL hold:
@@ -205,7 +205,7 @@ If, while writing the deferral, you realize you wouldn't pick this up in the nex
 Before push, every reviewer finding must be in one of these terminal states:
 - **APPLIED** in a commit on this branch.
 - **DEFERRED** with a filed GitHub issue carrying effort + priority + acceptance (open security gap: the linked advisory holds the acceptance criteria).
-- **SKIPPED** with a written reason that establishes the finding is wrong on the merits (false positive, contradicts codebase pattern, etc.). "I don't want to do this" is not a skip reason.
+- **SKIPPED** with a written reason that establishes the finding is wrong on the merits (false positive, contradicts codebase pattern and no written rule asks for it, etc.). "I don't want to do this" is not a skip reason.
 No in-flight findings at push time.
 ### DO
 - Lean APPLY by default. Treat DEFER as the suspicious choice that needs justification.

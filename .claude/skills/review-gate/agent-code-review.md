@@ -26,7 +26,7 @@ The skill pass's own labels are ADVISORY. Map to the gate's vocabulary before tr
 |---|---|
 | Security gap or data-loss path, or a breach that `.github/review/security-rules.md` marks CRITICAL | CRITICAL |
 | A concrete scenario in which the code misbehaves | ISSUE |
-| No scenario named, or a style preference | SUGGESTION |
+| No scenario named, or a style preference, unless `.github/review/security-rules.md` marks the breach CRITICAL | SUGGESTION |
 
 | Level | Action |
 |---|---|

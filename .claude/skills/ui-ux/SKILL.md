@@ -111,7 +111,7 @@ Derive: `git grep -ln "ConfirmDialog" -- apps/web/app apps/web/components ':!*.t
 Sources: https://www.nngroup.com/articles/ten-usability-heuristics/ ("Support Undo and Redo"); https://www.w3.org/TR/WCAG22/ 3.3.4 ("Submissions are reversible"); Decision 416
 - The question names the thing and the result, for example "Submit the exam? You cannot change your answers after that."
 - An action that can be brought back needs no question.
-- An answer to a question in practice needs none either: the press is the task itself.
+- An answer to one question, in practice or in an exam, needs none either: the press is the task itself. The app asks before it submits the whole exam.
 
 ### R-UI-10 Nothing jumps
 Rule: On a new or changed screen, after a press, the pressed control and everything that stays on the screen keep their place. No empty space is held for this: the part that changes stands where it pushes nothing away.
@@ -120,8 +120,9 @@ Check: new check: a browser test that compares the places of the named parts bef
 Derive: `git grep -n "boundingBox()" -- apps/web/e2e`
 Sources: https://web.dev/articles/cls ("A layout shift occurs any time a visible element changes its position from one rendered frame to the next"); Decision 416
 - A part that the person opens may move what is below it. The control that opened it stays.
-- A message that answers the press, such as an error under a field, may move what is below it (R-UF-02, R-UF-04, R-UF-08). It never moves the control that has the focus.
+- A message that answers the press, such as an error under a field, may move what is below it (R-UF-02, R-UF-04, R-UF-08). It does not move the control that has the focus, except the submit button of a refused form.
 - A list whose content changes by a filter, a search, a page step or a row that is added or removed may grow or shrink. What stands above it stays.
+- A step to another question or thing on the same screen shows new content. A difference in the length of that content may move what stands below it, also "Previous" and "Next". A control or a line that only some of them have still pushes nothing.
 - The next page is not covered: R-UI-13.
 - Usual causes and answers: #2441.
 - Review: for each part that exists only in one state, find what stands after it.

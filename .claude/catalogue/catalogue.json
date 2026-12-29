@@ -2123,7 +2123,7 @@
       "title": "Show each thing once",
       "rule": "A new or changed screen shows each fact and each action once, and no field that nobody uses. A list row takes one line. The filters above a list take two lines at most.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 129,
+      "line": 130,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2133,7 +2133,7 @@
       "title": "A thing has its own page",
       "rule": "On a new or changed list, a press anywhere on a row opens the thing. The thing is read and changed on its own page, not in a dialog. Back leads to the list as it was.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 139,
+      "line": 140,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2143,7 +2143,7 @@
       "title": "A page changes once",
       "rule": "On a new or changed screen, the old page stays until the new one is ready. The menu and the header stand still. A thin line under the header shows a wait. A grey shell is only for a page that takes long.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 150,
+      "line": 151,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2153,7 +2153,7 @@
       "title": "Look at the whole page",
       "rule": "Before a screen is shown to the product owner, the builder looks at the whole page with realistic content: full and half window, light and dark, empty and full, first and last item.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 160,
+      "line": 161,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2163,7 +2163,7 @@
       "title": "Design again, do not patch",
       "rule": "After the second remark on the same part of a screen, the builder stops the repair and designs that area again.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 169,
+      "line": 170,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
