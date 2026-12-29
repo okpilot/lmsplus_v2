@@ -46,7 +46,7 @@ describe('startStudentSessions', () => {
     process.on('unhandledRejection', onUnhandled)
     try {
       reads.next = () => Promise.reject(new Error('Failed to fetch student sessions'))
-      startStudentSessions(ID, filters)
+      void startStudentSessions(ID, filters)
       await new Promise((r) => setTimeout(r, 0))
       expect(unhandled).toEqual([])
     } finally {
