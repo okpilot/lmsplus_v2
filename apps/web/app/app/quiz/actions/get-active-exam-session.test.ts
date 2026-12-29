@@ -449,3 +449,67 @@ describe('getActiveExamSession — expired sessions (Layer 1)', () => {
     })
   })
 })
+
+// ---- VFR RT exams (#1403) ------------------------------------------------
+
+describe('getActiveExamSession — VFR RT exams', () => {
+  // NOW = 10:30 and the row started at 10:00. The server allows 30 s after the limit.
+  const rtRow = (id: string, timeLimitSeconds: number, config: unknown = SESSION_ROW.config) => ({
+    ...SESSION_ROW,
+    id,
+    mode: 'vfr_rt_exam',
+    time_limit_seconds: timeLimitSeconds,
+    config,
+    easa_subjects: { name: 'VFR Radiotelephony', short: 'RT' },
+  })
+
+  const NOTHING_TO_REPORT = {
+    success: true,
+    sessions: [],
+    orphanedSessionIds: [],
+    expiredSessionIds: [],
+  }
+
+  it.each([
+    ['31 seconds past its limit', rtRow('rt-over', 1769)],
+    ['long past its limit with no stored configuration', rtRow('rt-over', 60, null)],
+  ])('ends an exam that is %s and reports it as expired', async (_label, row) => {
+    mockFrom.mockReturnValue(buildChain({ data: [row], error: null }))
+
+    const result = await getActiveExamSession()
+
+    expect(result).toEqual({ ...NOTHING_TO_REPORT, expiredSessionIds: ['rt-over'] })
+    expect(mockRpc).toHaveBeenCalledWith('complete_overdue_exam_session', {
+      p_session_id: 'rt-over',
+    })
+  })
+
+  it.each([
+    ['inside its time limit', rtRow('rt-run', 3600)],
+    ['30 seconds past its limit', rtRow('rt-run', 1770)],
+    ['inside its time limit with no stored configuration', rtRow('rt-run', 3600, null)],
+  ])('leaves an exam that is %s open and out of every list', async (_label, row) => {
+    mockFrom.mockReturnValue(buildChain({ data: [row], error: null }))
+
+    const result = await getActiveExamSession()
+
+    expect(result).toEqual(NOTHING_TO_REPORT)
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('logs a failed ending of an overdue exam and offers it in no list', async () => {
+    mockFrom.mockReturnValue(buildChain({ data: [rtRow('rt-fail', 60)], error: null }))
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'connection lost' } })
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const result = await getActiveExamSession()
+
+    expect(result).toEqual(NOTHING_TO_REPORT)
+    expect(consoleSpy).toHaveBeenCalledWith(
+      '[getActiveExamSession] Auto-complete failed:',
+      'rt-fail',
+      'connection lost',
+    )
+    consoleSpy.mockRestore()
+  })
+})
