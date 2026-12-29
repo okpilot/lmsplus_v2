@@ -7,7 +7,7 @@ import { getActivePracticeSession } from '@/app/app/quiz/actions/get-active-prac
 
 /**
  * The open sessions that block a start, read from the server: an open practice quiz and
- * any open Practice Exam, plus a notice for a Practice Exam this read auto-submitted. Resume links to the session page; Discard stays on the banners.
+ * any open Practice Exam, plus a notice for an exam this read auto-submitted. Resume links to the session page; Discard stays on the banners.
  * A VFR RT exam in progress resumes by starting it again (the start RPC returns the open one).
  */
 export async function VfrRtActiveBanners({ userId }: Readonly<{ userId: string }>) {

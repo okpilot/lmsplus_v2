@@ -497,14 +497,14 @@ describe('getActiveExamSession — VFR RT exams', () => {
     expect(mockRpc).not.toHaveBeenCalled()
   })
 
-  it('logs a failed ending of an overdue exam and offers it in no list', async () => {
+  it('reports a failed ending of an overdue exam as a failed read and logs it', async () => {
     mockFrom.mockReturnValue(buildChain({ data: [rtRow('rt-fail', 60)], error: null }))
     mockRpc.mockResolvedValue({ data: null, error: { message: 'connection lost' } })
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const result = await getActiveExamSession()
 
-    expect(result).toEqual(NOTHING_TO_REPORT)
+    expect(result).toEqual({ success: false, error: 'Failed to fetch active exam sessions.' })
     expect(consoleSpy).toHaveBeenCalledWith(
       '[getActiveExamSession] Auto-complete failed:',
       'rt-fail',

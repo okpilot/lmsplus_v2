@@ -45,6 +45,9 @@ export async function getActiveExamSession(): Promise<GetActiveExamSessionResult
     const expiredSessionIds: string[] = []
     for (const row of data ?? []) {
       const result = await classifyActiveExamRow(supabase, row)
+      if (result.kind === 'failed') {
+        return { success: false, error: 'Failed to fetch active exam sessions.' }
+      }
       if (result.kind === 'session') sessions.push(result.session)
       else if (result.kind === 'orphaned') orphanedSessionIds.push(row.id)
       else if (result.kind === 'expired') expiredSessionIds.push(row.id)

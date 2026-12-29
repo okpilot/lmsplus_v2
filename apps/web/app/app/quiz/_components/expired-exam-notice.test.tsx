@@ -28,7 +28,7 @@ describe('ExpiredExamNotice', () => {
   it('renders the expired-exam title and subtitle', () => {
     render(<ExpiredExamNotice sessionId="sess-abc" />)
 
-    expect(screen.getByText('Practice Exam expired')).toBeInTheDocument()
+    expect(screen.getByText('Exam expired')).toBeInTheDocument()
     expect(
       screen.getByText('Your exam time has ended. View your results below.'),
     ).toBeInTheDocument()
@@ -37,7 +37,7 @@ describe('ExpiredExamNotice', () => {
   it('renders as a caution alert', () => {
     render(<ExpiredExamNotice sessionId="sess-abc" />)
 
-    const notice = screen.getByText('Practice Exam expired').closest('[data-slot="alert"]')
+    const notice = screen.getByText('Exam expired').closest('[data-slot="alert"]')
     expect(notice?.className).toContain('bg-caution-soft')
   })
 

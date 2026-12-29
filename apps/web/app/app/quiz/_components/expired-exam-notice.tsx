@@ -17,7 +17,7 @@ export function ExpiredExamNotice({ sessionId }: Readonly<Props>) {
 
   return (
     <Alert tone="caution" layout="row">
-      <AlertTitle>Practice Exam expired</AlertTitle>
+      <AlertTitle>Exam expired</AlertTitle>
       <AlertDescription>Your exam time has ended. View your results below.</AlertDescription>
       <AlertAction className="flex gap-2">
         <Button type="button" variant="caution" onClick={handleViewResults}>

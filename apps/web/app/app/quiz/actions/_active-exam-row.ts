@@ -28,6 +28,7 @@ type RowClass =
   | { kind: 'session'; session: ActiveExamSession }
   | { kind: 'orphaned' }
   | { kind: 'expired' }
+  | { kind: 'failed' }
   | { kind: 'none' }
 
 function subjectLabels(rel: unknown): { subjectName: string; subjectCode: string } {
@@ -51,7 +52,7 @@ async function completeOverdue(supabase: SupabaseClient, sessionId: string): Pro
 /** Never `orphaned`: that banner offers Discard, and a VFR RT exam cannot be discarded. */
 async function classifyVfrRtRow(supabase: SupabaseClient, row: ActiveExamRow): Promise<RowClass> {
   if (!isExamOverdue(row.started_at, row.time_limit_seconds ?? 0)) return { kind: 'none' }
-  return { kind: (await completeOverdue(supabase, row.id)) ? 'expired' : 'none' }
+  return { kind: (await completeOverdue(supabase, row.id)) ? 'expired' : 'failed' }
 }
 
 async function classifyMockExamRow(
@@ -82,7 +83,10 @@ async function classifyMockExamRow(
   return { kind: 'session', session }
 }
 
-/** Ends an overdue exam and says in which list of `getActiveExamSession` the row belongs. */
+/**
+ * Ends an overdue exam and says in which list of `getActiveExamSession` the row belongs.
+ * `none`: in no list. `failed`: the exam did not end, and the read must report a failure.
+ */
 export function classifyActiveExamRow(
   supabase: SupabaseClient,
   row: ActiveExamRow,
