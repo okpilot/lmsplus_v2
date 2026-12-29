@@ -68,7 +68,7 @@ describe('the result of a position save', () => {
 
 describe('sendAnswerSave', () => {
   it('sends the chosen option with the elapsed visit time', () => {
-    sendAnswerSave({
+    void sendAnswerSave({
       sessionId: SESSION,
       questionId: QID,
       draft: { selectedOptionId: 'a' },
@@ -129,16 +129,16 @@ describe('answer save sequence', () => {
     })
 
   it('gives each new answer save a higher sequence than the one before', () => {
-    sendTo(QID, 'a')
-    sendTo(QID, 'b')
-    sendTo(QID2, 'c')
+    void sendTo(QID, 'a')
+    void sendTo(QID, 'b')
+    void sendTo(QID2, 'c')
     expect([seqOf(0), seqOf(1), seqOf(2)]).toEqual([1, 2, 3])
   })
 
   it('starts the sequence at 1 on a new page load', () => {
-    sendTo(QID, 'a')
+    void sendTo(QID, 'a')
     _resetQuizDeviceId()
-    sendTo(QID, 'b')
+    void sendTo(QID, 'b')
     expect([seqOf(0), seqOf(1)]).toEqual([1, 1])
   })
 })
@@ -165,7 +165,7 @@ describe('buildRunnerSaves', () => {
   })
 
   it('saves the answer for the question on screen', () => {
-    buildRunnerSaves(deps(true, { id: QID })).saveAnswer({ selectedOptionId: 'b' })
+    void buildRunnerSaves(deps(true, { id: QID })).saveAnswer({ selectedOptionId: 'b' })
     expect(mockFire).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'answer',
