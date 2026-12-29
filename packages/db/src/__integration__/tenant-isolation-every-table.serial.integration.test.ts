@@ -414,4 +414,23 @@ describe('isolation between organisations, over every table', () => {
       'quiz_drafts B student UPDATE: 1 row',
     ])
   })
+
+  it('reports a write that a rule reaches, also when the database then refuses it', () => {
+    const { faults } = isolationAfter(`
+      CREATE POLICY isolation_wide_read ON public.quiz_drafts
+        FOR SELECT TO authenticated USING (true);
+      CREATE POLICY isolation_wide_reach ON public.quiz_drafts
+        FOR UPDATE TO authenticated USING (true) WITH CHECK (false);
+      GRANT UPDATE ON public.quiz_drafts TO authenticated;`)
+
+    const refused = '42501 new row violates row-level security policy for table "quiz_drafts"'
+    expect(faults).toEqual([
+      'quiz_drafts B admin SELECT: 1 row',
+      `quiz_drafts B admin UPDATE: ${refused}`,
+      'quiz_drafts B instructor SELECT: 1 row',
+      `quiz_drafts B instructor UPDATE: ${refused}`,
+      'quiz_drafts B student SELECT: 1 row',
+      `quiz_drafts B student UPDATE: ${refused}`,
+    ])
+  })
 })
