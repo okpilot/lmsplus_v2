@@ -1,8 +1,8 @@
 // @vitest-environment node
 // R-AUTH-01, R-AUTH-06, R-SECRET-02: three configuration values stay as they are listed here.
-// Import boundaries (`.claude/skills/code-style/components.md`, `.claude/skills/nextjs-patterns/SKILL.md`):
-// `apps/web/lib` holds no `.tsx` file, the workspace lists no state library and `packages/db` lists
-// no `react`.
+// Import boundaries: `apps/web/lib` holds no `.tsx` file (`.claude/skills/code-style/components.md`),
+// the workspace lists no state library (`.claude/skills/nextjs-patterns/SKILL.md`) and `packages/db`
+// lists no `react`.
 // R-SECRET-02 forbids each new line in the ignore list of the secret scanner. Only remove lines from
 // ALLOWED_IGNORE_LINES.
 // Not covered:
