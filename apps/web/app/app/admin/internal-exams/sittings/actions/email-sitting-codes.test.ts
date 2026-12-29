@@ -39,6 +39,15 @@ function found(rows: unknown[], over: Record<string, unknown> = {}) {
 
 const allSent = (n: number) => ({ sent: Array.from({ length: n }, (_, i) => i), failed: [] })
 
+type BatchOptions = { ids?: string[]; onChunkSent?: (sent: number[]) => Promise<void> }
+// The real sender reports the sent positions before it returns.
+function batchAnswers(result: { sent: number[]; failed: { index: number; error: string }[] }) {
+  mockSendBatch.mockImplementation(async (_msgs: unknown[], options?: BatchOptions) => {
+    if (result.sent.length > 0) await options?.onChunkSent?.(result.sent)
+    return result
+  })
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.example.com')
@@ -119,7 +128,7 @@ describe('emailSittingCodes', () => {
 
   it('sends one sitting-template message per row, to the row email, in order', async () => {
     found([row(1), row(2)])
-    mockSendBatch.mockResolvedValue(allSent(2))
+    batchAnswers(allSent(2))
     await emailSittingCodes({ sittingId: SID })
     const msgs = mockSendBatch.mock.calls[0]?.[0] as {
       to: string
@@ -131,11 +140,12 @@ describe('emailSittingCodes', () => {
     expect(msgs[0]?.subject).toMatch(/^Your access code: Subject 1 internal exam, /)
     expect(msgs[1]?.text).toContain('CODE0002')
     expect(msgs[0]?.html).toContain('https://app.example.com/app/internal-exam')
+    expect(mockSendBatch.mock.calls[0]?.[1]).toMatchObject({ ids: ['code-1', 'code-2'] })
   })
 
   it('records each sent code with the user client, revalidates and returns the counts', async () => {
     found([row(1), row(2)], { skipped: 3 })
-    mockSendBatch.mockResolvedValue(allSent(2))
+    batchAnswers(allSent(2))
     const r = await emailSittingCodes({ sittingId: SID })
     expect(r).toMatchObject({ success: true, sent: 2, failed: [], skipped: 3 })
     expect(mockRpc).toHaveBeenCalledTimes(2)
@@ -148,9 +158,32 @@ describe('emailSittingCodes', () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith(`/app/admin/internal-exams/sittings/${SID}`)
   })
 
+  it('records the codes of each packet as soon as it is sent and adds up the unrecorded ones', async () => {
+    found([row(1), row(2), row(3)])
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+    const recordedAfterEachPacket: string[][] = []
+    const recorded = () => mockRpc.mock.calls.map((c) => (c[1] as { p_code_id: string }).p_code_id)
+    mockSendBatch.mockImplementation(async (_msgs: unknown[], options?: BatchOptions) => {
+      await options?.onChunkSent?.([0, 1])
+      recordedAfterEachPacket.push(recorded())
+      await options?.onChunkSent?.([2])
+      recordedAfterEachPacket.push(recorded())
+      return allSent(3)
+    })
+
+    const r = await emailSittingCodes({ sittingId: SID })
+
+    expect(recordedAfterEachPacket).toEqual([
+      ['code-1', 'code-2'],
+      ['code-1', 'code-2', 'code-3'],
+    ])
+    expect(mockRpc).toHaveBeenCalledTimes(3)
+    expect(r).toMatchObject({ success: true, sent: 3, failed: [], unrecorded: 3 })
+  })
+
   it('records only the codes that were sent and lists the failed people', async () => {
     found([row(1), row(2), row(3)])
-    mockSendBatch.mockResolvedValue({ sent: [0, 2], failed: [{ index: 1, error: 'bad' }] })
+    batchAnswers({ sent: [0, 2], failed: [{ index: 1, error: 'bad' }] })
     const r = await emailSittingCodes({ sittingId: SID })
     expect(r).toMatchObject({
       success: true,
@@ -163,7 +196,7 @@ describe('emailSittingCodes', () => {
 
   it('counts a failed record call as unrecorded and does not throw', async () => {
     found([row(1), row(2)])
-    mockSendBatch.mockResolvedValue(allSent(2))
+    batchAnswers(allSent(2))
     mockRpc
       .mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
       .mockResolvedValueOnce({ data: null, error: null })
@@ -173,7 +206,7 @@ describe('emailSittingCodes', () => {
 
   it('counts a throwing record call as unrecorded and does not throw', async () => {
     found([row(1)])
-    mockSendBatch.mockResolvedValue(allSent(1))
+    batchAnswers(allSent(1))
     mockRpc.mockRejectedValue(new Error('network'))
     const r = await emailSittingCodes({ sittingId: SID })
     expect(r).toMatchObject({ success: true, sent: 1, unrecorded: 1 })
@@ -181,7 +214,7 @@ describe('emailSittingCodes', () => {
 
   it('logs the code id of a returned record error', async () => {
     found([row(1), row(2)])
-    mockSendBatch.mockResolvedValue(allSent(2))
+    batchAnswers(allSent(2))
     mockRpc
       .mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
       .mockResolvedValueOnce({ data: null, error: null })
@@ -196,7 +229,7 @@ describe('emailSittingCodes', () => {
 
   it('logs the code id of a rejected record call', async () => {
     found([row(1)])
-    mockSendBatch.mockResolvedValue(allSent(1))
+    batchAnswers(allSent(1))
     mockRpc.mockRejectedValue(new Error('network'))
     await emailSittingCodes({ sittingId: SID })
     expect(console.error).toHaveBeenCalledWith(

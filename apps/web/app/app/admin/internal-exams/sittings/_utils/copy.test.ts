@@ -104,10 +104,23 @@ describe('CANCEL_CONFIRM_TEXT notices line', () => {
 describe('notice banners with errors', () => {
   const names = (n: number) => Array.from({ length: n }, (_, i) => ({ studentName: `S${i}` }))
 
-  it('cancelledBanner adds the unrecorded line', () => {
-    const b = cancelledBanner(2, { sent: 1, failed: [], unrecorded: 1 })
-    expect(b.tone).toBe('caution')
-    expect(b.detail).toContain('1 sent but not recorded. Send notices will send them again.')
+  it.each([
+    [
+      1,
+      '1 sent but not recorded. Press Send notices to record it. A student may get the notice twice.',
+    ],
+    [
+      2,
+      '2 sent but not recorded. Press Send notices to record them. A student may get the notice twice.',
+    ],
+  ])('warns after %i unrecorded notices that a new send may repeat a notice', (n, text) => {
+    const cancelled = cancelledBanner(2, { sent: n, failed: [], unrecorded: n })
+    expect(cancelled.tone).toBe('caution')
+    expect(cancelled.detail).toContain(text)
+
+    const resent = sendNoticesBanner({ sent: n, failed: [], skipped: 0, unrecorded: n })
+    expect(resent.tone).toBe('caution')
+    expect(resent.lines).toContain(text)
   })
 
   it('cancelledBanner tells the admin to use Send notices on error', () => {

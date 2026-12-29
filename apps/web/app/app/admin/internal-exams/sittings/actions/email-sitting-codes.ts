@@ -16,8 +16,28 @@ export type EmailCodesResult = {
   sent: number
   failed: { studentName: string | null; subjectName: string }[]
   skipped: number
-  /** Sent, but `emailed_at` not stamped: the next run emails them again unless consumed, voided or expired meanwhile. */
+  /** Sent, but `emailed_at` not stamped: the next run includes them again unless consumed, voided or expired meanwhile. The student gets a second mail only after 24 hours or in a changed packet. */
   unrecorded: number
+}
+
+type CodeRows = Awaited<ReturnType<typeof getSittingCodesForEmail>>['rows']
+
+/** Sends the messages (one per row) and records the codes of each packet before the next one. */
+async function sendAndRecord(
+  supabase: Awaited<ReturnType<typeof requireAdmin>>['supabase'],
+  rows: CodeRows,
+  messages: Parameters<typeof sendEmailBatch>[0],
+) {
+  let unrecorded = 0
+  const result = await sendEmailBatch(messages, {
+    ids: rows.map((r) => r.codeId),
+    onChunkSent: async (sent) => {
+      const codeIds = sent.flatMap((i) => rows[i]?.codeId ?? [])
+      const failed = await recordEmailedCodes((fn, args) => supabase.rpc(fn, args), codeIds)
+      unrecorded += failed
+    },
+  })
+  return { ...result, unrecorded }
 }
 
 /** Emails every unused, not-yet-emailed code of a sitting to its student. */
@@ -57,9 +77,9 @@ export async function emailSittingCodes(
       examUrl,
     }),
   }))
-  const { sent, failed } = rows.length ? await sendEmailBatch(messages) : { sent: [], failed: [] }
-  const sentIds = sent.flatMap((i) => rows[i]?.codeId ?? [])
-  const unrecorded = await recordEmailedCodes((fn, args) => supabase.rpc(fn, args), sentIds)
+  const { sent, failed, unrecorded } = rows.length
+    ? await sendAndRecord(supabase, rows, messages)
+    : { sent: [], failed: [], unrecorded: 0 }
   if (rows.length) revalidateSitting(sittingId)
   return {
     success: true,
