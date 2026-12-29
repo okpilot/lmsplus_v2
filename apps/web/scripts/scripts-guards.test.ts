@@ -163,26 +163,14 @@ describe('typed-client fixtures', () => {
   })
 })
 
-// These scripts work on real content; only the product owner runs them (R-REC-05).
-const REMOTE_SCRIPTS = [
-  'cleanup-orphaned-draft-sessions.ts',
-  'import-questions.ts',
-  'import-vfr-rt-content.ts',
-]
-
 function remoteSwitchViolations(src: string, file: string): string[] {
-  return src.includes('--force-remote') && !REMOTE_SCRIPTS.includes(file)
-    ? [`${file}: accepts --force-remote`]
-    : []
+  return src.includes('--force-remote') ? [`${file}: accepts --force-remote`] : []
 }
 
 describe('remote-switch fixtures', () => {
-  const src = `if (!isLocal && !process.argv.includes('--force-remote')) process.exit(1)`
-  it('flags a seed with the switch', () => {
-    expect(remoteSwitchViolations(src, 'seed-a.ts')).toHaveLength(1)
-  })
-  it('passes a listed script with the switch', () => {
-    expect(remoteSwitchViolations(src, 'import-questions.ts')).toEqual([])
+  it('flags a script with the switch', () => {
+    const src = `if (!isLocal && !process.argv.includes('--force-remote')) process.exit(1)`
+    expect(remoteSwitchViolations(src, 'import-questions.ts')).toHaveLength(1)
   })
 })
 
@@ -233,9 +221,9 @@ describe('apps/web/scripts', () => {
     expect(violations).toEqual([])
   })
 
-  it('builds a client only in local-client.ts and the listed scripts', () => {
+  it('builds a client only in local-client.ts', () => {
     const names = clientScriptFiles(DIR).map((p) => p.slice(DIR.length + 1))
-    expect(names.sort()).toEqual([...REMOTE_SCRIPTS, 'local-client.ts'])
+    expect(names).toEqual(['local-client.ts'])
   })
 
   it('gives each client the database type', () => {
@@ -245,7 +233,7 @@ describe('apps/web/scripts', () => {
     expect(violations).toEqual([])
   })
 
-  it('lets only the listed scripts accept a remote database', () => {
+  it('has no script with the --force-remote switch', () => {
     const violations = scriptFiles(DIR).flatMap((p) =>
       remoteSwitchViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
     )
@@ -262,14 +250,10 @@ describe('apps/web/scripts', () => {
     expect(stripComments(readFileSync(file, 'utf8'))).not.toMatch(/content-assertions/)
   })
 
-  it('logs only urlHostForLog(...) in each refusal of a non-local URL', () => {
-    const files = [...REMOTE_SCRIPTS, 'local-client.ts']
-    for (const f of files) {
-      const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
-      expect(code, `${f}: imports urlHostForLog`).toMatch(/\burlHostForLog\b[^(]/)
-      expect(code, `${f}: calls urlHostForLog(`).toContain('urlHostForLog(')
-      expect(refusalLogViolations(code, f)).toEqual([])
-    }
+  it('logs only urlHostForLog(...) in the refusal of a non-local URL', () => {
+    const code = stripComments(readFileSync(join(DIR, 'local-client.ts'), 'utf8'))
+    expect(code).toContain('urlHostForLog(')
+    expect(refusalLogViolations(code, 'local-client.ts')).toEqual([])
   })
 
   it('interpolates a url-named expression only as urlHostForLog(...) in every script line', () => {
@@ -280,56 +264,5 @@ describe('apps/web/scripts', () => {
       urlInterpolationViolations(stripComments(readFileSync(p, 'utf8')), p.slice(DIR.length + 1)),
     )
     expect(hits).toEqual([])
-  })
-})
-
-function isForceRemoteTest(node: ts.Expression): boolean {
-  if (ts.isParenthesizedExpression(node)) return isForceRemoteTest(node.expression)
-  if (ts.isIdentifier(node)) return node.text === 'FORCE_REMOTE'
-  return /^process\.argv\.includes\(\s*['"]--force-remote['"]\s*\)$/.test(node.getText())
-}
-
-function targetLabelViolations(src: string, file: string): string[] {
-  const sf = ts.createSourceFile('x.ts', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  const out: string[] = []
-  const visit = (n: ts.Node) => {
-    if (
-      ts.isConditionalExpression(n) &&
-      isForceRemoteTest(n.condition) &&
-      /\[(REMOTE|local)\]/.test(`${n.whenTrue.getText()} ${n.whenFalse.getText()}`)
-    )
-      out.push(`${file}: target label chosen by the --force-remote flag`)
-    ts.forEachChild(n, visit)
-  }
-  visit(sf)
-  return out
-}
-
-describe('target-label fixtures', () => {
-  it('flags a [REMOTE]/[local] label chosen by FORCE_REMOTE', () => {
-    const src = `const scope = FORCE_REMOTE ? '  [REMOTE]' : '  [local]'`
-    expect(targetLabelViolations(src, 'a.ts')).toHaveLength(1)
-  })
-  it('flags a label chosen by process.argv.includes("--force-remote")', () => {
-    const src = `const s = process.argv.includes('--force-remote') ? '[REMOTE]' : '[local]'`
-    expect(targetLabelViolations(src, 'a.ts')).toHaveLength(1)
-  })
-  it('passes a label chosen by the resolved target', () => {
-    const src = `const scope = isLocal ? '  [local]' : '  [REMOTE]'`
-    expect(targetLabelViolations(src, 'a.ts')).toEqual([])
-  })
-  it('passes FORCE_REMOTE used with ?? and no label', () => {
-    expect(targetLabelViolations(`const x = FORCE_REMOTE ?? y`, 'a.ts')).toEqual([])
-  })
-})
-
-describe('apps/web/scripts target label', () => {
-  it('labels the target from the resolved URL, never from the --force-remote flag', () => {
-    const files = scriptFiles(DIR)
-    expect(files.length).toBeGreaterThan(0)
-    const violations = files.flatMap((p) =>
-      targetLabelViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
-    )
-    expect(violations).toEqual([])
   })
 })

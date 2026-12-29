@@ -1,13 +1,14 @@
 /**
  * Question import script — reads JSON files, validates reference data exists,
  * uploads images to Supabase Storage, and inserts questions.
+ * It writes only into the local database (R-REC-05).
  *
  * Usage:
  *   npx tsx apps/web/scripts/import-questions.ts \
  *     --file "QDB/050-Meteorology/050-01 The atmosphere/050-01-01 - .../file.json" \
  *     --base-dir "QDB/050-Meteorology/050-01 The atmosphere/050-01-01 - .../"
  *
- * Env vars required: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+ * Env vars, read from apps/web/.env.local: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
  */
 
 import { existsSync, readFileSync } from 'node:fs'
@@ -15,37 +16,12 @@ import { dirname, join, resolve } from 'node:path'
 import type { ImportQuestion } from '@repo/db/import-schema'
 import { ImportFileSchema } from '@repo/db/import-schema'
 import type { Database, Json } from '@repo/db/types'
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { findAuthUserIdByEmail } from './find-auth-user'
+import { createLocalClient } from './local-client'
 import { parseImportArgs } from './parse-import-args'
 
-// `ReturnType<typeof createClient>` does not resolve to the type of an actual call —
-// `createClient` is generic, and TS instantiates an unresolved return-type query using the
-// type parameters' constraints, not their defaults, producing a distinct (and here mismatched)
-// SupabaseClient instantiation. Name the concrete type explicitly instead.
 type AdminClient = SupabaseClient<Database>
-
-// Load .env.local from apps/web or repo root
-function loadEnv() {
-  const candidates = [
-    resolve(__dirname, '../.env.local'), // apps/web/.env.local
-    resolve(__dirname, '../../../.env.local'), // repo root
-  ]
-  const envPath = candidates.find((p) => existsSync(p))
-  if (!envPath) return
-  const lines = readFileSync(envPath, 'utf-8').split('\n')
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) continue
-    const eqIdx = trimmed.indexOf('=')
-    if (eqIdx === -1) continue
-    const key = trimmed.slice(0, eqIdx)
-    const value = trimmed.slice(eqIdx + 1)
-    if (!process.env[key]) process.env[key] = value
-  }
-}
-loadEnv()
 
 // ---------------------------------------------------------------------------
 // Config
@@ -75,35 +51,6 @@ function parseArgs(): { file: string; baseDir: string } {
   const baseDir = parsedBaseDir || dirname(file)
 
   return { file: resolve(file), baseDir: resolve(baseDir) }
-}
-
-// ---------------------------------------------------------------------------
-// Supabase admin client
-// ---------------------------------------------------------------------------
-
-function createAdminClient(): AdminClient {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) {
-    console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
-    process.exit(1)
-  }
-
-  const isLocal = isLocalSupabaseUrl(url)
-  if (!isLocal && !process.argv.includes('--force-remote')) {
-    console.error(
-      `Refusing to run against non-local Supabase URL: ${urlHostForLog(url)}\nPass --force-remote to override this safety check.`,
-    )
-    process.exit(1)
-  }
-  if (isLocal && process.argv.includes('--force-remote')) {
-    console.error(
-      `--force-remote was passed but the resolved Supabase URL is LOCAL: ${urlHostForLog(url)}\nThe flag grants permission; it does not change the target. Source apps/web/.env.remote first.`,
-    )
-    process.exit(1)
-  }
-
-  return createClient<Database>(url, key)
 }
 
 // ---------------------------------------------------------------------------
@@ -158,7 +105,7 @@ async function bootstrapUser(db: AdminClient, orgId: string) {
 async function bootstrapBank(db: AdminClient, orgId: string, userId: string) {
   // One bank per org (question_banks_organization_id_key, covering soft-deleted rows).
   // Look up without name/deleted_at filters so a mismatch fails with a clear diagnostic
-  // instead of a 23505 insert collision. This prod importer never auto-restores a
+  // instead of a 23505 insert collision. This importer never auto-restores a
   // soft-deleted bank — the operator decides.
   const { data: existing, error: lookupErr } = await db
     .from('question_banks')
@@ -492,7 +439,7 @@ async function main() {
   console.log(`Validated ${questions.length} questions\n`)
 
   // Init
-  const db = createAdminClient()
+  const db = createLocalClient()
   const folderMeta = parseFolderPath(baseDir)
 
   const subjects = new Set(questions.map((q) => q.subject))

@@ -207,14 +207,7 @@
       }
     },
     {
-      "includes": [
-        "apps/web/scripts/**",
-        "!apps/web/scripts/local-client.ts",
-        "!apps/web/scripts/cleanup-orphaned-draft-sessions.ts",
-        "!apps/web/scripts/import-questions.ts",
-        "!apps/web/scripts/import-vfr-rt-content.ts",
-        "!**/*.test.ts"
-      ],
+      "includes": ["apps/web/scripts/**", "!apps/web/scripts/local-client.ts", "!**/*.test.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -225,13 +218,13 @@
                   "@repo/db/test-helpers": "test-helpers wraps the service-role key (getAdminClient). Import it only from integration tests or a lib/integration-support/** dir \u2014 never production code (#925).",
                   "@supabase/supabase-js": {
                     "importNames": ["createClient"],
-                    "message": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05)."
+                    "message": "Use createLocalClient() from ./local-client: scripts reach only the local database (R-REC-05)."
                   },
-                  "@supabase/ssr": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
-                  "@repo/db/admin": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
-                  "@repo/db/server": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
-                  "@repo/db/middleware": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05).",
-                  "@repo/db/client": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05)."
+                  "@supabase/ssr": "Use createLocalClient() from ./local-client: scripts reach only the local database (R-REC-05).",
+                  "@repo/db/admin": "Use createLocalClient() from ./local-client: scripts reach only the local database (R-REC-05).",
+                  "@repo/db/server": "Use createLocalClient() from ./local-client: scripts reach only the local database (R-REC-05).",
+                  "@repo/db/middleware": "Use createLocalClient() from ./local-client: scripts reach only the local database (R-REC-05).",
+                  "@repo/db/client": "Use createLocalClient() from ./local-client: scripts reach only the local database (R-REC-05)."
                 },
                 "patterns": [
                   {
@@ -245,7 +238,7 @@
                       "**/packages/db/src/**",
                       "**/integration-support/**"
                     ],
-                    "message": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05)."
+                    "message": "Use createLocalClient() from ./local-client: scripts reach only the local database (R-REC-05)."
                   }
                 ]
               }

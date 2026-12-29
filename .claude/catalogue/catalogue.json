@@ -1631,7 +1631,7 @@
     {
       "id": "R-REC-05",
       "title": "Test data lives only in test databases",
-      "rule": "Test data lives only in test databases. There, test clean-up may really delete it, append-only rows included. Product code has no clean-up path. A script writes to another database only when the product owner runs it or approves the run.",
+      "rule": "Test data lives only in test databases. There, test clean-up may really delete it, append-only rows included. Product code has no clean-up path. No script writes to another database. Checks of the production database only read.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
       "line": 69,
       "checkStatus": "existing",
