@@ -8,44 +8,9 @@
  * Usage: cd apps/web && set -a && source .env.local && set +a && npx tsx scripts/seed-eval.ts
  */
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import type { Database } from '@repo/db/types'
-import { createClient } from '@supabase/supabase-js'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
+import { createLocalClient } from './local-client'
 
-function loadEnv() {
-  const envPath = resolve(__dirname, '../.env.local')
-  const lines = readFileSync(envPath, 'utf-8').split('\n')
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) continue
-    const eqIdx = trimmed.indexOf('=')
-    if (eqIdx === -1) continue
-    const key = trimmed.slice(0, eqIdx)
-    const val = trimmed.slice(eqIdx + 1)
-    if (!process.env[key]) process.env[key] = val
-  }
-}
-
-loadEnv()
-
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!serviceKey) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY')
-  process.exit(1)
-}
-
-if (!isLocalSupabaseUrl(url)) {
-  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(url)}`)
-  process.exit(1)
-}
-
-const db = createClient<Database>(url, serviceKey, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
 
 // options[].correct here is a transient authoring flag — converted to correct_option_id at insert and stripped from stored JSONB by trg_sanitize_question_options (#823).
 const AIR_LAW_QUESTIONS = [

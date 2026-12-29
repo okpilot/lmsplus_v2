@@ -14,30 +14,9 @@
  * Usage: cd apps/web && npx tsx scripts/seed-invigilation-eval.ts
  */
 
-import { resolve } from 'node:path'
-import type { Database } from '@repo/db/types'
-import { createClient } from '@supabase/supabase-js'
-import { config } from 'dotenv'
-import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
+import { createLocalClient } from './local-client'
 
-config({ path: resolve(__dirname, '../.env.local') })
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-
-if (!SERVICE_ROLE_KEY) {
-  console.error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local')
-  process.exit(1)
-}
-
-if (!isLocalSupabaseUrl(SUPABASE_URL)) {
-  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`)
-  process.exit(1)
-}
-
-const db = createClient<Database>(SUPABASE_URL, SERVICE_ROLE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-})
+const db = createLocalClient()
 
 const ADMIN_EMAIL = 'admin@lmsplus.local'
 const INSTRUCTOR_EMAIL = 'instructor1@lmsplus.local'
