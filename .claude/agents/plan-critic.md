@@ -77,7 +77,8 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
 7. **Screens**
    - Read each rule that a line below names, with its "Review:" bullets, before you judge the plan by it.
    - Plan adds or changes a screen in breach of R-UF-03, R-UF-08, R-UF-10 or R-UF-11 (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION
-   - Plan adds a screen in breach of R-UI-05 (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION
+   - Plan adds or changes a screen in breach of R-UI-01, R-UI-04, R-UI-08 or R-UI-10 (`.claude/skills/ui-ux/SKILL.md`): ISSUE
+   - Plan adds or changes a screen in breach of R-UI-05, R-UI-09 or R-UI-11 to R-UI-13 (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION
 
 8. **Operations and workarounds**
    - Read each rule that a line below names before you judge the plan by it.

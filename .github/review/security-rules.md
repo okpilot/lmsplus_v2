@@ -80,13 +80,19 @@ Screens and the texts that they show. Enforce:
 - R-UF-10, way out (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
 - R-UF-11, try again or refuse (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
 - R-UF-12, empty and partial screens (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
-- R-UI-01, tokens and shared parts (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-01, tokens and shared parts (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
 - R-UI-02, control states (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-03, accessibility (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
-- R-UI-04, screen width and touch size (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
-- R-UI-05, place in the app (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-04, screen width and touch size (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
+- R-UI-05, place in the app and on the screen (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-06, one word (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-07, one text, dates (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-08, same as the other screens (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
+- R-UI-09, undo or ask first (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-10, nothing jumps (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
+- R-UI-11, each thing once (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-12, own page of a thing (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-13, page change (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 
 ## `apps/web/content/docs/**/*.md`
 

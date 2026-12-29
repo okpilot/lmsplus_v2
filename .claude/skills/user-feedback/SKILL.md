@@ -35,7 +35,7 @@ Sources: https://www.w3.org/WAI/ARIA/apg/patterns/alert/ ("avoid designing alert
 - Review: search the changed files for a toast call and for a timer that clears a message.
 
 ### R-UF-03 The save state is always visible
-Rule: A new or changed screen that saves data has a fixed line with the save state. The line says that all is saved, that the app is saving, or how many items are not saved. It follows each change and is never hidden. A confirmation after a problem is part of this line.
+Rule: A new or changed screen on which a person can change data has a fixed line with the save state. The line says that all is saved, that the app is saving, or how many items are not saved. It follows each change and is never hidden. A confirmation after a problem is part of this line.
 Why: A training record is legal proof, so the person must know what is saved.
 Check: new check: a browser test that the line is there and changes from saving to saved, and to not saved when the network is off (#2312).
 Derive: `git grep -niE "all (answers )?saved|not saved" -- apps/web/app apps/web/components ':!*.test.*' ':!*/lab/*'`
@@ -43,6 +43,7 @@ Sources: https://www.nngroup.com/articles/visibility-system-status/ ("systems sh
 - Examples: "All answers saved", "Saving…", "2 answers not saved".
 - What this line shows needs no second success message (R-UF-04) and no second busy sign (R-UF-09).
 - The line never covers the control that has the focus (WCAG 2.2, 2.4.11).
+- A page that only shows data has no such line (Decision 421).
 
 ### R-UF-04 Success shows where it happened
 Rule: On a new or changed screen, a success shows at the place where it happened, with its time. It is part of the screen, or the person closes it.
@@ -85,11 +86,14 @@ Sources: https://design-system.service.gov.uk/components/error-message/ ("Do not
 - Exception: a password or a one-time code may be asked again (WCAG 2.2, 3.3.7: "the information is required to ensure the security of the content").
 
 ### R-UF-08 A control that is not available says why
-Rule: A new or changed control that a rule makes unavailable shows the reason in visible text next to it. The text is linked to the control for screen readers. Dimming alone is not enough. Where a press is safe and no decision says otherwise, prefer a control that stays on and explains after the press.
+Rule: A new or changed control that can do nothing now is left out, or the screen shows the fact in its place. A control that stays but is not available shows the reason in visible text next to it. The text is linked to the control for screen readers. Dimming alone is not enough. For a control that stays, where a press is safe and no decision says otherwise, prefer one that stays on and explains after the press.
 Why: The person must know why, and what to do about it.
 Check: new check: a `Button` prop `unavailableReason`; a lint rule asks for it on each `disabled` that is not a busy state (#2312).
 Derive: `git grep -nE "disabled=\{" -- apps/web/app apps/web/components ':!*.test.*' ':!*/lab/*'`
-Sources: https://design-system.service.gov.uk/components/button/ ("Disabled buttons have poor contrast and can confuse some users, so avoid them if possible"); https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/ ("Browsers remove HTML input elements with the disabled attribute from the tab sequence"); https://base-ui.com/react/components/button ("focusable when disabled"); Decisions 382 (the reason in text), 205 (tooltip) and 217 (submit button)
+Sources: https://design-system.service.gov.uk/components/button/ ("Disabled buttons have poor contrast and can confuse some users, so avoid them if possible"); https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/ ("Browsers remove HTML input elements with the disabled attribute from the tab sequence"); https://base-ui.com/react/components/button ("focusable when disabled"); Decisions 382 (the reason in text), 205 (tooltip), 217 (submit button) and 421 (left out, or the fact in its place)
+- A control stays when it is busy (R-UF-09), when it waits for the person's input or for the server, when a decision keeps it, or when its absence moves another control (R-UI-10).
+- "Previous" and "Next" stay at the ends of a list, so that nothing jumps (R-UI-10).
+- Example of a fact: "Current revision" in place of a button that would change nothing.
 - Form of the text: "Not available: <cause>." Example: "Not available: the total would pass the 30-minute limit."
 - The link is `aria-describedby`. The Base UI prop `focusableWhenDisabled` keeps the control in the tab order.
 - A busy control needs no reason; R-UF-09 applies.
@@ -108,6 +112,7 @@ Sources: https://www.nngroup.com/articles/response-times-3-important-limits/ ("n
 - A moment is 1 second. Long is more than 10 seconds.
 - The sign is the one character "…" (U+2026): "Saving…", "Sending…". Never three dots.
 - The label is the prop `loadingText` of `LoadingButton`.
+- A page change will show a thin line under the header instead (R-UI-13; not built yet, #1411).
 
 ### R-UF-10 Never block or trap the person
 Rule: On a new or changed screen a save never blocks the whole screen. A dialog without a way out is only for a state in which no work is possible. Every other dialog closes with Escape and has Cancel or Close. Every error screen offers "Try again" and a link to a safe page.
