@@ -267,10 +267,6 @@ export function classify(tok, line, index, isIgnored) {
   // A glob asserts a PATTERN, not a file. `.claude/hooks/*.mjs` is true whether or not any
   // particular member exists, and matching it against the tree would grade the wrong claim.
   if (GLOB.test(t)) return 'glob'
-  // `packages/db/migrations/**` is FROZEN (2026-07-11) and carries false history. Prose cites
-  // it precisely to warn readers off it — `.claude/skills/review-gate/agent-review-triage.md` does exactly this — so
-  // the citation is correct even though nothing there is current.
-  if (t.startsWith('packages/db/migrations')) return 'frozen-historical'
   if (t.startsWith('node_modules/') || t.includes('/node_modules/')) return 'node_modules'
   // Runtime and generated artifacts. Derived from `git check-ignore`, never a hand-written
   // list: a hand list goes stale against `.gitignore` silently and in the fail-open direction.
@@ -773,7 +769,7 @@ function reportFindings({ scopedProblems, fresh, stale, baseline }) {
   if (fresh.length > 0 || scopedProblems.length > 0) {
     console.error('Searched: CLAUDE.md, .claude/**, docs/**, .github/review/**')
     console.error('Excluded: *.json, code/data lines, globs,')
-    console.error('  placeholders, URLs, npm specifiers, gitignored artifacts, frozen migrations')
+    console.error('  placeholders, URLs, npm specifiers, gitignored artifacts')
   }
   return 1
 }
