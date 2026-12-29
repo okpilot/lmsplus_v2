@@ -30,11 +30,11 @@ vi.mock('@/lib/consent/check-consent', async (importOriginal) => ({
   checkConsentStatus: mockCheckConsent,
 }))
 
-function makeRequest(url: string, consentCookie?: string) {
+function makeRequest(url: string, consentCookie?: string, method = 'GET') {
   const headers: Record<string, string> = consentCookie
     ? { cookie: `${CONSENT_COOKIE}=${consentCookie}` }
     : {}
-  return new NextRequest(url, { headers })
+  return new NextRequest(url, { method, headers })
 }
 
 /** The person has accepted the pair before the current one (notice v1.0) and no other. */
@@ -204,7 +204,11 @@ describe('POST /auth/consent-refresh', () => {
     mockCheckConsent.mockResolvedValue('satisfied')
 
     const response = await POST(
-      makeRequest('http://localhost:3000/auth/consent-refresh?next=%2Fapp%2Fquiz'),
+      makeRequest(
+        'http://localhost:3000/auth/consent-refresh?next=%2Fapp%2Fquiz',
+        undefined,
+        'POST',
+      ),
     )
 
     expect(response.status).toBe(307)
@@ -218,7 +222,11 @@ describe('POST /auth/consent-refresh', () => {
     mockCheckConsent.mockResolvedValue('required')
 
     const response = await POST(
-      makeRequest('http://localhost:3000/auth/consent-refresh?next=%2Fapp%2Fquiz'),
+      makeRequest(
+        'http://localhost:3000/auth/consent-refresh?next=%2Fapp%2Fquiz',
+        undefined,
+        'POST',
+      ),
     )
 
     const location = new URL(response.headers.get('location') ?? '')
@@ -245,12 +253,12 @@ describe('a person who accepted only the version before', () => {
     ['POST', 'the cookie of another user', POST, 'v1.0:v1.0:user-2'],
   ])(
     'goes on to the page once on %s with %s, and to the notice when it comes back',
-    async (_method, _cookie, handler, cookie) => {
-      const first = answerOf(await handler(makeRequest(URL_WITH_NEXT, cookie)))
+    async (method, _cookie, handler, cookie) => {
+      const first = answerOf(await handler(makeRequest(URL_WITH_NEXT, cookie, method)))
       expect(first).toEqual(ON_TO_NEXT)
 
       // The proxy refused the page: the browser returns with the cookie that it got.
-      const second = answerOf(await handler(makeRequest(URL_WITH_NEXT, first.cookie)))
+      const second = answerOf(await handler(makeRequest(URL_WITH_NEXT, first.cookie, method)))
       expect(second).toMatchObject(TO_NOTICE)
     },
   )
@@ -271,11 +279,11 @@ describe('a person who accepted only the version before', () => {
     ['POST', '/app/quiz/session?id=abc', POST],
   ])(
     'does not interrupt a %s for %s when the request already has the cookie of the version before',
-    async (_method, next, handler) => {
+    async (method, next, handler) => {
       openExam()
       const url = `http://localhost:3000/auth/consent-refresh?next=${encodeURIComponent(next)}`
 
-      const response = await handler(makeRequest(url, ON_TO_NEXT.cookie))
+      const response = await handler(makeRequest(url, ON_TO_NEXT.cookie, method))
 
       const target = new URL(response.headers.get('location') ?? '')
       expect(target.pathname + target.search).toBe(next)
@@ -284,7 +292,7 @@ describe('a person who accepted only the version before', () => {
 
       // The same request from a person with no consent at all.
       mockCheckConsent.mockResolvedValue('required')
-      const refused = answerOf(await handler(makeRequest(url, ON_TO_NEXT.cookie)))
+      const refused = answerOf(await handler(makeRequest(url, ON_TO_NEXT.cookie, method)))
       expect(refused).toMatchObject({ path: '/consent', next })
       expect(mockRpc).not.toHaveBeenCalled()
     },
@@ -300,7 +308,7 @@ describe('a person who accepted only the version before', () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       const query = next ? `?next=${encodeURIComponent(next)}` : ''
       const url = `http://localhost:3000/auth/consent-refresh${query}`
-      const refused = () => makeRequest(url, ON_TO_NEXT.cookie)
+      const refused = (method = 'GET') => makeRequest(url, ON_TO_NEXT.cookie, method)
 
       openExam()
       expect(answerOf(await GET(refused()))).toMatchObject({
@@ -308,7 +316,7 @@ describe('a person who accepted only the version before', () => {
         path: '/app/exam-running',
       })
       // A redirected Server Action cannot be sent to another page.
-      expect(answerOf(await POST(refused()))).toMatchObject({ path: '/consent', next })
+      expect(answerOf(await POST(refused('POST')))).toMatchObject({ path: '/consent', next })
 
       examLookup(null, { message: 'boom' })
       expect(answerOf(await GET(refused()))).toMatchObject({ path: '/consent', next })
