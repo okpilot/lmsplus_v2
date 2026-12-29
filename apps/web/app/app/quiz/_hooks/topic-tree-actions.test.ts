@@ -54,7 +54,7 @@ function makeDeps(overrides: Partial<Parameters<typeof createTopicTreeActions>[0
     generation: { current: 0 },
     reloadOnRetry: { current: false },
     startTransition: (cb: () => Promise<void> | void) => {
-      cb()
+      void cb()
     },
     ...overrides,
   }
@@ -203,11 +203,10 @@ describe('createTopicTreeActions — applyTopics', () => {
     const setTopics = vi.fn()
     const { loadTopics, applyTopics } = createTopicTreeActions(makeDeps({ setTopics }))
 
-    loadTopics(SUBJECT_ID)
+    const loading = loadTopics(SUBJECT_ID)
     applyTopics([TOPIC_B])
     resolveFetch([TOPIC_A])
-    await Promise.resolve()
-    await Promise.resolve()
+    await loading
 
     expect(setTopics).toHaveBeenCalledTimes(1)
     expect(setTopics).toHaveBeenCalledWith([TOPIC_B])
@@ -221,7 +220,7 @@ describe('createTopicTreeActions — loading flag', () => {
     const setLoading = vi.fn()
     mockFetchTopicsWithSubtopics.mockReturnValue(new Promise(() => {}))
     const { loadTopics } = createTopicTreeActions(makeDeps({ setLoading }))
-    loadTopics(SUBJECT_ID)
+    void loadTopics(SUBJECT_ID)
 
     expect(setLoading).toHaveBeenCalledWith(true)
   })
@@ -295,7 +294,7 @@ describe('createTopicTreeActions — topicsFailed', () => {
     mockFetchTopicsWithSubtopics.mockReturnValue(new Promise(() => {}))
     const setTopicsFailed = vi.fn()
     const { loadTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
-    loadTopics(SUBJECT_ID)
+    void loadTopics(SUBJECT_ID)
 
     expect(setTopicsFailed).toHaveBeenCalledWith(false)
   })

@@ -55,7 +55,7 @@ function useConfirmForm(storedName: string | null, nextPath: string | null) {
     if (parsedName?.error) return refuse(parsedName.error.issues[0]?.message ?? '')
     if (!fields.date) return refuse(DATE_OF_BIRTH_REQUIRED)
     setSaved(null)
-    submit({ dateOfBirth: fields.date, fullName: parsedName?.data })
+    void submit({ dateOfBirth: fields.date, fullName: parsedName?.data })
   }
 
   const unsaved = !saved || !sameAsTyped(saved, fields)

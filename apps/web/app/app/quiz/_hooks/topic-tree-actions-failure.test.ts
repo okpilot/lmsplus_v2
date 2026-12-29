@@ -39,7 +39,7 @@ function makeDeps(overrides: Partial<Parameters<typeof createTopicTreeActions>[0
     generation: { current: 0 },
     reloadOnRetry: { current: false },
     startTransition: (cb: () => Promise<void> | void) => {
-      cb()
+      void cb()
     },
     ...overrides,
   }
