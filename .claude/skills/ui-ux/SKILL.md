@@ -124,7 +124,8 @@ Sources: https://web.dev/articles/cls ("A layout shift occurs any time a visible
 - A list whose content changes by a filter, a search, a page step or a row that is added or removed may grow or shrink. What stands above it stays.
 - A step to another question or thing on the same screen shows new content. A difference in the length of that content may move what stands below it, also "Previous" and "Next". A control or a line that only some of them have still pushes nothing.
 - The next page is not covered: R-UI-13.
-- Two shared causes are not corrected yet (#2441): the busy label (`BusyLabel`, also inside `LoadingButton`) makes its button wider, and the scroll bar comes and goes with the length of the page. Until then, a move that only they cause is no finding.
+- One shared cause is not corrected yet (#2441): the busy label (`BusyLabel`, also inside `LoadingButton`) changes the width of its button. Until then, a move that only it causes is no finding.
+- The strip that the app keeps free for the scroll bar is not empty space in the sense of this rule.
 - Usual causes and answers: #2441.
 - Review: for each part that exists only in one state, find what stands after it.
 

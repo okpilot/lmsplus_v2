@@ -65,7 +65,7 @@ App code. Enforce:
 - R-ENTRY-06, redirect in a try block (`.claude/skills/security/entry-rules.md`): CRITICAL.
 - R-LOG-03, server log (`.claude/skills/security/SKILL.md`): SUGGESTION.
 
-## `apps/web/app/**/*.ts`, `apps/web/app/**/*.tsx`, `apps/web/components/**/*.tsx`, `apps/web/lib/**/*.ts` (excluding tests)
+## `apps/web/app/**/*.ts`, `apps/web/app/**/*.tsx`, `apps/web/app/**/*.css`, `apps/web/components/**/*.ts`, `apps/web/components/**/*.tsx`, `apps/web/lib/**/*.ts` (excluding tests)
 
 Screens and the texts that they show. Enforce:
 - R-UF-01, level of a message (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
