@@ -1,11 +1,15 @@
 /**
- * No caller of organisation B reads, updates or deletes a row of organisation A, in any table of
- * `public` (#2040). The tables come from the catalogue, so a new table needs a row of A here.
+ * No caller of organisation B reads, updates or deletes a row of organisation A by its key, in any
+ * table of `public` that has an organisation (#2040). The tables come from the catalogue, so a new
+ * table needs a row of A here.
  *
  * Not shown:
  * - UPDATE and DELETE with a WHERE also need the read rule, so a wide write rule behind a tight read
  *   rule gives no line. `row-rules.known.ts` pins the write rules.
- * - INSERT into organisation A is not tried.
+ * - INSERT into organisation A, and an own row of B that is moved into A
+ *   (`attempt-columns-catalog.integration.test.ts` pins the frozen columns of the attempts).
+ * - A rule that is too wide only for deleted rows.
+ * - Views and database functions.
  */
 import { describe, expect, it } from 'vitest'
 import { linesOfEach, quoted } from './catalog-lines'
@@ -301,7 +305,7 @@ BEGIN
         END;
         may_be_denied := CASE command
           WHEN 'SELECT' THEN NOT any_read
-          WHEN 'UPDATE' THEN update_column IS NULL
+          WHEN 'UPDATE' THEN NOT has_any_column_privilege('authenticated', t.oid, 'UPDATE')
           ELSE NOT may_delete
         END;
         touched := 0; failure := NULL; failure_code := NULL;
@@ -361,7 +365,7 @@ function isolationAfter(...changes: string[]) {
 }
 
 describe('isolation between organisations, over every table', () => {
-  it('lets no caller of one organisation read, change or delete a row of another', () => {
+  it('lets no caller of one organisation read, change or delete a row of another by its key', () => {
     expect(isolationAfter().faults).toEqual([])
   })
 
