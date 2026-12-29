@@ -65,7 +65,7 @@ jobs:
       - name: Review
         id: review
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        uses: anthropics/claude-code-action@a1c1ca95b1c7d4bc259239f197fef687e3c00ebf # main, bundles Claude Code 2.1.356 (accepts claude-opus-5-6)
+        uses: anthropics/claude-code-action@a1c1ca95b1c7d4bc259239f197fef687e3c00ebf # main (accepts claude-opus-5-6)
         with:
           claude_code_oauth_token: ${{ env.CLAUDE_CODE_OAUTH_TOKEN }}
           # Without this the action falls back to an OIDC exchange and throws on the missing
@@ -245,7 +245,7 @@ jobs:
           # server. It is the reviewer's ONLY route to submitting the verdict, and its fallback for
           # the PR diff. The checkout is shallow (fetch-depth defaults to 1) and there is no shell, so
           # `git diff origin/<base>...HEAD` is unavailable. Tool names verified against
-          # github-mcp-server v0.17.1 (pkg/github/pullrequests.go), the build the action pins.
+          # github-mcp-server v0.17.1 (pkg/github/pullrequests.go).
           #
           # Read/Grep/Glob are granted explicitly, rather than left to the read-only default, and
           # read the BASE checkout on disk (see the checkout step above), plus the numbered patch and
@@ -256,8 +256,8 @@ jobs:
           # runner's _temp and _actions dirs, /tmp, /etc) so a prompt-injected reviewer can't read
           # CLAUDE_CODE_OAUTH_TOKEN out of /proc/self/environ and post it in a comment; deny beats
           # allow. `--settings` backs the same fence with
-          # permissions.blockReadsOutsideWorkingDirectories, in every mode — verified on Claude Code
-          # 2.1.356, the build the action pins: Read, Grep and Glob outside the cwd are refused.
+          # permissions.blockReadsOutsideWorkingDirectories — verified on Claude Code 2.1.358 in
+          # dontAsk mode: Read, Grep and Glob outside the cwd are refused.
           #
           # NO Bash, DENIED EXPLICITLY. `Bash(cmd:*)` is a PREFIX match, and three review rounds
           # found three different commands that satisfy a narrow-looking prefix and then exceed
