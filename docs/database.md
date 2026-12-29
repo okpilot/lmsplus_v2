@@ -1636,7 +1636,7 @@ Completes a `mock_exam`, `internal_exam`, or `vfr_rt_exam` session whose deadlin
 
 **Purpose (Layer 1, migration 050 / supabase 20260427000003):** Server-authoritative deadline enforcement. Called by:
 1. `start_exam_session`, `start_internal_exam_session` and `start_vfr_rt_exam_session`, each for an overdue session of the same subject and mode, before the active-session guard — guarantees a browser-crash exit during an exam cannot block the next attempt indefinitely AND records the score from saved answers.
-2. The page reads `getActiveExamSession` (`apps/web/app/app/quiz/actions/get-active-exam-session.ts`; quiz page and VFR RT page; `mock_exam` sessions) and `getActiveInternalExamSession` (`apps/web/app/app/internal-exam/actions/get-active-internal-exam-session.ts`; internal exam page; `internal_exam` sessions), for each overdue session of the caller (R-ENTRY-03).
+2. The page reads `getActiveExamSession` (`apps/web/app/app/quiz/actions/get-active-exam-session.ts`; quiz page and VFR RT page; `mock_exam` and `vfr_rt_exam` sessions) and `getActiveInternalExamSession` (`apps/web/app/app/internal-exam/actions/get-active-internal-exam-session.ts`; internal exam page; `internal_exam` sessions), for each overdue session of the caller (R-ENTRY-03).
 3. The Server Action `settleOverdueInternalExam` (`/app/exam-running`), for the caller's own overdue attempt.
 
 **Layer 2 (periodic sweeper)** is tracked under issue #558. Layer 1 alone enforces the deadline on every entry/access path; Layer 2 closes the residual window for sessions never re-entered.

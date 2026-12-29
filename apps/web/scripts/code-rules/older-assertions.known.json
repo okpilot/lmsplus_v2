@@ -148,9 +148,6 @@
   ],
   "apps/web/app/app/quiz/actions/draft-helpers.ts": ["PRACTICE_MODES as readonly string[]"],
   "apps/web/app/app/quiz/actions/flag.ts": ["r.question_id as string"],
-  "apps/web/app/app/quiz/actions/get-active-exam-session.ts": [
-    "row.easa_subjects as { name?: unknown; short?: unknown } | null"
-  ],
   "apps/web/app/app/quiz/actions/get-active-practice-session.ts": [
     "row.easa_subjects as { name?: unknown; short?: unknown } | null",
     "row.mode as (typeof PRACTICE_MODES)[number]"

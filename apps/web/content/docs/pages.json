@@ -373,6 +373,7 @@
         "apps/web/app/app/quiz/_hooks/use-topic-tree-state.ts",
         "apps/web/app/app/quiz/_hooks/use-topic-tree.ts",
         "apps/web/app/app/quiz/_utils/preloaded-discovery-count.ts",
+        "apps/web/app/app/quiz/actions/_active-exam-row.ts",
         "apps/web/app/app/quiz/actions/_blocked-start.ts",
         "apps/web/app/app/quiz/actions/_caller-active.ts",
         "apps/web/app/app/quiz/actions/_discard-guard.ts",

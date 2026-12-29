@@ -26,8 +26,8 @@ export function LookupErrorAlerts({
     <>
       {examFailed && (
         <LookupAlert>
-          We couldn&apos;t check for active Practice Exams right now. Please refresh — if the issue
-          persists, contact support.
+          We couldn&apos;t check for active exams right now. Please refresh — if the issue persists,
+          contact support.
         </LookupAlert>
       )}
       {practiceFailed && (

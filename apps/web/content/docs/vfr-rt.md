@@ -8,6 +8,8 @@ Click the figure of a question to open it in a large viewer (full screen on a ph
 
 The text "Answer saved" under a question shows that the exam has saved your answer. It does not show if the answer is right.
 
+If you leave an exam open after its time ends, the app finishes and grades it when you open the Quiz page or the VFR RT page.
+
 ## If the internet stops
 
 A line on the page says "No internet." You can continue with the next questions. The line shows how many answers are not saved yet. Keep the page open. The app sends your answers when the connection is back.
