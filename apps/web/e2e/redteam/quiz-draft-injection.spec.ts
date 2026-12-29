@@ -151,12 +151,27 @@ test.describe('Red Team: Quiz Draft Question Injection', () => {
 
   test("attacker cannot read another student's quiz drafts", async () => {
     // First, create a legitimate draft as the victim (cleaned up by afterEach)
-    await adminClient.from('quiz_drafts').insert({
-      student_id: victimUserId,
-      organization_id: orgId,
-      question_ids: [],
-      answers: {},
-    })
+    const { data: seeded, error: seedError } = await adminClient
+      .from('quiz_drafts')
+      .insert({
+        student_id: victimUserId,
+        organization_id: orgId,
+        question_ids: foreignQuestionIds,
+        answers: {},
+      })
+      .select('id')
+      .single()
+    expect(seedError).toBeNull()
+    const draftId = seeded?.id ?? ''
+
+    // The victim can read the draft, so an empty result below proves the boundary
+    const own = await victimClient.from('quiz_drafts').select('id').eq('id', draftId)
+    expect(own.error).toBeNull()
+    expect(own.data).toEqual([{ id: draftId }])
+
+    const foreign = await attackerClient.from('quiz_drafts').select('id').eq('id', draftId)
+    expect(foreign.error).toBeNull()
+    expect(foreign.data).toEqual([])
 
     // Attacker attempts to read all drafts — must only see their own
     const { data: drafts, error } = await attackerClient
