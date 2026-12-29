@@ -543,6 +543,8 @@
 | TX | record_auth_event-p_metadata-caller-text-in-audit-log | MEDIUM | rpc-auth-event-metadata-forgery.spec.ts | BLOCKED | #2297 | input-injection |
 | TY | quiz-function-list-limits-nested-array | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | input-injection |
 | TZ | check_non_mc_answer-oversized-right-answer | LOW | rpc-list-limits-bypass.spec.ts | BLOCKED | #2297 | answer-oracle |
+| UJ | login-complete-forged-session-cookie-records-login | MEDIUM | login-complete-forged-session.spec.ts | BLOCKED | #2307 | auth-bypass |
+| UK | password-reset-actions-unauthenticated-over-long-email | LOW | recovery-code-email-length.spec.ts | BLOCKED | #2307 | input-injection |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

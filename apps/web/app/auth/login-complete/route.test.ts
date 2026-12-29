@@ -70,11 +70,18 @@ describe('GET /auth/login-complete', () => {
     consoleSpy.mockRestore()
   })
 
-  it('redirects to login and logs the message when the sign-in service fails', async () => {
+  it.each([
+    [
+      'the sign-in service fails',
+      new AuthRetryableFetchError('fetch failed', 0),
+      'AuthRetryableFetchError',
+    ],
+    ['the session is forged', new AuthApiError('bad kid\nforged line', 403, 'bad_jwt'), 'bad_jwt'],
+  ])('redirects to login and logs no text of the request when %s', async (_case, error, logged) => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockGetUser.mockResolvedValue({
       data: { user: null },
-      error: new AuthRetryableFetchError('fetch failed', 0),
+      error,
     })
 
     const response = await GET(makeRequest('http://localhost:3000/auth/login-complete'))
@@ -84,7 +91,9 @@ describe('GET /auth/login-complete', () => {
     expect(location.pathname).toBe('/')
     expect(location.search).toBe('')
     expect(mockRpcHelper).not.toHaveBeenCalled()
-    expect(consoleSpy.mock.calls).toEqual([['[login-complete] getUser failed:', 'fetch failed']])
+    expect(consoleSpy.mock.calls).toEqual([
+      ['[login-complete] getUser failed:', logged, error.status],
+    ])
     consoleSpy.mockRestore()
   })
 

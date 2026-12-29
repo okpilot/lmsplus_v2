@@ -13,7 +13,11 @@ export async function GET(request: NextRequest) {
     error: authError,
   } = await supabase.auth.getUser()
   if (authError && !isSessionExpiredAuthError(authError))
-    console.error('[login-complete] getUser failed:', authError.message)
+    console.error(
+      '[login-complete] getUser failed:',
+      authError.code ?? authError.name,
+      authError.status,
+    )
   if (!user) return NextResponse.redirect(new URL('/', request.url))
 
   const next = safeNextPath(new URL(request.url).searchParams.get('next'))
