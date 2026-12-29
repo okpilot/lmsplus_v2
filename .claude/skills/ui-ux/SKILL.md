@@ -119,8 +119,8 @@ Why: A person who must find the button again loses the thread.
 Check: new check: a browser test that compares the places of the named parts before and after each press (#2441). The browser measure CLS leaves out a shift soon after a press, so it does not replace this test.
 Derive: `git grep -n "boundingBox()" -- apps/web/e2e`
 Sources: https://web.dev/articles/cls ("A layout shift occurs any time a visible element changes its position from one rendered frame to the next"); Decision 416
-- A part that the person opens may move what is below it. The control that opened it stays.
-- A message that answers the press, such as an error under a field, may move what is below it (R-UF-02, R-UF-04, R-UF-08). It does not move the control that has the focus, except the submit button of a refused form.
+- A part that the person opens or closes may move what is below it. The control that opened it stays.
+- A message that answers the press, such as an error under a field, may move what is below it when it comes and when it goes (R-UF-02, R-UF-04, R-UF-08). It does not move the control that has the focus, except the submit button of a refused form.
 - A list whose content changes by a filter, a search, a page step or a row that is added or removed may grow or shrink. What stands above it stays.
 - A step to another question or thing on the same screen shows new content. A difference in the length of that content may move what stands below it, also "Previous" and "Next". A control or a line that only some of them have still pushes nothing.
 - The next page is not covered: R-UI-13.
