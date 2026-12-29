@@ -203,6 +203,46 @@ test.describe('Attempts tab filters', () => {
     await expect(page).toHaveURL(/q=zzz-no-such-student-zzz/)
     await page.unrouteAll({ behavior: 'wait' })
   })
+
+  test('Back after leaving a filter change that is still loading shows the filtered list', async ({
+    page,
+  }) => {
+    const otherLink = page.locator(`a[href="${BASE}/sittings/${otherSittingId}"]`)
+    const isFilterRequest = (request: Request) =>
+      'rsc' in request.headers() && new URL(request.url()).searchParams.get('sitting') === sittingId
+    let release = () => {}
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.goto(`${BASE}?tab=attempts`)
+    await expect(otherLink.first()).toBeVisible()
+    await page.route('**/*', async (route) => {
+      if (isFilterRequest(route.request())) await released
+      await route.continue()
+    })
+    try {
+      const filtering = page.waitForRequest(isFilterRequest)
+      await page.getByRole('combobox', { name: 'Sitting' }).click()
+      await page.getByRole('option', { name: sittingLabel(FIRST_AT), exact: true }).click()
+      await filtering
+      await expect(page).toHaveURL(new RegExp(`sitting=${sittingId}`))
+
+      const menu = page.getByRole('navigation', { name: 'Main navigation' })
+      await menu.getByRole('link', { name: 'Syllabus' }).click()
+      await expect(page).toHaveURL(/\/app\/admin\/syllabus$/)
+      await expect(page.getByRole('heading', { name: 'Syllabus Manager' })).toBeVisible()
+
+      release()
+      await page.goBack()
+      await expect(page).toHaveURL(new RegExp(`sitting=${sittingId}`))
+      await expect(page.getByRole('link', { name: studentName }).first()).toBeVisible()
+      await expect(otherLink).toHaveCount(0)
+    } finally {
+      release()
+      await page.unrouteAll({ behavior: 'wait' })
+    }
+  })
+
   test('the open Sitting select shows every option label unclipped', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(`${BASE}?tab=attempts`)
