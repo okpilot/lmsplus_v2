@@ -240,10 +240,9 @@
                   },
                   {
                     "group": [
-                      "**/e2e/helpers/supabase",
-                      "**/e2e/helpers/admin-supabase",
-                      "**/e2e/helpers/instructor-supabase",
-                      "**/e2e/redteam/helpers/redteam-client",
+                      "**/e2e/**",
+                      "!**/e2e/redteam/helpers/seed-vfr-rt-pool",
+                      "**/packages/db/src/**",
                       "**/integration-support/**"
                     ],
                     "message": "Use createLocalClient() from ./local-client: test-data scripts reach only the local database (R-REC-05)."
