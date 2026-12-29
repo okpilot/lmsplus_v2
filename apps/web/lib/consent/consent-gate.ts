@@ -1,6 +1,13 @@
 import { buildConsentCookieValue, isPreviousConsentValue } from '@/lib/consent/check-consent'
 import { EXAM_RUNNING_PATH, isLiveSessionPath, isSupervisionPath } from '@/lib/live-session-path'
 
+/** True for a page where the consent to the version before is enough: a new notice waits. */
+export function mustNotInterrupt(pathname: string): boolean {
+  return (
+    isLiveSessionPath(pathname) || pathname === EXAM_RUNNING_PATH || isSupervisionPath(pathname)
+  )
+}
+
 /**
  * The consent gate of the proxy for a signed-in `/app` request. Returns the redirect, or `null` to
  * go on to the next gate.
@@ -23,9 +30,7 @@ export function checkConsentGate(opts: {
   const { userId, cookieValue, pathname, nextPath, requestUrl, redirectWithCookies } = opts
 
   if (cookieValue === buildConsentCookieValue(userId)) return null
-  const mustNotInterrupt =
-    isLiveSessionPath(pathname) || pathname === EXAM_RUNNING_PATH || isSupervisionPath(pathname)
-  if (mustNotInterrupt && isPreviousConsentValue(cookieValue, userId)) return null
+  if (mustNotInterrupt(pathname) && isPreviousConsentValue(cookieValue, userId)) return null
 
   const url = new URL('/auth/consent-refresh', requestUrl)
   if (nextPath) url.searchParams.set('next', nextPath)

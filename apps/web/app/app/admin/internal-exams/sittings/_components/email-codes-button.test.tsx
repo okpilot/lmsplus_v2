@@ -124,7 +124,7 @@ describe('EmailCodesButton', () => {
     const { user, dialog } = await confirm()
     await user.click(within(dialog).getByRole('button', { name: 'Email codes' }))
     await waitFor(() => expect(seen()).toContain('1 sent but not recorded'))
-    expect(seen()).not.toContain('will send them again')
+    expect(seen()).not.toContain('Press Send notices')
   })
 
   it('shows the action error', async () => {
