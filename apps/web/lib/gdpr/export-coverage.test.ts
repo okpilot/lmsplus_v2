@@ -27,7 +27,7 @@ function tableOf(source: string) {
   return source === 'active_flagged_questions' ? 'flagged_questions' : source
 }
 
-/** A client that keeps each read with its filters and gives one row, marked with its source. */
+/** A client that keeps each read with its filters and gives one row, marked with that read. */
 function recordingClient(reads: Read[]) {
   return {
     auth: { getUser: async () => ({ data: { user: { id: USER_ID } }, error: null }) },
@@ -36,7 +36,7 @@ function recordingClient(reads: Read[]) {
       const read: Read = { table, filters: [] }
       reads.push(read)
       const row = {
-        mark: table,
+        mark: read,
         id: `id-${table}`,
         question_id: 'question-1',
         flagged_at: '2026-01-01T00:00:00Z',
@@ -88,7 +88,7 @@ function isInFile(key: string, part: string, run: Awaited<ReturnType<typeof runO
   )
   const rows: unknown[] = [Object.entries(run.payload).find(([name]) => name === part)?.[1]].flat()
   return matches.some((read) =>
-    rows.some((row) => (row as { mark?: string } | undefined)?.mark === read.table),
+    rows.some((row) => (row as { mark?: Read } | undefined)?.mark === read),
   )
 }
 
@@ -121,6 +121,7 @@ describe('data export coverage of the links to a person', () => {
 
     expect(readByUser).toContain('users')
     expect(readByUser.filter((key) => !coverage[key]?.file)).toEqual([])
+    expect(reads.filter(({ table }) => coverage[tableOf(table)]?.notInFile)).toEqual([])
   })
 
   it('leaves open exactly the known links', () => {

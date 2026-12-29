@@ -9,22 +9,30 @@ type UserLink<T extends keyof PublicTables> = Extract<
   { referencedRelation: 'users' }
 >['columns'][number]
 
-/** `<table>.<column>` for each link to `users`; `<table>` when each such link ends in `_by`. */
-type CoverageKey = {
-  [T in keyof PublicTables]:
-    | `${T}.${UserLink<T>}`
-    | ([Exclude<UserLink<T>, `${string}_by`>] extends [never] ? T : never)
+/** `<table>.<column>` for each link to `users`. */
+type LinkKey = { [T in keyof PublicTables]: `${T}.${UserLink<T>}` }[keyof PublicTables]
+
+/** `<table>` for each table whose links to `users` all end in `_by`. */
+type TableKey = {
+  [T in keyof PublicTables]: [Exclude<UserLink<T>, `${string}_by`>] extends [never] ? T : never
 }[keyof PublicTables]
+
+const NO_PERSON_DATA = 'holds no data of a person'
+
+/** How a reason starts that names a decision or a rule. */
+type Source = `Decision ${string}` | `R-${string}`
 
 /**
  * - `file`: the part of the own export with the rows that the user can see.
- * - `notInFile`: the decision, rule or limitation that keeps the rows out. Only a `<table>` entry
- *   can say `NO_PERSON_DATA`.
+ * - `notInFile`: why the rows are not in it.
  * - `open`: nothing is decided; the value is the issue.
  */
-type Coverage = { file: keyof GdprExportPayload } | { notInFile: string } | { open: 2311 }
+type Coverage<Reason extends string> =
+  { file: keyof GdprExportPayload } | { notInFile: Reason } | { open: 2311 }
 
-const NO_PERSON_DATA = 'holds no data of a person'
+/** Only a `<table>` entry can say `NO_PERSON_DATA`. */
+type CoverageList = Record<LinkKey, Coverage<Source>> &
+  Record<TableKey, Coverage<Source | typeof NO_PERSON_DATA>>
 
 /** Where the own data export stands on each link from a table to a person. */
 export const EXPORT_COVERAGE = {
@@ -90,4 +98,4 @@ export const EXPORT_COVERAGE = {
   'user_identity_changes.user_id': { file: 'identity_changes' },
   users: { file: 'user' },
   'users.deleted_by': { open: 2311 },
-} satisfies Record<CoverageKey, Coverage>
+} satisfies CoverageList
