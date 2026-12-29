@@ -61,8 +61,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const TYPES_PATH = fileURLToPath(new URL('../../packages/db/src/types.ts', import.meta.url))
 
 // Production roots scanned in no-args (CI) mode, relative to repo root.
-// packages/ui (React components) and packages/typescript-config hold no Supabase
-// queries; extend this list if a new package ever adds DB access.
+// packages/typescript-config holds no Supabase queries; extend this list if a new
+// package ever adds DB access.
 const SCAN_ROOTS = ['apps/web', 'packages/db/src']
 
 // Path fragments that exclude a file from scanning. Test + integration-support +

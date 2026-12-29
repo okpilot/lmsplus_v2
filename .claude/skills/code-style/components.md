@@ -186,7 +186,7 @@ app/
     page.tsx
 ```
 ### Import Boundaries
-Imports: apps/web → packages/*; packages/db and packages/ui never import apps/web or each other; apps/web/lib has no .tsx.
+Imports: apps/web → packages/*; packages/db never imports apps/web; apps/web/lib has no .tsx.
 ### Naming Conventions
 | Thing | Convention | Example |
 |-------|-----------|---------|
@@ -204,11 +204,11 @@ Imports: apps/web → packages/*; packages/db and packages/ui never import apps/
 ### No Barrel Files (index.ts re-exports)
 Barrel files break tree-shaking, slow TypeScript, and create circular dependency risks. Biome `performance/noBarrelFile` flags value re-exports; a type-only barrel (`export type … from`) is reviewer-checked.
 ```ts
-// ❌ WRONG — packages/ui/src/index.ts re-exporting everything
-export * from './question-card'
-export * from './answer-options'
-export * from './feedback-panel'
+// ❌ WRONG — apps/web/components/ui/index.ts re-exporting everything
+export * from './button'
+export * from './card'
+export * from './dialog'
 
 // ✅ CORRECT — import directly
-import { QuestionCard } from '@repo/ui/question-card'
+import { Button } from '@/components/ui/button'
 ```
