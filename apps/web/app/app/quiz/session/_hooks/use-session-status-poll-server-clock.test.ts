@@ -191,6 +191,13 @@ describe('the check that the time of an exam is over', () => {
     expect(await check(limit)).toBe(expected)
   })
 
+  it('says over when the status answer has exactly the time of the end', async () => {
+    vi.setSystemTime(SERVER)
+    net.time = null
+    net.statusTime = () => SERVER + 60_000
+    expect(await check(60)).toBe('over')
+  })
+
   it('fails when neither the status answer nor the clock has a time', async () => {
     vi.setSystemTime(SERVER + WRONG)
     net.time = null
