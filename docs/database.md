@@ -1271,7 +1271,7 @@ ORDER BY deleted_at DESC;
 | `easa_subjects/topics/subtopics` | Yes (soft) | `soft_delete_syllabus_item` only (audited `syllabus.item_deleted`, refused while in use); no DELETE for `authenticated` |
 | `courses` | No | Global reference data, never deleted |
 | `quiz_drafts` | Hard DELETE (approved exception) | Disposable temp storage; no recovery value |
-| `auth.sessions` | Hard DELETE (approved exception) | A deactivation cancels the open sign-ins (`end_sign_ins`); the event log stays |
+| `auth.sessions` | Hard DELETE (approved exception) | A deactivation cancels the open sign-ins (`end_sign_ins`); migration `20261230000100` does it once, without an event, for persons who are deactivated already; the event log stays |
 | `flagged_questions` | Yes (soft) | Unflag = set deleted_at; flags referenced in quiz filter queries |
 | `exam_configs` | Yes | Per-subject exam configuration; soft-deleted when org removes exam mode; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`) |
 | `exam_config_distributions` | Hard DELETE (approved exception) | No `deleted_at`; replaced atomically by `upsert_exam_config` RPC. Also cascades from parent `exam_configs` via `ON DELETE CASCADE`. RLS policies (admin SELECT/INSERT/DELETE) filter `ec.deleted_at IS NULL` on the parent join (mig 083), so direct PostgREST access to distributions of a soft-deleted exam config is blocked at the policy layer; `upsert_exam_config` runs as owner `postgres` (BYPASSRLS), so the replace-on-save flow is unaffected |

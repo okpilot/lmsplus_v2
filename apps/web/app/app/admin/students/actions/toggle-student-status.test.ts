@@ -40,6 +40,14 @@ function mockAdmin() {
   })
 }
 
+/** A row update that accepts any filters and then gives `answer`. */
+function rowUpdate(answer: unknown) {
+  const chain = { eq: vi.fn(), is: vi.fn(), select: vi.fn().mockResolvedValue(answer) }
+  chain.eq.mockReturnValue(chain)
+  chain.is.mockReturnValue(chain)
+  return chain
+}
+
 function buildFetchChain({
   fetchError = null,
   deletedAt = null,
@@ -57,13 +65,7 @@ function buildFetchChain({
   const updateChain = {
     read,
     readFilter,
-    update: vi.fn().mockReturnValue({
-      eq: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          select: vi.fn().mockResolvedValue({ data: [{ id: STUDENT_ID }], error: null }),
-        }),
-      }),
-    }),
+    update: vi.fn().mockReturnValue(rowUpdate({ data: [{ id: STUDENT_ID }], error: null })),
     select: vi.fn().mockReturnValue(readChain),
   }
 
@@ -210,37 +212,28 @@ describe('toggleStudentStatus', () => {
       consoleSpy.mockRestore()
     })
 
-    it('returns failure when banning the auth user fails (DB not touched)', async () => {
-      mockAdmin()
-      buildFetchChain({ deletedAt: null })
-      mockUpdateUserById.mockResolvedValue({ error: { message: 'ban failed' } })
+    it.each([
+      ['an active', null],
+      ['a deactivated', '2026-01-01T00:00:00Z'],
+    ])(
+      'returns failure when banning %s person fails (DB not touched, no unban)',
+      async (_case, deletedAt) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        mockAdmin()
+        const chain = buildFetchChain({ deletedAt })
+        mockUpdateUserById.mockResolvedValue({ error: { message: 'ban failed' } })
 
-      const result = await toggleStudentStatus(DEACTIVATE)
+        const result = await toggleStudentStatus(DEACTIVATE)
 
-      expect(result.success).toBe(false)
-      if (result.success) return
-      expect(result.error).toBe(NOT_FINISHED)
-      expect(mockRevalidatePath).not.toHaveBeenCalled()
-    })
+        expect(result).toEqual({ success: false, error: NOT_FINISHED })
+        expect(mockUpdateUserById.mock.calls).toEqual([[STUDENT_ID, { ban_duration: '876600h' }]])
+        expect(chain.update).not.toHaveBeenCalled()
+        expect(mockRevalidatePath).not.toHaveBeenCalled()
+      },
+    )
 
-    // Another admin deactivated the person after this action read the row.
-    it('reports success and keeps the ban when another admin already ended the sign-ins', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      mockAdmin()
-      const chain = buildFetchChain({ deletedAt: null })
-      mockUpdateUserById.mockResolvedValue({ error: null })
-      mockRpc.mockImplementation(async (name) => ({
-        error: name === 'end_sign_ins' ? { message: 'user_not_found' } : null,
-      }))
-
-      const result = await toggleStudentStatus(DEACTIVATE)
-
-      expect(result).toEqual({ success: true })
-      expect(mockUpdateUserById).not.toHaveBeenCalledWith(STUDENT_ID, { ban_duration: 'none' })
-      expect(chain.update).toHaveBeenCalled()
-    })
-
-    it.each(['connection lost', 'admin_not_found', 'user_not_found_or_inactive'])(
+    // `user_not_found`: another admin deactivated the person after this action read the row.
+    it.each(['connection lost', 'admin_not_found', 'user_not_found'])(
       'keeps the ban and says that the deactivation is not finished when ending the sign-ins fails with %s',
       async (message) => {
         vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -257,39 +250,39 @@ describe('toggleStudentStatus', () => {
       },
     )
 
-    it('keeps the ban and says that the deactivation is not finished when the row update fails', async () => {
-      mockAdmin()
-      const chain = buildFetchChain({ deletedAt: null })
-      mockUpdateUserById.mockResolvedValue({ error: null })
-      chain.update.mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            select: vi.fn().mockResolvedValue({ data: null, error: { message: 'db error' } }),
-          }),
-        }),
-      })
+    it.each([
+      ['fails', { data: null, error: { message: 'db error' } }],
+      ['changes no row', { data: [], error: null }],
+    ])(
+      'keeps the ban and says that the deactivation is not finished when the row update %s',
+      async (_case, answer) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        mockAdmin()
+        const chain = buildFetchChain({ deletedAt: null })
+        mockUpdateUserById.mockResolvedValue({ error: null })
+        chain.update.mockReturnValue(rowUpdate(answer))
 
-      const result = await toggleStudentStatus(DEACTIVATE)
+        const result = await toggleStudentStatus(DEACTIVATE)
 
-      expect(result).toEqual({ success: false, error: NOT_FINISHED })
-      expect(mockUpdateUserById.mock.calls).toEqual([[STUDENT_ID, { ban_duration: '876600h' }]])
-    })
+        expect(result).toEqual({ success: false, error: NOT_FINISHED })
+        expect(mockUpdateUserById.mock.calls).toEqual([[STUDENT_ID, { ban_duration: '876600h' }]])
+        expect(mockRpc).not.toHaveBeenCalledWith('record_auth_event', expect.anything())
+      },
+    )
 
-    // Another admin was faster: the database finds no active person to end the sign-ins of.
+    // A second admin presses "Deactivate" in a dialog that was open before.
     it('sets the ban again and records no second event for a person who is deactivated already', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
       mockAdmin()
-      buildFetchChain({ deletedAt: '2026-01-01T00:00:00Z' })
+      const chain = buildFetchChain({ deletedAt: '2026-01-01T00:00:00Z' })
       mockUpdateUserById.mockResolvedValue({ error: null })
-      mockRpc.mockImplementation(async (name) => ({
-        error: name === 'end_sign_ins' ? { message: 'user_not_found' } : null,
-      }))
 
       const result = await toggleStudentStatus(DEACTIVATE)
 
       expect(result).toEqual({ success: true })
       expect(mockUpdateUserById.mock.calls).toEqual([[STUDENT_ID, { ban_duration: '876600h' }]])
       expect(mockRpc).not.toHaveBeenCalledWith('record_auth_event', expect.anything())
+      expect(chain.update).not.toHaveBeenCalled()
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/app/admin/students')
     })
   })
 
@@ -308,30 +301,47 @@ describe('toggleStudentStatus', () => {
       expect(mockRpc).not.toHaveBeenCalled()
     })
 
-    it('returns failure when unbanning the auth user fails (DB not touched)', async () => {
+    // The row update is set to fail: an active person needs none, so nothing can undo the unban.
+    it('lifts the ban of a person who is active already, changes no row and never bans them', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
       mockAdmin()
-      buildFetchChain({ deletedAt: '2026-01-01T00:00:00Z' })
-      mockUpdateUserById.mockResolvedValue({ error: { message: 'unban failed' } })
+      const chain = buildFetchChain({ deletedAt: null })
+      chain.update.mockReturnValue(rowUpdate({ data: null, error: { message: 'db error' } }))
+      mockUpdateUserById.mockResolvedValue({ error: null })
 
       const result = await toggleStudentStatus(REACTIVATE)
 
-      expect(result.success).toBe(false)
-      if (result.success) return
-      expect(result.error).toBe('Failed to reactivate student')
-      expect(mockRevalidatePath).not.toHaveBeenCalled()
+      expect(result).toEqual({ success: true })
+      expect(mockUpdateUserById.mock.calls).toEqual([[STUDENT_ID, { ban_duration: 'none' }]])
+      expect(chain.update).not.toHaveBeenCalled()
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/app/admin/students')
     })
+
+    it.each([
+      ['a deactivated', '2026-01-01T00:00:00Z'],
+      ['an active', null],
+    ])(
+      'returns failure when unbanning %s person fails (DB not touched, no ban)',
+      async (_case, deletedAt) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        mockAdmin()
+        const chain = buildFetchChain({ deletedAt })
+        mockUpdateUserById.mockResolvedValue({ error: { message: 'unban failed' } })
+
+        const result = await toggleStudentStatus(REACTIVATE)
+
+        expect(result).toEqual({ success: false, error: 'Failed to reactivate student' })
+        expect(mockUpdateUserById.mock.calls).toEqual([[STUDENT_ID, { ban_duration: 'none' }]])
+        expect(chain.update).not.toHaveBeenCalled()
+        expect(mockRevalidatePath).not.toHaveBeenCalled()
+      },
+    )
 
     it('returns failure and rolls back unban when the reactivation update fails', async () => {
       mockAdmin()
       const chain = buildFetchChain({ deletedAt: '2026-01-01T00:00:00Z' })
       mockUpdateUserById.mockResolvedValue({ error: null })
-      chain.update.mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            select: vi.fn().mockResolvedValue({ data: null, error: { message: 'db error' } }),
-          }),
-        }),
-      })
+      chain.update.mockReturnValue(rowUpdate({ data: null, error: { message: 'db error' } }))
 
       const result = await toggleStudentStatus(REACTIVATE)
 

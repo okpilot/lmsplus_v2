@@ -91,17 +91,29 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  if (orgId) {
-    const { data, error } = await admin.storage.from(BUCKET).list(orgId)
-    if (error) console.error('[sign-in-guard] list for cleanup failed:', error.message)
-    const paths = (data ?? []).map((file) => `${orgId}/${file.name}`)
-    if (paths.length > 0) {
-      const { error: removeError } = await admin.storage.from(BUCKET).remove(paths)
-      if (removeError) console.error('[sign-in-guard] remove failed:', removeError.message)
+  const errors: string[] = []
+
+  try {
+    if (orgId) {
+      const { data, error } = await admin.storage.from(BUCKET).list(orgId)
+      if (error) console.error('[sign-in-guard] list for cleanup failed:', error.message)
+      const paths = (data ?? []).map((file) => `${orgId}/${file.name}`)
+      if (paths.length > 0) {
+        const { error: removeError } = await admin.storage.from(BUCKET).remove(paths)
+        if (removeError) console.error('[sign-in-guard] remove failed:', removeError.message)
+      }
+      await cleanupTestData({ admin, orgId, userIds })
     }
+  } catch (e) {
+    errors.push(`cleanup: ${e instanceof Error ? e.message : String(e)}`)
   }
-  await cleanupTestData({ admin, orgId, userIds })
-  await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
+  try {
+    if (otherOrgId) await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
+  } catch (e) {
+    errors.push(`cleanup (other): ${e instanceof Error ? e.message : String(e)}`)
+  }
+
+  if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
 })
 
 describe('the token of a signed-out session', () => {

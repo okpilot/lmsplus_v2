@@ -50,6 +50,8 @@ let adminBId: string | undefined
 let adminCId: string | undefined
 /** The student whose lifecycle the tests exercise. */
 let studentId: string
+/** The student that two admins deactivate at once. */
+let racedId: string | undefined
 /** A sign-in of the student from before the deactivation. */
 let oldSignIn: Awaited<ReturnType<typeof getAuthenticatedClient>>
 
@@ -57,6 +59,7 @@ const adminAEmail = `int-tss-admin-a-${suffix}@test.local`
 const adminBEmail = `int-tss-admin-b-${suffix}@test.local`
 const adminCEmail = `int-tss-admin-c-${suffix}@test.local`
 const studentEmail = `int-tss-student-${suffix}@test.local`
+const racedEmail = `int-tss-raced-${suffix}@test.local`
 
 const NOT_FINISHED =
   'The deactivation is not finished. The person may already be blocked. Try again.'
@@ -146,7 +149,9 @@ describe('toggleStudentStatus (app-layer integration)', () => {
         await cleanupTestData({
           admin,
           orgId: orgAId,
-          userIds: [adminAId, adminCId, studentId].filter((id): id is string => id !== undefined),
+          userIds: [adminAId, adminCId, studentId, racedId].filter(
+            (id): id is string => id !== undefined,
+          ),
         })
       }
     } catch (e) {
@@ -285,10 +290,6 @@ describe('toggleStudentStatus (app-layer integration)', () => {
     expect(first).toMatchObject({ deleted_at: expect.any(String), deleted_by: adminAId })
     expect(await countDeactivationEvents(studentId)).toBe(eventsBefore + 1)
 
-    // A deactivation of another admin that fails late leaves the person blocked.
-    expect(await deactivateStudent(studentId, failingAdmin)).toEqual(failed)
-    expect(await readAuthBan(studentId)).not.toBeNull()
-
     // A second admin presses "Deactivate" in a dialog that was open before. The ban is lifted by
     // hand first, so that only this press can set it.
     const { error: unbanError } = await admin.auth.admin.updateUserById(studentId, {
@@ -304,5 +305,47 @@ describe('toggleStudentStatus (app-layer integration)', () => {
     expect(await countDeactivationEvents(studentId)).toBe(eventsBefore + 1)
     expect(await readAuthBan(studentId)).not.toBeNull()
     await expect(signInAs(studentEmail, password)).rejects.toThrow('User is banned')
+  })
+
+  it('keeps the first deactivation when two admins deactivate at once', async () => {
+    const id = await createTestUser({
+      admin,
+      orgId: orgAId as string,
+      email: racedEmail,
+      password,
+      role: 'student',
+    })
+    racedId = id
+    await signInAs(adminCEmail, password)
+    const slowAdmin = await requireAdmin()
+    let first: Awaited<ReturnType<typeof readUser>> | undefined
+    // The other admin's whole deactivation runs after this action read the person and ended the
+    // sign-ins, and before it writes the row.
+    const overtaken = {
+      ...slowAdmin,
+      supabase: {
+        rpc: async (name: 'end_sign_ins', args: { p_user_id: string }) => {
+          const answer = await slowAdmin.supabase.rpc(name, args)
+          if (name !== 'end_sign_ins') return answer
+          await signInAs(adminAEmail, password)
+          expect(await toggleStudentStatus({ id, deactivate: true })).toEqual({ success: true })
+          first = await readUser(id)
+          await signInAs(adminCEmail, password)
+          return answer
+        },
+      } as unknown as typeof slowAdmin.supabase,
+    }
+
+    const result = await deactivateStudent(id, overtaken)
+
+    expect(first).toMatchObject({ deleted_at: expect.any(String), deleted_by: adminAId })
+    expect(await readUser(id)).toEqual(first)
+    expect(await countDeactivationEvents(id)).toBe(1)
+    expect(result).toEqual({ success: false, error: NOT_FINISHED })
+    expect(await readAuthBan(id)).not.toBeNull()
+
+    expect(await toggleStudentStatus({ id, deactivate: true })).toEqual({ success: true })
+    expect(await readUser(id)).toEqual(first)
+    expect(await countDeactivationEvents(id)).toBe(1)
   })
 })

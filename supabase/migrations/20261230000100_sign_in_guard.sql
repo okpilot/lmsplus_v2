@@ -153,5 +153,8 @@ CREATE POLICY question_images_admin_update
       SELECT users.organization_id::text FROM public.users WHERE users.id = (SELECT auth.uid()))
   );
 
+-- A person who is deactivated already keeps no open sign-in.
+DELETE FROM auth.sessions s USING public.users u WHERE u.id = s.user_id AND u.deleted_at IS NOT NULL;
+
 ALTER ROLE authenticator SET pgrst.db_pre_request = 'api_guard.check_request';
 NOTIFY pgrst, 'reload config';

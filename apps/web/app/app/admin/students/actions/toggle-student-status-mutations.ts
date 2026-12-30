@@ -7,6 +7,7 @@ const PERMANENT_BAN = '876600h'
 const NO_BAN = 'none'
 const NOT_FINISHED =
   'The deactivation is not finished. The person may already be blocked. Try again.'
+const NOT_REACTIVATED = 'Failed to reactivate student'
 
 type AdminAuth = Awaited<ReturnType<typeof requireAdmin>>
 
@@ -26,23 +27,31 @@ type StatusChange = {
   failureMessage: string
 }
 
-/** `user_not_found`: another admin deactivated the person a moment ago and ended the sign-ins. */
 async function endSignIns({ id, context, endSignInsWith }: StatusChange): Promise<boolean> {
   if (!endSignInsWith) return true
   const { error } = await endSignInsWith.rpc('end_sign_ins', { p_user_id: id })
-  if (!error || error.message === 'user_not_found') return true
+  if (!error) return true
   console.error(`[${context}] End sign-ins error:`, error.message)
   return false
 }
 
+/** A deactivation changes only an active row: the first deactivation stays. */
 async function updateRow({ id, orgId, context, update }: StatusChange): Promise<boolean> {
   if (!update) return true
-  const { data, error } = await adminClient
-    .from('users')
-    .update(update)
-    .eq('id', id)
-    .eq('organization_id', orgId)
-    .select('id')
+  const { data, error } = update.deleted_at
+    ? await adminClient
+        .from('users')
+        .update(update)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .is('deleted_at', null)
+        .select('id')
+    : await adminClient
+        .from('users')
+        .update(update)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .select('id')
   if (error) console.error(`[${context}] Update error:`, error.message)
   return !error && !!data?.length
 }
@@ -92,14 +101,14 @@ export function deactivateStudent(id: string, admin: AdminAuth): Promise<ActionR
   })
 }
 
-/** For a person who is deactivated already: the row of the first admin stays. */
-export function banAgain(id: string, orgId: string): Promise<ActionResult> {
+/** For a person who is already in the wanted state: only the ban changes. */
+export function setBan(id: string, orgId: string, deactivate: boolean): Promise<ActionResult> {
   return applyStatusChange({
     id,
     orgId,
-    context: 'deactivateStudent',
-    ban: PERMANENT_BAN,
-    failureMessage: NOT_FINISHED,
+    context: deactivate ? 'deactivateStudent' : 'reactivateStudent',
+    ban: deactivate ? PERMANENT_BAN : NO_BAN,
+    failureMessage: deactivate ? NOT_FINISHED : NOT_REACTIVATED,
   })
 }
 
@@ -111,6 +120,6 @@ export function reactivateStudent(id: string, orgId: string): Promise<ActionResu
     ban: NO_BAN,
     rollbackBan: PERMANENT_BAN,
     update: { deleted_at: null, deleted_by: null },
-    failureMessage: 'Failed to reactivate student',
+    failureMessage: NOT_REACTIVATED,
   })
 }

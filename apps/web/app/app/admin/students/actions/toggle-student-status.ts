@@ -5,7 +5,7 @@ import { ToggleStudentStatusSchema } from '@repo/db/schema'
 import type { ActionResult } from '@/lib/action-result'
 import { recordAuthEvent } from '@/lib/audit/record-auth-event'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { banAgain, deactivateStudent, reactivateStudent } from './toggle-student-status-mutations'
+import { deactivateStudent, reactivateStudent, setBan } from './toggle-student-status-mutations'
 
 export async function toggleStudentStatus(input: unknown): Promise<ActionResult> {
   const parsed = ToggleStudentStatusSchema.safeParse(input)
@@ -36,8 +36,9 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
     return { success: false, error: 'Failed to update student status' }
   }
 
+  const isDeactivated = target.deleted_at !== null
+  if (deactivate === isDeactivated) return await setBan(id, organizationId, deactivate)
   if (!deactivate) return await reactivateStudent(id, organizationId)
-  if (target.deleted_at !== null) return await banAgain(id, organizationId)
 
   const result = await deactivateStudent(id, admin)
   if (result.success) {
