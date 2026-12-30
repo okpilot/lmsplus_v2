@@ -580,6 +580,7 @@
         "R-ENTRY-06",
         "R-INPUT-03",
         "R-INPUT-06",
+        "R-PRIV-03",
         "R-SECRET-02"
       ]
     },
@@ -602,6 +603,16 @@
       "tests": [".claude/hooks/check-suppressions.test.mjs"],
       "tags": ["tests"],
       "enforces": ["R-CMT-02", "R-TEST-06", "R-TEST-07", "R-TEST-09"]
+    },
+    {
+      "id": "CHK-TEST-08",
+      "description": "Fails CI on a type error",
+      "file": ".github/workflows/ci.yml#job:type-check",
+      "kind": "workflow-job",
+      "runs": [".github/workflows/ci.yml#job:type-check"],
+      "tests": [],
+      "tags": ["tests"],
+      "enforces": ["R-PRIV-03"]
     },
     {
       "id": "CHK-UI-01",
@@ -1534,8 +1545,8 @@
       "rule": "An active user can download, at once, a machine-readable file with the own data that the user can already see. The file names each part that failed. The download is closed while an internal exam of that user runs. New: a table with new personal data goes into the file in the same pull request.",
       "file": ".claude/skills/security/privacy-rules.md",
       "line": 31,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05", "CHK-TEST-08"],
       "tags": ["personal-data", "security"]
     },
     {
