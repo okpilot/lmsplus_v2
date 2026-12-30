@@ -126,17 +126,18 @@ describe('the token of a signed-out session', () => {
     const session = await signIn('one')
     const stale = withToken(session.token).storage.from(BUCKET)
     const png = { contentType: 'image/png' }
+    const replace = { ...png, upsert: true }
     const names = async () =>
       (await admin.storage.from(BUCKET).list(orgId)).data?.map((f) => f.name)
 
     expect((await stale.upload(`${orgId}/kept.png`, PNG, png)).error).toBeNull()
-    expect((await stale.update(`${orgId}/kept.png`, PNG, png)).error).toBeNull()
+    expect((await stale.upload(`${orgId}/kept.png`, PNG, replace)).error).toBeNull()
     expect((await stale.list(orgId)).data?.map((f) => f.name)).toEqual(['kept.png'])
     await signOut(session)
 
     expect((await stale.upload(`${orgId}/late.png`, PNG, png)).error).not.toBeNull()
     expect((await stale.list(orgId)).data ?? []).toEqual([])
-    expect((await stale.update(`${orgId}/kept.png`, PNG, png)).error).not.toBeNull()
+    expect((await stale.upload(`${orgId}/kept.png`, PNG, replace)).error).not.toBeNull()
     expect((await stale.remove([`${orgId}/kept.png`])).data ?? []).toEqual([])
     expect(await names()).toEqual(['kept.png'])
   })
