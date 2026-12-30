@@ -67,7 +67,8 @@
         "exits 1 with \"push scope\" when origin/master is absent",
         "exits 1 with \"push scope\" when the pushed sha is not a commit",
         "exits 1 without calling the auditor when one stdin line among good ones is unparseable",
-        "exits 1 and names pre-push when stdin is a terminal"
+        "exits 1 and names pre-push when stdin is a terminal",
+        "exits 1 when listing the changed files of a cut ref fails"
       ],
       "note": "Shadows the `exit` builtin with a function that always exits 0 — every blocking exit in the script, whichever of the four routes reaches it (the terminal BLOCKED exit, fail_closed_no_llm_output, and the two fallback-scan branches), is defeated at once. Chosen over patching only the terminal exit because the guard has multiple independent fail-closed exits (Decision 79) and this is the one mutation that represents 'the guard never blocks', matching what code-reviewer's controls.test.mjs requires every CONTROL: red test in a suite to link to under a single `<base>-always-passes` id. Shadowing `exit` neutralises every blocking exit, so it reddens EVERY test asserting a non-zero status — including every diff-fail and refs-suite blocking test."
     },
@@ -140,7 +141,11 @@
         "passes exactly the locked argument list to the claude CLI",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
-        "shows a migration once when a large diff also has a server action file"
+        "shows a migration once when a large diff also has a server action file",
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ],
       "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens every refs-suite test that requires exit 0 on an approving shim."
     },
@@ -200,7 +205,8 @@
         "shows the LLM a secret line a local textconv driver would hide on the upstream diff",
         "shows the LLM a migration secret a local textconv driver would hide on the filtered diff",
         "fallback scan still finds a secret a textconv driver hides on the upstream diff",
-        "LLM receives the secret from the filtered diff under a textconv driver (large diff path)"
+        "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ],
       "note": "Drops --no-textconv from DIFF_FLAGS — a local diff.hide.textconv driver then empties a committed secret from the net diff and the history log, so the fallback scan finds nothing."
     },
@@ -577,7 +583,12 @@
         "passes exactly the locked argument list to the claude CLI",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
-        "shows a migration once when a large diff also has a server action file"
+        "shows a migration once when a large diff also has a server action file",
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "exits 1 when listing the changed files of a cut ref fails",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
@@ -752,7 +763,12 @@
         "passes exactly the locked argument list to the claude CLI",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
-        "shows a migration once when a large diff also has a server action file"
+        "shows a migration once when a large diff also has a server action file",
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "exits 1 when listing the changed files of a cut ref fails",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     },
@@ -1156,7 +1172,12 @@
         "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
         "shows the LLM a server action file when the stat alone is longer than the cap",
-        "notes the cut of a server action file longer than the cap when no other path is selected"
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "exits 1 when listing the changed files of a cut ref fails",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ],
       "note": "A large diff no longer shows the other files of securityPaths."
     },
@@ -1205,7 +1226,10 @@
       "replace": "      [ -n \"$ADDED\" ] || WHAT=\" stat\"\n      SHARE=1000000\n",
       "expectRed": [
         "notes the cut of a server action file longer than the cap when no other path is selected",
-        "truncates the stat of an over-cap ref with no security path to its share of the cap"
+        "truncates the stat of an over-cap ref with no security path to its share of the cap",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "exits 1 when listing the changed files of a cut ref fails"
       ],
       "note": "A ref without a present selection is not cut."
     },
@@ -1215,6 +1239,48 @@
       "replace": "for p in '*.test.*'; do",
       "expectRed": ["shows a migration once when a large diff also has a server action file"],
       "note": "The added files repeat the present selection."
+    },
+    {
+      "id": "run-security-auditor-names-dropped",
+      "find": "      PART=\"$PART\n$NAMES\"\n",
+      "replace": "",
+      "expectRed": [
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref"
+      ]
+    },
+    {
+      "id": "run-security-auditor-names-unordered",
+      "find": "        git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n          git diff --name-only --no-renames -z \"$r\" -- \"${ADDED_SPEC[@]}\" &&\n",
+      "replace": "",
+      "expectRed": ["names the changed files of a cut ref, the security files first"]
+    },
+    {
+      "id": "run-security-auditor-names-uncapped",
+      "find": "[ \"$NAME_COUNT\" -gt 500 ] || ",
+      "replace": "",
+      "expectRed": ["lists 500 names of a cut ref and counts the other names"]
+    },
+    {
+      "id": "run-security-auditor-names-control-chars",
+      "find": "${p//[[:cntrl:]]/?}",
+      "replace": "$p",
+      "expectRed": ["replaces the control characters of a name in the list of a cut ref"]
+    },
+    {
+      "id": "run-security-auditor-names-fail-passes",
+      "find": "(exit $NAMES_RC) — BLOCKING.\" >&2\n        exit 1\n",
+      "replace": "(exit $NAMES_RC) — BLOCKING.\" >&2\n        exit 0\n",
+      "expectRed": ["exits 1 when listing the changed files of a cut ref fails"]
+    },
+    {
+      "id": "run-security-auditor-textconv-added-large-diff",
+      "find": "ADDED=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "ADDED=$(git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ]
     }
   ]
 }

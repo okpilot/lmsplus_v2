@@ -1,4 +1,4 @@
-// Changed-line ranges of security-path TS files, as Stryker `--mutate` entries.
+// Changed-line ranges of TS files in the mutation scope, as Stryker `--mutate` entries.
 // CLI: node mutation-ranges.mjs <pkg> <base>   (pkg: apps/web | packages/db)
 
 import { execFileSync } from 'node:child_process'

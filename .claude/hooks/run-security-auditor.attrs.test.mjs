@@ -134,3 +134,17 @@ test('shows the LLM a migration secret a local textconv driver would hide on the
   const filtered = candidates >= 0 ? prompt.slice(0, candidates) : prompt
   assert.match(filtered, /^\+const k = "sk_live_attrs2003"$/m)
 })
+
+// GROUP: run-security-auditor-textconv-added-large-diff
+test('shows the LLM a server action line a local textconv driver would hide on a large diff', () => {
+  const { built, git, capture, repoDir } = attrsRepo('sec-aud-a7-')
+  bindLocalHidingDriver(git, repoDir, 'save-note.ts')
+  const filler = `${Array.from({ length: 3500 }, (_, i) => `dummy line ${i}`).join('\n')}\n`
+  const sha = commitBranch(git, repoDir, {
+    'big.txt': filler,
+    'apps/web/app/app/notes/actions/save-note.ts': 'export const fromAction = 1\n',
+  })
+  const r = runHookAndCleanup(built, {}, { input: pushLine('refs/heads/B', sha) })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(readFileSync(capture, 'utf8'), /^\+export const fromAction = 1$/m)
+})

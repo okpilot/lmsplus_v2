@@ -19,6 +19,7 @@ Read the diff being pushed and check it against `docs/security.md`. Catch issues
 
 You receive:
 - `git diff origin/master...<sha>` per pushed ref (merge-base, whole branch; shas from git's pre-push stdin) — the changes being pushed, as computed by `.claude/hooks/run-security-auditor.sh`
+- for a ref that the hook truncated: a truncated ref lists up to 500 names of its changed files, security files first
 - a trailing section of key-like lines that a pushed commit added and the net diff does not hold at that path, and `.env` paths that pushed commits add or modify (path only, no values)
 - `docs/security.md` — security rules
 - `docs/database.md` — database rules (soft delete, immutability, RPC conventions)

@@ -118,7 +118,7 @@ ANY_DIFF=0
 DIFF_FULL=""
 HIST_FILE=$(mktemp)
 ENV_FILE=$(mktemp)
-trap 'rm -f "${HIST_FILE:-}" "${ENV_FILE:-}" "${NET_FILE:-}" "${TMPFILE:-}"' EXIT
+trap 'rm -f "${HIST_FILE:-}" "${ENV_FILE:-}" "${NET_FILE:-}" "${TMPFILE:-}" "${NAMES_FILE:-}"' EXIT
 while IFS= read -r line; do
   [ -z "${line//[[:space:]]/}" ] && continue
   read -r lref lsha rref rsha extra <<<"$line"
@@ -218,6 +218,7 @@ process.stdout.write(list.join("\n"))
   ADDED_SPEC=()
   while IFS= read -r p; do ADDED_SPEC+=(":(glob)$p"); done <<<"$SEC_PATHS"
   for p in "${PRESENT_PATHS[@]}" '*.test.*'; do ADDED_SPEC+=(":(exclude)$p"); done
+  NAMES_FILE=$(mktemp)
   for i in "${!RANGES[@]}"; do
     r="${RANGES[$i]}"
     FILTER_RC=0
@@ -257,6 +258,30 @@ $ADDED"
       PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
       PART="$PART
 ... (truncated ${RANGE_REFS[$i]}$WHAT — $PART_LINES total lines, showing first $SHARE)"
+      # The names of the changed files stay after a cut: the two security selections first, then the others.
+      NAMES_RC=0
+      {
+        git diff --name-only --no-renames -z "$r" -- "${PRESENT_PATHS[@]}" &&
+          git diff --name-only --no-renames -z "$r" -- "${ADDED_SPEC[@]}" &&
+          git diff --name-only --no-renames -z "$r"
+      } >"$NAMES_FILE" 2>/dev/null || NAMES_RC=$?
+      if [ "$NAMES_RC" -ne 0 ]; then
+        echo "[security-auditor] listing the changed files of '$r' failed (exit $NAMES_RC) — BLOCKING." >&2
+        exit 1
+      fi
+      declare -A NAMED=()
+      NAME_COUNT=0
+      NAMES="changed files of ${RANGE_REFS[$i]}:"
+      while IFS= read -r -d '' p; do
+        # The "/" prefix keeps a file named "@" or "*" a plain key.
+        [ -z "${NAMED["/$p"]:-}" ] || continue
+        NAMED["/$p"]=1
+        NAME_COUNT=$((NAME_COUNT + 1))
+        [ "$NAME_COUNT" -gt 500 ] || NAMES+=$'\n'"- ${p//[[:cntrl:]]/?}"
+      done <"$NAMES_FILE"
+      [ "$NAME_COUNT" -le 500 ] || NAMES+=$'\n'"... and $((NAME_COUNT - 500)) more"
+      PART="$PART
+$NAMES"
     fi
     if [ -n "$PART" ]; then
       DIFF+="# ref ${RANGE_REFS[$i]} $r
