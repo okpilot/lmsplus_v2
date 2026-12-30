@@ -179,6 +179,42 @@ test('keeps a migration in full when a big server action file fills a large diff
   assert.match(prompt, /^\+export const v0 = 0$/m)
 })
 
+/** Run the hook on a large diff of `files` and return the prompt the auditor got. */
+function capturedPrompt(prefix, files) {
+  const built = upstreamRepo(prefix, CAPTURE_SHIM, files)
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 0, r.stderr)
+  return readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+}
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-stat-first
+test('shows the LLM a server action file when the stat alone is longer than the cap', () => {
+  const many = Object.fromEntries(
+    Array.from({ length: 3100 }, (_, i) => [`src/f${i}.ts`, `export const v = ${i}\n`]),
+  )
+  const prompt = capturedPrompt('sec-aud-longstat-', {
+    ...many,
+    [ACTION]: 'export const fromAction = 1\n',
+  })
+  assert.match(prompt, /^\+export const fromAction = 1$/m)
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-uncut-without-present
+test('notes the cut of a server action file longer than the cap when no other path is selected', () => {
+  const prompt = capturedPrompt('sec-aud-cutadded-', { [ACTION]: BIG_TEXT })
+  assert.match(prompt, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-present-not-excluded
+test('shows a migration once when a large diff also has a server action file', () => {
+  const prompt = capturedPrompt('sec-aud-once-', {
+    'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
+    'supabase/migrations/001_init.sql': 'select 4242;\n',
+  })
+  assert.equal(prompt.split('\n').filter((l) => l === '+select 4242;').length, 1)
+})
+
 /** A copy of the hook with `list` as the pipeline.json beside it; `null` writes none. */
 function hookCopy(scratch, list) {
   const hooks = join(scratch, 'copy/.claude/hooks')
@@ -210,7 +246,7 @@ test('exits 1 on a large diff when the security path list is unreadable or empty
 })
 
 // GROUP: run-security-auditor-always-passes, run-security-auditor-added-diff-fail-passes
-test('exits 1 when adding the server action files to a large diff fails', () => {
+test('exits 1 when adding the other files of securityPaths to a large diff fails', () => {
   const built = bigDiffRepo(
     'sec-aud-addfail-',
     (realGit) =>

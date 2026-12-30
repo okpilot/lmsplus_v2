@@ -193,7 +193,7 @@ MAX_DIFF_LINES=3000
 
 echo "[security-auditor] Auditing changes before push ($DIFF_LINES lines)..."
 
-# For large diffs, filter to security-sensitive files only; a large diff also shows the server action files
+# For large diffs, filter to security-sensitive files only; a large diff also shows the other files of securityPaths
 if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
   echo "[security-auditor] Diff too large ($DIFF_LINES lines). Filtering to security-sensitive files..."
   DIFF=""
@@ -230,43 +230,33 @@ process.stdout.write(list.join("\n"))
     ADDED_RC=0
     ADDED=$(git diff "${DIFF_FLAGS[@]}" "$r" -- "${ADDED_SPEC[@]}" 2>/dev/null) || ADDED_RC=$?
     if [ "$ADDED_RC" -ne 0 ]; then
-      echo "[security-auditor] adding the server action files of '$r' failed (exit $ADDED_RC) — BLOCKING." >&2
+      echo "[security-auditor] adding the other files of securityPaths of '$r' failed (exit $ADDED_RC) — BLOCKING." >&2
       exit 1
     fi
-    STAT_ONLY=0
+    WHAT=""
     if [ -z "$PART" ]; then
-      STAT_ONLY=1
       STAT_RC=0
       PART=$(git diff --no-textconv --no-ext-diff --no-color "$r" --stat 2>/dev/null) || STAT_RC=$?
       if [ "$STAT_RC" -ne 0 ]; then
         echo "[security-auditor] stat of '$r' failed (exit $STAT_RC) — BLOCKING." >&2
         exit 1
       fi
-      if [ -n "$PART" ]; then
-        STAT_LINES=$(printf '%s\n' "$PART" | wc -l)
-        if [ "$STAT_LINES" -gt "$SHARE" ]; then
-          echo "[security-auditor] Stat of ${RANGE_REFS[$i]} still large ($STAT_LINES lines). Truncating to $SHARE lines."
-          PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
-          PART="$PART
-... (truncated ${RANGE_REFS[$i]} stat — $STAT_LINES total lines, showing first $SHARE)"
-        fi
-      fi
+      [ -n "$ADDED" ] || WHAT=" stat"
+      # No present selection: the added files come first, so the cut drops the stat first.
+      PART="${ADDED:+$ADDED
+}$PART"
+    elif [ -n "$ADDED" ]; then
+      # The added files come after the present selection, so the cut drops them first.
+      PART="$PART
+$ADDED"
     fi
-    # The added files come after the present selection, so the cut drops them first.
-    if [ -n "$ADDED" ]; then
-      PART="${PART:+$PART
-}$ADDED"
-      STAT_ONLY=0
-    fi
-    if [ "$STAT_ONLY" -eq 0 ] && [ -n "$PART" ]; then
-      PART_LINES=$(printf '%s\n' "$PART" | wc -l)
-      if [ "$PART_LINES" -gt "$SHARE" ]; then
-        echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
-        # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
-        PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
-        PART="$PART
-... (truncated ${RANGE_REFS[$i]} — $PART_LINES total lines, showing first $SHARE)"
-      fi
+    PART_LINES=$(printf '%s\n' "$PART" | wc -l)
+    if [ "$PART_LINES" -gt "$SHARE" ]; then
+      echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]}$WHAT still large ($PART_LINES lines). Truncating to $SHARE lines."
+      # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
+      PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
+      PART="$PART
+... (truncated ${RANGE_REFS[$i]}$WHAT — $PART_LINES total lines, showing first $SHARE)"
     fi
     if [ -n "$PART" ]; then
       DIFF+="# ref ${RANGE_REFS[$i]} $r

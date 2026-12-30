@@ -47,7 +47,7 @@
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
         "exits 1 on a large diff when the security path list is unreadable or empty",
-        "exits 1 when adding the server action files to a large diff fails",
+        "exits 1 when adding the other files of securityPaths to a large diff fails",
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
         "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
         "exits 1 and never calls the auditor when reading the pushed commit history fails",
@@ -137,7 +137,10 @@
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
-        "passes exactly the locked argument list to the claude CLI"
+        "passes exactly the locked argument list to the claude CLI",
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "shows a migration once when a large diff also has a server action file"
       ],
       "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens every refs-suite test that requires exit 0 on an approving shim."
     },
@@ -514,7 +517,7 @@
         "keeps a migration in full when a big server action file fills a large diff",
         "a copy of the hook with a readable path list audits a large diff",
         "exits 1 on a large diff when the security path list is unreadable or empty",
-        "exits 1 when adding the server action files to a large diff fails",
+        "exits 1 when adding the other files of securityPaths to a large diff fails",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -571,7 +574,10 @@
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
-        "passes exactly the locked argument list to the claude CLI"
+        "passes exactly the locked argument list to the claude CLI",
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "shows a migration once when a large diff also has a server action file"
       ],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
@@ -673,7 +679,7 @@
         "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
         "exits 1 on a large diff when the security path list is unreadable or empty",
-        "exits 1 when adding the server action files to a large diff fails",
+        "exits 1 when adding the other files of securityPaths to a large diff fails",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -743,7 +749,10 @@
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
-        "passes exactly the locked argument list to the claude CLI"
+        "passes exactly the locked argument list to the claude CLI",
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "shows a migration once when a large diff also has a server action file"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     },
@@ -854,8 +863,8 @@
     },
     {
       "id": "run-security-auditor-per-ref-stat-untruncated",
-      "find": "if [ \"$STAT_LINES\" -gt \"$SHARE\" ]; then",
-      "replace": "if false; then",
+      "find": "if [ \"$PART_LINES\" -gt \"$SHARE\" ]; then",
+      "replace": "if [ -z \"$WHAT\" ] && [ \"$PART_LINES\" -gt \"$SHARE\" ]; then",
       "expectRed": [
         "truncates the stat of an over-cap ref with no security path to its share of the cap"
       ],
@@ -1141,18 +1150,20 @@
     },
     {
       "id": "run-security-auditor-added-files-dropped",
-      "find": "    if [ -n \"$ADDED\" ]; then\n",
-      "replace": "    if false; then\n",
+      "find": "    WHAT=\"\"\n",
+      "replace": "    WHAT=\"\"\n    ADDED=\"\"\n",
       "expectRed": [
         "shows the LLM a changed server action file of a large diff, without its test file",
-        "keeps a migration in full when a big server action file fills a large diff"
+        "keeps a migration in full when a big server action file fills a large diff",
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected"
       ],
-      "note": "A large diff no longer shows the server action files."
+      "note": "A large diff no longer shows the other files of securityPaths."
     },
     {
       "id": "run-security-auditor-added-files-first",
-      "find": "      PART=\"${PART:+$PART\n}$ADDED\"\n",
-      "replace": "      PART=\"$ADDED${PART:+\n$PART}\"\n",
+      "find": "      PART=\"$PART\n$ADDED\"\n",
+      "replace": "      PART=\"$ADDED\n$PART\"\n",
       "expectRed": ["keeps a migration in full when a big server action file fills a large diff"],
       "note": "The added files come first, so the cut drops the migration."
     },
@@ -1167,17 +1178,43 @@
       "id": "run-security-auditor-added-diff-fail-passes",
       "find": "(exit $ADDED_RC) — BLOCKING.\" >&2\n      exit 1\n",
       "replace": "(exit $ADDED_RC) — BLOCKING.\" >&2\n      exit 0\n",
-      "expectRed": ["exits 1 when adding the server action files to a large diff fails"],
+      "expectRed": ["exits 1 when adding the other files of securityPaths to a large diff fails"],
       "note": "A failed second diff no longer blocks the push."
     },
     {
       "id": "run-security-auditor-stat-replaced-by-added",
-      "find": "if [ -z \"$PART\" ]; then\n      STAT_ONLY=1",
-      "replace": "if [ -z \"$PART$ADDED\" ]; then\n      STAT_ONLY=1",
+      "find": "if [ -z \"$PART\" ]; then\n      STAT_RC=0",
+      "replace": "if [ -z \"$PART$ADDED\" ]; then\n      STAT_RC=0",
       "expectRed": [
         "shows the LLM a changed server action file of a large diff, without its test file"
       ],
       "note": "The added files replace the stat of the pushed files."
+    },
+    {
+      "id": "run-security-auditor-stat-first",
+      "find": "      PART=\"${ADDED:+$ADDED\n}$PART\"\n",
+      "replace": "      PART=\"$PART${ADDED:+\n$ADDED}\"\n",
+      "expectRed": [
+        "shows the LLM a server action file when the stat alone is longer than the cap"
+      ],
+      "note": "The stat comes first, so the cut drops the added files."
+    },
+    {
+      "id": "run-security-auditor-uncut-without-present",
+      "find": "      [ -n \"$ADDED\" ] || WHAT=\" stat\"\n",
+      "replace": "      [ -n \"$ADDED\" ] || WHAT=\" stat\"\n      SHARE=1000000\n",
+      "expectRed": [
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap"
+      ],
+      "note": "A ref without a present selection is not cut."
+    },
+    {
+      "id": "run-security-auditor-present-not-excluded",
+      "find": "for p in \"${PRESENT_PATHS[@]}\" '*.test.*'; do",
+      "replace": "for p in '*.test.*'; do",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "The added files repeat the present selection."
     }
   ]
 }
