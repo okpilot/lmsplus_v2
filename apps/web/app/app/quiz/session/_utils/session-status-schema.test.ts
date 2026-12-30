@@ -9,6 +9,11 @@ describe('sessionStatusSchema', () => {
     if (r.success) expect(r.data).toEqual({ extraSeconds: 300, ended: false })
   })
 
+  it('accepts the time of the server as `now`', () => {
+    const body = { extraSeconds: 0, ended: false, now: 1_790_856_000_000 }
+    expect(sessionStatusSchema.parse(body)).toEqual(body)
+  })
+
   it.each([
     [{}],
     [{ extraSeconds: 300 }],
@@ -18,6 +23,8 @@ describe('sessionStatusSchema', () => {
     [{ extraSeconds: -1, ended: false }],
     [{ extraSeconds: 1.5, ended: false }],
     [{ extraSeconds: Number.NaN, ended: false }],
+    [{ extraSeconds: 0, ended: false, now: '1' }],
+    [{ extraSeconds: 0, ended: false, now: null }],
     [null],
     ['x'],
   ])('rejects the invalid body %j', (body) => {

@@ -1,7 +1,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { reportUrl } from '@/lib/constants/report-paths'
-import { askServerNow, serverNow, useServerAnswer } from '@/lib/server-clock'
+import { serverNow, useServerAnswer } from '@/lib/server-clock'
 import { effectiveLimitSeconds, SESSION_GRACE_SECONDS } from '@/lib/session-deadline'
 import type { ConfirmTimeOver } from '../../session-types'
 import { parseStartedAt } from '../_utils/parse-started-at'
@@ -22,7 +22,7 @@ const UNAUTHORIZED_LIMIT = 2
 const DEADLINE_FOLLOWUP_MS = 2_000
 
 type PollResult =
-  | { kind: 'ok'; extraSeconds: number; ended: boolean }
+  | { kind: 'ok'; extraSeconds: number; ended: boolean; now?: number }
   | { kind: 'denied'; status: 401 | 403 }
   | { kind: 'gone' }
   | { kind: 'ignored' }
@@ -244,8 +244,8 @@ async function readTimeOver(
     if (result.kind !== 'ok') throw new Error('The status of the exam could not be read')
     if (isCurrentRunner(token) && !isRunnerExiting()) applyStatus(ctx, result)
     if (result.ended) return 'ended'
-    const now = await askServerNow()
-    // After the wait: extra time that arrived in between counts.
+    const now = result.now ?? serverNow()
+    if (now === null) throw new Error('The time of the server is not known')
     const end = endMs(result.extraSeconds)
     return end !== null && end <= now ? 'over' : 'running'
   } finally {

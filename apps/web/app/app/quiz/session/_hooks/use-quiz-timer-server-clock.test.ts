@@ -66,13 +66,18 @@ describe('the start of the quiz timer', () => {
 })
 
 describe('a session without a start that opens with an old answer in memory', () => {
-  it('counts from the first answer after it opened', async () => {
+  it.each([
+    ['that corrects the clock: the device slept and its stopwatch stood still', 3_600_000],
+    ['that leaves the clock as it is', 0],
+  ])('counts from the first answer after it opened, %s', async (_name, slept) => {
     vi.resetModules()
-    const { askServerNow } = await import('@/lib/server-clock')
-    await askServerNow()
+    const { useServerNow } = await import('@/lib/server-clock')
+    const earlier = renderHook(() => useServerNow())
+    await pass()
+    expect(earlier.result.current).toBe(serverTime())
+    earlier.unmount()
     net.down = true
-    // The device slept: its stopwatch stood still.
-    vi.setSystemTime(NOW + 3_600_000)
+    vi.setSystemTime(NOW + slept)
     const { useQuizTimer } = await import('./use-quiz-timer')
     const { result } = renderHook(() => useQuizTimer(undefined, vi.fn(), 600, false))
     await pass(1_000)

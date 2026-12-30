@@ -146,8 +146,10 @@ describe('the time of the server', () => {
 
   it('is asked for once at a time, and a request with no answer ends after 8 s', async () => {
     hangs()
-    const { clock } = await use()
-    clock.askServerNow().catch(() => {})
+    const { clock, unmount } = await use()
+    // The next screen opens while the question still runs.
+    unmount()
+    renderHook(() => clock.useServerNow())
     await pass(7_999)
     expect(mockFetch).toHaveBeenCalledTimes(1)
     const signal = mockFetch.mock.calls[0]?.[1].signal as AbortSignal
@@ -206,7 +208,6 @@ describe('the time of the server', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2)
     expect(mockFetch.mock.calls[0]?.[1].signal.aborted).toBe(true)
 
-    const caller = clock.askServerNow()
     answers[0]?.({ version: null, now: SERVER - 600_000 })
     await pass()
     expect(clock.serverNow()).toBeNull()
@@ -215,7 +216,7 @@ describe('the time of the server', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2)
     answers[1]?.({ version: null, now: SERVER })
     await pass()
-    expect(await caller).toBe(SERVER)
+    expect(clock.serverNow()).toBe(SERVER)
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 
@@ -247,42 +248,33 @@ describe('the time of the server', () => {
   })
 })
 
-describe('a fresh question for the time of the server', () => {
-  it('gets the answer of the server, not the running clock', async () => {
+describe('a new answer of the server while the clock runs', () => {
+  /** The next answer needs 6 s for its way back; the server is `off` ms from the clock. */
+  async function slowAnswer(off: number) {
     const { clock } = await use()
     await pass(1_000)
-    mockFetch.mockResolvedValue(answer({ version: null, now: SERVER + 90_000 }))
-    let fresh: number | undefined
-    await act(async () => {
-      fresh = await clock.askServerNow()
-    })
-    expect(fresh).toBe(SERVER + 90_000)
-  })
-
-  it('fails when the server cannot be reached', async () => {
-    const { clock } = await use()
-    await pass(1_000)
-    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))
-    let fresh: unknown
-    await act(async () => {
-      fresh = await clock.askServerNow().catch((e: unknown) => e)
-    })
-    expect(fresh).toBeInstanceOf(Error)
-  })
-
-  it.each([
-    ['gets the time of the question that replaced it at a wake', true],
-    ['fails when the question that replaced it at a wake fails', false],
-  ])('%s', async (_name, good) => {
-    hangs()
-    const { clock } = await use()
-    const caller = clock.askServerNow().catch((e: unknown) => e)
-    const reply = answer({ version: null, now: SERVER + 90_000 }, good ? 200 : 500)
-    mockFetch.mockImplementation(async () => reply)
+    const sent = SERVER + 1_000 + off
+    mockFetch.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(answer({ version: null, now: sent })), 6_000)
+        }),
+    )
     await act(async () => {
       window.dispatchEvent(new Event('online'))
     })
-    expect(await caller).toEqual(good ? SERVER + 90_000 : expect.any(Error))
-    expect(mockFetch).toHaveBeenCalledTimes(2)
+    await pass(6_000)
+    return clock.serverNow()
+  }
+
+  it('does not move the clock back when only its way back was slow', async () => {
+    expect(await slowAnswer(0)).toBe(SERVER + 7_000)
+  })
+
+  it.each([
+    ['ahead', 60_000],
+    ['back', -60_000],
+  ])('moves the clock %s when the clock is wrong', async (_name, off) => {
+    expect(await slowAnswer(off)).toBe(SERVER + 1_000 + off)
   })
 })

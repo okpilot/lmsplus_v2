@@ -36,6 +36,7 @@ async function readSessionTimes(sessionId: string): Promise<{ startedAt: number;
 
 /** The countdown shows limit minus the time that passed at the server, within 2.5 s. */
 async function expectServerTimeLeft(page: Page, times: { startedAt: number; limit: number }) {
+  // By class: the countdown has no role and no label.
   const timer = page.locator('span.tabular-nums').filter({ hasText: CLOCK }).first()
   await expect(async () => {
     const before = Date.now()

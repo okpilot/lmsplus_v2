@@ -1,5 +1,6 @@
+import { act, renderHook } from '@testing-library/react'
 import { vi } from 'vitest'
-import { askServerNow } from './server-clock'
+import { useServerAnswer } from './server-clock'
 
 type Fetch = (url: string, init: RequestInit) => unknown
 
@@ -21,5 +22,9 @@ export async function startServerClock(other = noAnswer, isDown = () => false): 
     if (url !== '/api/version') return other(url, init)
     return isDown() ? noAnswer(url, init) : serverTimeAnswer()
   })
-  await askServerNow()
+  const { result, unmount } = renderHook(() => useServerAnswer())
+  const before = result.current
+  for (let i = 0; i < 20 && result.current === before; i++) await act(async () => {})
+  unmount()
+  if (result.current === before) throw new Error('The server clock got no answer')
 }

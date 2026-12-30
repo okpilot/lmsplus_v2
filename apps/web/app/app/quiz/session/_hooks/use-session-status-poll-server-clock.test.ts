@@ -18,8 +18,8 @@ const net = {
   time: null as (() => number) | null,
   statusAt: [] as number[],
   extraSeconds: 0,
-  /** Set: the version address answers only when the test lets it. */
-  held: null as (() => void)[] | null,
+  /** The time of the server in the status answer; `null`: the answer has none. */
+  statusTime: null as (() => number) | null,
 }
 let mountedAt = 0
 const elapsed = () => performance.now() - mountedAt
@@ -28,12 +28,11 @@ const respond = (body: unknown) => ({ ok: true, status: 200, json: async () => b
 async function fakeFetch(url: string) {
   if (url.startsWith('/api/version')) {
     if (net.time === null) throw new TypeError('Failed to fetch')
-    const answer = respond({ version: null, now: net.time() })
-    const { held } = net
-    return held ? new Promise((resolve) => held.push(() => resolve(answer))) : answer
+    return respond({ version: null, now: net.time() })
   }
   net.statusAt.push(elapsed())
-  return respond({ extraSeconds: net.extraSeconds, ended: false })
+  const now = net.statusTime?.()
+  return respond({ extraSeconds: net.extraSeconds, ended: false, now })
 }
 const serverOnTime = () => SERVER + elapsed()
 
@@ -64,12 +63,13 @@ beforeEach(() => {
   net.time = serverOnTime
   net.statusAt = []
   net.extraSeconds = 0
-  net.held = null
+  net.statusTime = null
   vi.stubGlobal('fetch', fakeFetch)
   Object.defineProperty(document, 'hidden', { configurable: true, value: false })
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -122,6 +122,22 @@ describe('the end of the exam time, as the status read plans it', () => {
   })
 })
 
+describe('the plan after a sleep in which only the stopwatch ran', () => {
+  it('is made again with an answer that leaves the clock as it is', async () => {
+    vi.setSystemTime(SERVER)
+    await mount(118)
+    await pass(5_000)
+    // The timers stood still for 80 s.
+    const stopwatch = performance.now.bind(performance)
+    vi.spyOn(performance, 'now').mockImplementation(() => stopwatch() + 80_000)
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await pass(33_100)
+    expect(net.statusAt.some((t) => t >= 117_900 && t < 118_100)).toBe(true)
+  })
+})
+
 describe('the time after the end', () => {
   it('has no status read for a new answer of the server, only the 10 s read', async () => {
     vi.setSystemTime(SERVER)
@@ -137,58 +153,47 @@ describe('the time after the end', () => {
 })
 
 describe('the check that the time of an exam is over', () => {
-  it.each([
-    ['running', 'slow device', 70, -WRONG, 'running'],
-    ['running', 'fast device', 70, WRONG, 'running'],
-    ['over', 'slow device', 50, -WRONG, 'over'],
-  ])('says %s by the fresh time of the server (%s)', async (_s, _d, left, wrong, expected) => {
-    vi.setSystemTime(SERVER + wrong)
-    // 60 s have passed at the server, `left` is the limit.
-    net.time = () => SERVER + 60_000 + elapsed()
-    const { result, token } = await mount(left)
-    await pass(100)
-    let answer: string | undefined
-    await act(async () => {
-      answer = await result.current.confirmTimeOver?.(token())
-    })
-    expect(answer).toBe(expected)
-  })
+  // 60 s have passed at the server.
+  const later = () => SERVER + 60_000 + elapsed()
 
-  it('counts extra time that arrives while the server is asked for its time', async () => {
-    vi.setSystemTime(SERVER)
-    // 60 s have passed at the server, the limit is 50 s.
-    net.time = () => SERVER + 60_000 + elapsed()
-    const { result, token } = await mount(50)
+  async function check(timeLimitSeconds: number) {
+    const { result, token } = await mount(timeLimitSeconds)
     await pass(100)
-    const held: (() => void)[] = []
-    net.held = held
-    let answer: string | undefined
-    let check: Promise<void> | undefined
-    await act(async () => {
-      check = result.current.confirmTimeOver?.(token()).then((a) => {
-        answer = a
-      })
-    })
-    // The next status read brings 100 s of extra time.
-    net.extraSeconds = 100
-    await pass(2_100)
-    expect(result.current.extraSeconds).toBe(100)
-    await act(async () => {
-      for (const release of held) release()
-      await check
-    })
-    expect(answer).toBe('running')
-  })
-
-  it('fails when the time of the server cannot be read', async () => {
-    vi.setSystemTime(SERVER + WRONG)
-    const { result, token } = await mount(60)
-    await pass(100)
-    net.time = null
     let answer: unknown
     await act(async () => {
       answer = await result.current.confirmTimeOver?.(token()).catch((e: unknown) => e)
     })
-    expect(answer).toBeInstanceOf(Error)
+    return answer
+  }
+
+  it.each([
+    ['running', 'before the end, slow device', 70, 0, -WRONG],
+    ['running', 'before the end, fast device', 70, 0, WRONG],
+    ['over', 'after the end, slow device', 50, 0, -WRONG],
+    ['running', 'after the end, with extra time in the answer', 50, 100, 0],
+  ])(
+    'says %s by the time in the status answer, without the version address (%s)',
+    async (expected, _n, limit, extra, wrong) => {
+      vi.setSystemTime(SERVER + wrong)
+      net.time = null
+      net.statusTime = later
+      net.extraSeconds = extra
+      expect(await check(limit)).toBe(expected)
+    },
+  )
+
+  it.each([
+    ['running', 70],
+    ['over', 50],
+  ])('says %s by the running clock when the status answer has no time', async (expected, limit) => {
+    vi.setSystemTime(SERVER)
+    net.time = later
+    expect(await check(limit)).toBe(expected)
+  })
+
+  it('fails when neither the status answer nor the clock has a time', async () => {
+    vi.setSystemTime(SERVER + WRONG)
+    net.time = null
+    expect(await check(60)).toBeInstanceOf(Error)
   })
 })

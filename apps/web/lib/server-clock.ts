@@ -5,24 +5,25 @@ const ASK_TIMEOUT_MS = 8_000
 /** The wait before the next question while the time is unknown or the server does not answer. */
 const ASK_AGAIN_MS = 2_000
 
-/** `now` of the server, and the stopwatch of the page (`performance.now()`) at that moment. */
+/** A time of the server, and the stopwatch of the page (`performance.now()`) at that moment. */
 type ServerAnswer = Readonly<{ now: number; at: number }>
 
+/** The clock: an answer of the server, which the stopwatch carries on. */
 let answer: ServerAnswer | null = null
-let request: Readonly<{ controller: AbortController; now: Promise<number> }> | null = null
+let request: AbortController | null = null
 /** What the screens show: moves once a second and with each answer. */
 let shown: number | null = null
 let nextAsk: ReturnType<typeof setTimeout> | undefined
 let ticker: ReturnType<typeof setInterval> | undefined
 const listeners = new Set<() => void>()
 
-function timeOf({ now, at }: ServerAnswer): number {
-  return now + (performance.now() - at)
+function timeAt(stopwatch: number): number | null {
+  return answer && answer.now + (stopwatch - answer.at)
 }
 
 /** The time of the server in ms; null before its first answer. */
 export function serverNow(): number | null {
-  return answer && timeOf(answer)
+  return timeAt(performance.now())
 }
 
 function refresh() {
@@ -41,7 +42,7 @@ async function fetchAnswer(controller: AbortController): Promise<ServerAnswer> {
   const timeout = setTimeout(() => controller.abort(), ASK_TIMEOUT_MS)
   try {
     const res = await fetch('/api/version', { signal: controller.signal, cache: 'no-store' })
-    // Late by the way back of the answer, so the clock is never ahead of the server.
+    // Late by the way back of the answer, so an answer is never ahead of the server.
     const at = performance.now()
     const now = readNow(res.ok ? await res.json() : null)
     controller.signal.throwIfAborted()
@@ -51,52 +52,49 @@ async function fetchAnswer(controller: AbortController): Promise<ServerAnswer> {
   }
 }
 
-async function ask(controller: AbortController): Promise<number> {
+/**
+ * At its arrival the true time lies between `now` and `now` + the time of the request. A clock in
+ * this range stays, so a slow answer does not move it back.
+ */
+function takeAnswer(fresh: ServerAnswer, askedAt: number) {
+  const running = timeAt(fresh.at)
+  const stays =
+    running !== null && running >= fresh.now && running <= fresh.now + (fresh.at - askedAt)
+  answer = stays ? { now: running, at: fresh.at } : fresh
+  refresh()
+}
+
+/** Asks the server for its time, one question at a time, and plans the next question. */
+async function ask() {
+  if (request) return
+  const controller = new AbortController()
+  request = controller
   const askedAt = performance.now()
   let nextMs = ASK_AGAIN_MS
   try {
-    const fresh = await fetchAnswer(controller)
-    answer = fresh
-    refresh()
+    takeAnswer(await fetchAnswer(controller), askedAt)
     nextMs = ASK_EVERY_MS - (performance.now() - askedAt)
-    return timeOf(fresh)
-  } catch (error) {
-    // A wake replaced this request: its callers get the answer to the new one.
-    if (request?.controller !== controller) return askServerNow()
-    throw error
+  } catch {
+    // The clock runs on; the next question comes after `ASK_AGAIN_MS`.
   } finally {
-    if (request?.controller === controller) {
+    // A wake can have replaced this question.
+    if (request === controller) {
       request = null
       planNextAsk(nextMs)
     }
   }
 }
 
-/** Asks the server for its time; rejects without a good answer. Callers share a running request. */
-export function askServerNow(): Promise<number> {
-  if (!request) {
-    const controller = new AbortController()
-    request = { controller, now: ask(controller) }
-  }
-  return request.now
-}
-
-function askInBackground() {
-  askServerNow().catch(() => {
-    // `ask` planned the next question.
-  })
-}
-
 function planNextAsk(ms: number) {
   clearTimeout(nextAsk)
-  if (listeners.size > 0) nextAsk = setTimeout(askInBackground, ms)
+  if (listeners.size > 0) nextAsk = setTimeout(ask, ms)
 }
 
 // The stopwatch can stand still while the device sleeps, so a request from before is worth nothing.
 function askAnew() {
-  request?.controller.abort()
+  request?.abort()
   request = null
-  askInBackground()
+  void ask()
 }
 
 function onWake() {
@@ -109,7 +107,7 @@ function start() {
   document.addEventListener('visibilitychange', onWake)
   window.addEventListener('pageshow', onWake)
   window.addEventListener('online', askAnew)
-  askInBackground()
+  void ask()
 }
 
 function stop() {
@@ -150,7 +148,7 @@ export function useServerTimeReached(ms: number | null): boolean {
 
 const subscribeNothing = () => () => {}
 
-/** The last answer of the server: renders with each new answer, not each second. */
+/** An answer of the server: a new object, and a render, with each good answer, not each second. */
 export function useServerAnswer(enabled = true): ServerAnswer | null {
   return useSyncExternalStore(
     enabled ? subscribe : subscribeNothing,
