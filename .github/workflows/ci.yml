@@ -558,6 +558,7 @@ jobs:
             exit 1
           fi
 
+  # Check-id: CHK-TEST-08 — Fails CI on a type error
   type-check:
     name: Type Check
     runs-on: ubuntu-latest
