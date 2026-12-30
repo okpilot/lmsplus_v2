@@ -62,7 +62,7 @@ const DELETE_WORD_LINES = [
   // Really deletes. Permitted: § 3, `exam_config_distributions`.
   'upsert_exam_config(uuid,boolean,integer,integer,integer,jsonb) #1: DELETE FROM exam_config_distributions',
   // Really deletes. Permitted: § 3, `auth.sessions`.
-  'private.end_sign_ins(uuid) #1: DELETE FROM auth.sessions s WHERE s.user_id = p_user_id;',
+  'private.end_sign_ins_on_status_change() #1: DELETE FROM auth.sessions s WHERE s.user_id = NEW.id;',
   // The text of an error.
   "protect_users_sensitive_columns() #1: RAISE EXCEPTION 'Cannot modify deleted_at column — use soft-delete via service role';",
   // A comment about soft delete.

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcRows } from './guards'
@@ -346,12 +347,14 @@ describe('voided attempts are excluded from student progress readers', () => {
   it('AC1: a deactivated student reads no rows through the view', async () => {
     const own = await f.student.from(VIEW).select('id').eq('student_id', f.studentId)
     expect(own.data?.length ?? 0).toBeGreaterThan(0)
+    const active = await asPerson(f.studentId).rows(`SELECT id FROM ${VIEW}`)
+    expect(active.data).toHaveLength(own.data?.length ?? 0)
     const { error } = await f.admin
       .from('users')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', f.studentId)
     expect(error).toBeNull()
-    const gone = await f.student.from(VIEW).select('id').eq('student_id', f.studentId)
+    const gone = await asPerson(f.studentId).rows(`SELECT id FROM ${VIEW}`)
     expect(gone.error).toBeNull()
     expect(gone.data).toEqual([])
   })

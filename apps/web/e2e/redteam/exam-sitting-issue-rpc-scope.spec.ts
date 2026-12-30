@@ -5,7 +5,8 @@
  * add_exam_sitting_entries, issue_sitting_exam_codes, get_exam_sitting_issue_preview,
  * get_exam_sitting_subject_eligibility, list_exam_sitting_roster and
  * list_exam_sitting_removed_entries against an egmont sitting holding one entry with a live code.
- * Expected: cross-org `sitting_not_found`, the others `not_admin`; no plaintext code returned;
+ * Expected: cross-org `sitting_not_found`, soft-deleted admin `not_authenticated`, the others
+ * `not_admin`; no plaintext code returned;
  * the entry count and the live code are unchanged.
  * CONTROL: the egmont admin's roster returns the plaintext code; a second entry added by the egmont
  * admin is issued a code.
@@ -137,7 +138,7 @@ test.describe('Red Team: sitting entry/issue/roster RPC scope (MN)', () => {
       ],
       ['student', await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD), /not_admin/],
       ['instructor', await createAuthenticatedClient(ins.email, ins.password), /not_admin/],
-      ['soft-deleted admin', softDel, /not_admin/],
+      ['soft-deleted admin', softDel, /^not_authenticated$/],
     ]
 
     sittingId = await createSittingRpc(egmontAdmin, adminId)

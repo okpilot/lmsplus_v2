@@ -7,21 +7,8 @@
  *   - record_internal_exam_code_emailed (mig 110)
  *   - void_internal_exam_code           (mig 084)
  *
- * Two-layer defense (why /not_admin|admin_not_found/):
- *
- *   Layer 1 — is_admin() (mig 057a): filters `AND deleted_at IS NULL`, so a
- *   soft-deleted admin fails `NOT is_admin()` and the RPC raises `not_admin`.
- *   This is the PRIMARY defense and the one exercised today.
- *
- *   Layer 2 — active-user re-select in each RPC body: both RPCs also do
- *   `SELECT ... FROM users WHERE id = v_admin_id AND deleted_at IS NULL` as an
- *   independent backstop after is_admin(). If a future regression removes the
- *   deleted_at filter from is_admin() but leaves the re-select intact, the RPC
- *   would raise `admin_not_found` instead of `not_admin`.
- *
- *   Both outcomes are correct rejections. The regex `/not_admin|admin_not_found/`
- *   covers both layers so the test pins the defence without coupling to which
- *   layer fires — a regression that swaps the error token is still caught.
+ * Expected: `sign_in_ended`. The request check answers before the function runs.
+ * The gate of each function: packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
  *
  * start_internal_exam_session is student-facing (its guard is `not_authenticated`
  * for anon + code/student ownership checks, NOT an admin gate) and is therefore
@@ -190,8 +177,8 @@ test.describe('Red Team: soft-deleted admin cannot call internal-exam admin RPCs
     // Use a finally block to guarantee restoration even if a rejection assertion
     // fails mid-test (noUnsafeFinally: assertions happen OUTSIDE the finally).
     let restoreError: string | null = null
-    let recordResult: { data: unknown; error: { message: string } | null } | null = null
-    let voidResult: { data: unknown; error: { message: string } | null } | null = null
+    let recordResult: { data: unknown; error: { code: string } | null } | null = null
+    let voidResult: { data: unknown; error: { code: string } | null } | null = null
 
     try {
       const { data: delData, error: delErr } = await admin
@@ -238,25 +225,12 @@ test.describe('Red Team: soft-deleted admin cannot call internal-exam admin RPCs
     // primary purpose — assert it BEFORE the infra restoreError check (Step 6) so
     // a rejection regression yields the actionable CI failure, not restore noise.
 
-    // record_internal_exam_code_emailed must be rejected by the admin gate.
-    //
-    // Two-layer defense:
-    //   Primary   — is_admin() filters deleted_at IS NULL → RAISE 'not_admin'
-    //   Backstop  — active-user re-select (mig 110 L55-58) → RAISE 'admin_not_found'
-    //
-    // The regex covers both so a regression that swaps which layer fires is still
-    // caught without false-failing when only Layer 2 survives.
-    expect(recordResult?.error).not.toBeNull()
-    expect(recordResult?.error?.message ?? '').toMatch(/not_admin|admin_not_found/i)
+    // The request check refuses each call before the function runs. The gates of the functions:
+    // packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
+    expect(recordResult?.error?.code).toBe('sign_in_ended')
     expect(recordResult?.data).toBeNull()
 
-    // void_internal_exam_code must be rejected by the admin gate. The soft-deleted
-    // admin hits not_admin FIRST (is_admin() deleted_at filter), so the reason
-    // string is irrelevant to THIS rejection — invalid_reason is never reached.
-    // (The non-blank reason matters only for the pre-delete POSITIVE control above,
-    // so the active admin passes the reason guard and reaches code_not_found.)
-    expect(voidResult?.error).not.toBeNull()
-    expect(voidResult?.error?.message ?? '').toMatch(/not_admin|admin_not_found/i)
+    expect(voidResult?.error?.code).toBe('sign_in_ended')
     expect(voidResult?.data).toBeNull()
 
     // ── Step 5: No-side-effect assertion ────────────────────────────────────

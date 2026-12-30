@@ -1,14 +1,15 @@
 /**
- * Red Team Spec — Vectors JU, JV (#1607, mig 20261025000100): a deactivated student (Auth ban +
- * users.deleted_at, as toggle-student-status does it) replays a pre-ban access token at PostgREST.
+ * Red Team Spec — Vectors JU, JV (#1607, mig 20261025000100): a deactivated student
+ * (users.deleted_at, as toggle-student-status does it) replays an old access token at PostgREST.
  *
  *   JU  direct SELECT on every `<table>_select_active_caller` table (own rows, plain and
- *       HEAD count=exact) returns 0 rows / count 0.
- *   JV  SECURITY INVOKER readers return no student-derived data: get_discovery_counts → [],
+ *       HEAD count=exact) is refused with `sign_in_ended`. The row rules give 0 rows too, past the
+ *       request check (`asPerson`).
+ *   JV  the same for the SECURITY INVOKER readers: get_discovery_counts → [],
  *       get_student_streak → {0,0}.
  *
- * CONTROL: the same token, before the ban and after the restore, reads >=1 own row per table and
- * non-zero RPC output.
+ * CONTROL: the same paths, before the deactivation, read >=1 own row per table and non-zero RPC
+ * output. After the restore a new sign-in reads them.
  *
  * Hermetic (code-style.md §7): dedicated throwaway student (E2E_REDTEAM_JU_STUDENT_EMAIL).
  * quiz_sessions / flagged_questions / course_enrolments soft-deleted (one soft-deleted course_enrolments row per run; one soft-deleted student_group + student_group_members row per run); quiz_drafts, quiz_session_progress, fsrs_cards
@@ -20,6 +21,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { asPerson } from '../../../../packages/db/src/__integration__/as-person'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { getEgmontOrgId, upsertUser } from './helpers/seed-core'
@@ -29,7 +31,6 @@ import {
   E2E_REDTEAM_JU_STUDENT_PASSWORD,
 } from './helpers/seed-markers'
 
-const BAN = '876000h'
 const PPL_A_ID = 'c0a5e000-0000-4000-8000-000000000001'
 
 const OWNED = [
@@ -66,19 +67,13 @@ test.describe('Red Team: deactivated student live-token reads (JU, JV)', () => {
 
   const setDeactivated = async (on: boolean) => {
     if (on) deactivated = true
-    const errors: string[] = []
-    const ban = await admin.auth.admin.updateUserById(studentId, {
-      ban_duration: on ? BAN : 'none',
-    })
-    if (ban.error) errors.push(`ban(${on}): ${ban.error.message}`)
     const { data, error } = await admin
       .from('users')
       .update({ deleted_at: on ? new Date().toISOString() : null })
       .eq('id', studentId)
       .select('id')
-    if (error) errors.push(`users.deleted_at(${on}): ${error.message}`)
-    else if ((data?.length ?? 0) === 0) errors.push(`users.deleted_at(${on}): 0 rows`)
-    if (errors.length > 0) throw new Error(errors.join('; '))
+    if (error) throw new Error(`users.deleted_at(${on}): ${error.message}`)
+    if ((data?.length ?? 0) === 0) throw new Error(`users.deleted_at(${on}): 0 rows`)
     if (!on) deactivated = false
   }
 
@@ -213,7 +208,35 @@ test.describe('Red Team: deactivated student live-token reads (JU, JV)', () => {
     return out
   }
 
-  const readRpcs = async (client: SupabaseClient) => {
+  /** Each read of `readAll` and `readRpcs` with the token is refused. */
+  const expectRefused = async (client: SupabaseClient, sid: string) => {
+    for (const [table, col] of OWNED) {
+      const key = col === 'session_id' ? sid : studentId
+      const plain = await client.from(table).select('*').eq(col, key)
+      expect(plain.error?.code, `${table} select`).toBe('sign_in_ended')
+      const head = await client.from(table).select('*', { count: 'exact', head: true }).eq(col, key)
+      expect(head.status, `${table} head`).toBe(401)
+      expect(head.count, `${table} head`).toBeNull()
+    }
+    for (const fn of ['get_discovery_counts', 'get_student_streak'])
+      expect((await client.rpc(fn)).error?.code, fn).toBe('sign_in_ended')
+  }
+
+  /** Own-row counts per table, past the request check. */
+  const readByRowRules = async (sid: string) => {
+    const out: Record<string, number> = {}
+    for (const [table, col] of OWNED) {
+      const key = col === 'session_id' ? sid : studentId
+      const { data, error } = await asPerson(studentId).rows(
+        `SELECT 1 FROM ${table} WHERE ${col} = '${key}'`,
+      )
+      expect(error, `${table} row rules`).toBeNull()
+      out[table] = (data as unknown[]).length
+    }
+    return out
+  }
+
+  const readRpcs = async (client: Pick<SupabaseClient, 'rpc'>) => {
     const dc = await client.rpc('get_discovery_counts')
     expect(dc.error).toBeNull()
     const streak = await client.rpc('get_student_streak')
@@ -341,7 +364,7 @@ test.describe('Red Team: deactivated student live-token reads (JU, JV)', () => {
     if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
 
-  test('JU/JV: a banned, soft-deleted student with a live token reads no own rows', async () => {
+  test('JU/JV: a soft-deleted student with an old token reads no own rows', async () => {
     const client = await createAuthenticatedClient(
       E2E_REDTEAM_JU_STUDENT_EMAIL,
       E2E_REDTEAM_JU_STUDENT_PASSWORD,
@@ -370,14 +393,17 @@ test.describe('Red Team: deactivated student live-token reads (JU, JV)', () => {
     expect(rpcBefore.dcFlagged).toBeGreaterThanOrEqual(1)
     expect(rpcBefore.dcSeen).toBeGreaterThanOrEqual(1)
     expect(rpcBefore.bestStreak).toBeGreaterThanOrEqual(1)
+    const rulesBefore = await readByRowRules(s.id)
+    for (const [table] of OWNED) expect(rulesBefore[table], table).toBeGreaterThanOrEqual(1)
+    const past = asPerson(studentId) as unknown as Pick<SupabaseClient, 'rpc'>
+    expect(await readRpcs(past)).toEqual(rpcBefore)
 
-    // ATTACK: same token after ban + soft-delete.
+    // ATTACK: same token after the soft-delete.
     await setDeactivated(true)
-    const during = await readAll(client, s.id)
-    for (const [table] of OWNED) {
-      expect(during[table], `${table} deactivated`).toEqual({ rows: 0, count: 0 })
-    }
-    const rpcDuring = await readRpcs(client)
+    await expectRefused(client, s.id)
+    const during = await readByRowRules(s.id)
+    for (const [table] of OWNED) expect(during[table], `${table} deactivated`).toBe(0)
+    const rpcDuring = await readRpcs(past)
     expect(rpcDuring).toEqual({
       dcRows: 0,
       dcFlagged: 0,
@@ -385,12 +411,16 @@ test.describe('Red Team: deactivated student live-token reads (JU, JV)', () => {
       bestStreak: 0,
     })
 
-    // CONTROL (after): restore → same token reads again.
+    // CONTROL (after): restore → a new sign-in reads again.
     await setDeactivated(false)
-    const after = await readAll(client, s.id)
+    const restored = await createAuthenticatedClient(
+      E2E_REDTEAM_JU_STUDENT_EMAIL,
+      E2E_REDTEAM_JU_STUDENT_PASSWORD,
+    )
+    const after = await readAll(restored, s.id)
     for (const [table] of OWNED) {
       expect(after[table]?.rows, `${table} restored rows`).toBeGreaterThanOrEqual(1)
     }
-    expect((await readRpcs(client)).dcFlagged).toBeGreaterThanOrEqual(1)
+    expect((await readRpcs(restored)).dcFlagged).toBeGreaterThanOrEqual(1)
   })
 })

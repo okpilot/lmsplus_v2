@@ -168,7 +168,6 @@ export const CALLER_RIGHTS_FUNCTIONS: ByReason = {
   'reads counted_student_responses, whose table is closed': ['get_student_streak()'],
   'calls private.get_own_voided_answers, which raises': ['get_own_voided_answers()'],
   'calls a staff function in private': [
-    'end_sign_ins(uuid)',
     'get_sitting_birth_dates(uuid)',
     'set_user_identity(uuid,text,date)',
   ],
@@ -244,7 +243,6 @@ export const STAFF_FUNCTIONS: ByReason = {
     'get_admin_weak_topics(integer)',
     'get_question_authoring_fields(uuid)',
     'get_student_groups_with_counts()',
-    'private.end_sign_ins(uuid)',
     'private.set_user_identity(uuid,text,date)',
     'record_internal_exam_code_emailed(uuid)',
     'record_login_instructions_sent(uuid)',

@@ -7,7 +7,7 @@
  *
  * GD — same-org admin with zero own responses gets no rows (victim has rows).
  * GE — cross-org admin with zero own responses gets no rows.
- * GF — soft-deleted caller holding a live JWT is rejected ('user not found or inactive').
+ * GF — soft-deleted caller holding a live JWT is refused (`sign_in_ended`).
  * Anon EXECUTE: covered by anon-function-execute-denied.spec.ts (Vector FS, OpenAPI-derived).
  */
 
@@ -127,8 +127,7 @@ test.describe('Red Team: get_daily_subjects scope', () => {
       const { data, error } = await victimClient.rpc('get_daily_subjects', {
         p_days: WINDOW_DAYS,
       })
-      expect(error).not.toBeNull()
-      expect(error?.message ?? '').toMatch(/user not found or inactive/i)
+      expect(error?.code).toBe('sign_in_ended')
       expect(data).toBeNull()
     })
   })

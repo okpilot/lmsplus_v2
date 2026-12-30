@@ -29,7 +29,7 @@ async function restoreUser(admin: ReturnType<typeof getAdminClient>, id: string)
   if (errors.length > 0) throw new Error(errors.join('; '))
 }
 
-test('a deactivated signed-in student is signed out on the next /app load and the cookie is cleared', async ({
+test('a deactivated student is signed out without a message, also after a new sign-in', async ({
   page,
 }) => {
   await ensureLoginTestUser()
@@ -42,17 +42,25 @@ test('a deactivated signed-in student is signed out on the next /app load and th
   if (rowErr) throw new Error(`lookup login user: ${rowErr.message}`)
   await restoreUser(admin, row.id)
 
-  try {
-    await page.goto('/')
+  const signIn = async () => {
     await page.getByLabel('Email address').fill(LOGIN_TEST_EMAIL)
     await page.getByLabel('Password', { exact: true }).fill(LOGIN_TEST_PASSWORD)
     await page.getByRole('button', { name: 'Sign in' }).click()
+  }
+  const expectSignedOut = async () => {
+    await expect(page).toHaveURL(/\/(\?.*)?$/, { timeout: 15_000 })
+    expect(new URL(page.url()).searchParams.get('error')).toBeNull()
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    await expect(page.getByText(INACTIVE_COPY)).toHaveCount(0)
+    const cookies = await page.context().cookies()
+    expect(cookies.filter((c) => c.name.startsWith(SUPABASE_COOKIE_PREFIX))).toEqual([])
+  }
+
+  try {
+    await page.goto('/')
+    await signIn()
     await page.waitForURL('**/app/dashboard', { timeout: 15_000 })
 
-    const { error: banErr } = await admin.auth.admin.updateUserById(row.id, {
-      ban_duration: '876600h',
-    })
-    if (banErr) throw new Error(`ban: ${banErr.message}`)
     const { data: deactivated, error: delErr } = await admin
       .from('users')
       .update({ deleted_at: new Date().toISOString() })
@@ -62,15 +70,12 @@ test('a deactivated signed-in student is signed out on the next /app load and th
     if (!deactivated?.length) throw new Error('deactivate: no row')
 
     await page.goto('/app/dashboard')
-    await expect(page).toHaveURL(/\/(\?.*)?$/, { timeout: 15_000 })
-    await expect(page.getByText(INACTIVE_COPY)).toBeVisible()
-    const cookies = await page.context().cookies()
-    expect(cookies.filter((c) => c.name.startsWith(SUPABASE_COOKIE_PREFIX))).toEqual([])
+    await expectSignedOut()
 
-    await page.goto('/app/dashboard')
-    await expect(page).toHaveURL(/\/(\?.*)?$/, { timeout: 15_000 })
-    expect(new URL(page.url()).pathname).toBe('/')
-    expect(new URL(page.url()).searchParams.get('error')).toBeNull()
+    const signedOut = page.waitForResponse((r) => new URL(r.url()).pathname === '/auth/signout')
+    await signIn()
+    await signedOut
+    await expectSignedOut()
   } finally {
     await restoreUser(admin, row.id)
   }

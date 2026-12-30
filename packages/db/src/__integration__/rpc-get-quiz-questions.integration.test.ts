@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedReferenceData } from './seed'
@@ -518,7 +519,7 @@ describe('RPC: get_quiz_questions — non-MC delivery + answer-key stripping (Ve
       .eq('id', deletedStudentId)
     if (delErr) throw new Error(`soft-delete student: ${delErr.message}`)
 
-    const { error } = await deletedClient.rpc('get_quiz_questions', {
+    const { error } = await asPerson(deletedStudentId).rpc('get_quiz_questions', {
       p_question_ids: [mcId],
     })
     expect(error).not.toBeNull()

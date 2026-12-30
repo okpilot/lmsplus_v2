@@ -2,12 +2,12 @@
  * Red Team: get_session_reports — active-user gate and output contract after DROP + CREATE.
  *
  * Vector IH (HIGH): mig 20261017000500 re-creates get_session_reports via DROP + CREATE to add
- * subject_code. A DROP + CREATE replaces the whole body; this spec pins the active-user gate
- * (mig 20260623000100, #883). Anon denial is CL1, cross-user scoping is CL3.
+ * subject_code. A DROP + CREATE replaces the whole body; `definer-caller-refusal.integration.test.ts` pins the
+ * active-user gate (mig 20260623000100, #883). Anon denial is CL1, cross-user scoping is CL3.
  *
  * Control arm: while active, the owner reads their seeded sessions with the documented
  * subject fields (2 distinct subjects + the NULL LEFT JOIN path) and score fields. After a service-role
- * soft-delete, the same still-valid JWT is rejected with 'user not found or inactive'.
+ * soft-delete, the same JWT is refused with `sign_in_ended`.
  */
 
 import { expect, test } from '@playwright/test'
@@ -136,8 +136,7 @@ test.describe('Red Team: get_session_reports active-user gate (Vector IH)', () =
     expect((deleted ?? []).length).toBeGreaterThan(0)
 
     const after = await victimClient.rpc('get_session_reports', { p_limit: 100 })
-    expect(after.error).not.toBeNull()
-    expect(after.error?.message ?? '').toMatch(/user not found or inactive/i)
+    expect(after.error?.code).toBe('sign_in_ended')
     expect(after.data).toBeNull()
   })
 })

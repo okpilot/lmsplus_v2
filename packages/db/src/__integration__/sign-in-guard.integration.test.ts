@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupTestData } from './cleanup'
@@ -26,9 +27,7 @@ const admin = getAdminClient()
 const email = (who: string) => `guard-${who}-${suffix}@test.local`
 
 let orgId: string
-let otherOrgId: string
 const userIds: string[] = []
-const otherUserIds: string[] = []
 
 type SignIn = { client: SupabaseClient; token: string; sessionId: string; userId: string }
 
@@ -64,30 +63,15 @@ async function fullName(userId: string): Promise<string> {
 
 beforeAll(async () => {
   orgId = await createTestOrg({ admin, name: `guard ${suffix}`, slug: `guard-${suffix}` })
-  otherOrgId = await createTestOrg({
-    admin,
-    name: `guard other ${suffix}`,
-    slug: `guard-other-${suffix}`,
-  })
   for (const [who, role] of [
     ['one', 'admin'],
     ['two', 'student'],
     ['three', 'student'],
-    ['four', 'instructor'],
   ] as const) {
     userIds.push(
       await createTestUser({ admin, orgId, email: email(who), password: PASSWORD, role }),
     )
   }
-  otherUserIds.push(
-    await createTestUser({
-      admin,
-      orgId: otherOrgId,
-      email: email('far'),
-      password: PASSWORD,
-      role: 'admin',
-    }),
-  )
 })
 
 afterAll(async () => {
@@ -107,12 +91,6 @@ afterAll(async () => {
   } catch (e) {
     errors.push(`cleanup: ${e instanceof Error ? e.message : String(e)}`)
   }
-  try {
-    if (otherOrgId) await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
-  } catch (e) {
-    errors.push(`cleanup (other): ${e instanceof Error ? e.message : String(e)}`)
-  }
-
   if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
 })
 
@@ -164,68 +142,101 @@ describe('the token of a signed-out session', () => {
   })
 })
 
-const endSignIns = (caller: SupabaseClient, userId: string) =>
-  caller.rpc('end_sign_ins', { p_user_id: userId })
-
 const readRow = (client: SupabaseClient, userId: string) =>
   client.from('users').select('id').eq('id', userId)
 
-async function endedEvents(targetId: string) {
-  const { data, error } = await admin
-    .from('audit_events')
-    .select('actor_id, resource_id, metadata')
-    .eq('event_type', 'user.sign_ins_ended')
-    .eq('resource_id', targetId)
-  if (error) throw new Error(`events: ${error.message}`)
-  return data
+/** A person of one test only. */
+async function newPerson(who: string, role: 'admin' | 'student') {
+  const userId = await createTestUser({
+    admin,
+    orgId,
+    email: email(who),
+    password: PASSWORD,
+    role,
+  })
+  userIds.push(userId)
+  return userId
 }
 
-describe('ending the sign-ins of a person', () => {
-  it('lets an admin end each sign-in of that person only, who can then sign in again', async () => {
-    const boss = await signIn('one')
-    const first = await signIn('two')
-    const second = await signIn('two')
+/** The row change alone, with no app around it. */
+async function setDeletedAt(userId: string, deletedAt: string | null) {
+  const { data, error } = await admin
+    .from('users')
+    .update({ deleted_at: deletedAt })
+    .eq('id', userId)
+    .select('id')
+  if (error || data.length !== 1) throw new Error(`deleted_at: ${error?.message ?? 'no row'}`)
+}
+
+async function ban(userId: string) {
+  const { error } = await admin.auth.admin.updateUserById(userId, { ban_duration: '876600h' })
+  if (error) throw new Error(`ban: ${error.message}`)
+}
+
+async function bannedUntil(userId: string): Promise<string | null> {
+  const { data, error } = await admin.auth.admin.getUserById(userId)
+  if (error) throw new Error(`banned until: ${error.message}`)
+  return (data.user as { banned_until?: string | null }).banned_until ?? null
+}
+
+function sessionCount(userId: string): string {
+  const { out, err } = psql(`SELECT count(*) FROM auth.sessions WHERE user_id = '${userId}';`)
+  if (err) throw new Error(`sessions: ${err}`)
+  return out
+}
+
+describe('a change of the deactivation of a person', () => {
+  it('ends each sign-in of that person and refuses each new one until the reactivation', async () => {
+    const userId = await newPerson('gone', 'admin')
+    const first = await signIn('gone')
+    const second = await signIn('gone')
     const bystander = await signIn('three')
-    expect((await readRow(withToken(first.token), first.userId)).data).toEqual([
-      { id: first.userId },
-    ])
+    const bucket = first.client.storage.from(BUCKET)
+    const png = { contentType: 'image/png' }
+    expect((await bucket.upload(`${orgId}/gone.png`, PNG, png)).error).toBeNull()
+    expect((await readRow(withToken(first.token), userId)).data).toEqual([{ id: userId }])
+    expect(sessionCount(userId)).toBe('2')
 
-    expect((await endSignIns(boss.client, first.userId)).error).toBeNull()
+    await setDeletedAt(userId, new Date().toISOString())
 
-    const events = await endedEvents(first.userId)
-    expect(events).toMatchObject([{ actor_id: boss.userId, resource_id: first.userId }])
-    // The number of ended sign-ins, and no other data.
-    expect(events.map((e) => Object.values(e.metadata ?? {}))).toEqual([[2]])
-    // Nothing is left to end: the call succeeds and records no second event.
-    expect((await endSignIns(boss.client, first.userId)).error).toBeNull()
-    expect(await endedEvents(first.userId)).toHaveLength(1)
-
-    expect(await readRow(withToken(first.token), first.userId)).toMatchObject(ENDED)
-    expect(await readRow(withToken(second.token), second.userId)).toMatchObject(ENDED)
+    expect(sessionCount(userId)).toBe('0')
+    expect(await readRow(withToken(first.token), userId)).toMatchObject(ENDED)
+    expect(await readRow(withToken(second.token), userId)).toMatchObject(ENDED)
     expect((await readRow(bystander.client, bystander.userId)).data).toEqual([
       { id: bystander.userId },
     ])
-    expect((await readRow(boss.client, boss.userId)).data).toEqual([{ id: boss.userId }])
-    const after = await signIn('two')
-    expect((await readRow(after.client, after.userId)).data).toEqual([{ id: after.userId }])
+
+    // The right password still gives a session, which opens nothing.
+    const during = await signIn('gone')
+    expect(await readRow(during.client, userId)).toMatchObject(ENDED)
+    expect(await during.client.rpc('is_admin')).toMatchObject(ENDED)
+    const stale = during.client.storage.from(BUCKET)
+    expect((await stale.upload(`${orgId}/late.png`, PNG, png)).error).not.toBeNull()
+    expect((await stale.list(orgId)).data ?? []).toEqual([])
+
+    // An app version before this one also banned the person.
+    await ban(userId)
+    expect(await bannedUntil(userId)).not.toBeNull()
+    await setDeletedAt(userId, null)
+
+    expect(await bannedUntil(userId)).toBeNull()
+    expect(await readRow(withToken(first.token), userId)).toMatchObject(ENDED)
+    expect(await readRow(withToken(during.token), userId)).toMatchObject(ENDED)
+    const after = await signIn('gone')
+    expect((await readRow(after.client, userId)).data).toEqual([{ id: userId }])
   })
 
-  it.each([
-    ['a student', 'two', 'P0001'],
-    ['an instructor', 'four', 'P0001'],
-    ['an admin of another organisation', 'far', 'P0001'],
-    // No sign-in: `anon` has no EXECUTE.
-    ['a caller with no sign-in', null, '42501'],
-  ])('is refused to %s', async (_case, who, code) => {
-    const target = await signIn('three')
-    const caller = who === null ? getAnonClient() : (await signIn(who)).client
-    expect((await readRow(target.client, target.userId)).data).toEqual([{ id: target.userId }])
+  it('does not happen on another write, which ends no sign-in and lifts no ban', async () => {
+    const userId = await newPerson('kept', 'student')
+    const signedIn = await signIn('kept')
+    await ban(userId)
 
-    expect((await endSignIns(caller, target.userId)).error?.code).toBe(code)
+    await setDeletedAt(userId, null)
+    const { error } = await admin.from('users').update({ full_name: 'Kept' }).eq('id', userId)
+    expect(error).toBeNull()
 
-    expect(await endedEvents(target.userId)).toEqual([])
-
-    expect((await readRow(target.client, target.userId)).data).toEqual([{ id: target.userId }])
+    expect((await readRow(signedIn.client, userId)).data).toEqual([{ id: userId }])
+    expect(await bannedUntil(userId)).not.toBeNull()
   })
 })
 
@@ -266,6 +277,15 @@ describe('a token that names no live session of its person', () => {
     ['a session that is not an id', () => ({ session_id: 'not-an-id' })],
   ])('is refused with %s', (_case, claims) => {
     expect(checkRequest({ sub: own.userId, ...claims() })).toContain('"sign_in_ended"')
+  })
+
+  it('is refused when its person has a live session and no users row', () => {
+    const userId = randomUUID()
+    const sessionId = randomUUID()
+    const bare = `INSERT INTO auth.users (id, email) VALUES ('${userId}', '${userId}@guard.invalid');
+INSERT INTO auth.sessions (id, user_id) VALUES ('${sessionId}', '${userId}');`
+
+    expect(checkRequest({ sub: userId, session_id: sessionId }, bare)).toContain('"sign_in_ended"')
   })
 
   it('is refused when the end of its session has passed', () => {

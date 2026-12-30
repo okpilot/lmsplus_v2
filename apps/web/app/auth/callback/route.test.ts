@@ -74,13 +74,16 @@ describe('GET /auth/callback', () => {
     expect(location.pathname).toBe('/app/dashboard')
   })
 
-  it('signs out and redirects with not_registered when user has no profile', async () => {
+  it('sends a person whose sign-in has ended to the sign-out address', async () => {
     mockExchangeCodeForSession.mockResolvedValue({ error: null })
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
     mockFrom.mockReturnValue({
       select: () => ({
         eq: () => ({
-          single: async () => ({ data: null, error: { code: 'PGRST116', message: 'no rows' } }),
+          single: async () => ({
+            data: null,
+            error: { code: 'sign_in_ended', message: 'not_authenticated' },
+          }),
         }),
       }),
     })
@@ -88,11 +91,8 @@ describe('GET /auth/callback', () => {
 
     const response = await GET(makeRequest('http://localhost:3000/auth/callback?code=valid-code'))
 
-    expect(mockSignOut).toHaveBeenCalledOnce()
-    expect(response.status).toBe(307)
     const location = new URL(response.headers.get('location') ?? '')
-    expect(location.pathname).toBe('/')
-    expect(location.searchParams.get('error')).toBe('not_registered')
+    expect(location.pathname).toBe('/auth/signout')
   })
 
   it('signs out and redirects with auth_failed when getUser returns no user', async () => {

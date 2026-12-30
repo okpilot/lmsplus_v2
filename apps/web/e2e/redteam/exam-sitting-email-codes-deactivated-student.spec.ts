@@ -2,7 +2,7 @@
 /**
  * Red Team Spec: sitting code email never reaches a deactivated student (Vector NO, #1777)
  *
- * Deactivation (toggle-student-status-mutations.ts) sets `users.deleted_at` and voids no code, so
+ * Deactivation (toggle-student-status.ts) sets `users.deleted_at` and voids no code, so
  * the student's sitting code stays live. Both email actions read through adminClient (RLS
  * bypassed); the `users.deleted_at` filter is manual (email-queries.ts).
  * Attack: deactivate student A after codes are issued, then replay emailSittingCodes for the

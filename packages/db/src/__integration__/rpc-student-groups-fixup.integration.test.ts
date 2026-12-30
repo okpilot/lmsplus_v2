@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { signInAgain } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import {
@@ -188,6 +189,7 @@ describe('RPC: student group fixup', () => {
     expect(restore?.error).toBeNull()
     expect(restore?.data?.[0]?.id).toBe(studentId)
     expect(restore?.data?.[0]?.deleted_at).toBeNull()
+    await signInAgain(studentClient)
   })
 
   it('tab-padded name is stored trimmed and detected as a duplicate', async () => {

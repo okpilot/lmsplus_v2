@@ -2428,7 +2428,6 @@ export type Database = {
         Args: { p_reason: string; p_session_id: string; p_text: string }
         Returns: undefined
       }
-      end_sign_ins: { Args: { p_user_id: string }; Returns: undefined }
       extend_internal_attempt: {
         Args: { p_reason: string; p_seconds: number; p_session_id: string }
         Returns: number

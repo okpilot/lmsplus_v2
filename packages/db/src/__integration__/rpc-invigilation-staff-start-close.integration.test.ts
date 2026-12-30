@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedReferenceData } from './seed'
@@ -305,6 +306,8 @@ describe('RPC: staff start and close exam sitting (#1778)', () => {
     w = await buildWorld('stf-sc')
     await w.setUser(w.u.a2, { deleted_at: new Date().toISOString() })
     await w.setUser(w.u.i3, { deleted_at: new Date().toISOString() })
+    w.c.a2 = asPerson(w.u.a2) as unknown as typeof w.c.a2
+    w.c.i3 = asPerson(w.u.i3) as unknown as typeof w.c.i3
   })
   afterAll(async () => {
     await w?.teardown()

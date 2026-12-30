@@ -443,39 +443,23 @@
       "args": "adminClient, parsed.data.userId, { staffRecords: { organizationId } }"
     },
     {
-      "file": "apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts",
-      "function": "applyStatusChange",
-      "call": "auth.admin.updateUserById",
-      "args": "id, { ban_duration: ban }"
-    },
-    {
-      "file": "apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts",
-      "function": "updateRow",
-      "table": "users",
-      "command": "update",
-      "values": "update",
-      "filters": ["eq('id', id)", "eq('organization_id', orgId)"]
-    },
-    {
-      "file": "apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts",
-      "function": "updateRow",
-      "table": "users",
-      "command": "update",
-      "values": "update",
-      "filters": ["eq('id', id)", "eq('organization_id', orgId)", "is('deleted_at', null)"]
-    },
-    {
-      "file": "apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts",
-      "function": "rollBackBan",
-      "call": "auth.admin.updateUserById",
-      "args": "id, { ban_duration: rollbackBan }"
-    },
-    {
       "file": "apps/web/app/app/admin/students/actions/toggle-student-status.ts",
       "function": "toggleStudentStatus",
       "table": "users",
       "command": "select",
       "filters": ["eq('id', id)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/toggle-student-status.ts",
+      "function": "toggleStudentStatus",
+      "table": "users",
+      "command": "update",
+      "values": "deactivate ? { deleted_at: new Date().toISOString(), deleted_by: userId } : { deleted_at: null, deleted_by: null }",
+      "filters": [
+        "eq('id', id)",
+        "eq('organization_id', organizationId)",
+        "filter('deleted_at', deactivate ? 'is' : 'not.is', null)"
+      ]
     },
     {
       "file": "apps/web/app/app/admin/students/actions/update-student.ts",

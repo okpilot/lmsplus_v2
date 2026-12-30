@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { requireRpcResult, requireRpcRows } from './guards'
 import { createTestOrg, createTestUser, getAuthenticatedClient } from './setup'
@@ -638,7 +639,7 @@ describe('RPC: get_vfr_rt_exam_questions', () => {
     if (softDeleteErr) throw new Error(`soft-delete setup: ${softDeleteErr.message}`)
 
     try {
-      const { error } = await studentClient.rpc('get_vfr_rt_exam_questions', {
+      const { error } = await asPerson(studentId).rpc('get_vfr_rt_exam_questions', {
         p_session_id: sessionId,
       })
       expect(error).not.toBeNull()

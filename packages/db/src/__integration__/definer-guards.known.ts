@@ -89,7 +89,6 @@ export const GUARD_GROUPS: GuardGroup[] = [
     guards: ['public.is_admin'],
     refusal: { nobody: 'not_authenticated', deactivated: 'not_admin' },
     members: [
-      'private.end_sign_ins',
       'private.set_user_identity',
       'public.add_student_group_members',
       'public.create_student_group',
@@ -163,6 +162,7 @@ export const GUARD_GROUPS: GuardGroup[] = [
     guards: [],
     refusal: null,
     members: [
+      'private.end_sign_ins_on_status_change',
       'private.record_identity_change',
       'private.trg_exam_config_sitting_block',
       'public._grade_record_diagram_label',

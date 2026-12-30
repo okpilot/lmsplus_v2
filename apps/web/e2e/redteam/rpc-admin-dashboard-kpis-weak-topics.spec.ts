@@ -11,7 +11,7 @@
  * Per RPC:
  *  - anon → 42501 `permission denied for function` (privilege layer, before the body runs);
  *  - live student → `forbidden`;
- *  - soft-deleted admin holding a still-valid JWT → `forbidden` (dedicated throwaway admin,
+ *  - soft-deleted admin holding a still-valid JWT → `sign_in_ended` (dedicated throwaway admin,
  *    left soft-deleted afterwards, revived by beforeAll; the same token returned data before the
  *    soft-delete).
  * Every denial returns null data, so no org aggregate leaks.
@@ -191,7 +191,7 @@ test.describe('Red Team: admin dashboard KPI + weak-topics RPCs (KX)', () => {
     }
   })
 
-  test('KX: a soft-deleted admin with a still-valid JWT is forbidden', async () => {
+  test('KX: a soft-deleted admin with a still-valid JWT is refused', async () => {
     // Pre-delete: the same token passes the admin gate on both RPCs.
     const preKpis = await softDelAdminClient.rpc(KPIS, kpiArgs)
     expect(preKpis.error).toBeNull()
@@ -201,7 +201,7 @@ test.describe('Red Team: admin dashboard KPI + weak-topics RPCs (KX)', () => {
     expect(((preWeak.data ?? []) as unknown[]).length).toBeGreaterThanOrEqual(1)
 
     let finalDeleteError: string | null = null
-    let post: Array<{ fn: string; data: unknown; message: string }> = []
+    let post: Array<{ fn: string; data: unknown; code: string | undefined }> = []
     try {
       const { data: del, error: delErr } = await admin
         .from('users')
@@ -216,7 +216,7 @@ test.describe('Red Team: admin dashboard KPI + weak-topics RPCs (KX)', () => {
         [WEAK, weakArgs],
       ] as const) {
         const r = await softDelAdminClient.rpc(fn, args)
-        post = [...post, { fn, data: r.data, message: r.error?.message ?? '' }]
+        post = [...post, { fn, data: r.data, code: r.error?.code }]
       }
     } finally {
       const { data, error } = await admin
@@ -229,7 +229,7 @@ test.describe('Red Team: admin dashboard KPI + weak-topics RPCs (KX)', () => {
     }
     expect(post.length).toBe(2)
     for (const r of post) {
-      expect(r.message, r.fn).toMatch(/forbidden/i)
+      expect(r.code, r.fn).toBe('sign_in_ended')
       expect(r.data, r.fn).toBeNull()
     }
     expect(finalDeleteError).toBeNull()

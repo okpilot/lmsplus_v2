@@ -2,6 +2,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { psql } from './psql'
@@ -500,8 +501,10 @@ describe('RPC: start_internal_exam_session sitting redeem gate (#1777)', () => {
       const s = await student('red-deact')
       const w = await world(s, { day: 0, state: 'open' })
       await admin.from('users').update({ deleted_at: new Date().toISOString() }).eq('id', s.id)
-      expect(msg(await redeem(s, w.code))).toMatch(/user not found or inactive/)
+      const gone = { id: s.id, client: asPerson(s.id) as unknown as Stu['client'] }
+      expect(msg(await redeem(gone, w.code))).toMatch(/user not found or inactive/)
       await admin.from('users').update({ deleted_at: null }).eq('id', s.id)
+      await signInAgain(s.client, PW)
       expect(msg(await redeem(s, w.code))).toBe('ok')
     })
   })

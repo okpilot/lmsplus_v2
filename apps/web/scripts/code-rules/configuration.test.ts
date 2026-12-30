@@ -54,7 +54,6 @@ const ANSWER_SCHEMA = 'apps/web/app/app/quiz/actions/check-non-mc-answer-schema.
 const RESET_ACTION = 'apps/web/app/auth/reset-password/actions.ts'
 const LINK_PASSWORD_SET = 'apps/web/app/auth/set-password/complete-link-password-set.ts'
 const CREATE_STUDENT = 'apps/web/app/app/admin/students/actions/create-student.ts'
-const TOGGLE_STATUS = 'apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts'
 const RECOVERY_CODE = 'apps/web/lib/auth/recovery-code.ts'
 
 const EXPECTED_PASSWORD_FIELDS = [
@@ -84,8 +83,6 @@ const EXPECTED_PASSWORD_CALLS = [
   `${LINK_PASSWORD_SET} updateUser yes`,
   // Sets no password.
   `${CREATE_STUDENT} createUser no`,
-  `${TOGGLE_STATUS} updateUserById no`,
-  `${TOGGLE_STATUS} updateUserById no`,
   `${RECOVERY_CODE} updateUserById no`,
   `${RECOVERY_CODE} generateLink no`,
 ]

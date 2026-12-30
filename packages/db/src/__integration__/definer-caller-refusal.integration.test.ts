@@ -42,11 +42,10 @@ const ANSWERS_NOTHING = ['private.accessible_subject_ids', LIVE_EXAM]
 
 /**
  * Each answers a deactivated caller: the exam check with that caller's own open exam, which only
- * closes data; the sign-in check with true, because nobody ended that sign-in, and a true answer
- * opens nothing by itself. The test fails when such a function no longer answers that caller: then
- * remove the name from this list.
+ * closes data. The test fails when such a function no longer answers that caller: then remove the
+ * name from this list.
  */
-const ANSWERS_DEACTIVATED = [LIVE_EXAM, SIGN_IN_CHECK]
+const ANSWERS_DEACTIVATED = [LIVE_EXAM]
 
 type Refusal = { nobody: string; deactivated: string }
 

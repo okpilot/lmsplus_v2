@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import {
@@ -62,7 +63,7 @@ describe('RPC: student group CRUD', () => {
     adminClient = await client('sg-admin')
     studentClient = await client('sg-student')
     instructorClient = await client('sg-instr')
-    deactivatedClient = await client('sg-deact')
+    deactivatedClient = asPerson(deactivatedAdminId) as unknown as SupabaseClient
     otherAdminClient = await client('sg-oadmin')
     await admin
       .from('users')
@@ -187,13 +188,11 @@ describe('RPC: student group CRUD', () => {
         expect(error?.message, `${n.length}/${d?.length}`).toContain('invalid_input')
       }
     })
-    it('AC4: not_admin for student and instructor; not_authenticated for anon; admin_not_found for deactivated admin', async () => {
+    it('AC4: not_admin for student and instructor; not_authenticated for anon; not_admin for deactivated admin', async () => {
       expect((await create(nm('s'), null, studentClient)).error?.message).toContain('not_admin')
       expect((await create(nm('i'), null, instructorClient)).error?.message).toContain('not_admin')
       expect((await create(nm('a'), null, getAnonClient())).error).not.toBeNull()
-      expect((await create(nm('d'), null, deactivatedClient)).error?.message).toMatch(
-        /admin_not_found|not_admin|not_authenticated/,
-      )
+      expect((await create(nm('d'), null, deactivatedClient)).error?.message).toBe('not_admin')
     })
     it('AC4: a name is reusable after the group is soft-deleted', async () => {
       const { data: gid } = await create(nm('Reuse'))

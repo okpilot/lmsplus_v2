@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcRows } from './guards'
@@ -231,6 +232,7 @@ describe('RPC: get_daily_activity / get_subject_scores — active-user gate + so
       if (restoreErr) throw new Error(`[gate cleanup] restore user failed: ${restoreErr.message}`)
       if ((restored ?? []).length === 0)
         throw new Error('[gate cleanup] restore user affected 0 rows')
+      await signInAgain(studentClient, PASSWORD)
       userSoftDeleted = false
     })
 
@@ -261,9 +263,8 @@ describe('RPC: get_daily_activity / get_subject_scores — active-user gate + so
       expect((deleted ?? []).length).toBe(1)
       userSoftDeleted = true
 
-      // The JWT minted in beforeAll is still valid — deactivation does not revoke it. The
-      // gate inside the function is the only thing standing between it and the data.
-      const daily = await studentClient.rpc('get_daily_activity', {
+      // Past the request check, the gate inside the function is the only thing in the way.
+      const daily = await asPerson(studentId).rpc('get_daily_activity', {
         p_student_id: studentId,
         p_days: 7,
       })
@@ -271,7 +272,7 @@ describe('RPC: get_daily_activity / get_subject_scores — active-user gate + so
       expect(daily.error?.message ?? '').toContain('user not found or inactive')
       expect(daily.data).toBeNull()
 
-      const scores = await studentClient.rpc('get_subject_scores', {
+      const scores = await asPerson(studentId).rpc('get_subject_scores', {
         p_student_id: studentId,
         p_limit: 5,
       })

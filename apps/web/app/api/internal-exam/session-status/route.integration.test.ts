@@ -246,15 +246,16 @@ describe('GET /api/internal-exam/session-status (app-layer integration)', () => 
     expect(data).toBeNull()
   })
 
-  it('returns 404 for a soft-deleted student', async () => {
+  it('returns 401 for a soft-deleted student', async () => {
     const up = await admin
       .from('users')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', (people.inactive as Person).id)
       .select('id')
     expect(up.data).toHaveLength(1)
-    const { status } = await call('inactive', sessions.inactive as string)
-    expect(status).toBe(404)
+    const { status, body } = await call('inactive', sessions.inactive as string)
+    expect(status).toBe(401)
+    expect(body).toEqual({ error: 'unauthenticated' })
   })
 
   it('returns 404 for the student own soft-deleted internal_exam session', async () => {

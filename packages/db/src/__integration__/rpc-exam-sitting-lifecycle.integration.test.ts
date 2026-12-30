@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedReferenceData } from './seed'
@@ -451,6 +452,7 @@ describe('RPC: start, close, cancel exam sitting', () => {
     const demoted = await w.sitting({ day: 0, invigilator: w.i1 })
     expect(rowOf(must(await start(demoted), 'start demoted')).invigilator_active).toBe(false)
     await w.setUser(w.i1, { role: 'instructor' })
+    await signInAgain(w.clients.i1)
   })
 
   it('AC-26: entries_without_code is 2 for 3 entries with 1 live code', async () => {

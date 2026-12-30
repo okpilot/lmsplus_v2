@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedReferenceData } from './seed'
@@ -448,7 +449,7 @@ describe('RPC: create_exam_sitting and update_exam_sitting', () => {
       const email = `rpc-sit-a2-${suffix}@test.local`
       const a2 = await createTestUser({ admin, orgId: w.orgA, email, password: PW, role: 'admin' })
       w.userIds.push(a2)
-      a2Client = await getAuthenticatedClient({ email, password: PW })
+      a2Client = asPerson(a2) as unknown as typeof admin
       await w.setUser(a2, { deleted_at: new Date().toISOString() })
     })
 

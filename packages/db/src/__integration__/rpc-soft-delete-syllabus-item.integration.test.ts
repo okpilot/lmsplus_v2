@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedQuestions } from './seed'
@@ -153,11 +154,8 @@ describe('RPC: soft_delete_syllabus_item', () => {
       email: `sd-student-${suffix}@test.local`,
       password: 'test-pass-123',
     })
-    deletedAdminClient = await getAuthenticatedClient({
-      email: `sd-gone-${suffix}@test.local`,
-      password: 'test-pass-123',
-    })
     await admin.from('users').update({ deleted_at: new Date().toISOString() }).eq('id', goneId)
+    deletedAdminClient = asPerson(goneId) as unknown as SupabaseClient
   })
 
   afterAll(async () => {

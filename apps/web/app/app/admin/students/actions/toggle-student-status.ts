@@ -2,10 +2,10 @@
 
 import { adminClient } from '@repo/db/admin'
 import { ToggleStudentStatusSchema } from '@repo/db/schema'
+import { revalidatePath } from 'next/cache'
 import type { ActionResult } from '@/lib/action-result'
 import { recordAuthEvent } from '@/lib/audit/record-auth-event'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { deactivateStudent, reactivateStudent, setBan } from './toggle-student-status-mutations'
 
 export async function toggleStudentStatus(input: unknown): Promise<ActionResult> {
   const parsed = ToggleStudentStatusSchema.safeParse(input)
@@ -13,20 +13,19 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
     return { success: false, error: 'Invalid input' }
   }
 
-  const admin = await requireAdmin()
-  const { userId, organizationId, supabase } = admin
+  const { userId, organizationId, supabase } = await requireAdmin()
   const { id, deactivate } = parsed.data
 
   if (id === userId) {
     return { success: false, error: 'Cannot deactivate your own account' }
   }
 
-  const { data: target, error: fetchErr } = await adminClient
+  const { error: fetchErr } = await adminClient
     .from('users')
-    .select('id, deleted_at')
+    .select('id')
     .eq('id', id)
     .eq('organization_id', organizationId)
-    .single<{ id: string; deleted_at: string | null }>()
+    .single()
 
   if (fetchErr) {
     if (fetchErr.code === 'PGRST116') {
@@ -36,19 +35,34 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
     return { success: false, error: 'Failed to update student status' }
   }
 
-  const isDeactivated = target.deleted_at !== null
-  if (deactivate === isDeactivated) return await setBan(id, organizationId, deactivate)
-  if (!deactivate) return await reactivateStudent(id, organizationId)
+  const { data: changed, error } = await adminClient
+    .from('users')
+    .update(
+      deactivate
+        ? { deleted_at: new Date().toISOString(), deleted_by: userId }
+        : { deleted_at: null, deleted_by: null },
+    )
+    .eq('id', id)
+    .eq('organization_id', organizationId)
+    .filter('deleted_at', deactivate ? 'is' : 'not.is', null)
+    .select('id')
+  if (error) {
+    console.error('[toggleStudentStatus] Update error:', error.message)
+    return {
+      success: false,
+      error: `Failed to ${deactivate ? 'deactivate' : 'reactivate'} student`,
+    }
+  }
 
-  const result = await deactivateStudent(id, admin)
-  if (result.success) {
-    // Audit via the admin's user-context client (auth.uid() = admin). Best-effort:
-    // the student is deactivated, so a failed audit write is logged, not surfaced.
+  // No row: the person is in the wanted state already.
+  if (deactivate && changed.length > 0) {
+    // Best-effort: the student is deactivated, so a failed audit write is logged, not surfaced.
     await recordAuthEvent(supabase, {
       eventType: 'user.deactivated',
       resourceId: id,
       context: 'toggleStudentStatus',
     })
   }
-  return result
+  revalidatePath('/app/admin/students')
+  return { success: true }
 }

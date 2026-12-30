@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData, clearActiveSessions } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcResult } from './guards'
@@ -317,7 +318,7 @@ describe('RPC: check_quiz_answer', () => {
       if (delErr) throw new Error(`soft-delete student: ${delErr.message}`)
 
       expect(sessionId).not.toBeNull()
-      const { error } = await deletedStudentClient.rpc('check_quiz_answer', {
+      const { error } = await asPerson(deletedStudentId).rpc('check_quiz_answer', {
         p_question_id: questionIds[0],
         p_selected_option_id: 'b',
         p_session_id: sessionId as string,

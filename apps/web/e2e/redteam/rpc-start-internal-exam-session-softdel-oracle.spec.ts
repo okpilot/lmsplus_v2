@@ -1,8 +1,8 @@
 /**
  * Red Team Spec: start_internal_exam_session code-state oracle for a soft-deleted caller (Vector LK, #1024)
  *
- * A soft-deleted student with a still-valid JWT probes codes. Every probe must raise
- * 'user not found or inactive' (mig 20261109000200), never a code-state token, and must
+ * A soft-deleted student with a still-valid JWT probes codes. Every probe must get
+ * `sign_in_ended`, never a code-state token, and must
  * consume nothing, start nothing and write no audit row.
  * Control arm: the same student while active gets three DISTINCT code-state tokens, so the
  * oracle exists when the active-user condition is absent.
@@ -21,7 +21,6 @@ import { seedRedTeamUsers } from './helpers/seed-users'
 import { ensureEoSoftDelStudent } from './helpers/start-quiz-fixtures'
 
 const RPC = 'start_internal_exam_session'
-const INACTIVE = /user not found or inactive/i
 
 function newCode(): string {
   const tail = crypto
@@ -123,7 +122,7 @@ test.describe('Red Team: soft-deleted caller gets no code-state oracle from star
     if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
 
-  test('every code probe returns the same inactive error once the caller is soft-deleted', async () => {
+  test('every code probe returns the same refusal once the caller is soft-deleted', async () => {
     const foreignCode = await seedCode(victimUserId)
     const voidedCode = await seedCode(studentId, true)
     const liveCode = await seedCode(studentId)
@@ -156,12 +155,12 @@ test.describe('Red Team: soft-deleted caller gets no code-state oracle from star
     const results = []
     for (const p_code of probes) {
       const r = await studentClient.rpc(RPC, { p_code })
-      results.push({ p_code, data: r.data, message: r.error?.message ?? '' })
+      results.push({ p_code, data: r.data, code: r.error?.code })
     }
 
     expect(results).toHaveLength(probes.length)
     for (const r of results) {
-      expect(r.message, r.p_code).toMatch(INACTIVE)
+      expect(r.code, r.p_code).toBe('sign_in_ended')
       expect(r.data, r.p_code).toBeNull()
     }
 

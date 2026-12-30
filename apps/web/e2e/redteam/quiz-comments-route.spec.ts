@@ -12,7 +12,7 @@
  * Expected: `{comments: []}`. CONTROL: a live mock exam leaves them readable.
  *
  * RV: a soft-deleted comment, and a soft-deleted student with a live cookie. Expected: omitted;
- * `{comments: []}`. CONTROL: both are readable before the soft delete.
+ * 401. CONTROL: both are readable before the soft delete.
  *
  * Hermetic: comment bodies carry MARKER and are hard-deleted (docs/database.md §3); sessions carry
  * E2E_REDTEAM_LIVE_EXAM_MARKER; afterEach restores LEAVER's users.deleted_at.
@@ -333,7 +333,9 @@ test.describe('Red Team: quiz comments route gates (RS, RT, RU, RV)', () => {
         .select('id')
       expect(leave.error).toBeNull()
       expect(leave.data).toHaveLength(1)
-      expect(await okIds(await ctx.request.get(url))).toEqual([])
+      const res = await ctx.request.get(url)
+      expect(res.status()).toBe(401)
+      expect(await res.json()).toEqual({ error: 'unauthenticated' })
     } finally {
       await ctx.close()
     }

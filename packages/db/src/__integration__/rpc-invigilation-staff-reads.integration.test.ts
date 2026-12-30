@@ -1,5 +1,6 @@
 // biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { psql } from './psql'
@@ -174,6 +175,7 @@ describe('RPC: invigilation staff reads', () => {
         await admin.from('users').update({ deleted_at: now() }).eq('id', uid[t]).select('id'),
         'deactivate',
       )
+      c[t] = asPerson(uid[t]) as unknown as (typeof c)[typeof t]
     }
     refs = await seedReferenceData({
       admin,

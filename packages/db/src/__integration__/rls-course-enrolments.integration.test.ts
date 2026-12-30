@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
@@ -156,6 +157,7 @@ describe('RLS: courses and course_enrolments', () => {
         .select('id')
       if (error) throw new Error(`[cleanup] restore instructor failed: ${error.message}`)
       if ((restored ?? []).length === 0) throw new Error('[cleanup] restore instructor: 0 rows')
+      await signInAgain(instructorAClient, pw)
       instructorSoftDeleted = false
     })
 
@@ -168,7 +170,7 @@ describe('RLS: courses and course_enrolments', () => {
       expect(delError).toBeNull()
       expect(removed).toHaveLength(1)
       instructorSoftDeleted = true
-      const { data, error } = await instructorAClient.from('course_enrolments').select('id')
+      const { data, error } = await asPerson(instructorAId).rows('SELECT id FROM course_enrolments')
       expect(error).toBeNull()
       expect(data).toEqual([])
     })

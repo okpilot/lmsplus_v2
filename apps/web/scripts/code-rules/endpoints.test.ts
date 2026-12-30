@@ -92,9 +92,6 @@ const UNGUARDED_HELPERS = [
   `${ADMIN}/students/actions/create-student-profile.ts:insertStudentProfile`,
   `${ADMIN}/students/actions/set-user-courses.ts:setUserCourses`,
   `${ADMIN}/students/actions/set-user-identity.ts:setUserIdentity`,
-  `${ADMIN}/students/actions/toggle-student-status-mutations.ts:deactivateStudent`,
-  `${ADMIN}/students/actions/toggle-student-status-mutations.ts:reactivateStudent`,
-  `${ADMIN}/students/actions/toggle-student-status-mutations.ts:setBan`,
   `${ADMIN}/syllabus/actions/check-live-parent.ts:checkLiveParent`,
   `${ADMIN}/syllabus/actions/check-live-parent.ts:updateLiveRow`,
 ]

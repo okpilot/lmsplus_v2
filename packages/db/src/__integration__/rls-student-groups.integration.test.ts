@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
@@ -19,8 +20,8 @@ describe('RLS: student_groups and student_group_members', () => {
   let adminBClient: SupabaseClient
   let s1Client: SupabaseClient
   let instrClient: SupabaseClient
-  let deactClient: SupabaseClient
-  let deactAdminClient: SupabaseClient
+  let sDeact: string
+  let adminDeact: string
   let g1: string
   let g2: string
   let gDeleted: string
@@ -52,16 +53,14 @@ describe('RLS: student_groups and student_group_members', () => {
     adminA = await mk(orgAId, 'rlsg-adminA', 'admin', idsA)
     sA1 = await mk(orgAId, 'rlsg-s1', 'student', idsA)
     sA2 = await mk(orgAId, 'rlsg-s2', 'student', idsA)
-    const sDeact = await mk(orgAId, 'rlsg-deact', 'student', idsA)
+    sDeact = await mk(orgAId, 'rlsg-deact', 'student', idsA)
     await mk(orgAId, 'rlsg-instr', 'instructor', idsA)
-    const adminDeact = await mk(orgAId, 'rlsg-deactadmin', 'admin', idsA)
+    adminDeact = await mk(orgAId, 'rlsg-deactadmin', 'admin', idsA)
     await mk(orgBId, 'rlsg-adminB', 'admin', idsB)
     adminAClient = await client('rlsg-adminA')
     adminBClient = await client('rlsg-adminB')
     s1Client = await client('rlsg-s1')
     instrClient = await client('rlsg-instr')
-    deactClient = await client('rlsg-deact')
-    deactAdminClient = await client('rlsg-deactadmin')
 
     const mkGroup = async (name: string) => {
       const { data, error } = await adminAClient.rpc('create_student_group', {
@@ -152,10 +151,12 @@ describe('RLS: student_groups and student_group_members', () => {
   })
 
   it('AC3: a deactivated caller (student or admin) reads nothing', async () => {
-    for (const c of [deactClient, deactAdminClient]) {
-      expect((await c.from('student_groups').select('id')).data).toEqual([])
-      expect((await c.from('student_group_members').select('id')).data).toEqual([])
+    for (const id of [sDeact, adminDeact]) {
+      expect((await asPerson(id).rows('SELECT id FROM student_groups')).data).toEqual([])
+      expect((await asPerson(id).rows('SELECT id FROM student_group_members')).data).toEqual([])
     }
+    const active = await asPerson(adminA).rows('SELECT id FROM student_groups')
+    expect(active.data).not.toEqual([])
   })
 
   it('AC3: a student loses sight of a group once their membership is removed', async () => {

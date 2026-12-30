@@ -305,9 +305,8 @@ test.describe('Admin Student Management — Deactivate / Reactivate', () => {
     })
     if (insertError) throw new Error(`reactivate test setup insert: ${insertError.message}`)
 
-    // Deactivation bans the auth user (ban_duration '876600h') in addition to the
-    // deleted_at row — mirror that here so the test exercises the UNBAN path on
-    // reactivation, not just the DB restore.
+    // The app versions before migration 20261230000100 also banned the person. A reactivation lifts
+    // that ban.
     const { error: banErr } = await admin.auth.admin.updateUserById(userId, {
       ban_duration: '876600h',
     })

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedTypedQuestions, type TypedQuestionIds } from './quiz-progress-questions'
@@ -351,6 +352,7 @@ describe('own answers of a voided attempt', () => {
     const practice = await mkSession(d.id, 'quick_quiz')
     await mkAnswers(d.id, practice)
     expect((await ids(d.client, 'quiz_session_answers')).length).toBe(2)
+    expect((await asPerson(d.id).rows('SELECT id FROM quiz_session_answers')).data).toHaveLength(2)
     expect((await own(d.client)).length).toBe(4)
 
     const off = await admin
@@ -359,10 +361,11 @@ describe('own answers of a voided attempt', () => {
       .eq('id', d.id)
     expect(off.error).toBeNull()
 
-    const r = await d.client.rpc(OWN_FN)
+    const gone = asPerson(d.id)
+    const r = await gone.rpc(OWN_FN)
     expect(r.error?.message).toBe('user not found or inactive')
-    expect(await ids(d.client, 'quiz_session_answers')).toEqual([])
-    expect(await ids(d.client, 'student_responses')).toEqual([])
+    expect((await gone.rows('SELECT id FROM quiz_session_answers')).data).toEqual([])
+    expect((await gone.rows('SELECT id FROM student_responses')).data).toEqual([])
   })
 
   it('AC5: the function refuses a student with a live internal exam', async () => {

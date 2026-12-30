@@ -58,7 +58,6 @@ const FILES = [
   `${A}/students/actions/create-student-profile.ts`,
   `${A}/students/actions/create-student.ts`,
   `${A}/students/actions/export-student-data.ts`,
-  `${A}/students/actions/toggle-student-status-mutations.ts`,
   `${A}/students/actions/toggle-student-status.ts`,
   `${A}/students/actions/update-student.ts`,
   `${A}/students/login-instructions-recipient.ts`,
@@ -75,7 +74,7 @@ const FILES = [
   'apps/web/lib/queries/resolve-subject-info.ts',
 ]
 
-test('the committed list names exactly the 29 files that use the client', () => {
+test('the committed list names exactly the 28 files that use the client', () => {
   assert.ok(existsSync(join(ROOT, LIST)), `${LIST} does not exist`)
   const { lines } = JSON.parse(readFileSync(join(ROOT, LIST), 'utf8'))
   assert.deepEqual([...new Set(lines.map((l) => l.file))].sort(), [...FILES].sort())

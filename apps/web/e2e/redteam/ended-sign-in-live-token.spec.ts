@@ -1,6 +1,6 @@
 /**
  * Red Team Spec — replay of the access token of an ended sign-in (#2397, mig 20261230000100).
- * An admin ends the sign-ins of the student (`end_sign_ins`); the JWT itself is not expired.
+ * The student signs out of all devices from another device; the JWT itself is not expired.
  *
  *   UN  the copied token at the Data API: GET, HEAD count=exact, a function, the OpenAPI root,
  *       GraphQL query and GraphQL introspection. Expected: 401, no row and no count.
@@ -9,12 +9,10 @@
  *   CONTROL (both): the same request with the same token or cookies answers 200 with the data
  *       before the sign-ins end.
  *
- * Hermetic: a throwaway student and admin. The student stays active, so only the ended sign-in can
- * refuse. Left behind: one append-only `user.sign_ins_ended` event for each test.
+ * Hermetic: a throwaway student. The student stays active, so only the ended sign-in can refuse.
  */
 
 import { type APIRequestContext, expect, test } from '@playwright/test'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
@@ -27,7 +25,6 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:5
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
 const MARKER = 'redteam-ended-sign-in'
 const STUDENT = { email: `${MARKER}-student@lmsplus.local`, password: `${MARKER}-student-2026!` }
-const BOSS = { email: `${MARKER}-admin@lmsplus.local`, password: `${MARKER}-admin-2026!` }
 
 test.describe('Red Team: token of an ended sign-in (UN, UO)', () => {
   test.setTimeout(150_000)
@@ -35,10 +32,10 @@ test.describe('Red Team: token of an ended sign-in (UN, UO)', () => {
   let studentId: string
   let topicId: string
   let topicsUrl: string
-  let boss: SupabaseClient
 
   const endSignIns = async () => {
-    const { error } = await boss.rpc('end_sign_ins', { p_user_id: studentId })
+    const otherDevice = await createAuthenticatedClient(STUDENT.email, STUDENT.password)
+    const { error } = await otherDevice.auth.signOut({ scope: 'global' })
     expect(error).toBeNull()
   }
 
@@ -47,12 +44,10 @@ test.describe('Red Team: token of an ended sign-in (UN, UO)', () => {
     const admin = getAdminClient()
     const orgId = await getEgmontOrgId(admin)
     studentId = await upsertUser(admin, STUDENT.email, STUDENT.password, orgId)
-    await upsertUser(admin, BOSS.email, BOSS.password, orgId, 'admin')
     await seedConsentIfAbsent(admin, studentId)
     const picked = await pickSubjectWithQuestions(admin, { orgId })
     topicId = picked.topicId
     topicsUrl = `/api/quiz/topics?subjectId=${picked.subjectId}`
-    boss = await createAuthenticatedClient(BOSS.email, BOSS.password)
   })
 
   test.afterEach(async () => {

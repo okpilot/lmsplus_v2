@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
@@ -18,7 +19,6 @@ describe('RPC: start_internal_exam_session guard order (#1024)', () => {
   let adminUserId: string
   let deletedId: string
   let otherId: string
-  let deletedClient: SupabaseClient
   let activeClient: SupabaseClient
   let subjectId: string
   const userIds: string[] = []
@@ -73,11 +73,6 @@ describe('RPC: start_internal_exam_session guard order (#1024)', () => {
     await mk('student', 'active')
     otherId = await mk('student', 'other')
 
-    // Sign in before the soft delete: the JWT stays valid afterwards.
-    deletedClient = await getAuthenticatedClient({
-      email: `deleted-guard-order-${suffix}@test.local`,
-      password: PASSWORD,
-    })
     activeClient = await getAuthenticatedClient({
       email: `active-guard-order-${suffix}@test.local`,
       password: PASSWORD,
@@ -124,21 +119,21 @@ describe('RPC: start_internal_exam_session guard order (#1024)', () => {
     })
 
     it('gets "user not found or inactive" for a non-existent code', async () => {
-      const { error } = await deletedClient.rpc('start_internal_exam_session', {
+      const { error } = await asPerson(deletedId).rpc('start_internal_exam_session', {
         p_code: `MISSING${suffix}`,
       })
       expect(error?.message ?? '').toMatch(INACTIVE)
     })
 
     it('gets "user not found or inactive" for another student\'s live code', async () => {
-      const { error } = await deletedClient.rpc('start_internal_exam_session', {
+      const { error } = await asPerson(deletedId).rpc('start_internal_exam_session', {
         p_code: otherCode,
       })
       expect(error?.message ?? '').toMatch(INACTIVE)
     })
 
     it('gets "user not found or inactive" for its own voided code', async () => {
-      const { error } = await deletedClient.rpc('start_internal_exam_session', {
+      const { error } = await asPerson(deletedId).rpc('start_internal_exam_session', {
         p_code: voidedCode,
       })
       expect(error?.message ?? '').toMatch(INACTIVE)

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import {
@@ -77,10 +78,11 @@ async function makeHistory() {
 }
 
 async function visibleUsers(who: string) {
-  const { data, error } = await (clients[who] as SupabaseClient)
-    .from('user_identity_changes')
-    .select('user_id')
-  const seen = new Set((data ?? []).map((r: { user_id: string }) => r.user_id))
+  const { data, error } =
+    who === 'gone'
+      ? await asPerson(ids.gone as string).rows('SELECT user_id FROM user_identity_changes')
+      : await (clients[who] as SupabaseClient).from('user_identity_changes').select('user_id')
+  const seen = new Set(((data ?? []) as { user_id: string }[]).map((r) => r.user_id))
   return { seen: [...seen].sort(), error }
 }
 

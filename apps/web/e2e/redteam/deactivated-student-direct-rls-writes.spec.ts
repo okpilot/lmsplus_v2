@@ -1,26 +1,25 @@
 /**
- * Red Team Spec — Vector ID (#1412, mig 20261015000100): a deactivated student (Auth ban +
- * users.deleted_at, as toggle-student-status does it) replays a pre-ban access token straight at
+ * Red Team Spec — Vector ID (#1412, mig 20261015000100): a deactivated student
+ * (users.deleted_at, as toggle-student-status does it) replays an old access token straight at
  * PostgREST against these student RLS write cells (as of mig 20261015000100): flagged_questions
  * upsert + update, question_comments insert + own delete, quiz_drafts own delete, quiz_sessions
- * soft-delete, users.full_name update. Each is refused and the protected row is unchanged.
- * Vector JO (#1558): the same token also reads question_comments (SELECT) by id and sees 0 rows
- * while deactivated; admin confirms the row exists. Outcome pin: `users_select` hides the caller
+ * soft-delete, users.full_name update. Each is refused with `sign_in_ended`. The row rules refuse
+ * each write too, past the request check (`asPerson`). The protected row is unchanged.
+ * Vector JO (#1558): the same for a read of question_comments by id: 0 rows while deactivated; admin confirms the row exists. Outcome pin: `users_select` hides the caller
  * from the policy's EXISTS too, so this stays green without mig 20261021000100's explicit check.
- * CONTROL: the same token, after the student is restored, performs each listed write and reads
- * the comment (1 row).
+ * CONTROL: past the request check the read gives 1 row before the deactivation. After the restore a
+ * new sign-in performs each listed write and reads the comment (1 row).
  *
  * Status: Expected to PASS.
  */
 
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { asPerson } from '../../../../packages/db/src/__integration__/as-person'
 import { cleanupStudentActiveSessions, getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { E2E_REDTEAM_ID_MARKER } from './helpers/seed-markers'
 import { ATTACKER_EMAIL, ATTACKER_PASSWORD, seedRedTeamUsers } from './helpers/seed-users'
-
-const BAN = '876000h'
 
 type Fixtures = { commentId: string; draftId: string; sessionId: string }
 type FlagState = { question_id: string; deleted_at: string | null }
@@ -119,19 +118,13 @@ test.describe('Red Team: deactivated student direct RLS writes (ID)', () => {
 
   const setDeactivated = async (on: boolean) => {
     if (on) deactivated = true
-    const errors: string[] = []
-    const ban = await admin.auth.admin.updateUserById(studentId, {
-      ban_duration: on ? BAN : 'none',
-    })
-    if (ban.error) errors.push(`ban(${on}): ${ban.error.message}`)
     const { data, error } = await admin
       .from('users')
       .update({ deleted_at: on ? new Date().toISOString() : null })
       .eq('id', studentId)
       .select('id')
-    if (error) errors.push(`users.deleted_at(${on}): ${error.message}`)
-    else if ((data?.length ?? 0) === 0) errors.push(`users.deleted_at(${on}): 0 rows`)
-    if (errors.length > 0) throw new Error(errors.join('; '))
+    if (error) throw new Error(`users.deleted_at(${on}): ${error.message}`)
+    if ((data?.length ?? 0) === 0) throw new Error(`users.deleted_at(${on}): 0 rows`)
     if (!on) deactivated = false
   }
 
@@ -174,6 +167,37 @@ test.describe('Red Team: deactivated student direct RLS writes (ID)', () => {
       draftDelete,
       sessionDiscard,
       rename,
+    }
+  }
+
+  // The same writes past the request check. A write without RETURNING gives only its refusal.
+  const attackRowRules = async (f: Fixtures) => {
+    const own = asPerson(studentId)
+    return {
+      refused: [
+        await own.write(
+          `INSERT INTO flagged_questions (student_id, question_id) VALUES ('${studentId}', '${q1}')
+           ON CONFLICT (student_id, question_id) DO UPDATE SET deleted_at = NULL`,
+        ),
+        await own.write(
+          `INSERT INTO question_comments (question_id, user_id, body)
+           VALUES ('${q1}', '${studentId}', '${E2E_REDTEAM_ID_MARKER} attack')`,
+        ),
+      ],
+      noRow: [
+        await own.rows(
+          `UPDATE flagged_questions SET deleted_at = now()
+           WHERE student_id = '${studentId}' AND question_id = '${q2}' RETURNING question_id`,
+        ),
+        await own.rows(`DELETE FROM question_comments WHERE id = '${f.commentId}' RETURNING id`),
+        await own.rows(`DELETE FROM quiz_drafts WHERE id = '${f.draftId}' RETURNING id`),
+        await own.rows(
+          `UPDATE quiz_sessions SET deleted_at = now() WHERE id = '${f.sessionId}' RETURNING id`,
+        ),
+        await own.rows(
+          `UPDATE users SET full_name = '${E2E_REDTEAM_ID_MARKER}' WHERE id = '${studentId}' RETURNING id`,
+        ),
+      ],
     }
   }
 
@@ -277,7 +301,7 @@ test.describe('Red Team: deactivated student direct RLS writes (ID)', () => {
     if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
 
-  test('ID: a banned, soft-deleted student with a live token writes nothing via RLS', async () => {
+  test('ID: a soft-deleted student with an old token writes nothing via RLS', async () => {
     const client = await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD)
     const f = await seedFixtures()
     // Force q1 unflagged so the upsert arm has an observable effect.
@@ -293,33 +317,30 @@ test.describe('Red Team: deactivated student direct RLS writes (ID)', () => {
     expect(before.q1Flag).not.toBe('active')
     expect(before.fullName).not.toBe(E2E_REDTEAM_ID_MARKER)
 
+    const readComment = () =>
+      asPerson(studentId).rows(`SELECT id FROM question_comments WHERE id = '${f.commentId}'`)
+    expect((await readComment()).data).toEqual([{ id: f.commentId }])
+
     await setDeactivated(true)
     const hit = await attack(client, f)
-    expect(hit.flagInsert.error?.code).toBe('42501')
-    expect(hit.commentInsert.error?.code).toBe('42501')
-    for (const r of [
-      hit.flagUpdate,
-      hit.commentDelete,
-      hit.draftDelete,
-      hit.sessionDiscard,
-      hit.rename,
-    ]) {
-      expect(r.error).toBeNull()
-      expect(r.data ?? []).toHaveLength(0)
-    }
+    for (const [cell, r] of Object.entries(hit)) expect(r.error?.code, cell).toBe('sign_in_ended')
+    const rules = await attackRowRules(f)
+    for (const r of rules.refused) expect(r.error?.code).toBe('42501')
+    for (const r of rules.noRow) expect(r).toEqual({ data: [], error: null })
     const held = await snapshot(f)
     expect(held).toEqual(before)
     // Vector JO: read cell. Admin confirmed the row exists (snapshot comment: 1).
     const readDenied = await client.from('question_comments').select('id').eq('id', f.commentId)
-    expect(readDenied.error).toBeNull()
-    expect(readDenied.data ?? []).toHaveLength(0)
+    expect(readDenied.error?.code).toBe('sign_in_ended')
+    expect(await readComment()).toEqual({ data: [], error: null })
 
-    // CONTROL: same token, student restored → each listed cell writes.
+    // CONTROL: student restored, new sign-in → each listed cell writes.
     await setDeactivated(false)
-    const readOwn = await client.from('question_comments').select('id').eq('id', f.commentId)
+    const restored = await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD)
+    const readOwn = await restored.from('question_comments').select('id').eq('id', f.commentId)
     expect(readOwn.error).toBeNull()
     expect(readOwn.data ?? []).toHaveLength(1)
-    const own = await attack(client, f)
+    const own = await attack(restored, f)
     expect(own.flagInsert.error).toBeNull()
     expect(own.commentInsert.error).toBeNull()
     expect(own.commentInsert.data ?? []).toHaveLength(1)

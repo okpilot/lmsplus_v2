@@ -2,7 +2,7 @@
  * Red Team Spec: set_user_enrolments soft-deleted admin + concurrent calls (Vectors KF, KG, #1635).
  *
  * KF — a soft-deleted admin keeps a valid JWT and calls `set_user_enrolments` to enrol a
- *      same-org student. Defence: `is_admin()` filters `deleted_at IS NULL` → `not_admin`.
+ *      same-org student. Defence: the request check → `sign_in_ended`.
  *      Control arm: the same admin, active, makes the identical call and it succeeds.
  * KG — parallel identical calls race the "insert missing" step. Defence: the
  *      `FOR NO KEY UPDATE` row lock on the target user serialises them → every call
@@ -120,12 +120,16 @@ test.describe('Red Team: set_user_enrolments soft-deleted admin + race (KF, KG)'
       p_user_id: studentId,
       p_course_ids: [ATPL_A_ID],
     })
-    expect(attack.error?.message).toBe('not_admin')
+    expect(attack.error?.code).toBe('sign_in_ended')
     expect(await activeCourseIds()).toEqual([])
     expect(await auditCount()).toBe(before)
 
     await setAdminDeleted(false)
-    const control = await kfAdmin.rpc('set_user_enrolments', {
+    const restored = await createAuthenticatedClient(
+      E2E_REDTEAM_KF_ADMIN_EMAIL,
+      E2E_REDTEAM_KF_ADMIN_PASSWORD,
+    )
+    const control = await restored.rpc('set_user_enrolments', {
       p_user_id: studentId,
       p_course_ids: [ATPL_A_ID],
     })

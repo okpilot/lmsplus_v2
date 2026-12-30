@@ -1,10 +1,8 @@
 /**
  * Red Team Spec: direct writes by an admin to exam configurations and stored files.
  *   TL: a deactivated admin with a token from before the deactivation uploads, overwrites, moves and
- *       deletes a file of the own organisation. The SELECT rule of the store does not refuse: a
- *       listing with the token goes through it and shows the file after the deactivation. The write
- *       rules `question_images_admin_*` refuse. The overwrite is an upsert, and the INSERT rule
- *       refuses it first. The move is the write that reaches the UPDATE rule.
+ *       deletes a file of the own organisation. Each rule of the store needs a live sign-in
+ *       (`private.sign_in_is_live()`), so a listing shows no file and each write is refused.
  *       CONTROL: the same token does each write before the deactivation.
  *   TM: an admin of another organisation adds an exam configuration to this organisation, and adds
  *       and deletes a distribution by the id of a configuration of this organisation. The
@@ -12,6 +10,8 @@
  *       moves a configuration to the other organisation.
  *       CONTROL: an admin of this organisation passes each rule.
  *   TN: a deactivated admin with an old token does the writes of TM in the own organisation.
+ *       The API refuses it with `sign_in_ended`. The row rules refuse it too, past that check
+ *       (`asPerson`).
  *       CONTROL: the same token passes each rule before the deactivation.
  *   Limits of TM and TN: the refused delete (TM, TN) and the refused move of a configuration (TM)
  *       also need the SELECT rule, which has the same organisation and role test. The row rules of
@@ -19,7 +19,7 @@
  *       the same is true for the refused insert of a distribution (TM, TN).
  *       `packages/db/src/__integration__/row-rules.known.ts` holds these rules: DELETE and INSERT of
  *       the distributions, and WITH CHECK of the UPDATE of the configurations.
- *   Limit of TL and TN: the organisation test of these write rules also refuses a deactivated admin,
+ *   Limit of TN: the organisation test of these write rules also refuses a deactivated admin,
  *       because the SELECT rule of `users` hides the own row. `row-rules.known.ts` holds the role
  *       test.
  *
@@ -30,6 +30,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { asPerson } from '../../../../packages/db/src/__integration__/as-person'
 import { deleteExamConfigDistributions } from '../helpers/exam-config-cleanup'
 import { removeQuestionImages } from '../helpers/question-image-cleanup'
 import { getAdminClient } from '../helpers/supabase'
@@ -259,12 +260,10 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
     expect((await upload(service, survivor, 'original')).error).toBeNull()
     await setThrowawayDeleted(new Date().toISOString())
 
-    // A listing goes through the SELECT rule. The rule still shows the file, so it does not hold the
-    // writes below.
     const [folder, name] = survivor.split('/')
     const listing = await client.storage.from(BUCKET).list(folder, { search: name })
     expect(listing.error).toBeNull()
-    expect(listing.data?.map((file) => file.name)).toEqual([name])
+    expect(listing.data).toEqual([])
 
     const added = newPath()
     expect((await upload(client, added, 'forged')).error).not.toBeNull()
@@ -311,7 +310,32 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
     const client = await createAuthenticatedClient(THROWAWAY_EMAIL, THROWAWAY_PASSWORD)
 
     await expectAllowed(client, configId)
+    const rules = asPerson(throwawayId)
+    const insertConfig = `INSERT INTO exam_configs
+        (organization_id, subject_id, enabled, total_questions, time_limit_seconds, pass_mark)
+      VALUES ('${orgId}', '${topic.subject_id}', false, 20, 3600, 75)`
+    const insertDistribution = `INSERT INTO exam_config_distributions
+        (exam_config_id, topic_id, question_count)
+      VALUES ('${configId}', '${topic.id}', 5)`
+    const removeDistributions = `DELETE FROM exam_config_distributions
+      WHERE exam_config_id = '${configId}' RETURNING id`
+    expect((await rules.write(insertConfig)).error?.code).toBe(DUPLICATE_VALUE)
+    expect((await rules.write(insertDistribution)).error).toBeNull()
+    expect((await rules.rows(removeDistributions)).data).toHaveLength(1)
+
     await setThrowawayDeleted(new Date().toISOString())
-    await expectRefused(client, configId)
+    expect(await insertConfigCode(client)).toBe('sign_in_ended')
+    expect(await insertDistributionCode(client, configId)).toBe('sign_in_ended')
+    const seeded = await service.from('exam_config_distributions').insert(distributionRow(configId))
+    expect(seeded.error).toBeNull()
+    const removed = await client
+      .from('exam_config_distributions')
+      .delete()
+      .eq('exam_config_id', configId)
+    expect(removed.error?.code).toBe('sign_in_ended')
+    expect((await rules.write(insertConfig)).error?.code).toBe(REFUSED_BY_ROW_RULE)
+    expect((await rules.write(insertDistribution)).error?.code).toBe(REFUSED_BY_ROW_RULE)
+    expect(await rules.rows(removeDistributions)).toEqual({ data: [], error: null })
+    expect(await distributionIds(configId)).toHaveLength(1)
   })
 })

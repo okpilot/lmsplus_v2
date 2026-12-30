@@ -19,6 +19,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcResult } from './guards'
@@ -445,7 +446,7 @@ describe('RPC: get_vfr_rt_exam_results — guard errors', () => {
     if (softDeleteErr) throw new Error(`soft-delete setup: ${softDeleteErr.message}`)
 
     try {
-      const { error } = await studentClient.rpc('get_vfr_rt_exam_results', {
+      const { error } = await asPerson(studentId).rpc('get_vfr_rt_exam_results', {
         p_session_id: passingSessionId,
       })
       expect(error).not.toBeNull()
@@ -461,6 +462,7 @@ describe('RPC: get_vfr_rt_exam_results — guard errors', () => {
       if (restoreErr) {
         console.error('[soft-delete restore] student row left soft-deleted:', restoreErr.message)
       }
+      await signInAgain(studentClient)
     }
   })
 })

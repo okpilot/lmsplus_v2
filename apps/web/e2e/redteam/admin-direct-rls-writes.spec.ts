@@ -9,7 +9,8 @@
  *       `question_comments_delete_admin` has no `deleted_at` term.
  *       CONTROL: the same row, not soft-deleted.
  *   TK: a deactivated admin with a token from before the deactivation deletes a comment and updates
- *       a question and a subject. The SELECT rules hide the three rows from the deactivated admin.
+ *       a question and a subject. The API refuses it with `sign_in_ended`. The row rules refuse it
+ *       too, past that check (`asPerson`): the SELECT rules hide the three rows from the deactivated admin.
  *       The admin also inserts a subject with a code that exists. An insert with no row back does not
  *       use the SELECT rules, so its refusal comes from the write rule.
  *       CONTROL: the same token does each write before the deactivation. The insert then passes the
@@ -22,6 +23,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { asPerson } from '../../../../packages/db/src/__integration__/as-person'
 import { getAdminClient } from '../helpers/supabase'
 import { cleanupFixtures, createFixtureTracker } from './helpers/cleanup'
 import { createAuthenticatedClient } from './helpers/redteam-client'
@@ -179,25 +181,56 @@ test.describe('Red Team: admin direct row rule writes (TJ, TK, U)', () => {
         .update({ name: subject.name })
         .eq('id', question.subject_id)
         .select('id')
-      for (const r of [comment, edit, subjectEdit]) expect(r.error).toBeNull()
       return {
+        errors: [comment, edit, subjectEdit].map((r) => r.error?.code ?? null),
         comment: comment.data?.length,
         question: edit.data?.length,
         subject: subjectEdit.data?.length,
       }
     }
 
+    // The row rules, past the request check.
+    const throwaway = asPerson(throwawayId)
+    const changedByRowRules = async (commentId: string) => [
+      await throwaway.rows(`DELETE FROM question_comments WHERE id = '${commentId}' RETURNING id`),
+      await throwaway.rows(
+        `UPDATE questions SET difficulty = difficulty WHERE id = '${question.id}' RETURNING id`,
+      ),
+      await throwaway.rows(
+        `UPDATE easa_subjects SET name = name WHERE id = '${question.subject_id}' RETURNING id`,
+      ),
+    ]
+    const insertByRowRules = () =>
+      throwaway.write(
+        `INSERT INTO easa_subjects (code, name, short, sort_order)
+         VALUES (${[subject.code, subject.name, subject.short].map((v) => `'${v.replaceAll("'", "''")}'`).join(', ')}, ${subject.sort_order})`,
+      )
+
     // No `.select()`: the request asks for no row back.
     const insertErrorCode = async () =>
       (await client.from('easa_subjects').insert(subject)).error?.code
 
-    expect(await changedRows(await seedComment())).toEqual({ comment: 1, question: 1, subject: 1 })
+    expect(await changedRows(await seedComment())).toEqual({
+      errors: [null, null, null],
+      comment: 1,
+      question: 1,
+      subject: 1,
+    })
     expect(await insertErrorCode()).toBe(DUPLICATE_VALUE)
+    const allowedId = await seedComment()
+    expect((await changedByRowRules(allowedId)).map((r) => r.data)).toEqual([
+      [{ id: allowedId }],
+      [{ id: question.id }],
+      [{ id: question.subject_id }],
+    ])
+    expect((await insertByRowRules()).error?.code).toBe(DUPLICATE_VALUE)
 
     await setThrowawayDeleted(new Date().toISOString())
     const survivor = await seedComment()
-    expect(await changedRows(survivor)).toEqual({ comment: 0, question: 0, subject: 0 })
-    expect(await insertErrorCode()).toBe(REFUSED_BY_ROW_RULE)
+    expect((await changedRows(survivor)).errors).toEqual(Array(3).fill('sign_in_ended'))
+    expect(await insertErrorCode()).toBe('sign_in_ended')
+    expect(await changedByRowRules(survivor)).toEqual(Array(3).fill({ data: [], error: null }))
+    expect((await insertByRowRules()).error?.code).toBe(REFUSED_BY_ROW_RULE)
     expect(await commentExists(survivor)).toBe(true)
   })
 })

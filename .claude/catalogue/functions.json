@@ -112,20 +112,16 @@
       "uses": []
     },
     {
-      "id": "private.end_sign_ins",
+      "id": "private.end_sign_ins_on_status_change",
       "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
       "tags": ["database"],
-      "arguments": "p_user_id uuid",
-      "result": "void",
+      "arguments": "",
+      "result": "trigger",
       "language": "plpgsql",
       "securityDefiner": true,
       "settings": ["search_path=public, pg_temp"],
-      "grants": ["authenticated"],
-      "uses": [
-        { "id": "public.audit_events" },
-        { "id": "public.is_admin" },
-        { "id": "public.users" }
-      ]
+      "grants": [],
+      "uses": []
     },
     {
       "id": "private.get_own_voided_answers",
@@ -396,7 +392,7 @@
       "securityDefiner": true,
       "settings": ["search_path=public, pg_temp"],
       "grants": ["authenticated"],
-      "uses": []
+      "uses": [{ "id": "public.users", "by": "name" }]
     },
     {
       "id": "private.sitting_admin_guard",
@@ -1300,18 +1296,6 @@
         { "id": "public.internal_exam_codes" },
         { "id": "public.quiz_sessions" }
       ]
-    },
-    {
-      "id": "public.end_sign_ins",
-      "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
-      "tags": ["database"],
-      "arguments": "p_user_id uuid",
-      "result": "void",
-      "language": "sql",
-      "securityDefiner": false,
-      "settings": ["search_path=\"\""],
-      "grants": ["authenticated", "service_role"],
-      "uses": [{ "id": "private.end_sign_ins", "by": "name" }]
     },
     {
       "id": "public.enforce_answer_blank_index_shape",

@@ -28,7 +28,6 @@ export const CHANGES_DATA = [
   'public.edit_sitting_incident',
   'public.end_finished_attempt_misconduct',
   'public.end_internal_attempt',
-  'public.end_sign_ins',
   'public.extend_internal_attempt',
   'public.finish_quiz_session',
   'public.issue_sitting_exam_codes',

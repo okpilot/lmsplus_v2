@@ -1271,7 +1271,7 @@ ORDER BY deleted_at DESC;
 | `easa_subjects/topics/subtopics` | Yes (soft) | `soft_delete_syllabus_item` only (audited `syllabus.item_deleted`, refused while in use); no DELETE for `authenticated` |
 | `courses` | No | Global reference data, never deleted |
 | `quiz_drafts` | Hard DELETE (approved exception) | Disposable temp storage; no recovery value |
-| `auth.sessions` | Hard DELETE (approved exception) | A deactivation cancels the open sign-ins (`end_sign_ins`); migration `20261230000100` does it once, without an event, for persons who are deactivated already; the event log stays |
+| `auth.sessions` | Hard DELETE (approved exception) | A deactivation and a reactivation delete the open sign-ins (`trg_users_end_sign_ins`); migration `20261230000100` does it once for persons who are deactivated already; the event log stays |
 | `flagged_questions` | Yes (soft) | Unflag = set deleted_at; flags referenced in quiz filter queries |
 | `exam_configs` | Yes | Per-subject exam configuration; soft-deleted when org removes exam mode; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`) |
 | `exam_config_distributions` | Hard DELETE (approved exception) | No `deleted_at`; replaced atomically by `upsert_exam_config` RPC. Also cascades from parent `exam_configs` via `ON DELETE CASCADE`. RLS policies (admin SELECT/INSERT/DELETE) filter `ec.deleted_at IS NULL` on the parent join (mig 083), so direct PostgREST access to distributions of a soft-deleted exam config is blocked at the policy layer; `upsert_exam_config` runs as owner `postgres` (BYPASSRLS), so the replace-on-save flow is unaffected |
@@ -1327,7 +1327,6 @@ verb_noun pattern:
   soft_delete_syllabus_item  ← write, admin-only: soft-delete an easa_subjects/topics/subtopics row, refused while in use, audit syllabus.item_deleted (mig 20261107000100)
   record_login_instructions_sent   ← write, admin-only: stamp `users.login_instructions_sent_at = now()` + `temp_password_expires_at = now() + 7 days` (marker, see `users` columns) on a student/instructor row in the admin's org + audit `user.login_instructions_sent` (SECURITY DEFINER, mig 20260925000100, login-instructions-email feature); guard set mirrors record_internal_exam_code_emailed per security.md rule 11c
   set_user_identity          ← write, admin-only: name and date of birth, each when given, of one live same-org user; the triggers on `users` check and record the change (caller-rights wrapper of `private.set_user_identity`, migs 20261223000100, 20261223000300 #2319)
-  end_sign_ins               ← write, admin-only: ends each sign-in of one live same-org user (caller-rights wrapper of `private.end_sign_ins`, mig 20261230000100 #2397)
   get_identity_step          ← read, any signed-in user: 'step' | 'exam' | 'done' | NULL for the identity step (SECURITY INVOKER, mig 20261223000100 #2319)
   set_user_enrolments        ← write, admin-only: replace one same-org user's active course enrolments with `p_course_ids` (soft-deletes the rest, inserts missing; `NULL` keeps the current set), audit `user.enrolments_changed`; for a non-admin/instructor target, on every call soft-deletes (`deleted_at`, `active_device_id` NULL) its open `quiz_sessions` and clears `saved_at` of its saved quizzes whose `subject_id` or `config.question_ids` fall outside the final enrolment set (SECURITY DEFINER, mig 20261027000100 #1635, mig 20261028000500 #1637)
   create_student_group       ← write, admin-only: insert an org-scoped group (trimmed name 1-80, description ≤500), audit `student_group.created`; `group_name_taken` on a case-insensitive active-name clash (SECURITY DEFINER, mig 20261115000200 #1776)
@@ -1775,14 +1774,6 @@ Admin-only write of the name and the date of birth, each when given, of one user
 **Tokens:** `not_authenticated`; `not_admin`; `admin_not_found`; `user_not_found` (unknown, deactivated or other organisation); `invalid_input` and `live_exam_in_progress` (an administrator who changes the own row during an own internal exam) from `trg_users_guard_identity`. A date before 1900 raises the CHECK error.
 
 **Record:** `user_identity_changes`, no `audit_events` row: the metadata of an event holds no name (R-LOG-01).
-
-##### `end_sign_ins(p_user_id)` (migration `20261230000100`, #2397)
-
-Admin-only. Deletes the rows of one user in `auth.sessions`, so `api_guard.check_request()` refuses the tokens of that user at the next request. `public.end_sign_ins` is SECURITY INVOKER and calls `private.end_sign_ins` (SECURITY DEFINER). Returns `void`. Caller: `toggleStudentStatus`, after the ban.
-
-**Tokens:** `not_authenticated`; `not_admin`; `admin_not_found`; `user_not_found` (unknown, deactivated or other organisation).
-
-**Audit payload:** `event_type = 'user.sign_ins_ended'`, `resource_type = 'user'`, `resource_id = p_user_id`, `metadata = { sign_ins_ended }`, the number of deleted rows. No event when the number is 0.
 
 ##### `get_identity_step()` (migration `20261223000100`, #2319)
 
@@ -2589,13 +2580,13 @@ AS $$ SELECT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (SELECT auth.uid(
 
 #### `private.sign_in_is_live()` — Live sign-in check helper
 
-Returns `boolean`. `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp` (migration `20261230000100`, #2397). True when `auth.sessions` holds the row of the claim `session_id` for `auth.uid()` and its `not_after` is NULL or later than now. A missing or malformed claim gives false. EXECUTE: `authenticated` only. Callers: `api_guard.check_request()` and the four `question_images_*` policies on `storage.objects`, because storage does not run the request check.
+Returns `boolean`. `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp` (migration `20261230000100`, #2397). True when `auth.sessions` holds the row of the claim `session_id` for `auth.uid()`, its `not_after` is NULL or later than now, and the person has a live row in `users`. A missing or malformed claim gives false. EXECUTE: `authenticated` only. Callers: `api_guard.check_request()` and the four `question_images_*` policies on `storage.objects`, because storage does not run the request check.
 
 #### `api_guard.check_request()` — the check before each API request
 
 `SECURITY INVOKER`, `STABLE` (migration `20261230000100`, #2397). PostgREST runs it before each request (`pgrst.db_pre_request` of the role `authenticator`). For the role `authenticated` without a live sign-in it raises `PGRST`: status 401, code `sign_in_ended`, message `not_authenticated`. Other roles pass. The schema `api_guard` holds only this function; `anon`, `authenticated` and `service_role` have USAGE and EXECUTE.
 
-To switch it off: `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';`
+To switch it off: `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';` While it is off, a deactivated person can sign in and read what has no active check of its own. Ban each deactivated person for that time. A reactivation lifts the ban.
 
 #### `record_login` — audit login events (CAA compliance)
 
@@ -3298,6 +3289,7 @@ A wider profile edit: R-ACCESS-07, `.claude/skills/supabase-rls/access-rules.md`
 | `check_draft_limit` | `quiz_drafts` | DB-enforced max drafts per student; fires only for service-role inserts since #1463 (migration 021; `SET search_path = public` added in `20260430000007` — closes #588; `20260430000011` adds `pg_advisory_xact_lock(hashtext(NEW.student_id::text))` to serialize the 20-draft cap check under concurrency — PR #599 CR root-cause fix) |
 | `trg_protect_users_sensitive_columns` | `users` | Blocks role/org/deleted_at changes (20260316000041) |
 | `trg_users_guard_identity`, `trg_users_confirm_date_of_birth`, `trg_users_record_identity_change` | `users` | Name and date of birth: refusal during an internal exam, confirmation, list of changes (20261223000100) |
+| `trg_users_end_sign_ins` | `users` | AFTER UPDATE OF `deleted_at`, only when the value changes: deletes the rows of the person in `auth.sessions`; a reactivation also sets `auth.users.banned_until` to NULL. Function `private.end_sign_ins_on_status_change()`, SECURITY DEFINER, no EXECUTE for a client role (20261230000100, #2397) |
 | `trg_block_exam_config_reactivation` | `exam_configs` | Blocks `UPDATE SET deleted_at = NULL` (unconditional — no role exemption); enforces that reactivation goes through `upsert_exam_config`, whose UPDATE branch never writes `deleted_at` (mig 089, #755) |
 | `trg_exam_config_sitting_block` | `exam_configs` | BEFORE UPDATE OF `enabled`, `deleted_at`, `subject_id`, `organization_id`: raises `exam_config_in_use` when disabling, soft-deleting or moving (subject or org) a config while a live entry for (org, subject) sits in a live scheduled or open sitting whose day has not ended. Re-enable and parameter edits are not blocked (`private.trg_exam_config_sitting_block`, mig `20261116002700`, #1777) |
 | `exam_sitting_entries_subject_id_live_parent_ins` / `_upd` | `exam_sitting_entries` | AFTER INSERT / AFTER UPDATE OF `subject_id`, `deleted_at` (also re-checks on restore): `syllabus_live_parent('easa_subjects','subject_id')` rejects an entry pointing at a soft-deleted subject (mig `20261116002800` #1777) |

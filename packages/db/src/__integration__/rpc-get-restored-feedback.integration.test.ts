@@ -1,4 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { clearActiveSessions } from './cleanup'
 import { requireRpcResult } from './guards'
 import {
@@ -169,7 +171,7 @@ describe('RPC: get_restored_feedback', () => {
       .eq('id', f.studentId)
     expect(offErr).toBeNull()
     try {
-      const { error } = await restore(sessionId)
+      const { error } = await restore(sessionId, asPerson(f.studentId) as unknown as SupabaseClient)
       expect(error?.message).toContain('user_not_found_or_inactive')
     } finally {
       const { error } = await f.admin
@@ -177,6 +179,7 @@ describe('RPC: get_restored_feedback', () => {
         .update({ deleted_at: null })
         .eq('id', f.studentId)
       if (error) console.error('[reactivate student]', error.message)
+      await signInAgain(f.student)
     }
   })
 

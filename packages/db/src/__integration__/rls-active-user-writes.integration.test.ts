@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedQuestions, seedReferenceData } from './seed'
@@ -7,8 +8,9 @@ import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient }
 
 /**
  * A student whose users row is soft-deleted but whose JWT is still unexpired
- * must not be able to write through RLS. Each deactivated-arm negative is
- * paired with a control arm (same client, user restored) on a separate row.
+ * must not be able to write through RLS. The API refuses that person before a row rule runs, so the
+ * proof goes past the request check (`asPerson`). Each deactivated-arm negative is paired with a
+ * control arm (same path, user restored) on a separate row.
  */
 describe('RLS: student writes require an active user', () => {
   const admin = getAdminClient()
@@ -112,7 +114,6 @@ describe('RLS: student writes require an active user', () => {
     })
     ;[q0, q1, q2, q3] = seeded.questionIds as [string, string, string, string]
 
-    // Sign in BEFORE deactivation: the token stays valid, which is the window under test.
     student = await getAuthenticatedClient({
       email: `student-activew-${suffix}@test.local`,
       password: 'test-pass-123',
@@ -165,9 +166,9 @@ describe('RLS: student writes require an active user', () => {
   describe('deactivated student with a live token', () => {
     it('cannot flag a question', async () => {
       await setDeactivated(true)
-      const { error } = await student
-        .from('flagged_questions')
-        .insert({ student_id: studentId, question_id: q2 })
+      const { error } = await asPerson(studentId).write(
+        `INSERT INTO flagged_questions (student_id, question_id) VALUES ('${studentId}', '${q2}')`,
+      )
       expect(error?.code).toBe('42501')
       expect(await flagDeletedAt(q2)).toBeUndefined()
     })
@@ -178,12 +179,9 @@ describe('RLS: student writes require an active user', () => {
       expect(await flagDeletedAt(q0)).toBeNull()
       await setDeactivated(true)
 
-      const { data, error } = await student
-        .from('flagged_questions')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('student_id', studentId)
-        .eq('question_id', q0)
-        .select('question_id')
+      const { data, error } = await asPerson(studentId).rows(
+        `UPDATE flagged_questions SET deleted_at = now() WHERE student_id = '${studentId}' AND question_id = '${q0}' RETURNING question_id`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(0)
       expect(await flagDeletedAt(q0)).toBeNull()
@@ -191,9 +189,9 @@ describe('RLS: student writes require an active user', () => {
 
     it('cannot post a comment', async () => {
       await setDeactivated(true)
-      const { error } = await student
-        .from('question_comments')
-        .insert({ question_id: q0, user_id: studentId, body: `denied ${suffix}` })
+      const { error } = await asPerson(studentId).write(
+        `INSERT INTO question_comments (question_id, user_id, body) VALUES ('${q0}', '${studentId}', 'denied ${suffix}')`,
+      )
       expect(error?.code).toBe('42501')
       const { data, error: readErr } = await admin
         .from('question_comments')
@@ -210,7 +208,9 @@ describe('RLS: student writes require an active user', () => {
       const id = await seedComment(`read-denied ${suffix}`)
       await setDeactivated(true)
 
-      const { data, error } = await student.from('question_comments').select('id').eq('id', id)
+      const { data, error } = await asPerson(studentId).rows(
+        `SELECT id FROM question_comments WHERE id = '${id}'`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(0)
       const { data: seen, error: seenErr } = await admin
@@ -225,7 +225,9 @@ describe('RLS: student writes require an active user', () => {
       const id = await seedDraft()
       await setDeactivated(true)
 
-      const { data, error } = await student.from('quiz_drafts').delete().eq('id', id).select('id')
+      const { data, error } = await asPerson(studentId).rows(
+        `DELETE FROM quiz_drafts WHERE id = '${id}' RETURNING id`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(0)
       const { data: after, error: readErr } = await admin
@@ -246,11 +248,9 @@ describe('RLS: student writes require an active user', () => {
       expect(before).toMatchObject({ id: sessionId, deleted_at: null, ended_at: null })
       await setDeactivated(true)
 
-      const { data, error } = await student
-        .from('quiz_sessions')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('id', sessionId)
-        .select('id')
+      const { data, error } = await asPerson(studentId).rows(
+        `UPDATE quiz_sessions SET deleted_at = now() WHERE id = '${sessionId}' RETURNING id`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(0)
       const { data: after, error: readErr } = await admin
@@ -263,41 +263,35 @@ describe('RLS: student writes require an active user', () => {
     })
   })
 
-  describe('active student, same client (control)', () => {
+  describe('active student, same path (control)', () => {
     it('can flag and unflag a question', async () => {
       await setDeactivated(false)
-      const { error: insErr } = await student
-        .from('flagged_questions')
-        .insert({ student_id: studentId, question_id: q3 })
+      const { error: insErr } = await asPerson(studentId).write(
+        `INSERT INTO flagged_questions (student_id, question_id) VALUES ('${studentId}', '${q3}')`,
+      )
       expect(insErr).toBeNull()
       expect(await flagDeletedAt(q3)).toBeNull()
 
       await seedFlag(q1)
-      const { data, error } = await student
-        .from('flagged_questions')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('student_id', studentId)
-        .eq('question_id', q1)
-        .select('question_id')
+      const { data, error } = await asPerson(studentId).rows(
+        `UPDATE flagged_questions SET deleted_at = now() WHERE student_id = '${studentId}' AND question_id = '${q1}' RETURNING question_id`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
     })
 
     it('can post and delete its own comment', async () => {
       await setDeactivated(false)
-      const { data: posted, error: postErr } = await student
-        .from('question_comments')
-        .insert({ question_id: q0, user_id: studentId, body: `ok ${suffix}` })
-        .select('id')
+      const { data: posted, error: postErr } = await asPerson(studentId).rows(
+        `INSERT INTO question_comments (question_id, user_id, body) VALUES ('${q0}', '${studentId}', 'ok ${suffix}') RETURNING id`,
+      )
       expect(postErr).toBeNull()
       expect(posted).toHaveLength(1)
 
       const id = await seedComment(`own-active ${suffix}`)
-      const { data, error } = await student
-        .from('question_comments')
-        .delete()
-        .eq('id', id)
-        .select('id')
+      const { data, error } = await asPerson(studentId).rows(
+        `DELETE FROM question_comments WHERE id = '${id}' RETURNING id`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
     })
@@ -305,7 +299,9 @@ describe('RLS: student writes require an active user', () => {
     it('can read comments', async () => {
       await setDeactivated(false)
       const id = await seedComment(`read-ok ${suffix}`)
-      const { data, error } = await student.from('question_comments').select('id').eq('id', id)
+      const { data, error } = await asPerson(studentId).rows(
+        `SELECT id FROM question_comments WHERE id = '${id}'`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
     })
@@ -313,7 +309,9 @@ describe('RLS: student writes require an active user', () => {
     it('can delete its own quiz draft', async () => {
       await setDeactivated(false)
       const id = await seedDraft()
-      const { data, error } = await student.from('quiz_drafts').delete().eq('id', id).select('id')
+      const { data, error } = await asPerson(studentId).rows(
+        `DELETE FROM quiz_drafts WHERE id = '${id}' RETURNING id`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
     })
@@ -322,11 +320,9 @@ describe('RLS: student writes require an active user', () => {
     // control arm reuses the row the deactivated arm proved unchanged.
     it('can discard its own live session', async () => {
       await setDeactivated(false)
-      const { data, error } = await student
-        .from('quiz_sessions')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('id', sessionId)
-        .select('id')
+      const { data, error } = await asPerson(studentId).rows(
+        `UPDATE quiz_sessions SET deleted_at = now() WHERE id = '${sessionId}' RETURNING id`,
+      )
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
     })
@@ -340,6 +336,7 @@ describe('RLS: student writes require an active user', () => {
         .insert({ student_id: studentId, question_id: q0 })
       expect(seedErr).toBeNull()
 
+      await signInAgain(student)
       const { data: rows, error: readErr } = await student
         .from('fsrs_cards')
         .select('question_id')

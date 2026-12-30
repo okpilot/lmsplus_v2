@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData, clearActiveSessions } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcResult } from './guards'
@@ -339,10 +340,10 @@ describe('RPC: check_non_mc_answer — ordering grading + guards', () => {
         .update({ deleted_at: new Date().toISOString() })
         .eq('id', delStudentId)
       if (delErr) throw new Error(`soft-delete: ${delErr.message}`)
-      const { error } = await delClient.rpc('check_non_mc_answer', {
+      const { error } = await asPerson(delStudentId).rpc('check_non_mc_answer', {
         p_question_id: orderingId,
         p_session_id: delSessionId,
-        p_order: CANONICAL_IDS,
+        p_order: JSON.stringify(CANONICAL_IDS),
       })
       expect(error).not.toBeNull()
       expect(error?.message).toContain('user_not_found_or_inactive')

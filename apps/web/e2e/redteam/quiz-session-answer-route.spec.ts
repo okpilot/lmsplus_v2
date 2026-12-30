@@ -10,7 +10,7 @@
  * SD: the student's ended, saved and discarded sessions while an internal exam is live.
  * Expected: `answer: null`. CONTROL: the same reads return the answer with no live exam and with
  * a live mock exam; the live internal exam's own answer is returned.
- * SE: a Discovery session and a student soft-deleted after login. Expected: 404 `not_found`.
+ * SE: a Discovery session: 404 `not_found`. A student soft-deleted after login: 401.
  * CONTROL: a quick_quiz session and the same session before the soft delete return 200.
  *
  * Hermetic: marker-named students; afterEach soft-deletes every marker session and restores the
@@ -339,7 +339,7 @@ test.describe('Red Team: session-answer route gates (SB, SC, SD, SE)', () => {
     }
   })
 
-  test('SE: a Discovery session and a student deactivated after login get 404', async ({
+  test('SE: a Discovery session gets 404; a student deactivated after login gets 401', async ({
     browser,
   }) => {
     const ctx = await login(browser, LEAVER)
@@ -375,7 +375,7 @@ test.describe('Red Team: session-answer route gates (SB, SC, SD, SE)', () => {
         .select('id')
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
-      await denied(await ctx.request.get(url(live, q1)), 404, 'not_found')
+      await denied(await ctx.request.get(url(live, q1)), 401, 'unauthenticated')
     } finally {
       await ctx.close()
     }

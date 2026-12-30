@@ -5,7 +5,8 @@
  * internal exam codes — for an egmont sitting holding one live issued code, as a cross-org admin, an
  * egmont student and a soft-deleted egmont admin with a live JWT.
  * Expected: no response body carries the plaintext code; the cross-org admin gets the admin
- * not-found boundary, the student and the soft-deleted admin get requireAdmin's redirect.
+ * not-found boundary, the student gets the redirect of requireAdmin and the soft-deleted admin the
+ * redirect to the sign-out address.
  * CONTROL: the egmont admin receives the plaintext code on the same path.
  *
  * Hermetic: throwaway student and soft-deleted admin; sitting carries the E2E seed marker;
@@ -40,6 +41,7 @@ const SITTING_PATH = '/app/admin/internal-exams/sittings'
 // notFound() after the shell streamed: Next appends a noindex robots meta.
 const NOT_FOUND = /<meta name="robots" content="noindex"\/>/
 const REDIRECT = /NEXT_REDIRECT;(?:replace|push);\/app\/dashboard;/
+const SIGNOUT = /NEXT_REDIRECT;(?:replace|push);\/auth\/signout;/
 
 const MZ_STUDENT_EMAIL = 'redteam-mz-student@lmsplus.local'
 const MZ_STUDENT_PASSWORD = 'redteam-mz-student-2026!'
@@ -215,7 +217,7 @@ test.describe('Red Team: print-codes page IDOR (MZ)', () => {
 
     const cross = await signIn(browser, crossAdmin)
     const stu = await signIn(browser, student)
-    // Signed in while live, then soft-deleted: the JWT outlives the profile row.
+    // Signed in while live, then soft-deleted: the cookies stay.
     const soft = await signIn(browser, softAdmin)
     const { data: del, error: delErr } = await admin
       .from('users')
@@ -229,14 +231,14 @@ test.describe('Red Team: print-codes page IDOR (MZ)', () => {
       expect(c.body, 'cross not-found').toMatch(NOT_FOUND)
       expect(c.body, 'cross code').not.toContain(plaintextCode)
 
-      for (const [who, ctx] of [
-        ['student', stu],
-        ['soft-deleted admin', soft],
+      for (const [who, ctx, redirect] of [
+        ['student', stu, REDIRECT],
+        ['soft-deleted admin', soft, SIGNOUT],
       ] as const) {
         // The admin layout shell streams first, so requireAdmin's redirect travels in a 200 body.
         const r = await fetchPrint(ctx, sittingId)
         expect(r.status, `${who} status`).toBe(200)
-        expect(r.body, `${who} redirect`).toMatch(REDIRECT)
+        expect(r.body, `${who} redirect`).toMatch(redirect)
         expect(r.body, `${who} code`).not.toContain(plaintextCode)
       }
       // CONTROL (in-test): the same path still prints the code for the owning org's admin.

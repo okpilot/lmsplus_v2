@@ -2,8 +2,9 @@
  * Red Team Spec: offboarded author + foreign-session notes (Vectors PB, PC, #1778)
  *
  * PB: invigilator E writes a note and an incident, then is deactivated (users.deleted_at) and,
- * separately, demoted to student. With the JWT issued while active, E calls every note/incident
- * writer and reader. Expected: `not_staff` for every call; rows unchanged; no audit row after the
+ * separately, demoted to student. E calls every note/incident
+ * writer and reader. Expected: `not_authenticated` for every call of the
+ * deactivated E, `not_staff` for every call of the demoted E; rows unchanged; no audit row after the
  * control. CONTROL: active E adds/edits; after restore E edits again.
  *
  * PC: E invigilates the student's internal-exam attempt and targets the same student's quick_quiz
@@ -246,11 +247,14 @@ test.describe('Red Team: offboarded author and foreign-session notes (PB, PC)', 
     const auditBefore = await auditCount(admin, insEId, [sessionId, sid])
     expect(auditBefore).toBe(3)
 
-    for (const [label, patch] of [
-      ['deactivated', { deleted_at: new Date().toISOString() }],
-      ['demoted', { deleted_at: null, role: 'student' }],
+    for (const [label, patch, token] of [
+      ['deactivated', { deleted_at: new Date().toISOString() }, /^not_authenticated$/],
+      ['demoted', { deleted_at: null, role: 'student' }, /not_staff/],
     ] as const) {
       await setUser(admin, insEId, patch)
+      // The restore ended the sign-in too, so E signs in again.
+      if (patch.deleted_at === null)
+        insE = await createAuthenticatedClient(INS_E.email, INS_E.password)
       const probes: [string, Record<string, unknown>][] = [
         ['add_attempt_note', { p_session_id: sessionId, p_text: `${MARKER} x` }],
         ['add_sitting_incident', { p_sitting_id: sid, p_category: 'other', p_text: `${MARKER} x` }],
@@ -266,7 +270,7 @@ test.describe('Red Team: offboarded author and foreign-session notes (PB, PC)', 
         ['list_invigilation_roster', { p_sitting_id: sid, p_limit: 50, p_offset: 0 }],
       ]
       for (const [fn, args] of probes) {
-        expect(await call(insE, fn, args), `${label} ${fn}`).toMatch(/not_staff/)
+        expect(await call(insE, fn, args), `${label} ${fn}`).toMatch(token)
       }
     }
 
@@ -274,7 +278,7 @@ test.describe('Red Team: offboarded author and foreign-session notes (PB, PC)', 
     expect(await incidentsOf(admin, sid)).toEqual(incidentsBefore)
     expect(await auditCount(admin, insEId, [sessionId, sid])).toBe(auditBefore)
 
-    // CONTROL: restored E edits again on the same JWT.
+    // CONTROL: restored E edits again.
     await setUser(admin, insEId, { deleted_at: null, role: 'instructor' })
     expect(
       await call(insE, 'edit_attempt_note', { p_note_id: noteId, p_text: `${MARKER} e2` }),

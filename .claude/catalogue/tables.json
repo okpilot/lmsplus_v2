@@ -3434,6 +3434,11 @@
           "definition": "CREATE TRIGGER trg_users_confirm_date_of_birth BEFORE UPDATE OF date_of_birth ON public.users FOR EACH ROW EXECUTE FUNCTION private.confirm_own_date_of_birth()"
         },
         {
+          "name": "trg_users_end_sign_ins",
+          "function": "private.end_sign_ins_on_status_change",
+          "definition": "CREATE TRIGGER trg_users_end_sign_ins AFTER UPDATE OF deleted_at ON public.users FOR EACH ROW WHEN ((old.deleted_at IS DISTINCT FROM new.deleted_at)) EXECUTE FUNCTION private.end_sign_ins_on_status_change()"
+        },
+        {
           "name": "trg_users_guard_identity",
           "function": "private.guard_user_identity",
           "definition": "CREATE TRIGGER trg_users_guard_identity BEFORE UPDATE OF full_name, date_of_birth ON public.users FOR EACH ROW EXECUTE FUNCTION private.guard_user_identity()"

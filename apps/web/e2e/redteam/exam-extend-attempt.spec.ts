@@ -4,8 +4,8 @@
  *
  * QH: running attempt in a sitting invigilated by C, reassigned to D. Callers: anon, the owning
  * student, same-org non-invigilator instructor B, cross-org admin, reassigned-away C, D deactivated,
- * D demoted (live JWT). D with p_seconds outside {300,600,900}. Expected: anon 42501; student and
- * offboarded D `not_staff`; B, cross admin, C `sitting_not_found`; bad seconds `invalid_input`;
+ * D demoted. D with p_seconds outside {300,600,900}. Expected: anon 42501; student and
+ * demoted D `not_staff`; deactivated D `not_authenticated`; B, cross admin, C `sitting_not_found`; bad seconds `invalid_input`;
  * extra_seconds 0, no time_extended audit row.
  * CONTROL: restored D +300 returns 300; extra_seconds 300; one audit row by D.
  *
@@ -230,18 +230,21 @@ test.describe('Red Team: extend_internal_attempt (QH, QI, QJ, QK)', () => {
       const r = await call(insD, 'extend_internal_attempt', extArgs(sessionId, seconds, 'bad'))
       expect(r.err?.message, `seconds ${seconds}`).toMatch(/invalid_input/)
     }
-    for (const [label, patch] of [
-      ['deactivated D', { deleted_at: new Date().toISOString() }],
-      ['demoted D', { deleted_at: null, role: 'student' }],
+    for (const [label, patch, token] of [
+      ['deactivated D', { deleted_at: new Date().toISOString() }, /^not_authenticated$/],
+      ['demoted D', { deleted_at: null, role: 'student' }, /not_staff/],
     ] as const) {
       await setUser(admin, insDId, patch)
+      // The restore ended the sign-in too, so D signs in again.
+      if (patch.deleted_at === null)
+        insD = await createAuthenticatedClient(INS_D.email, INS_D.password)
       const r = await call(insD, 'extend_internal_attempt', extArgs(sessionId, 300, label))
-      expect(r.err?.message, label).toMatch(/not_staff/)
+      expect(r.err?.message, label).toMatch(token)
     }
     expect(await extraOf(admin, sessionId)).toBe(0)
     expect(await extendAudits(admin, sessionId)).toEqual([])
 
-    // CONTROL: restored D, same JWT, extends by 300.
+    // CONTROL: restored D extends by 300.
     await setUser(admin, insDId, { deleted_at: null, role: 'instructor' })
     const ok = await call(insD, 'extend_internal_attempt', extArgs(sessionId, 300, 'D'))
     expect(ok.err).toBeNull()

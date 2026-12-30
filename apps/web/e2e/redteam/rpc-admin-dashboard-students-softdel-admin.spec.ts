@@ -1,6 +1,6 @@
 /**
  * Red Team Vector PN: get_admin_dashboard_students (latest body mig 20261207000100) called by a
- * soft-deleted admin holding a still-valid JWT must raise `forbidden` with null data.
+ * soft-deleted admin holding a still-valid JWT must get `sign_in_ended` with null data.
  * Control: the same token returns the org roster including the seeded students before the soft-delete.
  * Dedicated throwaway admin: revived in beforeAll, left soft-deleted by afterAll.
  */
@@ -62,7 +62,7 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
     if (!data?.length) throw new Error('afterAll soft-delete throwaway admin: no row updated')
   })
 
-  test('PN: a soft-deleted admin with a still-valid JWT is forbidden', async () => {
+  test('PN: a soft-deleted admin with a still-valid JWT is refused', async () => {
     const rows = await fetchFullRoster(softDelAdminClient, { p_status: 'active' })
     for (const id of seededIds) {
       const row = rows.find((r) => r.id === id)
@@ -88,7 +88,7 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
       expect(row?.deleted_at).toBeNull()
     }
 
-    let post: { data: unknown; message: string } | null = null
+    let post: { data: unknown; code: string | undefined } | null = null
     let finalDeleteError: string | null = null
     try {
       const { data: del, error: delErr } = await admin
@@ -100,7 +100,7 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
       expect(delErr).toBeNull()
       expect(del?.length).toBe(1)
       const r = await softDelAdminClient.rpc(RPC, args)
-      post = { data: r.data, message: r.error?.message ?? '' }
+      post = { data: r.data, code: r.error?.code }
     } finally {
       const { data, error } = await admin
         .from('users')
@@ -111,7 +111,7 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
       else if (!data?.length) finalDeleteError = 'soft-delete matched no rows'
     }
     expect(post).not.toBeNull()
-    expect(post?.message).toMatch(/forbidden/i)
+    expect(post?.code).toBe('sign_in_ended')
     expect(post?.data).toBeNull()
     expect(finalDeleteError).toBeNull()
   })

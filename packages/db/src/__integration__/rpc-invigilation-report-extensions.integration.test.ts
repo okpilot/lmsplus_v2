@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { psql } from './psql'
@@ -324,6 +325,7 @@ describe('RPC: list_invigilation_report_extensions', () => {
           .select('id'),
         'restore granter',
       )
+      await signInAgain(clients.a1 as Client)
     }
   })
 

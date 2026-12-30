@@ -10,8 +10,7 @@
  * code id, every element has exactly {id, admitted, sittingStatus}, no plaintext code; admitting
  * the victim flips only the victim's `admitted`. CONTROL: the peer sees its own row.
  *
- * OK: a student soft-deleted with a live session polls the route. Expected: 403 `inactive`, no
- * rows. CONTROL: 200 with the row before the soft delete.
+ * OK: a student soft-deleted with a live session polls the route. Expected: 401, no rows. CONTROL: 200 with the row before the soft delete.
  *
  * Hermetic: marker-named students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach restores the
  * OK student's deleted_at and soft-deletes codes, entries, candidates, sittings
@@ -265,7 +264,7 @@ test.describe('Red Team: entry-status route gates (OI, OJ, OK)', () => {
     }
   })
 
-  test('OK: a soft-deleted student with a live session gets 403 inactive and no rows', async ({
+  test('OK: a soft-deleted student with a live session gets 401 and no rows', async ({
     browser,
   }) => {
     const { byUser } = await sittingWithCodes([LEAVER])
@@ -287,9 +286,9 @@ test.describe('Red Team: entry-status route gates (OI, OJ, OK)', () => {
 
       const res = await ctx.request.get(URL)
       const text = await res.text()
-      expect(res.status()).toBe(403)
+      expect(res.status()).toBe(401)
       expect(res.headers()['cache-control']).toBe(NO_STORE)
-      expect(JSON.parse(text)).toEqual({ error: 'inactive' })
+      expect(JSON.parse(text)).toEqual({ error: 'unauthenticated' })
       expect(text).not.toContain(own.codeId)
     } finally {
       await ctx.close()

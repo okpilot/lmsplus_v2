@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedReferenceData } from './seed'
@@ -341,6 +342,7 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
   beforeAll(async () => {
     w = await buildWorld('nti')
     await w.setUser(w.u.a2, { deleted_at: new Date().toISOString() })
+    w.c.a2 = asPerson(w.u.a2) as unknown as typeof w.c.a2
   })
   afterAll(async () => {
     await w?.teardown()
@@ -530,9 +532,11 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     expect(token(await addNote(w.c.a2, sc.sess, 'x'))).toBe('not_staff')
     await w.setUser(w.u.i3, { deleted_at: new Date().toISOString() })
     try {
-      expect(token(await addNote(w.c.i3, sc.sess, 'x'))).toBe('not_staff')
+      const gone = asPerson(w.u.i3) as unknown as typeof w.c.i3
+      expect(token(await addNote(gone, sc.sess, 'x'))).toBe('not_staff')
     } finally {
       await w.setUser(w.u.i3, { deleted_at: null })
+      await signInAgain(w.c.i3)
     }
     expect(await notesOf(sc.sess)).toHaveLength(0)
   })
@@ -991,9 +995,11 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     expect(token(await delNote(w.c.anon, nid))).toMatch(/permission denied/)
     await w.setUser(w.u.i1, { deleted_at: new Date().toISOString() })
     try {
-      expect(token(await editNote(w.c.i1, nid, 'x'))).toBe('not_staff')
+      const gone = asPerson(w.u.i1) as unknown as typeof w.c.i1
+      expect(token(await editNote(gone, nid, 'x'))).toBe('not_staff')
     } finally {
       await w.setUser(w.u.i1, { deleted_at: null })
+      await signInAgain(w.c.i1)
     }
     expect(await noteById(nid)).toEqual(before)
   })

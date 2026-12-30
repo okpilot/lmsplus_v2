@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { clearActiveSessions } from './cleanup'
 import { requireRpcResult } from './guards'
 import {
@@ -201,9 +202,10 @@ describe('RPC: quiz progress — closed sessions, ownership, takeover, privilege
       .eq('id', f.studentId)
     expect(deactivateErr).toBeNull()
     try {
-      const write = await saveAs(f.student, sessionId, f.mcIds[1]!, DEVICE_A)
+      const gone = asPerson(f.studentId) as unknown as typeof f.student
+      const write = await saveAs(gone, sessionId, f.mcIds[1]!, DEVICE_A)
       expect(write.error?.message).toContain('user_not_found_or_inactive')
-      const read = await f.student.rpc('get_quiz_progress', { p_session_id: sessionId })
+      const read = await gone.rpc('get_quiz_progress', { p_session_id: sessionId })
       expect(read.error?.message).toContain('user_not_found_or_inactive')
       expect(await progressRows(f, sessionId)).toHaveLength(1)
     } finally {
@@ -212,6 +214,7 @@ describe('RPC: quiz progress — closed sessions, ownership, takeover, privilege
         .update({ deleted_at: null })
         .eq('id', f.studentId)
       if (error) console.error('[reactivate student]', error.message)
+      await signInAgain(f.student)
     }
   })
 

@@ -2,9 +2,9 @@
  * Red Team Spec: admit_sitting_entry by a deactivated or demoted invigilator (Vector OH, #1778)
  *
  * F invigilates an open sitting and holds a live JWT. The admin client sets F's users.deleted_at,
- * then (restored) demotes F to role student. Expected: both admits raise `not_staff`, the entry
+ * then (restored) demotes F to role student. Expected: `not_authenticated`, then `not_staff`; the entry
  * stays unadmitted and no `exam_sitting.entry_admitted` row exists.
- * CONTROL: restored to a live instructor, the same JWT admits the entry.
+ * CONTROL: restored to a live instructor, F admits the entry.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterEach restores F and soft-deletes the
  * tracked fixtures (cleanupSittingFixtures).
@@ -102,7 +102,7 @@ test.describe('Red Team: admit_sitting_entry deactivated or demoted invigilator 
     if (errors.length > 0) throw new Error(`cleanup: ${errors.join('; ')}`)
   })
 
-  test('OH: a deactivated or demoted invigilator with a live JWT gets not_staff', async () => {
+  test('OH: a deactivated or demoted invigilator with a live JWT is refused', async () => {
     await setF({ deleted_at: null, role: 'instructor' })
     insF = await createAuthenticatedClient(INS_F.email, INS_F.password)
     const sid = await createSittingRpc(egmontAdmin, insFId)
@@ -118,16 +118,18 @@ test.describe('Red Team: admit_sitting_entry deactivated or demoted invigilator 
 
     expect(await entryState(admin, eid), 'before deactivated F').toEqual(UNADMITTED)
     await setF({ deleted_at: new Date().toISOString() })
-    expect(await admit(), 'deactivated F').toMatch(/not_staff/)
+    expect(await admit(), 'deactivated F').toBe('not_authenticated')
     expect(await entryState(admin, eid), 'after deactivated F').toEqual(UNADMITTED)
 
     await setF({ deleted_at: null, role: 'student' })
+    // The restore ended the sign-in too, so F signs in again.
+    insF = await createAuthenticatedClient(INS_F.email, INS_F.password)
     expect(await entryState(admin, eid), 'before demoted F').toEqual(UNADMITTED)
     expect(await admit(), 'demoted F').toMatch(/not_staff/)
     expect(await entryState(admin, eid), 'after demoted F').toEqual(UNADMITTED)
     expect(await admittedActors(admin, sid)).toEqual([])
 
-    // CONTROL: the same JWT admits once F is a live instructor again.
+    // CONTROL: the JWT of the demoted F admits once F is a live instructor again.
     await setF({ role: 'instructor' })
     expect(await admit(), 'restored F').toBeNull()
     expect(await entryState(admin, eid)).toMatchObject({ admitted_by: insFId, deleted_at: null })

@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { DEVICE, RIGHT, WRONG_MC } from './finish-fixture'
 import { fixtureSuffix } from './fixture-suffix'
@@ -488,7 +489,9 @@ describe(`RPC: ${FN}`, () => {
         .single(),
       'soft delete admin',
     )
-    expect((await end(clients.a3 as Client, w.session)).error?.message).toBe('not_admin')
+    expect(
+      (await end(asPerson(ids.a3 as string) as unknown as Client, w.session)).error?.message,
+    ).toBe('not_admin')
     await expectUntouched(w, before)
     expect(await auditCount(w.session)).toBe(auditsBefore)
   })
