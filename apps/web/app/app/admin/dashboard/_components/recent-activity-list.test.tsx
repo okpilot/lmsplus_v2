@@ -1,10 +1,16 @@
 import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecentSession } from '../types'
 import { RecentActivityList } from './recent-activity-list'
 
+// The time of the server that renders the list: five minutes after the default session ended.
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.useFakeTimers({ now: new Date('2026-03-12T10:05:00Z'), toFake: ['Date'] })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 vi.mock('next/link', () => ({
@@ -21,12 +27,6 @@ vi.mock('next/link', () => ({
       {children}
     </a>
   ),
-}))
-
-// formatRelativeTime is imported from student-table-helpers — stub it to keep
-// tests deterministic without depending on real date arithmetic.
-vi.mock('./student-table-helpers', () => ({
-  formatRelativeTime: () => '5m ago',
 }))
 
 function makeSession(overrides: Partial<RecentSession> = {}): RecentSession {

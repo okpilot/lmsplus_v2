@@ -25,6 +25,7 @@ export function DateOfBirthField({ value, onChange, error, ...input }: Readonly<
         id="dateOfBirth"
         type="date"
         min={MIN_DATE_OF_BIRTH}
+        max="9999-12-31"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}

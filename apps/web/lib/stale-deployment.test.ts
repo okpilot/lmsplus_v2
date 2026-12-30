@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isStaleDeploymentError, reloadOnceForStaleDeployment } from './stale-deployment'
 
 describe('isStaleDeploymentError', () => {
@@ -48,13 +48,8 @@ describe('reloadOnceForStaleDeployment', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.stubEnv('NEXT_DEPLOYMENT_ID', 'dpl_A')
     sessionStorage.clear()
     setLocation('/app/dashboard')
-  })
-
-  afterEach(() => {
-    vi.unstubAllEnvs()
   })
 
   it('reloads on the first stale error, also on a young page, and marks the tab', () => {
@@ -64,25 +59,21 @@ describe('reloadOnceForStaleDeployment', () => {
     expect(sessionStorage.getItem(KEY)).toBe('1')
   })
 
-  it('does not reload a marked tab while its page is younger than a minute, also on another build', () => {
+  it('does not reload a marked tab while its page is younger than a minute', () => {
     pageAge(1_000)
     reloadOnceForStaleDeployment()
-    vi.stubEnv('NEXT_DEPLOYMENT_ID', 'dpl_B')
     pageAge(59_999)
     expect(reloadOnceForStaleDeployment()).toBe(false)
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it.each([60_000, 3_600_000])(
-    'reloads a marked tab again on the same build when its page is %i ms old',
-    (age) => {
-      pageAge(1_000)
-      reloadOnceForStaleDeployment()
-      pageAge(age)
-      expect(reloadOnceForStaleDeployment()).toBe(true)
-      expect(reload).toHaveBeenCalledTimes(2)
-    },
-  )
+  it.each([60_000, 3_600_000])('reloads a marked tab again when its page is %i ms old', (age) => {
+    pageAge(1_000)
+    reloadOnceForStaleDeployment()
+    pageAge(age)
+    expect(reloadOnceForStaleDeployment()).toBe(true)
+    expect(reload).toHaveBeenCalledTimes(2)
+  })
 
   it('never reloads on a live quiz session page', () => {
     setLocation('/app/quiz/session/abc')
