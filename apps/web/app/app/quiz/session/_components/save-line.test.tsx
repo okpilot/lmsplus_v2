@@ -85,29 +85,6 @@ describe('SaveLine', () => {
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
   })
 
-  const saved = { unsaved: 0, refusedNumbers: [], hasAnswers: true }
-  const noNetwork = () => Promise.reject(new TypeError('Failed to fetch'))
-
-  it('does not say "No internet" before the time is over, when only the server time cannot be read', async () => {
-    vi.stubGlobal('fetch', noNetwork)
-    render(<SaveLine s={{ isExam: true, answerSaves: saved }} />)
-    await act(() => vi.advanceTimersByTimeAsync(10_000))
-
-    expect(screen.getByRole('status')).toHaveTextContent('All answers saved')
-    expect(screen.queryByText(/No internet/)).not.toBeInTheDocument()
-  })
-
-  it('keeps the slow-saving text when the time is over and the server time cannot be read', async () => {
-    vi.stubGlobal('fetch', noNetwork)
-    setConnectionStatus('slow')
-    render(<SaveLine s={{ isExam: true, answerSaves: saved }} timeOver />)
-    await act(() => vi.advanceTimersByTimeAsync(10_000))
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Saving takes longer than usual. The exam is submitted after that. Keep this page open.',
-    )
-  })
-
   it('reloads the page when the student presses Reload page, and offers it no more once the calls go out', () => {
     render(
       <SaveLine

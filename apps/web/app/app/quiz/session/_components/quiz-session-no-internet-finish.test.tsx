@@ -57,7 +57,7 @@ vi.mock('../_utils/classify-failure', () => ({
 }))
 
 import { installHistoryGuard } from '@/lib/history-guard'
-import { serverTimeAnswer, startServerClock } from '@/lib/server-clock.testkit'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -294,19 +294,9 @@ describe('a quiz without internet: finishing', () => {
     disconnect()
     await answer(1)
 
-    // Past the end of the time: without an answer of the server nothing expires.
+    // Past the end of the time and past the countdown that submits by itself.
+    // One second at a time: the countdown renders between its steps.
     for (let second = 0; second < 25; second++) await pass(1_000)
-    expect(bodyText()).toContain('00:00')
-    expect(bodyText()).not.toContain('Time expired!')
-    expect(net.finish).not.toHaveBeenCalled()
-
-    // The server says that the time is over, then the connection drops again.
-    await reconnect()
-    for (let second = 0; second < 3; second++) await pass(1_000)
-    expect(bodyText()).toContain('Time expired!')
-    disconnect()
-    // Past the countdown that submits by itself. One second at a time: it renders between its steps.
-    for (let second = 0; second < 12; second++) await pass(1_000)
 
     expect(bodyText()).toContain(
       'No internet. The exam is submitted when the connection is back. Keep this page open.',
@@ -318,90 +308,6 @@ describe('a quiz without internet: finishing', () => {
     await pass(1_000)
     expect(net.save).toHaveBeenCalledTimes(1)
     expect(net.finish).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('a quiz without internet: the save line when the countdown is at 0', () => {
-  const OVER =
-    'No internet. The exam is submitted when the connection is back. Keep this page open.'
-
-  it.each([
-    ['behind no dialog', undefined, () => document.body],
-    ['in the open figure viewer', /figure/i, () => screen.getByRole('dialog')],
-    ['in the open finish dialog', /^Finish/, () => screen.getByRole('dialog')],
-  ])('says that the exam is submitted later, %s', async (_name, opener, place) => {
-    mount({
-      ...EXAM,
-      timeLimitSeconds: 60,
-      startedAt: new Date(Date.now() - 50_000).toISOString(),
-      questions: [question(1, 'https://example.com/f.png'), question(2)],
-    })
-    disconnect()
-    await answer(1)
-    if (opener) await press(opener)
-    expect(place()).toHaveTextContent('You can continue.')
-
-    for (let second = 0; second < 15; second++) await pass(1_000)
-
-    expect(place()).toHaveTextContent(OVER)
-    expect(place()).not.toHaveTextContent('You can continue.')
-    expect(bodyText()).not.toContain('Time expired!')
-  })
-
-  it('says so with all answers saved, until the server answers and the dialog opens', async () => {
-    mount({
-      ...EXAM,
-      timeLimitSeconds: 60,
-      startedAt: new Date(Date.now() - 50_000).toISOString(),
-    })
-    await answer(1)
-    disconnect()
-    for (let second = 0; second < 8; second++) await pass(1_000)
-    expect(bodyText()).toContain('All answers saved')
-    for (let second = 0; second < 7; second++) await pass(1_000)
-    expect(bodyText()).toContain('00:00')
-    expect(bodyText()).toContain(OVER)
-    expect(bodyText()).not.toContain('All answers saved')
-
-    await reconnect()
-    await pass(1_000)
-    expect(bodyText()).toContain('Time expired!')
-    expect(bodyText()).not.toContain('No internet.')
-  })
-
-  it('does not say "No internet" when the server answers with an error, and opens the dialog after a good answer', async () => {
-    mount({
-      ...EXAM,
-      timeLimitSeconds: 60,
-      startedAt: new Date(Date.now() - 50_000).toISOString(),
-    })
-    await answer(1)
-    vi.stubGlobal('fetch', async () => ({ ok: false, status: 500 }))
-    window.dispatchEvent(new Event('online'))
-    for (let second = 0; second < 8; second++) await pass(1_000)
-    expect(bodyText()).toContain('All answers saved')
-    for (let second = 0; second < 7; second++) await pass(1_000)
-
-    const LATER =
-      'Saving takes longer than usual. The exam is submitted after that. Keep this page open.'
-    expect(bodyText()).toContain('00:00')
-    expect(bodyText()).toContain(LATER)
-    expect(bodyText()).not.toContain('No internet.')
-
-    vi.stubGlobal('fetch', async () => serverTimeAnswer())
-    for (let second = 0; second < 3; second++) await pass(1_000)
-    expect(bodyText()).toContain('Time expired!')
-    expect(bodyText()).not.toContain(LATER)
-  })
-
-  it('never says so in a practice quiz', async () => {
-    mount({ startedAt: new Date(Date.now() - 50_000).toISOString() })
-    disconnect()
-    await answer(1)
-    for (let second = 0; second < 15; second++) await pass(1_000)
-
-    expect(bodyText()).toContain('You can continue.')
-    expect(bodyText()).not.toContain('The exam is submitted')
   })
 })
 

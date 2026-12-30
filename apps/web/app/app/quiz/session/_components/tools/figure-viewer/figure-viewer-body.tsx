@@ -25,7 +25,6 @@ type FigureViewerBodyProps = {
   tools: QuizTools
   session: Pick<ReturnType<typeof useQuizSession>, 's' | 'ui'>
   examTimer?: ViewerTimerProps
-  timeOver?: boolean
   /** Set to the handler that cancels a stroke or erase when another pointer goes down. */
   cancelGestureRef?: RefObject<((e: PointerEvent<HTMLElement>) => void) | null>
 }
@@ -113,7 +112,6 @@ export function FigureViewerBody({
   tools,
   session,
   examTimer,
-  timeOver,
   cancelGestureRef,
 }: Readonly<FigureViewerBodyProps>) {
   const desktop = useIsDesktop()
@@ -151,7 +149,7 @@ export function FigureViewerBody({
         timer={examTimer && <ViewerTimer {...examTimer} />}
       />
       <div className="shrink-0 border-b border-border px-2 py-1">
-        <SaveLine s={session.s} timeOver={timeOver} />
+        <SaveLine s={session.s} />
       </div>
       {ann.draw && <FigureAnnotationBar {...ann.bar} />}
       <span className="sr-only" aria-live="polite">

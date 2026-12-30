@@ -226,6 +226,8 @@ const SLOW_EXAM_1 =
   'Saving takes longer than usual. You can continue. 1 answer is not saved yet. It counts only if it is saved before the time ends. Keep this page open.'
 const NOT_SAVED_1 = 'Question 1 was not saved. Open it to see why.'
 const ANSWER_AGAIN = 'This answer was not saved. Answer again.'
+const SUBMITS_LATER =
+  'No internet. The exam is submitted when the connection is back. Keep this page open.'
 const UNREACHABLE =
   'The server could not be reached. Check your internet and press the button again.'
 const NOT_FINISHED = 'Not available: saving is not finished.'
@@ -393,13 +395,32 @@ describe('an exam whose time is over', () => {
     disconnect()
     await seconds(25)
 
-    expect(bodyText()).toContain('00:00')
-    expect(bodyText()).not.toContain('Time expired!')
+    expect(bodyText()).toContain(SUBMITS_LATER)
     expect(net.finish).not.toHaveBeenCalled()
     await reconnect()
     await seconds(30)
     expect(net.finish).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    ['slow', -5 * 60_000],
+    ['fast', 5 * 60_000],
+  ])(
+    'opens the window at the end on the server when the device is 5 minutes %s',
+    async (_name, wrong) => {
+      const opened = { server: Date.now(), stopwatch: performance.now() }
+      const serverTime = () => opened.server + performance.now() - opened.stopwatch
+      vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ now: serverTime() }) }))
+      const exam = examEndingIn(10)
+      vi.setSystemTime(opened.server + wrong)
+      mount(exam)
+
+      await seconds(8)
+      expect(bodyText()).not.toContain('Time expired!')
+      await seconds(4)
+      expect(bodyText()).toContain('Time expired!')
+    },
+  )
 
   it('sends the waiting answers before the submit, also when the connection drops between them', async () => {
     const order: string[] = []

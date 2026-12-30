@@ -223,9 +223,7 @@ describe('an internal exam whose time is over in the browser', () => {
     net.down = true
     server.answer = running(60)
     await seconds(25)
-    // Without an answer of the server nothing expires.
-    expect(document.body.textContent).toContain('00:00')
-    expect(document.body.textContent).not.toContain(EXPIRED)
+    expect(document.body.textContent).toContain(EXPIRED)
 
     net.down = false
     window.dispatchEvent(new Event('online'))

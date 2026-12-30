@@ -12,11 +12,6 @@ let answer: ServerAnswer | null = null
 let request: Readonly<{ controller: AbortController; now: Promise<number> }> | null = null
 /** What the screens show: moves once a second and with each answer. */
 let shown: number | null = null
-/** `offline`: no answer from the network. `slow`: an answer without a time, such as an HTTP error. */
-type ServerTrouble = 'offline' | 'slow' | null
-
-/** What the last question met. */
-let trouble: ServerTrouble = null
 let nextAsk: ReturnType<typeof setTimeout> | undefined
 let ticker: ReturnType<typeof setInterval> | undefined
 const listeners = new Set<() => void>()
@@ -33,13 +28,6 @@ export function serverNow(): number | null {
 function refresh() {
   shown = serverNow()
   for (const listener of [...listeners]) listener()
-}
-
-function setTrouble(next: ServerTrouble) {
-  // Without a screen that listens, the next one would start with an old value.
-  if (next === trouble || listeners.size === 0) return
-  trouble = next
-  refresh()
 }
 
 function readNow(body: unknown): number {
@@ -66,7 +54,6 @@ async function fetchAnswer(controller: AbortController): Promise<ServerAnswer> {
 async function ask(controller: AbortController): Promise<number> {
   const askedAt = performance.now()
   let nextMs = ASK_AGAIN_MS
-  let met: ServerTrouble = null
   try {
     const fresh = await fetchAnswer(controller)
     answer = fresh
@@ -76,13 +63,10 @@ async function ask(controller: AbortController): Promise<number> {
   } catch (error) {
     // A wake replaced this request: its callers get the answer to the new one.
     if (request?.controller !== controller) return askServerNow()
-    // `fetch` throws a TypeError without a network; the time limit aborts.
-    met = error instanceof TypeError || controller.signal.aborted ? 'offline' : 'slow'
     throw error
   } finally {
     if (request?.controller === controller) {
       request = null
-      setTrouble(met)
       planNextAsk(nextMs)
     }
   }
@@ -130,7 +114,6 @@ function start() {
 
 function stop() {
   shown = null
-  trouble = null
   clearInterval(ticker)
   clearTimeout(nextAsk)
   document.removeEventListener('visibilitychange', onWake)
@@ -172,15 +155,6 @@ export function useServerAnswer(enabled = true): ServerAnswer | null {
   return useSyncExternalStore(
     enabled ? subscribe : subscribeNothing,
     () => answer,
-    () => null,
-  )
-}
-
-/** What the last question to the server met; null after a good answer. */
-export function useServerTrouble(enabled = true): ServerTrouble {
-  return useSyncExternalStore(
-    enabled ? subscribe : subscribeNothing,
-    () => (enabled ? trouble : null),
     () => null,
   )
 }

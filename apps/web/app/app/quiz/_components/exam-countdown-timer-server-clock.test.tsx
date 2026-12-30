@@ -6,11 +6,9 @@ const SERVER = Date.parse('2026-10-01T12:00:00.000Z')
 const MINUTES_5 = 5 * 60_000
 
 const net = {
-  mode: 'answer' as 'answer' | 'fail' | 'hold',
+  down: false,
   /** How far the server has jumped past its own stopwatch. */
   jump: 0,
-  asks: 0,
-  held: [] as (() => void)[],
 }
 let testStart = 0
 const serverTime = () => SERVER + net.jump + (performance.now() - testStart)
@@ -21,20 +19,11 @@ const answer = () => ({
 })
 
 async function fakeFetch() {
-  net.asks += 1
-  if (net.mode === 'fail') throw new TypeError('Failed to fetch')
-  if (net.mode === 'hold') {
-    return new Promise((resolve) => net.held.push(() => resolve(answer())))
-  }
+  if (net.down) throw new TypeError('Failed to fetch')
   return answer()
 }
 
 const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
-const release = () =>
-  act(async () => {
-    for (const resolve of net.held.splice(0)) resolve()
-    await vi.advanceTimersByTimeAsync(0)
-  })
 
 /** The clock keeps its last answer for the whole app, so each test loads its own. */
 async function load() {
@@ -47,7 +36,7 @@ async function load() {
 
 beforeEach(() => {
   vi.useFakeTimers()
-  Object.assign(net, { mode: 'answer', jump: 0, asks: 0, held: [] })
+  Object.assign(net, { down: false, jump: 0 })
   vi.stubGlobal('fetch', fakeFetch)
 })
 
@@ -98,7 +87,7 @@ describe('the exam countdown on a device whose clock is wrong', () => {
 describe('the exam countdown before the first answer of the server', () => {
   it('shows no time and expires nothing, also when the device says the time is over', async () => {
     vi.setSystemTime(SERVER)
-    net.mode = 'fail'
+    net.down = true
     const { ExamCountdownTimer } = await load()
     const onExpired = vi.fn()
     render(
@@ -124,95 +113,26 @@ describe('the exam countdown before the first answer of the server', () => {
 })
 
 describe('the end of the exam time', () => {
-  /** An exam of 5 s that starts now; the server answered, then answers as `mode` says. */
-  async function runToTheEnd(mode: 'fail' | 'hold') {
+  it('expires once without the server, also when a later answer puts the end ahead again', async () => {
     vi.setSystemTime(SERVER)
     const { ExamCountdownTimer } = await load()
     const onExpired = vi.fn()
-    const timer = (extra: number) => (
-      <ExamCountdownTimer
-        timeLimitSeconds={5}
-        extraSeconds={extra}
-        startedAt={SERVER}
-        onExpired={onExpired}
-      />
-    )
-    const view = render(timer(0))
+    render(<ExamCountdownTimer timeLimitSeconds={5} startedAt={SERVER} onExpired={onExpired} />)
     await pass(1_000)
-    net.mode = mode
+    net.down = true
     await pass(5_000)
-    return { onExpired, extend: (extra: number) => view.rerender(timer(extra)) }
-  }
-
-  it('expires only when a fresh answer of the server says that the time is over', async () => {
-    const { onExpired } = await runToTheEnd('hold')
     expect(screen.getByText('00:00')).toBeInTheDocument()
-    expect(onExpired).not.toHaveBeenCalled()
-    await release()
-    expect(onExpired).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not expire when the fresh answer says that the end is not reached', async () => {
-    const { onExpired } = await runToTheEnd('hold')
-    expect(net.held.length).toBeGreaterThan(0)
-    // The running clock was 30 s ahead of the server.
-    net.jump = -30_000
-    await release()
-    await pass(500)
-    expect(onExpired).not.toHaveBeenCalled()
-    expect(screen.getByText(/^00:(28|29|30)$/)).toBeInTheDocument()
-  })
-
-  it('asks the server again when the countdown reaches 0 a second time', async () => {
-    const { onExpired } = await runToTheEnd('hold')
-    // The running clock was 10 s ahead of the server.
-    net.jump = -10_000
-    await release()
-    expect(screen.queryByText('00:00')).not.toBeInTheDocument()
-
-    await pass(11_000)
-    expect(screen.getByText('00:00')).toBeInTheDocument()
-    expect(onExpired).not.toHaveBeenCalled()
-    await release()
-    expect(onExpired).toHaveBeenCalledTimes(1)
-  })
-
-  it('stays at 00:00 without a server, asks every 2 s and expires once it answers', async () => {
-    const { onExpired } = await runToTheEnd('fail')
-    const first = net.asks
-    await pass(20_000)
-    expect(net.asks - first).toBeGreaterThanOrEqual(9)
-    expect(net.asks - first).toBeLessThanOrEqual(12)
-    expect(screen.getByText('00:00')).toBeInTheDocument()
-    expect(onExpired).not.toHaveBeenCalled()
-
-    net.mode = 'answer'
-    await pass(2_100)
-    expect(onExpired).toHaveBeenCalledTimes(1)
-    await pass(20_000)
     expect(onExpired).toHaveBeenCalledTimes(1)
 
-    // A later answer puts the end ahead again: the same end does not expire twice.
+    net.down = false
     net.jump = -60_000
     await act(async () => {
       window.dispatchEvent(new Event('online'))
     })
     await pass(500)
     expect(screen.queryByText('00:00')).not.toBeInTheDocument()
-    await pass(40_000)
-    expect(screen.getByText('00:00')).toBeInTheDocument()
-    expect(onExpired).toHaveBeenCalledTimes(1)
-  })
-
-  it('lets an extension that arrives while the server is asked win', async () => {
-    const { onExpired, extend } = await runToTheEnd('hold')
-    expect(net.held.length).toBeGreaterThan(0)
-    extend(60)
-    await release()
-    expect(onExpired).not.toHaveBeenCalled()
-
-    net.mode = 'answer'
     await pass(62_000)
+    expect(screen.getByText('00:00')).toBeInTheDocument()
     expect(onExpired).toHaveBeenCalledTimes(1)
   })
 })

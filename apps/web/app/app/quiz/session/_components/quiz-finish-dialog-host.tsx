@@ -12,8 +12,6 @@ type QuizFinishDialogHostProps = {
   totalQuestions: number
   examMode?: DbQuizMode
   timeExpired: boolean
-  /** The countdown is at 0, also before the server confirmed it. */
-  timeOver?: boolean
   /** Another tab or device holds the session; the takeover dialog owns the screen. */
   takenOver: boolean
   /** A picked option on the current question that was never submitted. */
@@ -34,7 +32,6 @@ export function QuizFinishDialogHost({
   totalQuestions,
   examMode,
   timeExpired,
-  timeOver,
   takenOver,
   pendingSelection,
   discoveryConfirmOpen = false,
@@ -54,7 +51,7 @@ export function QuizFinishDialogHost({
       pendingAction={s.pendingAction}
       error={s.submitError}
       stopped={s.stopped}
-      saveLine={<SaveLine s={s} timeOver={timeOver} />}
+      saveLine={<SaveLine s={s} timeOver={timeExpired} />}
       onSubmit={() => s.handleSubmit(timeExpired)}
       onCancel={() => s.setShowFinishDialog(false)}
       onSave={s.handleSave}

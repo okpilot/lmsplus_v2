@@ -23,7 +23,6 @@ export function QuizSession(props: Readonly<QuizSessionProps>) {
         totalQuestions={props.questions.length}
         examMode={props.examMode}
         timeExpired={timer.timeExpired}
-        timeOver={timer.timeOver}
         takenOver={takenOver}
         pendingSelection={ui.leave.pendingSelection}
         discoveryConfirmOpen={ui.leave.discoveryConfirmOpen}
