@@ -60,6 +60,8 @@ describe('date of birth on edit', () => {
 
   it('accepts a date for a student and refuses it for staff', () => {
     expect(UpdateStudentSchema.safeParse({ ...edit, role: 'student' }).success).toBe(true)
+    const late = { ...edit, role: 'student', date_of_birth: tomorrow }
+    expect(UpdateStudentSchema.safeParse(late).success).toBe(false)
 
     for (const role of ['instructor', 'admin']) {
       const staff = { ...edit, role, date_of_birth: undefined }

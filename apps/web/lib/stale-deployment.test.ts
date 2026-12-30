@@ -41,56 +41,48 @@ describe('reloadOnceForStaleDeployment', () => {
     vi.stubGlobal('location', { pathname, reload })
   }
 
+  // The time since the page loaded, on the stopwatch of the page.
+  function pageAge(ms: number) {
+    vi.spyOn(performance, 'now').mockReturnValue(ms)
+  }
+
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.useFakeTimers()
     vi.stubEnv('NEXT_DEPLOYMENT_ID', 'dpl_A')
     sessionStorage.clear()
     setLocation('/app/dashboard')
   })
 
   afterEach(() => {
-    vi.useRealTimers()
     vi.unstubAllEnvs()
   })
 
-  it('reloads on the first stale error and records the build of the page', () => {
+  it('reloads on the first stale error, also on a young page, and marks the tab', () => {
+    pageAge(1_000)
     expect(reloadOnceForStaleDeployment()).toBe(true)
     expect(reload).toHaveBeenCalledOnce()
-    expect(sessionStorage.getItem(KEY)).toBe('dpl_A')
+    expect(sessionStorage.getItem(KEY)).toBe('1')
   })
 
-  it('does not reload a second time for the same build, also after more than a minute', () => {
-    reloadOnceForStaleDeployment()
-    expect(reloadOnceForStaleDeployment()).toBe(false)
-    vi.advanceTimersByTime(61_000)
-    expect(reloadOnceForStaleDeployment()).toBe(false)
-    expect(reload).toHaveBeenCalledOnce()
-  })
-
-  it('reloads again when the page runs another build', () => {
+  it('does not reload a marked tab while its page is younger than a minute, also on another build', () => {
+    pageAge(1_000)
     reloadOnceForStaleDeployment()
     vi.stubEnv('NEXT_DEPLOYMENT_ID', 'dpl_B')
-    expect(reloadOnceForStaleDeployment()).toBe(true)
-    expect(reload).toHaveBeenCalledTimes(2)
-    expect(sessionStorage.getItem(KEY)).toBe('dpl_B')
-  })
-
-  it('allows one reload when the tab holds a time that the older version recorded', () => {
-    vi.setSystemTime(1_798_588_801_000)
-    sessionStorage.setItem(KEY, '1798588800000')
-    expect(reloadOnceForStaleDeployment()).toBe(true)
+    pageAge(59_999)
     expect(reloadOnceForStaleDeployment()).toBe(false)
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('reloads only once in a tab when the page has no build id', () => {
-    vi.stubEnv('NEXT_DEPLOYMENT_ID', '')
-    expect(reloadOnceForStaleDeployment()).toBe(true)
-    vi.advanceTimersByTime(61_000)
-    expect(reloadOnceForStaleDeployment()).toBe(false)
-    expect(reload).toHaveBeenCalledOnce()
-  })
+  it.each([60_000, 3_600_000])(
+    'reloads a marked tab again on the same build when its page is %i ms old',
+    (age) => {
+      pageAge(1_000)
+      reloadOnceForStaleDeployment()
+      pageAge(age)
+      expect(reloadOnceForStaleDeployment()).toBe(true)
+      expect(reload).toHaveBeenCalledTimes(2)
+    },
+  )
 
   it('never reloads on a live quiz session page', () => {
     setLocation('/app/quiz/session/abc')

@@ -5,7 +5,6 @@ import type { Ref } from 'react'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useServerToday } from '@/lib/server-clock'
 
 type Props = {
   value: string
@@ -19,7 +18,6 @@ type Props = {
 }
 
 export function DateOfBirthField({ value, onChange, error, ...input }: Readonly<Props>) {
-  const today = useServerToday()
   return (
     <div className="grid gap-2">
       <Label htmlFor="dateOfBirth">Date of birth</Label>
@@ -27,7 +25,6 @@ export function DateOfBirthField({ value, onChange, error, ...input }: Readonly<
         id="dateOfBirth"
         type="date"
         min={MIN_DATE_OF_BIRTH}
-        max={today ?? undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}

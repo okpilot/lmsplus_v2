@@ -555,7 +555,7 @@
 | UJ | login-complete-forged-session-cookie-records-login | MEDIUM | login-complete-forged-session.spec.ts | BLOCKED | #2307 | auth-bypass |
 | UK | password-reset-actions-unauthenticated-over-long-email | LOW | recovery-code-email-length.spec.ts | BLOCKED | #2307 | input-injection |
 | UL | GET-api-version-and-session-status-forged-now-and-extraSeconds-late-answer | MEDIUM | exam-forged-server-time.spec.ts | BLOCKED | #1405 | timing |
-| UM | updateOwnIdentity-confirmIdentity-forged-or-blocked-api-version-now-future-date_of_birth | LOW | identity-forged-server-day.spec.ts | BLOCKED | #1405 | input-injection |
+| UM | updateOwnIdentity-forged-or-blocked-api-version-now-and-confirmIdentity-future-date_of_birth | LOW | identity-forged-server-day.spec.ts | BLOCKED | #1405 | input-injection |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
