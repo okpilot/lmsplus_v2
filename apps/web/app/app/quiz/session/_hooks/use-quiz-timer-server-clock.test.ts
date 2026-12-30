@@ -65,6 +65,25 @@ describe('the start of the quiz timer', () => {
   )
 })
 
+describe('a session without a start that opens with an old answer in memory', () => {
+  it('counts from the first answer after it opened', async () => {
+    vi.resetModules()
+    const { askServerNow } = await import('@/lib/server-clock')
+    await askServerNow()
+    net.down = true
+    // The device slept: its stopwatch stood still.
+    vi.setSystemTime(NOW + 3_600_000)
+    const { useQuizTimer } = await import('./use-quiz-timer')
+    const { result } = renderHook(() => useQuizTimer(undefined, vi.fn(), 600, false))
+    await pass(1_000)
+    expect(result.current.timerStart).toBeNull()
+
+    net.down = false
+    await pass(1_000)
+    expect(result.current.timerStart).toBe(serverTime())
+  })
+})
+
 describe('extra time and the clock of the server', () => {
   it('keeps the expired dialog when the new end is past for the server but not for the device', async () => {
     // 1000 s ago for the server, 700 s ago for the slow device.

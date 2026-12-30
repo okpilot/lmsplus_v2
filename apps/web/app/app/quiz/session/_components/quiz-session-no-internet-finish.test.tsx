@@ -321,6 +321,80 @@ describe('a quiz without internet: finishing', () => {
   })
 })
 
+describe('a quiz without internet: the save line when the countdown is at 0', () => {
+  const OVER =
+    'No internet. The exam is submitted when the connection is back. Keep this page open.'
+
+  it.each([
+    ['behind no dialog', undefined, () => document.body],
+    ['in the open figure viewer', /figure/i, () => screen.getByRole('dialog')],
+    ['in the open finish dialog', /^Finish/, () => screen.getByRole('dialog')],
+  ])('says that the exam is submitted later, %s', async (_name, opener, place) => {
+    mount({
+      ...EXAM,
+      timeLimitSeconds: 60,
+      startedAt: new Date(Date.now() - 50_000).toISOString(),
+      questions: [question(1, 'https://example.com/f.png'), question(2)],
+    })
+    disconnect()
+    await answer(1)
+    if (opener) await press(opener)
+    expect(place()).toHaveTextContent('You can continue.')
+
+    for (let second = 0; second < 15; second++) await pass(1_000)
+
+    expect(place()).toHaveTextContent(OVER)
+    expect(place()).not.toHaveTextContent('You can continue.')
+    expect(bodyText()).not.toContain('Time expired!')
+  })
+
+  it('says so with all answers saved, until the server answers and the dialog opens', async () => {
+    mount({
+      ...EXAM,
+      timeLimitSeconds: 60,
+      startedAt: new Date(Date.now() - 50_000).toISOString(),
+    })
+    await answer(1)
+    disconnect()
+    for (let second = 0; second < 8; second++) await pass(1_000)
+    expect(bodyText()).toContain('All answers saved')
+    for (let second = 0; second < 7; second++) await pass(1_000)
+    expect(bodyText()).toContain('00:00')
+    expect(bodyText()).toContain(OVER)
+    expect(bodyText()).not.toContain('All answers saved')
+
+    await reconnect()
+    await pass(1_000)
+    expect(bodyText()).toContain('Time expired!')
+    expect(bodyText()).not.toContain('No internet.')
+  })
+
+  it('does not say "No internet" when the server answers with an error', async () => {
+    mount({
+      ...EXAM,
+      timeLimitSeconds: 60,
+      startedAt: new Date(Date.now() - 50_000).toISOString(),
+    })
+    await answer(1)
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 500 }))
+    for (let second = 0; second < 15; second++) await pass(1_000)
+
+    expect(bodyText()).toContain('00:00')
+    expect(bodyText()).toContain('All answers saved')
+    expect(bodyText()).not.toContain('No internet.')
+  })
+
+  it('never says so in a practice quiz', async () => {
+    mount({ startedAt: new Date(Date.now() - 50_000).toISOString() })
+    disconnect()
+    await answer(1)
+    for (let second = 0; second < 15; second++) await pass(1_000)
+
+    expect(bodyText()).toContain('You can continue.')
+    expect(bodyText()).not.toContain('The exam is submitted')
+  })
+})
+
 const STOPPED = 'Stopped: the connection was lost or slow. Press the button again.'
 
 /** Submit waits for a held save until it counts as slow, then the save lands. */

@@ -13,7 +13,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 type Props = { limit: number; submitting: boolean }
 
-function setup(initial: Props = { limit: 600, submitting: false }, startedAt?: string) {
+function setup(
+  initial: Props = { limit: 600, submitting: false },
+  startedAt = new Date().toISOString(),
+) {
   const setShow = vi.fn()
   const hook = renderHook((p: Props) => useQuizTimer(startedAt, setShow, p.limit, p.submitting), {
     initialProps: initial,

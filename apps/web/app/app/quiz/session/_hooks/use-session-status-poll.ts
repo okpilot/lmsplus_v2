@@ -182,10 +182,8 @@ type DeadlinePlan = Readonly<{ delayMs: number; windowEndMs: number }>
 function planDeadline(deadlineMs: number | null): DeadlinePlan | null {
   const now = serverNow()
   if (deadlineMs === null || now === null) return null
-  return {
-    delayMs: Math.max(0, deadlineMs - now),
-    windowEndMs: deadlineMs + SESSION_GRACE_SECONDS * 1000,
-  }
+  const windowEndMs = deadlineMs + SESSION_GRACE_SECONDS * 1000
+  return now > windowEndMs ? null : { delayMs: Math.max(0, deadlineMs - now), windowEndMs }
 }
 
 /**
@@ -246,8 +244,10 @@ async function readTimeOver(
     if (result.kind !== 'ok') throw new Error('The status of the exam could not be read')
     if (isCurrentRunner(token) && !isRunnerExiting()) applyStatus(ctx, result)
     if (result.ended) return 'ended'
+    const now = await askServerNow()
+    // After the wait: extra time that arrived in between counts.
     const end = endMs(result.extraSeconds)
-    return end !== null && end <= (await askServerNow()) ? 'over' : 'running'
+    return end !== null && end <= now ? 'over' : 'running'
   } finally {
     clearTimeout(timeout)
   }
@@ -314,11 +314,19 @@ export function useSessionStatusPoll(opts: PollOptions): {
 } {
   const { userId, sessionId, enabled, initialExtraSeconds, startedAt } = opts
   const startMs = parseStartedAt(startedAt)
-  const [polled, setPolled] = useState(0)
+  const [polled, setPolledState] = useState(0)
+  // Extra time only grows: a late answer with less is old.
+  const mostPolledRef = useRef(0)
+  const setPolled = (extra: number) => {
+    mostPolledRef.current = Math.max(mostPolledRef.current, extra)
+    setPolledState(mostPolledRef.current)
+  }
   const extraSeconds = Math.max(polled, initialExtraSeconds)
-  const endMs = (extra: number) =>
-    deadlineMsOf(startMs, opts.timeLimitSeconds ?? null, Math.max(extra, initialExtraSeconds))
-  const deadlineMs = endMs(extraSeconds)
+  const endMs = (extra: number) => {
+    const most = Math.max(extra, mostPolledRef.current, initialExtraSeconds)
+    return deadlineMsOf(startMs, opts.timeLimitSeconds ?? null, most)
+  }
+  const deadlineMs = deadlineMsOf(startMs, opts.timeLimitSeconds ?? null, extraSeconds)
   const replace = useReportReplace()
   const ctx: ApplyCtx = { userId, sessionId, replace, setPolled }
   useStatusPolling({ ctx, enabled, deadlineMs })

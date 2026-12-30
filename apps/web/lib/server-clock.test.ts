@@ -87,16 +87,16 @@ describe('the time of the server', () => {
     expect(String(mockFetch.mock.calls[0]?.[0])).toContain('/api/version')
   })
 
-  it('counts half of the request on top of the answer', async () => {
+  it('is not ahead of the server after an answer that took 6 s', async () => {
     mockFetch.mockImplementation(
       () =>
         new Promise((resolve) =>
-          setTimeout(() => resolve(answer({ version: null, now: SERVER })), 400),
+          setTimeout(() => resolve(answer({ version: null, now: SERVER + 6_000 })), 6_000),
         ),
     )
     const { clock } = await use()
-    await pass(400)
-    expect(clock.serverNow()).toBe(SERVER + 200)
+    await pass(6_000)
+    expect(clock.serverNow()).toBe(SERVER + 6_000)
   })
 
   it.each([
@@ -138,10 +138,10 @@ describe('the time of the server', () => {
     await pass(1_900)
     expect(clock.serverNow()).toBeNull()
     expect(mockFetch).toHaveBeenCalledTimes(1)
-    // The fake timer gives the answer 1 ms after the question; half of it is on top.
+    // The fake timer gives the answer 1 ms after the question.
     await pass(101)
     expect(mockFetch).toHaveBeenCalledTimes(2)
-    expect(clock.serverNow()).toBe(SERVER + 2_000.5)
+    expect(clock.serverNow()).toBe(SERVER + 2_000)
   })
 
   it('is asked for once at a time, and a request with no answer ends after 8 s', async () => {
@@ -171,6 +171,54 @@ describe('the time of the server', () => {
     expect(mockFetch).toHaveBeenCalledTimes(3)
   })
 
+  it('is asked for again 2 s after a failed question, also with an old answer', async () => {
+    await use()
+    await pass()
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))
+    await pass(30_000)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    await pass(1_999)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    await pass(1)
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not show the old time first on the next screen', async () => {
+    const { clock, unmount } = await use()
+    await pass(1_000)
+    unmount()
+    await pass(60_000)
+    const shown: (number | null)[] = []
+    renderHook(() => shown.push(clock.useServerNow()))
+    expect(shown[0]).toBeNull()
+    expect(shown.at(-1)).toBe(SERVER + 61_000)
+  })
+
+  it('is asked for anew at a wake: the answer to the question from before is not used', async () => {
+    const answers: ((body: unknown) => void)[] = []
+    mockFetch.mockImplementation(
+      () => new Promise((resolve) => answers.push((body) => resolve(answer(body)))),
+    )
+    const { clock } = await use()
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'))
+    })
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(mockFetch.mock.calls[0]?.[1].signal.aborted).toBe(true)
+
+    const caller = clock.askServerNow()
+    answers[0]?.({ version: null, now: SERVER - 600_000 })
+    await pass()
+    expect(clock.serverNow()).toBeNull()
+    // The old question neither freed the place of the new one nor planned another.
+    await pass(3_000)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    answers[1]?.({ version: null, now: SERVER })
+    await pass()
+    expect(await caller).toBe(SERVER)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
   it.each([
     ['the tab is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
     ['the page comes back', () => window.dispatchEvent(new Event('pageshow'))],
@@ -196,6 +244,37 @@ describe('the time of the server', () => {
       document.dispatchEvent(new Event('visibilitychange'))
     })
     expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a server that cannot be reached', () => {
+  it.each([
+    ['no network', true, () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['an HTTP error', false, async () => answer(null, 500)],
+    ['a body without a time', false, async () => answer({ version: null })],
+  ])('is known after %s: %s', async (_name, expected, reply) => {
+    mockFetch.mockImplementation(reply)
+    const clock = await loadClock()
+    const { result } = renderHook(() => clock.useServerUnreachable())
+    await pass()
+    expect(result.current).toBe(expected)
+  })
+
+  it('is known after the time limit, not after a wake, and is forgotten with the last screen', async () => {
+    hangs()
+    const clock = await loadClock()
+    const { result, unmount } = renderHook(() => clock.useServerUnreachable())
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await pass(7_999)
+    expect(result.current).toBe(false)
+    await pass(1)
+    expect(result.current).toBe(true)
+    unmount()
+    const seen: boolean[] = []
+    renderHook(() => seen.push(clock.useServerUnreachable()))
+    expect(seen[0]).toBe(false)
   })
 })
 

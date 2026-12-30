@@ -161,6 +161,15 @@ describe('useSessionStatusPoll', () => {
     expect(result.current.extraSeconds).toBe(600)
   })
 
+  it('keeps the extra time when an older answer gives less', async () => {
+    mockFetch.mockResolvedValueOnce(OK(600)).mockResolvedValue(OK(300))
+    const { result } = mountPoll()
+    await tick()
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(result.current.extraSeconds).toBe(600)
+  })
+
   // AC 10
   it('never returns less than the initial extraSeconds', async () => {
     mockFetch.mockResolvedValue(OK(0))
@@ -653,6 +662,27 @@ describe('the stored answers when the attempt has ended', () => {
 })
 
 describe('the check that the time of an exam is over', () => {
+  it('counts the extra time that another read got while its own answer was on the way', async () => {
+    const { result } = mountPoll({
+      startedAt: new Date(Date.now() - 100_000).toISOString(),
+      timeLimitSeconds: 60,
+    })
+    let answerOld: (response: unknown) => void = () => {}
+    mockFetch.mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)))
+    mockFetch.mockResolvedValue(OK(600))
+    const check = result.current.confirmTimeOver?.(runnerToken())
+    await tick(5_000)
+    await tick(5_000)
+    expect(result.current.extraSeconds).toBe(600)
+
+    let over: string | undefined
+    await act(async () => {
+      answerOld(OK(0))
+      over = await check
+    })
+    expect(over).toBe('running')
+  })
+
   it('is not offered to an exam that is not polled', () => {
     const { result } = mountPoll({ enabled: false })
 

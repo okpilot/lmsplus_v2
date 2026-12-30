@@ -15,6 +15,7 @@ type FigureViewerHostProps = {
   imageUrl: string
   questionId: string
   examTimer?: ViewerTimerProps
+  timeOver?: boolean
 }
 
 /** Focus the open calculator, else the figure stage. */
@@ -34,6 +35,7 @@ export function FigureViewerHost({
   imageUrl,
   questionId,
   examTimer,
+  timeOver,
 }: Readonly<FigureViewerHostProps>) {
   const { tools, viewerVisible } = session
   const desktop = useIsDesktop()
@@ -67,6 +69,7 @@ export function FigureViewerHost({
             tools={tools}
             session={session}
             examTimer={examTimer}
+            timeOver={timeOver}
             cancelGestureRef={cancelGestureRef}
           />
           {tools.calculatorOpen && <CalculatorWindow tools={tools} />}

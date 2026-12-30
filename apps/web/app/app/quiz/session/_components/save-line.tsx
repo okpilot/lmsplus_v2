@@ -4,9 +4,11 @@ import { CircleAlert, CircleCheck, CloudUpload } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useServerUnreachable } from '@/lib/server-clock'
 import { useConnectionState, useUnsentAreStored } from '../_hooks/use-connection-state'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { saveLineText } from '../_utils/save-line-text'
+import { stopwatchMs } from '../_utils/stopwatch'
 
 export const STALL_ESCAPE_MS = 60_000
 
@@ -15,7 +17,7 @@ function useStalled(waitingSince: number | null): boolean {
   const [stalledSince, setStalledSince] = useState<number | null>(null)
   useEffect(() => {
     if (waitingSince === null) return
-    const left = waitingSince + STALL_ESCAPE_MS - Date.now()
+    const left = waitingSince + STALL_ESCAPE_MS - stopwatchMs()
     const timer = setTimeout(() => setStalledSince(waitingSince), left)
     return () => clearTimeout(timer)
   }, [waitingSince])
@@ -56,8 +58,10 @@ type SaveLineProps = {
 export function SaveLine({ s, timeOver = false }: Readonly<SaveLineProps>) {
   const { status, waitingSince } = useConnectionState()
   const stalled = useStalled(waitingSince)
+  // With nothing left to save, only the clock notices that the connection is gone.
+  const clockOffline = useServerUnreachable(timeOver) && status === 'ok'
   const { problem, text } = saveLineText({
-    status,
+    status: clockOffline ? 'offline' : status,
     timeOver,
     isExam: s.isExam,
     ...s.answerSaves,

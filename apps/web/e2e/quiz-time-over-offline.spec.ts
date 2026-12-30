@@ -45,6 +45,15 @@ test.describe('The time of an exam ends without internet', () => {
     await context.setOffline(true)
     await page.clock.fastForward('05:00:00')
     await expect(page.getByText('00:00', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
+    await expect(
+      page
+        .getByRole('alert')
+        .filter({
+          hasText:
+            'No internet. The exam is submitted when the connection is back. Keep this page open.',
+        })
+        .first(),
+    ).toBeVisible({ timeout: 10_000 })
     for (let second = 0; second < 12; second++) await page.clock.runFor(1_000)
     // Without an answer of the server nothing expires and nothing is submitted.
     await expect(page.getByText('Time expired!')).toHaveCount(0)

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef } from 'react'
-import { ASK_AGAIN_MS, askServerNow, useServerNow } from '@/lib/server-clock'
+import { askServerNow, serverNow, useServerAnswer, useServerNow } from '@/lib/server-clock'
 import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import { formatClock } from '../../_components/format-clock'
 
@@ -34,30 +34,32 @@ type CountdownOpts = {
 
 /** Calls `onExpired` once per limit, only after a fresh answer of the server at or after the end. */
 function useExpiry(over: boolean, { effectiveLimit, startedAt, onExpired }: CountdownOpts) {
+  const serverAnswer = useServerAnswer()
   // Effective limit onExpired last fired for; an extension changes it and re-arms the expiry.
   const firedForLimitRef = useRef<number | null>(null)
-  /** False while the server says that time is left. */
-  const expire = useEffectEvent((now: number) => {
-    if (startedAt === null || now < startedAt + effectiveLimit * 1000) return false
+  /** The end that the server is asked about, and the answer that was there before. */
+  const askedRef = useRef<{ limit: number; before: typeof serverAnswer } | null>(null)
+  const expire = useEffectEvent(() => {
+    const now = serverNow()
+    if (now === null || startedAt === null || now < startedAt + effectiveLimit * 1000) return
     firedForLimitRef.current = effectiveLimit
     onExpired()
-    return true
   })
   useEffect(() => {
-    if (!over || firedForLimitRef.current === effectiveLimit) return
-    let disposed = false
-    let again: ReturnType<typeof setTimeout> | undefined
-    async function confirmEnd() {
-      const now = await askServerNow().catch(() => null)
-      if (disposed || (now !== null && expire(now))) return
-      again = setTimeout(confirmEnd, ASK_AGAIN_MS)
+    if (!over) {
+      askedRef.current = null
+      return
     }
-    void confirmEnd()
-    return () => {
-      disposed = true
-      clearTimeout(again)
+    if (firedForLimitRef.current === effectiveLimit) return
+    if (askedRef.current?.limit === effectiveLimit) {
+      if (askedRef.current.before !== serverAnswer) expire()
+      return
     }
-  }, [over, effectiveLimit])
+    askedRef.current = { limit: effectiveLimit, before: serverAnswer }
+    askServerNow().catch(() => {
+      // The clock asks again until the server answers.
+    })
+  }, [over, effectiveLimit, serverAnswer])
 }
 
 function useCountdownRemaining(opts: CountdownOpts): number | null {

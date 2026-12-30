@@ -17,19 +17,21 @@ type QuizSessionBodyProps = {
   session: ReturnType<typeof useQuizSession>
 }
 
+/** The countdown for the figure viewer; undefined for a quiz without a limit. */
+function examTimerOf({ props, session }: Readonly<QuizSessionBodyProps>) {
+  if (!session.s.isExam || !props.timeLimitSeconds) return undefined
+  return {
+    timeLimitSeconds: props.timeLimitSeconds,
+    extraSeconds: props.extraSeconds,
+    startedAt: session.timer.timerStart,
+  }
+}
+
 /** The question card beside the navigator panel. */
 export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProps>) {
   const { s, isDiscovery, ui, flags, highlightedOptionId, tools, timer } = session
   const total = props.questions.length
   const imageUrl = s.question?.question_image_url
-  const examTimer =
-    s.isExam && props.timeLimitSeconds
-      ? {
-          timeLimitSeconds: props.timeLimitSeconds,
-          extraSeconds: props.extraSeconds,
-          startedAt: timer.timerStart,
-        }
-      : undefined
   return (
     <AnswerDockProvider>
       <div className="px-gutter py-section">
@@ -45,7 +47,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
             <>
               {/* A problem stays in view while the student scrolls a long question. */}
               <div className="top-0 z-sticky bg-background has-[[role=alert]]:sticky sm:top-(--session-header-h)">
-                <SaveLine s={s} timeOver={timer.timeExpired} />
+                <SaveLine s={s} timeOver={timer.timeOver} />
               </div>
               <QuizQuestionCard
                 s={s}
@@ -81,7 +83,8 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
             session={session}
             imageUrl={imageUrl}
             questionId={s.questionId}
-            examTimer={examTimer}
+            examTimer={examTimerOf({ props, session })}
+            timeOver={timer.timeOver}
           />
         )}
       </div>

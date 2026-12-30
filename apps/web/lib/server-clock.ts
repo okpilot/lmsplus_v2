@@ -3,15 +3,17 @@ import { useSyncExternalStore } from 'react'
 const ASK_EVERY_MS = 30_000
 const ASK_TIMEOUT_MS = 8_000
 /** The wait before the next question while the time is unknown or the server does not answer. */
-export const ASK_AGAIN_MS = 2_000
+const ASK_AGAIN_MS = 2_000
 
 /** `now` of the server, and the stopwatch of the page (`performance.now()`) at that moment. */
 type ServerAnswer = Readonly<{ now: number; at: number }>
 
 let answer: ServerAnswer | null = null
-let request: Promise<number> | null = null
+let request: Readonly<{ controller: AbortController; now: Promise<number> }> | null = null
 /** What the screens show: moves once a second and with each answer. */
 let shown: number | null = null
+/** The last question got no answer: no network, or the time limit ended. */
+let unreachable = false
 let nextAsk: ReturnType<typeof setTimeout> | undefined
 let ticker: ReturnType<typeof setInterval> | undefined
 const listeners = new Set<() => void>()
@@ -30,6 +32,13 @@ function refresh() {
   for (const listener of [...listeners]) listener()
 }
 
+function setUnreachable(next: boolean) {
+  // Without a screen that listens, the next one would start with an old value.
+  if (next === unreachable || listeners.size === 0) return
+  unreachable = next
+  refresh()
+}
+
 function readNow(body: unknown): number {
   if (typeof body === 'object' && body !== null && 'now' in body) {
     if (typeof body.now === 'number' && Number.isFinite(body.now)) return body.now
@@ -37,36 +46,51 @@ function readNow(body: unknown): number {
   throw new Error('The time of the server could not be read')
 }
 
-async function fetchAnswer(): Promise<ServerAnswer> {
-  const controller = new AbortController()
+async function fetchAnswer(controller: AbortController): Promise<ServerAnswer> {
   const timeout = setTimeout(() => controller.abort(), ASK_TIMEOUT_MS)
-  const sentAt = performance.now()
   try {
     const res = await fetch('/api/version', { signal: controller.signal, cache: 'no-store' })
-    const at = (sentAt + performance.now()) / 2
-    return { now: readNow(res.ok ? await res.json() : null), at }
+    // Late by the way back of the answer, so the clock is never ahead of the server.
+    const at = performance.now()
+    const now = readNow(res.ok ? await res.json() : null)
+    controller.signal.throwIfAborted()
+    return { now, at }
   } finally {
     clearTimeout(timeout)
   }
 }
 
-async function ask(): Promise<number> {
+async function ask(controller: AbortController): Promise<number> {
   const askedAt = performance.now()
+  let nextMs = ASK_AGAIN_MS
+  let noAnswer = false
   try {
-    const fresh = await fetchAnswer()
+    const fresh = await fetchAnswer(controller)
     answer = fresh
     refresh()
+    nextMs = ASK_EVERY_MS - (performance.now() - askedAt)
     return timeOf(fresh)
+  } catch (error) {
+    // `fetch` throws a TypeError without a network; the time limit aborts.
+    noAnswer = error instanceof TypeError || controller.signal.aborted
+    throw error
   } finally {
-    request = null
-    planNextAsk(performance.now() - askedAt)
+    // A wake can have replaced this request.
+    if (request?.controller === controller) {
+      request = null
+      setUnreachable(noAnswer)
+      planNextAsk(nextMs)
+    }
   }
 }
 
 /** Asks the server for its time; rejects without a good answer. Callers share a running request. */
 export function askServerNow(): Promise<number> {
-  request ??= ask()
-  return request
+  if (!request) {
+    const controller = new AbortController()
+    request = { controller, now: ask(controller) }
+  }
+  return request.now
 }
 
 function askInBackground() {
@@ -75,15 +99,20 @@ function askInBackground() {
   })
 }
 
-function planNextAsk(tookMs: number) {
+function planNextAsk(ms: number) {
   clearTimeout(nextAsk)
-  if (listeners.size === 0) return
-  nextAsk = setTimeout(askInBackground, answer === null ? ASK_AGAIN_MS : ASK_EVERY_MS - tookMs)
+  if (listeners.size > 0) nextAsk = setTimeout(askInBackground, ms)
 }
 
-// The stopwatch can stand still while the device sleeps.
+// The stopwatch can stand still while the device sleeps, so a request from before is worth nothing.
+function askAnew() {
+  request?.controller.abort()
+  request = null
+  askInBackground()
+}
+
 function onWake() {
-  if (document.visibilityState === 'visible') askInBackground()
+  if (document.visibilityState === 'visible') askAnew()
 }
 
 function start() {
@@ -91,16 +120,18 @@ function start() {
   ticker = setInterval(refresh, 1000)
   document.addEventListener('visibilitychange', onWake)
   window.addEventListener('pageshow', onWake)
-  window.addEventListener('online', askInBackground)
+  window.addEventListener('online', askAnew)
   askInBackground()
 }
 
 function stop() {
+  shown = null
+  unreachable = false
   clearInterval(ticker)
   clearTimeout(nextAsk)
   document.removeEventListener('visibilitychange', onWake)
   window.removeEventListener('pageshow', onWake)
-  window.removeEventListener('online', askInBackground)
+  window.removeEventListener('online', askAnew)
 }
 
 function subscribe(listener: () => void): () => void {
@@ -121,6 +152,15 @@ export function useServerNow(): number | null {
   )
 }
 
+/** True once the clock of the server reaches `ms`; renders only when the value changes. */
+export function useServerTimeReached(ms: number | null): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => ms !== null && shown !== null && shown >= ms,
+    () => false,
+  )
+}
+
 const subscribeNothing = () => () => {}
 
 /** The last answer of the server: renders with each new answer, not each second. */
@@ -129,5 +169,14 @@ export function useServerAnswer(enabled = true): ServerAnswer | null {
     enabled ? subscribe : subscribeNothing,
     () => answer,
     () => null,
+  )
+}
+
+/** True while the last question to the server got no answer from the network. */
+export function useServerUnreachable(enabled = true): boolean {
+  return useSyncExternalStore(
+    enabled ? subscribe : subscribeNothing,
+    () => enabled && unreachable,
+    () => false,
   )
 }

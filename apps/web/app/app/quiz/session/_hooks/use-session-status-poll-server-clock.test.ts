@@ -115,6 +115,20 @@ describe('the end of the exam time, as the status read plans it', () => {
   })
 })
 
+describe('the time after the end', () => {
+  it('has no status read for a new answer of the server, only the 10 s read', async () => {
+    vi.setSystemTime(SERVER)
+    await mount(4)
+    await pass(41_000)
+    const reads = net.statusAt.length
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await pass(3_000)
+    expect(net.statusAt).toHaveLength(reads)
+  })
+})
+
 describe('the check that the time of an exam is over', () => {
   it.each([
     ['running', 'slow device', 70, -WRONG, 'running'],

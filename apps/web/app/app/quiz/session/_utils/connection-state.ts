@@ -1,8 +1,10 @@
+import { stopwatchMs } from './stopwatch'
+
 export type ConnectionStatus = 'ok' | 'offline' | 'slow' | 'signed-out'
 export type ConnectionSnapshot = {
   status: ConnectionStatus
   pending: number
-  /** When the calls began to wait. A change between `offline` and `slow` keeps it. */
+  /** When the calls began to wait, on the stopwatch of the page. A change between `offline` and `slow` keeps it. */
   waitingSince: number | null
 }
 
@@ -19,7 +21,7 @@ export function isWaiting(status: ConnectionStatus): status is 'offline' | 'slow
 function update(next: Partial<Pick<ConnectionSnapshot, 'status' | 'pending'>>) {
   const { status, pending } = { ...snapshot, ...next }
   if (status === snapshot.status && pending === snapshot.pending) return
-  const waitingSince = isWaiting(status) ? (snapshot.waitingSince ?? Date.now()) : null
+  const waitingSince = isWaiting(status) ? (snapshot.waitingSince ?? stopwatchMs()) : null
   snapshot = { status, pending, waitingSince }
   for (const listener of [...listeners]) listener()
 }
