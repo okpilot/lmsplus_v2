@@ -1260,7 +1260,10 @@
       "id": "run-security-auditor-names-uncapped",
       "find": "[ \"$NAME_COUNT\" -gt 500 ] || ",
       "replace": "",
-      "expectRed": ["lists 500 names of a cut ref and counts the other names"]
+      "expectRed": [
+        "lists 500 names of a cut ref and counts the other names",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap"
+      ]
     },
     {
       "id": "run-security-auditor-names-control-chars",
