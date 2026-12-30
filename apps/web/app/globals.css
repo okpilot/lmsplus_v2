@@ -28,6 +28,8 @@
   }
   html {
     @apply font-sans;
+    /* A scroll bar that comes or goes moves nothing (#2441). */
+    scrollbar-gutter: stable;
   }
   /* No monospace (decision 110): also guards the theme chain (--default-mono-font-family → --font-mono). */
   code,

@@ -15,6 +15,7 @@ describe('LookupErrorAlerts', () => {
     const alert = screen.getByRole('alert')
     expect(alert).toHaveAttribute('data-slot', 'alert')
     expect(alert.className).toContain('bg-danger-soft')
+    expect(alert.textContent).toContain("We couldn't check for active exams right now.")
   })
 
   it('shows no alert when every lookup succeeded', () => {

@@ -606,6 +606,19 @@ describe('takeover refusals', () => {
     expect(mockRouterReplace).not.toHaveBeenCalled()
   })
 
+  it('flags the session as taken over, without an error text, when this device may not discard it', async () => {
+    mockDiscardQuiz.mockResolvedValue({ success: false, error: TAKEOVER })
+    const opts = saveOpts()
+
+    await handleDiscardSession(opts)
+
+    expect(mockDiscardQuiz).toHaveBeenCalledWith({ sessionId: SESSION_ID, deviceId: DEVICE_ID })
+    expect(isTakenOver(SESSION_ID)).toBe(true)
+    expect(opts.setError).not.toHaveBeenCalledWith(TAKEOVER)
+    expect(opts.setSubmitting).toHaveBeenLastCalledWith(false)
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+  })
+
   it('still shows a non-takeover finish failure unchanged', async () => {
     mockFinishQuizSession.mockResolvedValue({ success: false, error: 'Not allowed' })
     const opts = submitOpts()

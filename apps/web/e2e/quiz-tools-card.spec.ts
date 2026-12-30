@@ -231,35 +231,40 @@ test.describe('Quiz figure viewer question card', () => {
     await expect(figure).toBeFocused()
   })
 
-  test('phone: card is hidden at first open, opens as a panel under the toolbar and closes with its X', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await startStudyQuiz(page, 10, '050')
-    const viewer = await openViewer(page)
-    const toggle = viewer.getByRole('button', { name: 'Question', exact: true })
-    const card = viewer.getByRole('group', { name: 'Question' })
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    await expect(card).toBeHidden()
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    await expect(card).toBeVisible()
-    const toolbar = await box(viewer.getByRole('toolbar', { name: 'Figure tools' }))
-    const panel = await box(card)
-    expect(panel.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1)
-    expect(panel.width).toBeGreaterThanOrEqual(388)
-    await expect(card.getByRole('button', { name: /minimise|restore/i })).toHaveCount(0)
-    await card
-      .getByTestId(/^option-/)
-      .first()
-      .click()
-    await card.getByTestId('submit-answer').click()
-    await expect.poll(readServerAnsweredCount).toBe(1)
-    await card.getByRole('button', { name: 'Close question card' }).click()
-    await expect(card).toBeHidden()
-    await expect(viewer).toBeVisible()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  test.describe('phone', () => {
+    test.use({ isMobile: true, hasTouch: true })
+
+    test('phone: card is hidden at first open, opens as a panel under the toolbar and closes with its X', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await startStudyQuiz(page, 10, '050')
+      const viewer = await openViewer(page)
+      const toggle = viewer.getByRole('button', { name: 'Question', exact: true })
+      const card = viewer.getByRole('group', { name: 'Question' })
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      await expect(card).toBeHidden()
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      await expect(card).toBeVisible()
+      const toolbar = await box(viewer.getByRole('toolbar', { name: 'Figure tools' }))
+      const panel = await box(card)
+      expect(panel.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1)
+      expect(panel.width).toBeGreaterThanOrEqual(388)
+      await expect(card.getByRole('button', { name: /minimise|restore/i })).toHaveCount(0)
+      await card
+        .getByTestId(/^option-/)
+        .first()
+        .click()
+      await card.getByTestId('submit-answer').click()
+      await expect.poll(readServerAnsweredCount).toBe(1)
+      await card.getByRole('button', { name: 'Close question card' }).click()
+      await expect(card).toBeHidden()
+      await expect(viewer).toBeVisible()
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    })
   })
+
   test('desktop: reload returns to the same question with the viewer closed and the card back at the default corner, not minimised', async ({
     page,
   }) => {

@@ -15,7 +15,7 @@ Rule: The same thing looks the same, stands in the same place and works the same
 Why: A person learns the app by using it, without a manual.
 Check: not mechanisable: if a task needs a difference is a judgement. Shared parts carry most of it (R-UI-01).
 Derive: `git ls-files apps/web/app/page.tsx 'apps/web/app/**/page.tsx'`
-Sources: https://www.nngroup.com/articles/consistency-and-standards/ ("something against conventions will add to your users’ cognitive load"); https://www.nngroup.com/articles/ten-usability-heuristics/ ("forcing them to learn something new"); Decision 416
+Sources: https://www.nngroup.com/articles/consistency-and-standards/ ("something against conventions will add to your users’ cognitive load"); https://www.nngroup.com/articles/ten-usability-heuristics/ ("forcing them to learn something new"); Decision 417
 - The rules below serve this rule. A screen rule wins over an older screen: a new screen never copies a breach (older screens: #2312). "The same" means the same as the screens that follow the rules.
 - A reason is a need of the task, such as "an exam shows no menu". "It looks better here" is no reason. A comment in the code, at the place that differs, names it too.
 - The plan of a new screen names its page type, and the screen of that type that it follows.
@@ -60,7 +60,7 @@ Rule: A new or changed screen works at a width of 320 pixels, upright and on its
 Why: People use tablets and phones everywhere.
 Check: new check: the browser test of a new or changed screen runs at 320 pixels and at 950 pixels and fails when the page scrolls sideways; the rule `target-size` of axe (#2312). Tests: `apps/web/components/ui/button.test.tsx`, `apps/web/components/ui/input.test.tsx`; `spacing-roles.test.ts`, `breakpoint-sites.test.ts` in `apps/web/lib/design/`.
 Derive: `git grep -nE "setViewportSize|viewport:" -- apps/web/e2e`
-Sources: https://www.w3.org/TR/WCAG22/ 1.4.10 ("Vertical scrolling content at a width equivalent to 320 CSS pixels"), 1.3.4 ("Content does not restrict its view and operation to a single display orientation") and 2.5.8 ("at least 24 by 24 CSS pixels"); https://www.w3.org/TR/mediaqueries-4/ ("a pointing device of limited accuracy"); Decisions 173, 419
+Sources: https://www.w3.org/TR/WCAG22/ 1.4.10 ("Vertical scrolling content at a width equivalent to 320 CSS pixels"), 1.3.4 ("Content does not restrict its view and operation to a single display orientation") and 2.5.8 ("at least 24 by 24 CSS pixels"); https://www.w3.org/TR/mediaqueries-4/ ("a pointing device of limited accuracy"); Decisions 173, 420
 - Pixels are CSS pixels.
 - Exception: a part that needs two directions may scroll inside its own area: a data table, a chart, a map or an exam figure (1.4.10).
 - Exceptions for the target size are those of 2.5.8: enough space around it, a link inside a sentence, a second control that does the same.
@@ -74,7 +74,7 @@ Rule: A person reaches a new screen from the app menu, in one or more steps. The
 Why: Many modules must feel like one product.
 Check: not mechanisable: the choice of place is design. The menu is one file, `apps/web/app/app/_components/nav-items.ts`, with a test beside it.
 Derive: `git ls-files apps/web/app/page.tsx 'apps/web/app/**/page.tsx'`
-Sources: https://www.w3.org/TR/WCAG22/ 3.2.3 ("occur in the same relative order each time they are repeated"); https://www.nngroup.com/articles/consistency-and-standards/ ("Internal consistency relates to consistency within a product or a family of products"); https://www.gov.uk/service-manual/service-standard/point-4-make-the-service-simple-to-use ("provide users with a consistent experience from start to finish"); Decision 420
+Sources: https://www.w3.org/TR/WCAG22/ 3.2.3 ("occur in the same relative order each time they are repeated"); https://www.nngroup.com/articles/consistency-and-standards/ ("Internal consistency relates to consistency within a product or a family of products"); https://www.gov.uk/service-manual/service-standard/point-4-make-the-service-simple-to-use ("provide users with a consistent experience from start to finish"); Decision 421
 - The menu shows only what the role of the person may use. The order of the rest stays the same.
 - Outside the menu on purpose: sign-in and password pages, consent, legal pages, print pages and the page that is shown while an exam runs.
 - The plan of a new screen names its menu entry or its parent screen.
@@ -108,7 +108,7 @@ Rule: On a new or changed screen a person can undo an action or bring back what 
 Why: People only try things that they cannot break.
 Check: not mechanisable: only a reader can judge if an action can be undone. Tests: `apps/web/components/ui/confirm-dialog.test.tsx`.
 Derive: `git grep -ln "ConfirmDialog" -- apps/web/app apps/web/components ':!*.test.*'`
-Sources: https://www.nngroup.com/articles/ten-usability-heuristics/ ("Support Undo and Redo"); https://www.w3.org/TR/WCAG22/ 3.3.4 ("Submissions are reversible"); Decision 416
+Sources: https://www.nngroup.com/articles/ten-usability-heuristics/ ("Support Undo and Redo"); https://www.w3.org/TR/WCAG22/ 3.3.4 ("Submissions are reversible"); Decision 417
 - The question names the thing and the result, for example "Submit the exam? You cannot change your answers after that."
 - An action that can be brought back needs no question.
 - An answer to one question, in practice or in an exam, needs none either: the press is the task itself. The app asks before it submits the whole exam.
@@ -118,7 +118,7 @@ Rule: On a new or changed screen, after a press, the pressed control and everyth
 Why: A person who must find the button again loses the thread.
 Check: new check: a browser test that compares the places of the named parts before and after each press (#2441). The browser measure CLS leaves out a shift soon after a press, so it does not replace this test.
 Derive: `git grep -n "boundingBox()" -- apps/web/e2e`
-Sources: https://web.dev/articles/cls ("A layout shift occurs any time a visible element changes its position from one rendered frame to the next"); Decision 416
+Sources: https://web.dev/articles/cls ("A layout shift occurs any time a visible element changes its position from one rendered frame to the next"); Decision 417
 - A part that the person opens or closes may move what is below it. The control that opened it stays.
 - A message that answers the press, such as an error under a field, may move what is below it when it comes and when it goes (R-UF-02, R-UF-04, R-UF-08). It does not move the control that has the focus, except the submit button of a refused form.
 - A list whose content changes by a filter, a search, a page step or a row that is added or removed may grow or shrink. What stands above it stays.
@@ -134,7 +134,7 @@ Rule: A new or changed screen shows each fact and each action once, and no field
 Why: The content gets the space.
 Check: not mechanisable: only a reader sees that two texts say the same.
 Derive: none
-Sources: https://www.nngroup.com/articles/ten-usability-heuristics/ ("Interfaces should not contain information that is irrelevant or rarely needed"); Decision 416
+Sources: https://www.nngroup.com/articles/ten-usability-heuristics/ ("Interfaces should not contain information that is irrelevant or rarely needed"); Decision 417
 - If something does not fit, first remove what is there twice.
 - A long text in a row is cut with "…", and the whole text is one press away.
 - On a phone a row may become a card, and the filters may stand in a sheet.
@@ -144,7 +144,7 @@ Rule: On a new or changed list, a press anywhere on a row opens the thing. The t
 Why: A page has room, an address and a way back.
 Check: new check: one shared part for a row that opens, and a check that refuses `router.push` on a table row (#2422).
 Derive: `git grep -nE "<TableRow[^>]*onClick|router\.push\(" -- apps/web/app/app apps/web/components ':!*.test.*'`
-Sources: https://www.nngroup.com/articles/modal-nonmodal-dialog/ ("Modal dialogs interrupt users and demand an action"); Decision 417
+Sources: https://www.nngroup.com/articles/modal-nonmodal-dialog/ ("Modal dialogs interrupt users and demand an action"); Decision 418
 - The row is a real link. A tick box and a button in the row keep their own press area.
 - A row that opens nothing has no hover look and no pointer.
 - A short question, such as a confirmation, stays a dialog.
@@ -155,7 +155,7 @@ Rule: On a new or changed screen, the old page stays until the new one is ready.
 Why: Each extra change on the screen looks like a fault.
 Check: new check: a browser test that counts the changes of the page after a press (#1411). `apps/web/app/segment-boundaries.test.ts` lists each page without `loading.tsx`.
 Derive: `git ls-files 'apps/web/app/**/loading.tsx'`
-Sources: https://www.nngroup.com/articles/skeleton-screens/ ("skeleton screens should be used with a wait time that’s under 10 seconds"); https://nextjs.org/docs/app/api-reference/functions/use-link-status ("track the pending state of a `<Link>`"); Decision 418
+Sources: https://www.nngroup.com/articles/skeleton-screens/ ("skeleton screens should be used with a wait time that’s under 10 seconds"); https://nextjs.org/docs/app/api-reference/functions/use-link-status ("track the pending state of a `<Link>`"); Decision 419
 - The line shows after 150 ms. It is the busy sign of a page change, in place of the sign of R-UF-09.
 - The held page and the line are not built yet: #1411. Until then a page follows the `loading.tsx` line in § UI Rules, and its grey shell is no finding.
 
@@ -164,7 +164,7 @@ Rule: Before a screen is shown to the product owner, the builder looks at the wh
 Why: A fault stands next to the part that changed.
 Check: not mechanisable: only a person sees that a page looks wrong.
 Derive: none
-Sources: Decision 416
+Sources: Decision 417
 - Realistic content has long names, many rows and one slow page.
 - Local data only.
 
@@ -173,7 +173,7 @@ Rule: After the second remark on the same part of a screen, the builder stops th
 Why: Small repairs of a wrong design never end.
 Check: not mechanisable: it is a way of working.
 Derive: none
-Sources: Decision 416
+Sources: Decision 417
 
 ## UI Rules — Redesign (#1416)
 Enforced by prevention (Decision 111) and a class-scan guard for class tokens (Decision 212).
