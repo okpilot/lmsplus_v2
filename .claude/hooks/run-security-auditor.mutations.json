@@ -145,7 +145,8 @@
         "names the changed files of a cut ref, the security files first",
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
+        "names a file that two cut refs change in the list of each ref"
       ],
       "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens every refs-suite test that requires exit 0 on an approving shim."
     },
@@ -588,7 +589,8 @@
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
         "exits 1 when listing the changed files of a cut ref fails",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
+        "names a file that two cut refs change in the list of each ref"
       ],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
@@ -768,7 +770,8 @@
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
         "exits 1 when listing the changed files of a cut ref fails",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
+        "names a file that two cut refs change in the list of each ref"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     },
@@ -807,7 +810,8 @@
       "replace": "    SHARE=$((MAX_DIFF_LINES - $(printf '%s' \"$DIFF\" | wc -l)))\n    [ \"$SHARE\" -le 0 ] && continue\n    FILTER_RC=0\n",
       "expectRed": [
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
-        "keeps the filtered prompt within the line cap across refs"
+        "keeps the filtered prompt within the line cap across refs",
+        "names a file that two cut refs change in the list of each ref"
       ],
       "note": "One cap shared first-come across refs: a first ref whose security diff fills the cap leaves later refs unaudited."
     },
@@ -1177,7 +1181,8 @@
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
         "exits 1 when listing the changed files of a cut ref fails",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
+        "names a file that two cut refs change in the list of each ref"
       ],
       "note": "A large diff no longer shows the other files of securityPaths."
     },
@@ -1229,7 +1234,8 @@
         "truncates the stat of an over-cap ref with no security path to its share of the cap",
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
-        "exits 1 when listing the changed files of a cut ref fails"
+        "exits 1 when listing the changed files of a cut ref fails",
+        "names a file that two cut refs change in the list of each ref"
       ],
       "note": "A ref without a present selection is not cut."
     },
@@ -1247,14 +1253,18 @@
       "expectRed": [
         "names the changed files of a cut ref, the security files first",
         "lists 500 names of a cut ref and counts the other names",
-        "replaces the control characters of a name in the list of a cut ref"
+        "replaces the control characters of a name in the list of a cut ref",
+        "names a file that two cut refs change in the list of each ref"
       ]
     },
     {
       "id": "run-security-auditor-names-unordered",
       "find": "        git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n          git diff --name-only --no-renames -z \"$r\" -- \"${ADDED_SPEC[@]}\" &&\n",
       "replace": "",
-      "expectRed": ["names the changed files of a cut ref, the security files first"]
+      "expectRed": [
+        "names the changed files of a cut ref, the security files first",
+        "names a file that two cut refs change in the list of each ref"
+      ]
     },
     {
       "id": "run-security-auditor-names-uncapped",
@@ -1270,6 +1280,12 @@
       "find": "${p//[[:cntrl:]]/?}",
       "replace": "$p",
       "expectRed": ["replaces the control characters of a name in the list of a cut ref"]
+    },
+    {
+      "id": "run-security-auditor-names-not-reset",
+      "find": "declare -A NAMED=()",
+      "replace": "declare -A NAMED",
+      "expectRed": ["names a file that two cut refs change in the list of each ref"]
     },
     {
       "id": "run-security-auditor-names-fail-passes",

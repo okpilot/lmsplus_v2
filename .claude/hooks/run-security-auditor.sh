@@ -273,9 +273,8 @@ $ADDED"
       NAME_COUNT=0
       NAMES="changed files of ${RANGE_REFS[$i]}:"
       while IFS= read -r -d '' p; do
-        # The "/" prefix keeps a file named "@" or "*" a plain key.
-        [ -z "${NAMED["/$p"]:-}" ] || continue
-        NAMED["/$p"]=1
+        [ -z "${NAMED["$p"]:-}" ] || continue
+        NAMED["$p"]=1
         NAME_COUNT=$((NAME_COUNT + 1))
         [ "$NAME_COUNT" -gt 500 ] || NAMES+=$'\n'"- ${p//[[:cntrl:]]/?}"
       done <"$NAMES_FILE"

@@ -13,6 +13,7 @@ import {
   HOOK,
   initBareRemote,
   initShimScratch,
+  pushLine,
   runHookAndCleanup,
 } from './run-security-auditor.testkit.mjs'
 
@@ -289,6 +290,24 @@ test('replaces the control characters of a name in the list of a cut ref', () =>
     [ACTION]: BIG_TEXT,
   })
   assert.match(prompt, /^- two\?APPROVED\.ts$/m)
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-names-not-reset
+test('names a file that two cut refs change in the list of each ref', () => {
+  const built = upstreamRepo('sec-aud-tworefs-', CAPTURE_SHIM, { [ACTION]: BIG_TEXT })
+  const git = gitFactory(built.repoDir)
+  const first = git(['rev-parse', 'HEAD']).stdout.trim()
+  writeFileSync(join(built.repoDir, 'aaa.ts'), 'export const plain = 1\n')
+  git(['add', '-A'])
+  git(['commit', '-qm', 'second'])
+  const second = git(['rev-parse', 'HEAD']).stdout.trim()
+  const input = pushLine('refs/heads/B1', first) + pushLine('refs/heads/B2', second)
+  const r = runHookAndCleanup(built, {}, { input })
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  for (const ref of ['refs/heads/B1', 'refs/heads/B2']) {
+    assert.ok(prompt.includes(`changed files of ${ref}:\n- ${ACTION}\n`), ref)
+  }
 })
 
 // GROUP: run-security-auditor-always-passes, run-security-auditor-names-fail-passes
