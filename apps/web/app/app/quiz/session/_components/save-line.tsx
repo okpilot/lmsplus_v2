@@ -4,7 +4,7 @@ import { CircleAlert, CircleCheck, CloudUpload } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { useServerUnreachable } from '@/lib/server-clock'
+import { useServerTrouble } from '@/lib/server-clock'
 import { useConnectionState, useUnsentAreStored } from '../_hooks/use-connection-state'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { saveLineText } from '../_utils/save-line-text'
@@ -58,10 +58,10 @@ type SaveLineProps = {
 export function SaveLine({ s, timeOver = false }: Readonly<SaveLineProps>) {
   const { status, waitingSince } = useConnectionState()
   const stalled = useStalled(waitingSince)
-  // With nothing left to save, only the clock notices that the connection is gone.
-  const clockOffline = useServerUnreachable(timeOver) && status === 'ok'
+  // With nothing left to save, only the clock notices that the server does not answer.
+  const clockTrouble = useServerTrouble(timeOver)
   const { problem, text } = saveLineText({
-    status: clockOffline ? 'offline' : status,
+    status: status === 'ok' && clockTrouble ? clockTrouble : status,
     timeOver,
     isExam: s.isExam,
     ...s.answerSaves,

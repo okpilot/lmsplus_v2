@@ -247,47 +247,48 @@ describe('the time of the server', () => {
   })
 })
 
-describe('a server that cannot be reached', () => {
+describe('what the last question to the server met', () => {
   it.each([
-    ['no network', true, () => Promise.reject(new TypeError('Failed to fetch'))],
-    ['an HTTP error', false, async () => answer(null, 500)],
-    ['a body without a time', false, async () => answer({ version: null })],
+    ['no network', 'offline', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['an HTTP error', 'slow', async () => answer(null, 500)],
+    ['a body without a time', 'slow', async () => answer({ version: null })],
+    ['a good answer', null, async () => answer({ version: null, now: SERVER })],
   ])('is known after %s: %s', async (_name, expected, reply) => {
     mockFetch.mockImplementation(reply)
     const clock = await loadClock()
-    const { result } = renderHook(() => clock.useServerUnreachable())
+    const { result } = renderHook(() => clock.useServerTrouble())
     await pass()
     expect(result.current).toBe(expected)
   })
 
-  it('is known after the time limit, not after a wake, and is forgotten with the last screen', async () => {
+  it('is `offline` after the time limit, not after a wake, and is forgotten with the last screen', async () => {
     hangs()
     const clock = await loadClock()
-    const { result, unmount } = renderHook(() => clock.useServerUnreachable())
+    const { result, unmount } = renderHook(() => clock.useServerTrouble())
     await act(async () => {
       window.dispatchEvent(new Event('online'))
     })
     await pass(7_999)
-    expect(result.current).toBe(false)
+    expect(result.current).toBeNull()
     await pass(1)
-    expect(result.current).toBe(true)
+    expect(result.current).toBe('offline')
     unmount()
-    const seen: boolean[] = []
-    renderHook(() => seen.push(clock.useServerUnreachable()))
-    expect(seen[0]).toBe(false)
+    const seen: (string | null)[] = []
+    renderHook(() => seen.push(clock.useServerTrouble()))
+    expect(seen[0]).toBeNull()
   })
 })
 
 describe('a question that is still open when the last screen closes', () => {
-  it('leaves nothing "cannot be reached" for the next screen', async () => {
+  it('leaves no trouble for the next screen', async () => {
     hangs()
     const clock = await loadClock()
-    const { unmount } = renderHook(() => clock.useServerUnreachable())
+    const { unmount } = renderHook(() => clock.useServerTrouble())
     unmount()
     await pass(8_000)
-    const seen: boolean[] = []
-    renderHook(() => seen.push(clock.useServerUnreachable()))
-    expect(seen[0]).toBe(false)
+    const seen: (string | null)[] = []
+    renderHook(() => seen.push(clock.useServerTrouble()))
+    expect(seen[0]).toBeNull()
   })
 })
 
@@ -312,5 +313,21 @@ describe('a fresh question for the time of the server', () => {
       fresh = await clock.askServerNow().catch((e: unknown) => e)
     })
     expect(fresh).toBeInstanceOf(Error)
+  })
+
+  it.each([
+    ['gets the time of the question that replaced it at a wake', true],
+    ['fails when the question that replaced it at a wake fails', false],
+  ])('%s', async (_name, good) => {
+    hangs()
+    const { clock } = await use()
+    const caller = clock.askServerNow().catch((e: unknown) => e)
+    const reply = answer({ version: null, now: SERVER + 90_000 }, good ? 200 : 500)
+    mockFetch.mockImplementation(async () => reply)
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(await caller).toEqual(good ? SERVER + 90_000 : expect.any(Error))
+    expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 })

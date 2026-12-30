@@ -12,8 +12,11 @@ let answer: ServerAnswer | null = null
 let request: Readonly<{ controller: AbortController; now: Promise<number> }> | null = null
 /** What the screens show: moves once a second and with each answer. */
 let shown: number | null = null
-/** The last question got no answer: no network, or the time limit ended. */
-let unreachable = false
+/** `offline`: no answer from the network. `slow`: an answer without a time, such as an HTTP error. */
+type ServerTrouble = 'offline' | 'slow' | null
+
+/** What the last question met. */
+let trouble: ServerTrouble = null
 let nextAsk: ReturnType<typeof setTimeout> | undefined
 let ticker: ReturnType<typeof setInterval> | undefined
 const listeners = new Set<() => void>()
@@ -32,10 +35,10 @@ function refresh() {
   for (const listener of [...listeners]) listener()
 }
 
-function setUnreachable(next: boolean) {
+function setTrouble(next: ServerTrouble) {
   // Without a screen that listens, the next one would start with an old value.
-  if (next === unreachable || listeners.size === 0) return
-  unreachable = next
+  if (next === trouble || listeners.size === 0) return
+  trouble = next
   refresh()
 }
 
@@ -63,7 +66,7 @@ async function fetchAnswer(controller: AbortController): Promise<ServerAnswer> {
 async function ask(controller: AbortController): Promise<number> {
   const askedAt = performance.now()
   let nextMs = ASK_AGAIN_MS
-  let noAnswer = false
+  let met: ServerTrouble = null
   try {
     const fresh = await fetchAnswer(controller)
     answer = fresh
@@ -71,14 +74,15 @@ async function ask(controller: AbortController): Promise<number> {
     nextMs = ASK_EVERY_MS - (performance.now() - askedAt)
     return timeOf(fresh)
   } catch (error) {
+    // A wake replaced this request: its callers get the answer to the new one.
+    if (request?.controller !== controller) return askServerNow()
     // `fetch` throws a TypeError without a network; the time limit aborts.
-    noAnswer = error instanceof TypeError || controller.signal.aborted
+    met = error instanceof TypeError || controller.signal.aborted ? 'offline' : 'slow'
     throw error
   } finally {
-    // A wake can have replaced this request.
     if (request?.controller === controller) {
       request = null
-      setUnreachable(noAnswer)
+      setTrouble(met)
       planNextAsk(nextMs)
     }
   }
@@ -126,7 +130,7 @@ function start() {
 
 function stop() {
   shown = null
-  unreachable = false
+  trouble = null
   clearInterval(ticker)
   clearTimeout(nextAsk)
   document.removeEventListener('visibilitychange', onWake)
@@ -172,11 +176,11 @@ export function useServerAnswer(enabled = true): ServerAnswer | null {
   )
 }
 
-/** True while the last question to the server got no answer from the network. */
-export function useServerUnreachable(enabled = true): boolean {
+/** What the last question to the server met; null after a good answer. */
+export function useServerTrouble(enabled = true): ServerTrouble {
   return useSyncExternalStore(
     enabled ? subscribe : subscribeNothing,
-    () => enabled && unreachable,
-    () => false,
+    () => (enabled ? trouble : null),
+    () => null,
   )
 }

@@ -6,6 +6,7 @@ import {
 } from '../../actions/progress-error-messages'
 import { getConnectionStatus, setConnectionStatus } from './connection-state'
 import type { Hold } from './hold-types'
+import { stopwatchMs } from './stopwatch'
 
 const CHECK_DELAYS_MS = [2000, 4000]
 /** The last delay repeats until the fault reaches its limit. */
@@ -51,7 +52,7 @@ function isTransientFailure(outcome: Outcome): boolean {
 
 /** Records a failure. False when the limit is used up. A call made after its end starts a new fault. */
 function hasTimeLeft(fault: Fault, createdAt: number, limitMs: number): boolean {
-  const now = Date.now()
+  const now = stopwatchMs()
   if (fault.since === null || createdAt - fault.since >= limitMs) fault.since = now
   return now - fault.since < limitMs
 }
@@ -70,7 +71,7 @@ function resendHold(nextDelay: (retry: number) => number | undefined): Hold<Call
 
 /** The status is `slow` during the wait. It is set before the first `await` (see `settleWithHold`). */
 function faultHold(fault: Fault, limitMs = FAULT_LIMIT_MS): Hold<CallResult> {
-  const createdAt = Date.now()
+  const createdAt = stopwatchMs()
   const resend = resendHold((retry) => {
     if (!hasTimeLeft(fault, createdAt, limitMs)) return undefined
     if (getConnectionStatus() === 'ok') setConnectionStatus('slow')

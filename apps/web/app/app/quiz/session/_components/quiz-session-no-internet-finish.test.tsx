@@ -57,7 +57,7 @@ vi.mock('../_utils/classify-failure', () => ({
 }))
 
 import { installHistoryGuard } from '@/lib/history-guard'
-import { startServerClock } from '@/lib/server-clock.testkit'
+import { serverTimeAnswer, startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -369,7 +369,7 @@ describe('a quiz without internet: the save line when the countdown is at 0', ()
     expect(bodyText()).not.toContain('No internet.')
   })
 
-  it('does not say "No internet" when the server answers with an error', async () => {
+  it('does not say "No internet" when the server answers with an error, and opens the dialog after a good answer', async () => {
     mount({
       ...EXAM,
       timeLimitSeconds: 60,
@@ -377,11 +377,21 @@ describe('a quiz without internet: the save line when the countdown is at 0', ()
     })
     await answer(1)
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 500 }))
-    for (let second = 0; second < 15; second++) await pass(1_000)
-
-    expect(bodyText()).toContain('00:00')
+    window.dispatchEvent(new Event('online'))
+    for (let second = 0; second < 8; second++) await pass(1_000)
     expect(bodyText()).toContain('All answers saved')
+    for (let second = 0; second < 7; second++) await pass(1_000)
+
+    const LATER =
+      'Saving takes longer than usual. The exam is submitted after that. Keep this page open.'
+    expect(bodyText()).toContain('00:00')
+    expect(bodyText()).toContain(LATER)
     expect(bodyText()).not.toContain('No internet.')
+
+    vi.stubGlobal('fetch', async () => serverTimeAnswer())
+    for (let second = 0; second < 3; second++) await pass(1_000)
+    expect(bodyText()).toContain('Time expired!')
+    expect(bodyText()).not.toContain(LATER)
   })
 
   it('never says so in a practice quiz', async () => {
