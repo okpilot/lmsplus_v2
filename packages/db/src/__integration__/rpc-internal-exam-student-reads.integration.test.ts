@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcResult, requireRpcRows } from './guards'
@@ -318,6 +319,7 @@ describe('RPC: internal-exam student reads — DISTINCT answered_count + active-
       if (restoreErr) throw new Error(`[gate cleanup] restore user failed: ${restoreErr.message}`)
       if ((restored ?? []).length === 0)
         throw new Error('[gate cleanup] restore user affected 0 rows')
+      await signInAgain(studentClient, PASSWORD)
       userSoftDeleted = false
     })
 
@@ -351,14 +353,13 @@ describe('RPC: internal-exam student reads — DISTINCT answered_count + active-
       expect((deleted ?? []).length).toBe(1)
       userSoftDeleted = true
 
-      // The JWT minted in beforeAll is still valid — deactivating the row does not revoke
-      // it. The gate inside each function is the only thing standing in the way.
-      const history = await studentClient.rpc('list_my_internal_exam_history')
+      // Past the request check, the gate inside each function is the only thing in the way.
+      const history = await asPerson(studentId).rpc('list_my_internal_exam_history')
       expect(history.error).not.toBeNull()
       expect(history.error?.message ?? '').toContain('user not found or inactive')
       expect(history.data).toBeNull()
 
-      const codes = await studentClient.rpc('list_my_active_internal_exam_codes')
+      const codes = await asPerson(studentId).rpc('list_my_active_internal_exam_codes')
       expect(codes.error).not.toBeNull()
       expect(codes.error?.message ?? '').toContain('user not found or inactive')
       expect(codes.data).toBeNull()

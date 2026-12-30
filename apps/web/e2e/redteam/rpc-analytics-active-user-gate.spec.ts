@@ -1,33 +1,13 @@
 /**
  * Red Team: analytics student-read RPCs — active-user gate.
  *
- * Vector FN (HIGH): the active-user gate on the two analytics student read
- * RPCs (`get_daily_activity`, `get_subject_scores`), added by migration
- * 20260824000300. Both previously carried only the `auth.uid()` null-check and
- * the Decision-24 identity guard, so a student soft-deleted via
- * toggle-student-status while holding a still-valid JWT kept reading their own
- * activity history and subject averages — deactivation cascades to neither
- * `student_responses` nor `quiz_sessions`, so the per-row `student_id` filter
- * still matched.
+ * Vector FN (HIGH): a student soft-deleted via toggle-student-status calls the two analytics student
+ * read RPCs (`get_daily_activity`, `get_subject_scores`) with a still-valid JWT. Expected:
+ * `sign_in_ended`. The active-user gate of the functions (migration 20260824000300):
+ * packages/db/src/__integration__/definer-caller-refusal.integration.test.ts. Sibling of FM.
  *
- * Sibling of FM, which covers the identical threat class for the two
- * internal-exam student reads (migration 20260824000200). FM got a red-team
- * vector and this pair did not; this spec closes that asymmetry so both halves
- * of the #883 re-derivation are represented in the dedicated red-team CI job,
- * not only at the Vitest integration tier.
- *
- * Guard order in the RPC body is load-bearing for these assertions:
- *   auth.uid() IS NULL          -> 'not authenticated'
- *   auth.uid() IS DISTINCT FROM p_student_id -> 'forbidden'
- *   users.deleted_at IS NULL    -> 'user not found or inactive'
- * so a caller must pass their OWN id to reach the gate under test.
- *
- * Note the token spelling: this family raises the SPACE-separated
- * 'not authenticated', where the internal-exam family (FM) raises the
- * underscore 'not_authenticated'. Both are correct — see docs/security.md §11c.
- *
- * Status: Expected to PASS. If any assertion fails, the active-user gate has
- * regressed and a deactivated account can still read its own analytics.
+ * Status: Expected to PASS. If any assertion fails, a deactivated account can still
+ * read its own analytics.
  */
 
 import { expect, test } from '@playwright/test'
@@ -66,12 +46,12 @@ test.describe('Red Team: analytics student-read RPCs active-user gate', () => {
       if ((restored?.length ?? 0) === 0)
         throw new Error('[FN cleanup] restore victim affected 0 rows')
       victimSoftDeleted = false
+      victimClient = await createAuthenticatedClient(VICTIM_EMAIL, VICTIM_PASSWORD)
     })
 
     test('the owner reads their own analytics until soft-deleted, then both RPCs reject', async () => {
       // Positive control — while active, both calls must SUCCEED for this caller. That is what
-      // makes the rejection below attributable to the gate: a regression that removed the gate
-      // would leave these same two calls succeeding after the soft-delete, failing the asserts.
+      // makes the rejection below attributable to the deactivation.
       //
       // get_daily_activity is structurally guaranteed to return exactly p_days rows: it selects
       // from generate_series(p_days) LEFT JOIN student_responses, and its WHERE clause names no
@@ -97,8 +77,7 @@ test.describe('Red Team: analytics student-read RPCs active-user gate', () => {
       expect(beforeScores.error).toBeNull()
       expect(Array.isArray(beforeScores.data)).toBe(true)
 
-      // Soft-delete the owner via admin. The JWT minted in beforeAll stays valid — nothing
-      // revokes it — so the in-function gate is the only thing left in the way.
+      // Soft-delete the owner via admin. The JWT minted in beforeAll does not expire.
       const { data: deleted, error: delErr } = await admin
         .from('users')
         .update({ deleted_at: new Date().toISOString() })
@@ -113,16 +92,14 @@ test.describe('Red Team: analytics student-read RPCs active-user gate', () => {
         p_student_id: victimUserId,
         p_days: 7,
       })
-      expect(activity.error).not.toBeNull()
-      expect(activity.error?.message ?? '').toMatch(/user not found or inactive/i)
+      expect(activity.error?.code).toBe('sign_in_ended')
       expect(activity.data).toBeNull()
 
       const scores = await victimClient.rpc('get_subject_scores', {
         p_student_id: victimUserId,
         p_limit: 5,
       })
-      expect(scores.error).not.toBeNull()
-      expect(scores.error?.message ?? '').toMatch(/user not found or inactive/i)
+      expect(scores.error?.code).toBe('sign_in_ended')
       expect(scores.data).toBeNull()
     })
   })

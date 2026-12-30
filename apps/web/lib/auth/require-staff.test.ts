@@ -27,7 +27,10 @@ vi.mock('react', async (importOriginal) => {
 
 import { requireStaff } from './require-staff'
 
-function profileResult(result: { data: unknown; error: { message: string } | null }) {
+function profileResult(result: {
+  data: unknown
+  error: { message: string; code?: string } | null
+}) {
   mockFrom.mockReturnValue({
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
@@ -84,6 +87,14 @@ describe('requireStaff', () => {
 
     await expect(requireStaff()).rejects.toThrow('NEXT_REDIRECT:/app/dashboard')
     expect(mockRedirect).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('redirects to the sign-out address when the sign-in has ended', async () => {
+    mockGetSessionUser.mockResolvedValue({ id: 'user-5' })
+    profileResult({ data: null, error: { code: 'sign_in_ended', message: 'not_authenticated' } })
+
+    await expect(requireStaff()).rejects.toThrow('NEXT_REDIRECT:/auth/signout')
+    expect(mockRedirect).toHaveBeenCalledWith('/auth/signout')
   })
 
   it('throws without redirecting when the profile query fails', async () => {

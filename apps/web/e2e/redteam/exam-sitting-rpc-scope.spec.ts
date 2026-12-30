@@ -9,7 +9,7 @@
  * CONTROL: the cross-org admin's own sitting is listed; the egmont admin reads the egmont summary.
  *
  * MJ: a student, an instructor and a soft-deleted admin holding a live JWT call every public sitting
- * RPC. Expected: `not_admin`. CONTROL: the egmont admin's summary call succeeds.
+ * RPC. Expected: `not_admin`, and `not_authenticated` for the soft-deleted admin. CONTROL: the egmont admin's summary call succeeds.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the tracked ones (cleanupSittingFixtures).
  * The throwaway soft-deleted admin stays soft-deleted.
@@ -327,14 +327,14 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
       ...mjExtraAdminCalls(sittingId, victimId),
     ]
     expect(calls).toHaveLength(20)
-    for (const [who, client] of [
-      ['student', student],
-      ['instructor', instructor],
-      ['soft-deleted admin', softDelAdmin],
+    for (const [who, client, token] of [
+      ['student', student, /not_admin/],
+      ['instructor', instructor, /not_admin/],
+      ['soft-deleted admin', softDelAdmin, /^not_authenticated$/],
     ] as const) {
       for (const c of calls) {
         const { error } = await client.rpc(c.fn, c.args)
-        expect(error?.message ?? `${who} ${c.fn}: no error`, `${who} ${c.fn}`).toMatch(/not_admin/)
+        expect(error?.message ?? `${who} ${c.fn}: no error`, `${who} ${c.fn}`).toMatch(token)
       }
     }
     expect(await sittingState(admin, sittingId)).toEqual(before)
@@ -379,9 +379,7 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
     )
     for (const c of calls(instructorSittingId)) {
       const soft = await softDelInstructor.rpc(c.fn, c.args)
-      expect(soft.error?.message ?? `soft ${c.fn}: no error`, `soft-deleted ${c.fn}`).toMatch(
-        /not_staff/,
-      )
+      expect(soft.error?.code, `soft-deleted ${c.fn}`).toBe('sign_in_ended')
       const anonRes = await anon.rpc(c.fn, c.args)
       expect(anonRes.error?.message ?? `anon ${c.fn}: no error`, `anon ${c.fn}`).toMatch(
         /permission denied/,
@@ -401,15 +399,13 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
       expect(other.error?.message ?? `B ${c.fn}: no error`, `instructor B ${c.fn}`).toMatch(
         /sitting_not_found/,
       )
-      for (const [who, client] of [
-        ['student', student],
-        ['soft-deleted instructor', softDelInstructor],
-        ['soft-deleted admin', softDelAdmin],
+      for (const [who, client, token] of [
+        ['student', student, /not_staff/],
+        ['soft-deleted instructor', softDelInstructor, /^not_authenticated$/],
+        ['soft-deleted admin', softDelAdmin, /^not_authenticated$/],
       ] as const) {
         const res = await client.rpc(c.fn, c.args)
-        expect(res.error?.message ?? `${who} ${c.fn}: no error`, `${who} ${c.fn}`).toMatch(
-          /not_staff/,
-        )
+        expect(res.error?.message ?? `${who} ${c.fn}: no error`, `${who} ${c.fn}`).toMatch(token)
       }
       const anonRes = await anon.rpc(c.fn, c.args)
       expect(anonRes.error?.message ?? `anon ${c.fn}: no error`, `anon ${c.fn}`).toMatch(

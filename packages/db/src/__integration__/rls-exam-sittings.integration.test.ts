@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedReferenceData } from './seed'
@@ -532,10 +533,12 @@ describe('RLS: exam sittings, candidates, entries', () => {
     await expectSittingExists(sched)
     await w.setUser(w.a1, { deleted_at: new Date().toISOString() })
     const rows = must<unknown[]>(
-      await w.clients.a1.from('exam_sittings').select('id'),
+      await asPerson(w.a1).rows('SELECT id FROM exam_sittings'),
       'deactivated select',
     )
     expect(rows).toHaveLength(0)
     await w.setUser(w.a1, { deleted_at: null })
+    await signInAgain(w.clients.a1)
+    expect(must(await w.clients.a1.from('exam_sittings').select('id'), 'restored')).not.toEqual([])
   })
 })

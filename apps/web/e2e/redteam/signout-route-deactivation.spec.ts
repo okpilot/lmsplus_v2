@@ -3,14 +3,14 @@
  *
  *   JW  forced logout of an ACTIVE student: a cross-site top-level GET (SameSite=Lax sends the
  *       cookies) to /auth/signout must not end an active session.
- *       CONTROL: the same request after deactivation (Auth ban + users.deleted_at, as
- *       toggle-student-status does it) clears every sb- cookie.
+ *       CONTROL: the same request after deactivation (users.deleted_at, as toggle-student-status
+ *       does it) clears every sb- cookie.
  *   JX  a deactivated student's live session hits an /app document without following redirects
  *       or running JS: the response carries the /auth/signout redirect and no full_name.
  *       CONTROL: the same request while active renders full_name and no sign-out redirect.
  *
  * Hermetic (code-style.md §7): dedicated throwaway student (E2E_REDTEAM_JW_STUDENT_EMAIL); the only
- * mutation is the ban + users.deleted_at, reverted in afterEach. No rows seeded.
+ * mutation is users.deleted_at, reverted in afterEach. No rows seeded.
  *
  * Status: Expected to PASS.
  */
@@ -27,9 +27,8 @@ import {
 } from './helpers/seed-markers'
 
 const BASE_URL = 'http://localhost:3000'
-const BAN = '876000h'
 const SB_PREFIX = 'sb-'
-const SIGNOUT_TARGET = '/auth/signout?reason=inactive'
+const SIGNOUT_TARGET = '/auth/signout'
 const SHELL_MARKER = `Red Team ${E2E_REDTEAM_JW_STUDENT_EMAIL.split('@')[0]}`
 
 type Admin = ReturnType<typeof getAdminClient>
@@ -58,7 +57,7 @@ async function sbCookies(context: BrowserContext): Promise<string[]> {
 }
 
 async function getSignout(context: BrowserContext) {
-  const res = await context.request.get('/auth/signout?reason=inactive', {
+  const res = await context.request.get('/auth/signout', {
     maxRedirects: 0,
     timeout: 90_000,
     headers: { 'Sec-Fetch-Site': 'cross-site', Referer: 'https://evil.example/' },
@@ -80,19 +79,13 @@ test.describe(`Red Team: /auth/signout deactivation route (JW, JX) ${E2E_REDTEAM
 
   const setDeactivated = async (on: boolean) => {
     if (on) deactivated = true
-    const errors: string[] = []
-    const ban = await admin.auth.admin.updateUserById(studentId, {
-      ban_duration: on ? BAN : 'none',
-    })
-    if (ban.error) errors.push(`ban(${on}): ${ban.error.message}`)
     const { data, error } = await admin
       .from('users')
       .update({ deleted_at: on ? new Date().toISOString() : null })
       .eq('id', studentId)
       .select('id')
-    if (error) errors.push(`users.deleted_at(${on}): ${error.message}`)
-    else if ((data?.length ?? 0) === 0) errors.push(`users.deleted_at(${on}): 0 rows`)
-    if (errors.length > 0) throw new Error(errors.join('; '))
+    if (error) throw new Error(`users.deleted_at(${on}): ${error.message}`)
+    if ((data?.length ?? 0) === 0) throw new Error(`users.deleted_at(${on}): 0 rows`)
     if (!on) deactivated = false
   }
 
@@ -132,7 +125,7 @@ test.describe(`Red Team: /auth/signout deactivation route (JW, JX) ${E2E_REDTEAM
       const inactive = await getSignout(context)
       expect(inactive.status).toBe(307)
       expect(inactive.location.pathname).toBe('/')
-      expect(inactive.location.searchParams.get('error')).toBe('account_inactive')
+      expect(inactive.location.searchParams.get('error')).toBeNull()
       expect(await sbCookies(context), 'control: deactivated session cookies cleared').toEqual([])
     } finally {
       await context.close()

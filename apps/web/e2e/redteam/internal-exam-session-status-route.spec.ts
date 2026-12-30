@@ -12,7 +12,7 @@
  * body as a random uuid. CONTROL: the owner gets 200 with the stored extra_seconds.
  *
  * QG: the owner's own practice-mode row, the owner's soft-deleted internal_exam row, and the
- * owner's live row after the owner is soft-deleted. Expected: 404 `not_found` each.
+ * owner's live row after the owner is soft-deleted. Expected: 404 `not_found` for the first two, 401 for the last.
  * CONTROL: the internal_exam row returns 200 before each soft delete.
  *
  * Hermetic: marker-named students; afterEach soft-deletes every inserted session and restores the
@@ -265,7 +265,7 @@ test.describe('Red Team: session-status route gates (QE, QF, QG)', () => {
     }
   })
 
-  test('QG: own practice row, own soft-deleted row and a soft-deleted owner get 404', async ({
+  test('QG: own practice row, own soft-deleted row get 404; a soft-deleted owner gets 401', async ({
     browser,
   }) => {
     const ctx = await login(browser, LEAVER)
@@ -287,7 +287,7 @@ test.describe('Red Team: session-status route gates (QE, QF, QG)', () => {
         .select('id')
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
-      await denied(await ctx.request.get(`${ROUTE}?sessionId=${live}`), 404, 'not_found')
+      await denied(await ctx.request.get(`${ROUTE}?sessionId=${live}`), 401, 'unauthenticated')
     } finally {
       await ctx.close()
     }

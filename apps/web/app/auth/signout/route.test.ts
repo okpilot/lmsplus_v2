@@ -40,7 +40,7 @@ function profileResult(result: { data: unknown; error: unknown }) {
 }
 
 function req() {
-  return new NextRequest('http://localhost:3000/auth/signout?reason=inactive')
+  return new NextRequest('http://localhost:3000/auth/signout')
 }
 
 beforeEach(() => {
@@ -51,25 +51,6 @@ beforeEach(() => {
 })
 
 describe('GET /auth/signout', () => {
-  it('signs out locally and redirects to /?error=account_inactive when the profile is null with no error', async () => {
-    profileResult({ data: null, error: null })
-
-    const res = await GET(req())
-
-    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
-    const loc = new URL(res.headers.get('location') ?? '')
-    expect(loc.pathname).toBe('/')
-    expect(loc.searchParams.get('error')).toBe('account_inactive')
-  })
-
-  it('sets Cache-Control no-store on the inactive redirect', async () => {
-    profileResult({ data: null, error: null })
-
-    const res = await GET(req())
-
-    expect(res.headers.get('cache-control')).toContain('no-store')
-  })
-
   it('redirects an active caller to /app/dashboard without signing out', async () => {
     profileResult({ data: { id: 'u1' }, error: null })
 
@@ -89,6 +70,21 @@ describe('GET /auth/signout', () => {
     const loc = new URL(res.headers.get('location') ?? '')
     expect(loc.pathname).toBe('/')
     expect(loc.searchParams.get('error')).toBe('profile_lookup_failed')
+    expect(res.headers.get('cache-control')).toContain('no-store')
+  })
+
+  it('signs out locally and shows the start page without an error when the sign-in has ended', async () => {
+    profileResult({
+      data: null,
+      error: { code: 'sign_in_ended', message: 'not_authenticated' },
+    })
+
+    const res = await GET(req())
+
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+    const loc = new URL(res.headers.get('location') ?? '')
+    expect(loc.pathname).toBe('/')
+    expect(loc.searchParams.get('error')).toBeNull()
     expect(res.headers.get('cache-control')).toContain('no-store')
   })
 

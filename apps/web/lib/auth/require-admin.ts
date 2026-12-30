@@ -2,6 +2,7 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
 import { getCallerProfile } from './get-caller-profile'
+import { redirectIfSignInEnded } from './sign-in-ended'
 
 type AdminAuth = {
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>
@@ -32,6 +33,7 @@ export const requireAdmin = cache(async (): Promise<AdminAuth> => {
 
   const { data: profile, error: profileError } = await getCallerProfile(user.id)
 
+  redirectIfSignInEnded(profileError)
   if (profileError) {
     console.error('[requireAdmin] Profile query error:', profileError.message)
     throw new Error('Service error: could not verify admin role')

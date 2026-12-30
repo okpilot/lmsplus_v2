@@ -1,13 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { fixtureSuffix } from './fixture-suffix'
 import { insertSession, type ProgressFixture, setupProgressFixture } from './quiz-progress-fixture'
 import { createTestUser, getAuthenticatedClient } from './setup'
 
 /**
  * #1607 / #1258: a deactivated user (users.deleted_at set) whose JWT is still
- * unexpired must read no student-owned rows.
- * Each deactivated-arm negative is paired with an active control on the same client, except AC6 (regression pin).
+ * unexpired must read no student-owned rows. The API refuses that person before a row rule runs, so
+ * the proof goes past the request check (`asPerson`).
+ * Each deactivated-arm negative is paired with an active control on the same path, except AC6 (regression pin).
  */
 const PASSWORD = 'test-pass-123'
 const DEVICE = '11111111-1111-4111-8111-111111111111'
@@ -29,7 +31,6 @@ describe('RLS: student-owned reads require an active user', () => {
   let instructorId: string
   let instructor: SupabaseClient
   let adminUserId: string
-  let adminUser: SupabaseClient
   let sessionId: string
   const suffix = fixtureSuffix()
 
@@ -66,10 +67,6 @@ describe('RLS: student-owned reads require an active user', () => {
       email: `admin-actread-${suffix}@test.local`,
       password: PASSWORD,
       role: 'admin',
-    })
-    adminUser = await getAuthenticatedClient({
-      email: `admin-actread-${suffix}@test.local`,
-      password: PASSWORD,
     })
 
     // Finished session with a score (feeds streak/profile stats), plus one row per owned table.
@@ -210,12 +207,14 @@ describe('RLS: student-owned reads require an active user', () => {
       '%s: own row visible while active, hidden once deactivated',
       async (table) => {
         await setDeactivated(f.studentId, false)
-        const active = await f.student.from(table).select('*')
+        const active = await asPerson(f.studentId).rows(`SELECT * FROM ${table}`)
         expect(active.error).toBeNull()
-        expect(active.data?.length ?? 0, `${table} active control`).toBeGreaterThanOrEqual(1)
+        expect((active.data as unknown[]).length, `${table} active control`).toBeGreaterThanOrEqual(
+          1,
+        )
 
         await setDeactivated(f.studentId, true)
-        const gone = await f.student.from(table).select('*')
+        const gone = await asPerson(f.studentId).rows(`SELECT * FROM ${table}`)
         expect(gone.error).toBeNull()
         expect(gone.data, `${table} deactivated`).toEqual([])
       },
@@ -226,26 +225,26 @@ describe('RLS: student-owned reads require an active user', () => {
   describe('AC5: #1258 RPCs', () => {
     it('get_student_streak: data while active, zero after deactivation', async () => {
       await setDeactivated(f.studentId, false)
-      const active = await f.student.rpc('get_student_streak')
+      const active = await asPerson(f.studentId).rpc('get_student_streak')
       expect(active.error).toBeNull()
       const row = (active.data as Array<{ current_streak: number; best_streak: number }>)[0]
       expect(row?.best_streak).toBeGreaterThanOrEqual(1)
 
       await setDeactivated(f.studentId, true)
-      const gone = await f.student.rpc('get_student_streak')
+      const gone = await asPerson(f.studentId).rpc('get_student_streak')
       expect(gone.error).toBeNull()
       expect(gone.data).toEqual([{ current_streak: 0, best_streak: 0 }])
     })
 
     it('get_student_mastery_stats: correct counts while active, none after deactivation', async () => {
       await setDeactivated(f.studentId, false)
-      const active = await f.student.rpc('get_student_mastery_stats')
+      const active = await asPerson(f.studentId).rpc('get_student_mastery_stats')
       expect(active.error).toBeNull()
       const rows = active.data as Array<{ correct: number | string }>
       expect(rows.some((r) => Number(r.correct) >= 1)).toBe(true)
 
       await setDeactivated(f.studentId, true)
-      const gone = await f.student.rpc('get_student_mastery_stats')
+      const gone = await asPerson(f.studentId).rpc('get_student_mastery_stats')
       expect(gone.error).toBeNull()
       expect(
         (gone.data as Array<{ correct: number | string }>).filter((r) => Number(r.correct) > 0),
@@ -254,12 +253,12 @@ describe('RLS: student-owned reads require an active user', () => {
 
     it('get_student_last_practiced: rows while active, empty after deactivation', async () => {
       await setDeactivated(f.studentId, false)
-      const active = await f.student.rpc('get_student_last_practiced')
+      const active = await asPerson(f.studentId).rpc('get_student_last_practiced')
       expect(active.error).toBeNull()
       expect((active.data as unknown[]).length).toBeGreaterThanOrEqual(1)
 
       await setDeactivated(f.studentId, true)
-      const gone = await f.student.rpc('get_student_last_practiced')
+      const gone = await asPerson(f.studentId).rpc('get_student_last_practiced')
       expect(gone.error).toBeNull()
       expect(gone.data).toEqual([])
     })
@@ -277,12 +276,12 @@ describe('RLS: student-owned reads require an active user', () => {
     // Regression pins: already true via questions.tenant_isolation; pass before execute.
     it('get_question_counts: rows while active, empty after deactivation (regression pin)', async () => {
       await setDeactivated(f.studentId, false)
-      const active = await f.student.rpc('get_question_counts', { p_status: 'active' })
+      const active = await asPerson(f.studentId).rpc('get_question_counts', { p_status: 'active' })
       expect(active.error).toBeNull()
       expect((active.data as unknown[]).length).toBeGreaterThanOrEqual(1)
 
       await setDeactivated(f.studentId, true)
-      const gone = await f.student.rpc('get_question_counts', { p_status: 'active' })
+      const gone = await asPerson(f.studentId).rpc('get_question_counts', { p_status: 'active' })
       expect(gone.error).toBeNull()
       expect(gone.data).toEqual([])
     })
@@ -297,12 +296,12 @@ describe('RLS: student-owned reads require an active user', () => {
         p_calc_mode: 'all',
       }
       await setDeactivated(f.studentId, false)
-      const active = await f.student.rpc('get_filtered_question_counts', args)
+      const active = await asPerson(f.studentId).rpc('get_filtered_question_counts', args)
       expect(active.error).toBeNull()
       expect((active.data as unknown[]).length).toBeGreaterThanOrEqual(1)
 
       await setDeactivated(f.studentId, true)
-      const gone = await f.student.rpc('get_filtered_question_counts', args)
+      const gone = await asPerson(f.studentId).rpc('get_filtered_question_counts', args)
       expect(gone.error).toBeNull()
       expect(gone.data).toEqual([])
     })
@@ -318,12 +317,12 @@ describe('RLS: student-owned reads require an active user', () => {
         p_calc_mode: 'all',
       }
       await setDeactivated(f.studentId, false)
-      const active = await f.student.rpc('get_random_question_ids', args)
+      const active = await asPerson(f.studentId).rpc('get_random_question_ids', args)
       expect(active.error).toBeNull()
       expect((active.data as unknown[]).length).toBeGreaterThanOrEqual(1)
 
       await setDeactivated(f.studentId, true)
-      const gone = await f.student.rpc('get_random_question_ids', args)
+      const gone = await asPerson(f.studentId).rpc('get_random_question_ids', args)
       expect(gone.error).toBeNull()
       expect(gone.data).toEqual([])
     })
@@ -332,16 +331,22 @@ describe('RLS: student-owned reads require an active user', () => {
   // AC6: regression pin; passes before execute.
   it('AC6: deactivated caller is refused by claim/save_answer/save_position (regression pin)', async () => {
     await setDeactivated(f.studentId, false)
-    const { data: sid, error: startErr } = await f.student.rpc('start_quiz_session', {
-      p_mode: 'quick_quiz',
-      p_subject_id: null,
-      p_topic_id: null,
-      p_question_ids: f.mcIds.slice(0, 3),
-    })
+    const { data: started, error: startErr } = await asPerson(f.studentId).rpc(
+      'start_quiz_session',
+      {
+        p_mode: 'quick_quiz',
+        p_subject_id: null,
+        p_topic_id: null,
+        p_question_ids: f.mcIds.slice(0, 3),
+      },
+    )
     expect(startErr).toBeNull()
+    expect(started).not.toBeNull()
+    const sid = (started as { start_quiz_session: string }[])[0]?.start_quiz_session
+    expect(sid).toBeDefined()
     await setDeactivated(f.studentId, true)
 
-    const answer = await f.student.rpc('save_quiz_answer', {
+    const answer = await asPerson(f.studentId).rpc('save_quiz_answer', {
       p_session_id: sid,
       p_question_id: f.mcIds[1],
       p_answer: { selected_option_id: 'a' },
@@ -349,14 +354,14 @@ describe('RLS: student-owned reads require an active user', () => {
       p_device_id: DEVICE,
     })
     expect(answer.error?.message, 'save_quiz_answer').toContain('user_not_found_or_inactive')
-    const position = await f.student.rpc('save_quiz_position', {
+    const position = await asPerson(f.studentId).rpc('save_quiz_position', {
       p_session_id: sid,
       p_current_index: 1,
       p_pinned_question_ids: [],
       p_device_id: DEVICE,
     })
     expect(position.error?.message, 'save_quiz_position').toContain('user_not_found_or_inactive')
-    const claim = await f.student.rpc('claim_quiz_session', {
+    const claim = await asPerson(f.studentId).rpc('claim_quiz_session', {
       p_session_id: sid,
       p_device_id: DEVICE,
     })
@@ -367,23 +372,19 @@ describe('RLS: student-owned reads require an active user', () => {
   describe('AC7: staff direct reads', () => {
     it('active admin reads org student sessions and responses; deactivated admin reads none', async () => {
       await setDeactivated(adminUserId, false)
-      const sessions = await adminUser.from('quiz_sessions').select('id').eq('id', sessionId)
-      expect(sessions.error).toBeNull()
-      expect(sessions.data).toHaveLength(1)
-      const responses = await adminUser
-        .from('student_responses')
-        .select('id')
-        .eq('student_id', f.studentId)
-      expect(responses.error).toBeNull()
-      expect(responses.data?.length).toBeGreaterThanOrEqual(1)
+      const own = asPerson(adminUserId)
+      const read = async () => ({
+        sessions: await own.rows('SELECT id FROM quiz_sessions'),
+        responses: await own.rows('SELECT student_id FROM student_responses'),
+      })
+      const active = await read()
+      expect(active.sessions.data).toContainEqual({ id: sessionId })
+      expect(active.responses.data).toContainEqual({ student_id: f.studentId })
 
       await setDeactivated(adminUserId, true)
-      const goneSessions = await adminUser.from('quiz_sessions').select('id')
-      expect(goneSessions.error).toBeNull()
-      expect(goneSessions.data).toEqual([])
-      const goneResponses = await adminUser.from('student_responses').select('id')
-      expect(goneResponses.error).toBeNull()
-      expect(goneResponses.data).toEqual([])
+      const gone = await read()
+      expect(gone.sessions).toEqual({ data: [], error: null })
+      expect(gone.responses).toEqual({ data: [], error: null })
       await setDeactivated(adminUserId, false)
     })
 
@@ -407,8 +408,10 @@ describe('RLS: student-owned reads require an active user', () => {
   // AC8
   it('AC8: active student reads own session through SECURITY DEFINER get_quiz_progress', async () => {
     await setDeactivated(f.studentId, false)
-    const { data, error } = await f.student.rpc('get_quiz_progress', { p_session_id: sessionId })
+    const { data, error } = await asPerson(f.studentId).rpc('get_quiz_progress', {
+      p_session_id: sessionId,
+    })
     expect(error).toBeNull()
-    expect(data).not.toBeNull()
+    expect(data).toEqual([{ get_quiz_progress: expect.anything() }])
   })
 })

@@ -4,8 +4,8 @@
  *
  * PD: a running internal-exam attempt in a sitting invigilated by C. Callers: anon, the attempt's
  * own student, same-org non-invigilator instructor B, a cross-org admin, C after the admin
- * reassigns the sitting to D, and D deactivated (users.deleted_at) then demoted to student on the
- * JWT issued while active. Expected: anon 42501; student/offboarded D `not_staff`; B, cross-org
+ * reassigns the sitting to D, and D deactivated (users.deleted_at) then demoted to student. Expected: anon 42501; student/demoted D `not_staff`; deactivated D
+ * `not_authenticated`; B, cross-org
  * admin, reassigned-away C `sitting_not_found`; session, code and audit unchanged.
  * CONTROL: restored D ends the attempt as technical; session voided with reason, code voided
  * `attempt_ended_technical`, one attempt_ended audit row.
@@ -259,20 +259,23 @@ test.describe('Red Team: end_internal_attempt scope and concurrent end (PD, PE)'
         expect(err?.message, `${label} ${reason}`).toMatch(token)
       }
     }
-    for (const [label, patch] of [
-      ['deactivated D', { deleted_at: new Date().toISOString() }],
-      ['demoted D', { deleted_at: null, role: 'student' }],
+    for (const [label, patch, token] of [
+      ['deactivated D', { deleted_at: new Date().toISOString() }, /^not_authenticated$/],
+      ['demoted D', { deleted_at: null, role: 'student' }, /not_staff/],
     ] as const) {
       await setUser(admin, insDId, patch)
+      // The restore ended the sign-in too, so D signs in again.
+      if (patch.deleted_at === null)
+        insD = await createAuthenticatedClient(INS_D.email, INS_D.password)
       const err = await call(insD, 'end_internal_attempt', endArgs(sessionId, 'technical', label))
-      expect(err?.message, label).toMatch(/not_staff/)
+      expect(err?.message, label).toMatch(token)
     }
 
     expect(await sessionOf(admin, sessionId)).toEqual(sessionBefore)
     expect(await codeOf(admin, codeId)).toEqual(codeBefore)
     expect(await endedAudits(admin, sessionId)).toEqual([])
 
-    // CONTROL: restored D, same JWT, ends the attempt as technical.
+    // CONTROL: restored D ends the attempt as technical.
     await setUser(admin, insDId, { deleted_at: null, role: 'instructor' })
     expect(
       await call(insD, 'end_internal_attempt', endArgs(sessionId, 'technical', 'D')),

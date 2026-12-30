@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData, clearActiveSessions } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcResult } from './guards'
@@ -101,10 +102,7 @@ describe('RPC: start_practice_quiz (#1548)', () => {
       email: `student-spq-${suffix}@test.local`,
       password: 'test-pass-123',
     })
-    inactiveClient = await getAuthenticatedClient({
-      email: `inactive-spq-${suffix}@test.local`,
-      password: 'test-pass-123',
-    })
+    inactiveClient = asPerson(inactiveId) as unknown as SupabaseClient
 
     refs = await seedReferenceData({
       admin,

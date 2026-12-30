@@ -92,6 +92,30 @@ describe('toggleFlag', () => {
     expect(mockVerifySessionUser).toHaveBeenCalledWith(mockClient)
   })
 
+  it.each([
+    ['the exam check', 'quiz_sessions', false],
+    ['the flag lookup', 'active_flagged_questions', false],
+    ['the write of a new flag', 'flagged_questions', false],
+    ['the removal of a flag', 'flagged_questions', true],
+  ] as const)(
+    'returns the sign-in message when the database refuses %s for an ended sign-in',
+    async (_case, refused, flaggedBefore) => {
+      setupAuthenticatedUser()
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      setupFromByTable({
+        active_flagged_questions: {
+          data: flaggedBefore ? { student_id: USER_ID } : null,
+          error: null,
+        },
+        [refused]: { data: null, error: { message: 'not_authenticated', code: 'sign_in_ended' } },
+      })
+
+      const result = await toggleFlag({ questionId: QUESTION_ID_A })
+
+      expect(result).toEqual({ success: false, error: SIGN_IN })
+    },
+  )
+
   // ---- input validation ----------------------------------------------------
 
   it('returns invalid-input error when questionId is not a UUID', async () => {

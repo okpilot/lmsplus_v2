@@ -23,11 +23,10 @@ export const TYPES = 'packages/db/src/types.ts'
 export const BASE = 'apps/web/lib/base.ts'
 export const KEY = 'SUPABASE_SERVICE_ROLE_KEY'
 
-/** The five sign-in account files of R-ORG-02. */
+/** The four sign-in account files of R-ORG-02. */
 export const SIGN_IN = [
   'apps/web/app/app/admin/students/actions/create-student-profile.ts',
   'apps/web/app/app/admin/students/actions/create-student.ts',
-  'apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts',
   'apps/web/lib/auth/recovery-code.ts',
   'apps/web/lib/auth/password-pending-marker.ts',
 ]

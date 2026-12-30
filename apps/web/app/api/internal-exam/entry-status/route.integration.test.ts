@@ -308,7 +308,7 @@ describe('GET /api/internal-exam/entry-status (app-layer integration)', () => {
     expect(s.data?.status).toBe('closed')
   })
 
-  it('returns 403 inactive for a soft-deleted student', async () => {
+  it('returns 401 for a soft-deleted student', async () => {
     await signInWithConsent('inactive')
     const up = await admin
       .from('users')
@@ -317,7 +317,7 @@ describe('GET /api/internal-exam/entry-status (app-layer integration)', () => {
       .select('id')
     expect(up.data).toHaveLength(1)
     const res = await callRoute()
-    expect(res.status).toBe(403)
-    expect(await res.json()).toEqual({ error: 'inactive' })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthenticated' })
   })
 })

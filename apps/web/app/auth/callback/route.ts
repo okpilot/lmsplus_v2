@@ -2,6 +2,7 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { setRecoveryPendingCookie } from '@/lib/auth/recovery-pending-cookie'
+import { isSignInEnded } from '@/lib/auth/sign-in-ended'
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
 export async function GET(request: NextRequest) {
@@ -34,22 +35,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(redirectTo)
   }
 
-  const { data: profile, error: profileError } = await supabase
+  const { error: profileError } = await supabase
     .from('users')
     .select('id')
     .eq('id', user.id)
     .single()
 
-  if (profileError && profileError.code !== 'PGRST116') {
+  if (isSignInEnded(profileError)) {
+    redirectTo.pathname = '/auth/signout'
+    return NextResponse.redirect(redirectTo)
+  }
+  if (profileError) {
     console.error('[auth/callback] Profile lookup failed:', profileError.message)
     await supabase.auth.signOut()
     redirectTo.searchParams.set('error', 'profile_lookup_failed')
-    return NextResponse.redirect(redirectTo)
-  }
-
-  if (!profile) {
-    await supabase.auth.signOut()
-    redirectTo.searchParams.set('error', 'not_registered')
     return NextResponse.redirect(redirectTo)
   }
 

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { DEVICE } from './finish-fixture'
 import { fixtureSuffix } from './fixture-suffix'
@@ -344,7 +345,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
       .select('id')
     expect(del.error).toBeNull()
     try {
-      const r = await (clients.s7 as Client).rpc(FN)
+      const r = await asPerson(ids.s7 as string).rpc(FN)
       expect(r.error?.message ?? '').toContain('user not found or inactive')
       expect(r.data).toBeNull()
     } finally {

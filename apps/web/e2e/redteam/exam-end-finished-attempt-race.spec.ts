@@ -6,8 +6,8 @@
  * succeeds, the rest raise `attempt_voided`; one audit row; the stored text is the winner's.
  * CONTROL: the winning call is the guarded effect (void + audit) occurring once.
  *
- * PR: a soft-deleted admin holding a still-valid JWT → `not_admin`, row and audit untouched.
- * CONTROL: the same token, after the admin row is revived, voids the same attempt.
+ * PR: a soft-deleted admin holding a still-valid JWT → `not_authenticated`, row and audit untouched.
+ * CONTROL: a new sign-in, after the admin row is revived, voids the same attempt.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
  * sessions, then cleanupSittingFixtures; the PR admin is left soft-deleted.
@@ -223,13 +223,17 @@ test.describe('Red Team: end_finished_attempt_misconduct race and soft-deleted a
 
     await setDeleted(admin, prAdminId, true)
     const r = await call(prAdmin, args)
-    expect(r.err).toBe('not_admin')
+    expect(r.err).toBe('not_authenticated')
     expect(r.data).toBeNull()
     expect(await sessionRow(admin, sessionId)).toEqual(before)
     expect(await endedAudits(admin, sessionId)).toHaveLength(0)
 
-    // CONTROL: the same token voids once the admin row is active again.
+    // CONTROL: the admin voids after the restore and a new sign-in.
     await setDeleted(admin, prAdminId, false)
+    prAdmin = await createAuthenticatedClient(
+      E2E_REDTEAM_PR_SOFTDEL_ADMIN_EMAIL,
+      E2E_REDTEAM_PR_SOFTDEL_ADMIN_PASSWORD,
+    )
     expect((await call(prAdmin, args)).err).toBeNull()
     const after = await sessionRow(admin, sessionId)
     expect(after.voided_at).not.toBeNull()

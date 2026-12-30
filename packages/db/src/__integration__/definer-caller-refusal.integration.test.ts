@@ -26,8 +26,12 @@ const ARGS: Record<string, Record<string, string>> = {
   'public.start_quiz_session': { p_mode: 'smart_review' },
 }
 
-/** Functions that answer false and do not raise. */
-const ANSWERS_FALSE = ['public.is_admin']
+/**
+ * Functions that answer false and do not raise. The sign-in check answers false for a caller with no
+ * sign-in session; the probe gives each caller with an id a session.
+ */
+const SIGN_IN_CHECK = 'private.sign_in_is_live'
+const ANSWERS_FALSE = ['public.is_admin', SIGN_IN_CHECK]
 
 /**
  * Check functions that answer no row or an empty text and do not raise. The active caller gets a
@@ -37,8 +41,9 @@ const LIVE_EXAM = 'private.live_exam_mode'
 const ANSWERS_NOTHING = ['private.accessible_subject_ids', LIVE_EXAM]
 
 /**
- * Answers a deactivated caller with that caller's own open exam. Its answer only closes data. The test
- * fails when the function no longer answers that caller: then remove the name from this list.
+ * Each answers a deactivated caller: the exam check with that caller's own open exam, which only
+ * closes data. The test fails when such a function no longer answers that caller: then remove the
+ * name from this list.
  */
 const ANSWERS_DEACTIVATED = [LIVE_EXAM]
 
@@ -54,7 +59,10 @@ const MARKER = 'caller-refusal-probe'
 const CONTROL = 'caller_refusal_control_'
 
 /** Planted control that the evaluation reads as a function that answers a deactivated caller. */
-const ANSWERS_DEACTIVATED_CONTROLS = [`private.${CONTROL}private_answers_deactivated`]
+const ANSWERS_DEACTIVATED_CONTROLS = [
+  `private.${CONTROL}private_answers_deactivated`,
+  `private.${CONTROL}private_false_to_listed_deactivated`,
+]
 
 const LOGIN_CHECK = `IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;`
 const IS_ACTIVE = 'EXISTS (SELECT 1 FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL)'
@@ -115,6 +123,15 @@ const ANSWERS_NOTHING_CONTROLS = Object.keys(ANSWER_CONTROLS).map(
   (name) => `private.${CONTROL}${name}`,
 )
 
+/** Control for a name in `ANSWERS_FALSE` and in the list above: it answers only an active caller. */
+const FALSE_CONTROLS: Record<string, string> = {
+  private_false_to_listed_deactivated: `RETURN ${IS_ACTIVE};`,
+}
+
+const ANSWERS_FALSE_CONTROLS = Object.keys(FALSE_CONTROLS).map(
+  (name) => `private.${CONTROL}${name}`,
+)
+
 const controlsSql = (schema: string, bodies: Record<string, string>, returns = 'void') =>
   Object.entries(bodies)
     .map(
@@ -131,6 +148,10 @@ INSERT INTO probe_caller
 VALUES ('nobody', NULL), ('deactivated', gen_random_uuid()), ('active', gen_random_uuid());
 INSERT INTO auth.users (id, email)
 SELECT id, id || '@${MARKER}.invalid' FROM probe_caller WHERE id IS NOT NULL;
+ALTER TABLE probe_caller ADD COLUMN session_id uuid;
+UPDATE probe_caller SET session_id = gen_random_uuid() WHERE id IS NOT NULL;
+INSERT INTO auth.sessions (id, user_id)
+SELECT session_id, id FROM probe_caller WHERE id IS NOT NULL;
 WITH org AS (
   INSERT INTO public.organizations (name, slug)
   VALUES ('${MARKER}', '${MARKER}-' || gen_random_uuid()) RETURNING id)
@@ -161,7 +182,7 @@ DO $probe$
 DECLARE r record; v_state text; v_text text;
 BEGIN
   FOR r IN
-    SELECT f.sig, f.schema, f.name, c.caller, c.id,
+    SELECT f.sig, f.schema, f.name, c.caller, c.id, c.session_id,
       format('SELECT format(''%%s'', r) FROM %I.%I(%s) r', f.schema, f.name, (
         SELECT string_agg(format('%L::%s', CASE v.value WHEN '$caller' THEN c.id::text ELSE v.value END,
                                  format_type(a.t, NULL)), ', ' ORDER BY a.n)
@@ -176,7 +197,8 @@ BEGIN
         SELECT u.organization_id, u.id, 'mock_exam' FROM public.users u JOIN probe_caller c ON c.id = u.id;
       END IF;
       PERFORM set_config('request.jwt.claims', jsonb_strip_nulls(
-        jsonb_build_object('role', 'authenticated', 'sub', r.id))::text, true);
+        jsonb_build_object('role', 'authenticated', 'sub', r.id, 'session_id', r.session_id))::text,
+        true);
       SET LOCAL ROLE authenticated;
       EXECUTE r.call INTO v_text;
       RAISE EXCEPTION USING ERRCODE = 'ZZ001', MESSAGE = coalesce(v_text, 'no row');
@@ -202,6 +224,7 @@ ${CALLERS_SQL}
 ${controlsSql('public', PUBLIC_CONTROLS)}
 ${controlsSql('private', PRIVATE_CONTROLS)}
 ${controlsSql('private', ANSWER_CONTROLS, 'SETOF uuid')}
+${controlsSql('private', FALSE_CONTROLS, 'boolean')}
 ${FUNCTIONS_SQL}
 ${CALLS_SQL}
 ${REPORT_SQL}
@@ -220,11 +243,12 @@ function admitted(fn: Fn, refusals = REFUSALS): Caller[] {
   const { outcomes } = fn
   const key = keyOf(fn)
   const { nobody, deactivated, active } = outcomes
-  if (ANSWERS_FALSE.includes(key)) {
-    const answers = (o: Outcome, value: string) => !o.raised && o.text === value
+  const answers = (o: Outcome, value: string) => !o.raised && o.text === value
+  const mayAnswer = [...ANSWERS_DEACTIVATED, ...ANSWERS_DEACTIVATED_CONTROLS].includes(key)
+  if ([...ANSWERS_FALSE, ...ANSWERS_FALSE_CONTROLS].includes(key)) {
     const callers: Caller[] = []
     if (!answers(nobody, 'f')) callers.push('nobody')
-    if (!answers(deactivated, 'f')) callers.push('deactivated')
+    if (!answers(deactivated, mayAnswer ? 't' : 'f')) callers.push('deactivated')
     if (!answers(active, 't')) callers.push('active')
     return callers
   }
@@ -233,7 +257,6 @@ function admitted(fn: Fn, refusals = REFUSALS): Caller[] {
     const answersNothing = (o: Outcome) => !o.raised && empty(o)
     const callers: Caller[] = []
     if (!answersNothing(nobody)) callers.push('nobody')
-    const mayAnswer = [...ANSWERS_DEACTIVATED, ...ANSWERS_DEACTIVATED_CONTROLS].includes(key)
     if (mayAnswer ? deactivated.raised || empty(deactivated) : !answersNothing(deactivated))
       callers.push('deactivated')
     if (active.raised || empty(active)) callers.push('active')
@@ -287,6 +310,7 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
       private_answers_to_nobody: ['active'],
       private_answers_deactivated: [],
       private_answers_deactivated_unlisted: ['deactivated'],
+      private_false_to_listed_deactivated: ['deactivated'],
     })
   })
 
@@ -303,7 +327,12 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
   })
 
   it('leave no probe user, organisation, subject or control function in public and private', () => {
-    const planted = Object.keys({ ...PUBLIC_CONTROLS, ...PRIVATE_CONTROLS, ...ANSWER_CONTROLS })
+    const planted = Object.keys({
+      ...PUBLIC_CONTROLS,
+      ...PRIVATE_CONTROLS,
+      ...ANSWER_CONTROLS,
+      ...FALSE_CONTROLS,
+    })
     expect(controls).toHaveLength(planted.length)
     const left = psql(`
 SELECT (SELECT count(*) FROM auth.users WHERE email LIKE '%@${MARKER}.invalid')

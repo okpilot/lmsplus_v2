@@ -129,8 +129,11 @@ describe('LoginForm', () => {
     expect(await screen.findByRole('button', { name: /signing in/i })).toBeDisabled()
   })
 
-  it('maps "Invalid login credentials" to a friendly error', async () => {
-    mockSignInWithPassword.mockResolvedValue({ error: { message: 'Invalid login credentials' } })
+  it.each([
+    ['a wrong password', 'Invalid login credentials'],
+    ['a blocked account', 'User is banned'],
+  ])('shows the same text for %s', async (_case, message) => {
+    mockSignInWithPassword.mockResolvedValue({ error: { message } })
     const user = userEvent.setup()
     render(<LoginForm />)
 
@@ -138,7 +141,7 @@ describe('LoginForm', () => {
     await user.type(screen.getByLabelText(/^password$/i), 'wrong')
     await user.click(screen.getByRole('button', { name: /sign in/i }))
 
-    expect(await screen.findByText(/invalid email or password/i)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password.')
   })
 
   it('shows a generic fallback for unknown auth errors', async () => {

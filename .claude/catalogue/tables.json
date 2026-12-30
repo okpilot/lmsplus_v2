@@ -3434,6 +3434,11 @@
           "definition": "CREATE TRIGGER trg_users_confirm_date_of_birth BEFORE UPDATE OF date_of_birth ON public.users FOR EACH ROW EXECUTE FUNCTION private.confirm_own_date_of_birth()"
         },
         {
+          "name": "trg_users_end_sign_ins",
+          "function": "private.end_sign_ins_on_status_change",
+          "definition": "CREATE TRIGGER trg_users_end_sign_ins AFTER UPDATE OF deleted_at ON public.users FOR EACH ROW WHEN ((old.deleted_at IS DISTINCT FROM new.deleted_at)) EXECUTE FUNCTION private.end_sign_ins_on_status_change()"
+        },
+        {
           "name": "trg_users_guard_identity",
           "function": "private.guard_user_identity",
           "definition": "CREATE TRIGGER trg_users_guard_identity BEFORE UPDATE OF full_name, date_of_birth ON public.users FOR EACH ROW EXECUTE FUNCTION private.guard_user_identity()"
@@ -3481,44 +3486,56 @@
       "rowRules": [
         {
           "name": "question_images_admin_delete",
-          "file": "supabase/migrations/20261017000250_storage_policies_select_auth_uid.sql",
+          "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "DELETE",
           "roles": ["authenticated"],
-          "using": "((bucket_id = 'question-images'::text) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
-          "uses": [{ "id": "public.is_admin" }, { "id": "public.users" }]
+          "using": "((bucket_id = 'question-images'::text) AND ( SELECT private.sign_in_is_live() AS sign_in_is_live) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
+          "uses": [
+            { "id": "private.sign_in_is_live" },
+            { "id": "public.is_admin" },
+            { "id": "public.users" }
+          ]
         },
         {
           "name": "question_images_admin_insert",
-          "file": "supabase/migrations/20261017000250_storage_policies_select_auth_uid.sql",
+          "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
           "roles": ["authenticated"],
-          "check": "((bucket_id = 'question-images'::text) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
-          "uses": [{ "id": "public.is_admin" }, { "id": "public.users" }]
+          "check": "((bucket_id = 'question-images'::text) AND ( SELECT private.sign_in_is_live() AS sign_in_is_live) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
+          "uses": [
+            { "id": "private.sign_in_is_live" },
+            { "id": "public.is_admin" },
+            { "id": "public.users" }
+          ]
         },
         {
           "name": "question_images_admin_update",
-          "file": "supabase/migrations/20261017000250_storage_policies_select_auth_uid.sql",
+          "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
           "roles": ["authenticated"],
-          "using": "((bucket_id = 'question-images'::text) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
-          "check": "((bucket_id = 'question-images'::text) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
-          "uses": [{ "id": "public.is_admin" }, { "id": "public.users" }]
+          "using": "((bucket_id = 'question-images'::text) AND ( SELECT private.sign_in_is_live() AS sign_in_is_live) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
+          "check": "((bucket_id = 'question-images'::text) AND ( SELECT private.sign_in_is_live() AS sign_in_is_live) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
+          "uses": [
+            { "id": "private.sign_in_is_live" },
+            { "id": "public.is_admin" },
+            { "id": "public.users" }
+          ]
         },
         {
           "name": "question_images_public_read",
-          "file": "supabase/migrations/20260324000053_storage_policy_question_images.sql",
+          "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
           "roles": ["authenticated"],
-          "using": "(bucket_id = 'question-images'::text)",
-          "uses": []
+          "using": "((bucket_id = 'question-images'::text) AND ( SELECT private.sign_in_is_live() AS sign_in_is_live))",
+          "uses": [{ "id": "private.sign_in_is_live" }]
         }
       ]
     }

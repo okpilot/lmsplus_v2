@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { cache } from 'react'
 import { getCallerProfile } from './get-caller-profile'
 import { getSessionUser } from './get-session-user'
+import { redirectIfSignInEnded } from './sign-in-ended'
 
 export type StaffRole = 'admin' | 'instructor'
 
@@ -31,6 +32,7 @@ export const requireStaff = cache(async (): Promise<StaffAuth> => {
 
   const { data: profile, error: profileError } = await getCallerProfile(user.id)
 
+  redirectIfSignInEnded(profileError)
   if (profileError) {
     console.error('[requireStaff] Profile query error:', profileError.message)
     throw new Error('Service error: could not verify staff role')

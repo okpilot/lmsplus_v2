@@ -818,6 +818,7 @@
         "apps/web/lib/design/email-colours.ts",
         "apps/web/next.config.ts",
         "apps/web/lib/auth/get-session-user.ts",
+        "apps/web/lib/auth/sign-in-ended.ts",
         "apps/web/lib/auth/build-jwks.ts",
         "apps/web/lib/auth/fetch-build-jwks.ts",
         "apps/web/lib/auth/verify-session-user.ts",

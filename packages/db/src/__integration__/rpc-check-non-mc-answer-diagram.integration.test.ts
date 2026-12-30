@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData, clearActiveSessions } from './cleanup'
 import { diagramLabelId, diagramZoneId } from './diagram-ids'
 import { fixtureSuffix } from './fixture-suffix'
@@ -444,7 +445,7 @@ describe('RPC: check_non_mc_answer — diagram_label grading + guards', () => {
         .update({ deleted_at: new Date().toISOString() })
         .eq('id', delStudentId)
       if (delErr) throw new Error(`soft-delete: ${delErr.message}`)
-      const { error } = await delClient.rpc('check_non_mc_answer', {
+      const { error } = await asPerson(delStudentId).rpc('check_non_mc_answer', {
         p_question_id: diagramAId,
         p_session_id: delSessionId,
         p_mapping: CONFIG_A.answer,

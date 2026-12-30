@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData, clearActiveSessions } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import {
@@ -111,10 +112,10 @@ describe('get_identity_step', () => {
     expect(before.data).toBe('step')
     await set(ids.gone as string, { deleted_at: new Date().toISOString() })
 
-    const { data, error } = await step('gone')
+    const { data, error } = await asPerson(ids.gone as string).rpc('get_identity_step')
 
     expect(error).toBeNull()
-    expect(data).toBeNull()
+    expect(data).toEqual([{ get_identity_step: null }])
   })
 
   it('refuses a visitor', async () => {

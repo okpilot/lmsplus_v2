@@ -290,6 +290,7 @@ export const NO_ANSWER_FUNCTIONS: ByReason = {
     'check_consent_status(text,text)',
     'is_admin()',
   ],
+  'gives only true or false about the own sign-in': ['private.sign_in_is_live()'],
   'gives subject ids': ['private.accessible_subject_ids()'],
   'gives only the mode of the running exam: it is the closure': ['private.live_exam_mode()'],
 }

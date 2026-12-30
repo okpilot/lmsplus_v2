@@ -62,14 +62,15 @@ describe('loadShellUser', () => {
     )
   })
 
-  it('redirects to /auth/signout?reason=inactive when the profile row is missing', async () => {
-    mockGetCallerProfile.mockResolvedValue({ data: null, error: null })
+  it('redirects to the sign-out address when the sign-in has ended', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockGetCallerProfile.mockResolvedValue({
+      data: null,
+      error: { code: 'sign_in_ended', message: 'not_authenticated' },
+    })
 
     await expect(loadShellUser({ id: 'u1', email: 'ada@example.com' })).rejects.toMatchObject({
-      digest: expect.stringContaining('NEXT_REDIRECT'),
-    })
-    await expect(loadShellUser({ id: 'u1', email: 'ada@example.com' })).rejects.toMatchObject({
-      digest: expect.stringContaining('/auth/signout?reason=inactive'),
+      digest: expect.stringContaining(';/auth/signout;'),
     })
   })
 

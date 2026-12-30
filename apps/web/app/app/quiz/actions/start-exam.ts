@@ -26,9 +26,10 @@ const StartExamRpcResultSchema = z.object({
 
 const FAILED = 'Failed to start Practice Exam.'
 
-// RAISE texts of start_exam_session, incl. the auth guards. The distribution-total RAISE falls to FAILED.
+// RAISE texts of start_exam_session, incl. the auth guards, and `not_authenticated` of the request check. The distribution-total RAISE falls to FAILED.
 const START_EXAM_ERRORS: Record<string, string> = {
   'not authenticated': SIGN_IN,
+  not_authenticated: SIGN_IN,
   'user not found or inactive': NOT_ACTIVE,
   not_enrolled: NOT_ENROLLED,
   'an exam session is already in progress for this subject':

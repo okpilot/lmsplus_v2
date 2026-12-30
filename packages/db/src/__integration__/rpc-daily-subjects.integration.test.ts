@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcRows } from './guards'
@@ -345,6 +346,7 @@ describe('RPC: get_daily_subjects', () => {
       if (restoreErr) throw new Error(`[gate cleanup] restore user failed: ${restoreErr.message}`)
       if ((restored ?? []).length === 0)
         throw new Error('[gate cleanup] restore user affected 0 rows')
+      await signInAgain(studentClient, PASSWORD)
       userSoftDeleted = false
     })
 
@@ -362,7 +364,7 @@ describe('RPC: get_daily_subjects', () => {
       expect((deleted ?? []).length).toBe(1)
       userSoftDeleted = true
 
-      const { data, error } = await studentClient.rpc('get_daily_subjects', { p_days: 7 })
+      const { data, error } = await asPerson(studentId).rpc('get_daily_subjects', { p_days: 7 })
       expect(error).not.toBeNull()
       expect(error?.message ?? '').toContain('user not found or inactive')
       expect(data).toBeNull()

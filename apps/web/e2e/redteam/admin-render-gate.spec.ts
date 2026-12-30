@@ -19,8 +19,7 @@
  * signed-out never reaches it, the proxy redirects first, Vector KW), so it is a separate test
  * outside the marker loop.
  *
- * Vector IM — a soft-deleted admin with a live token. `requireAdmin()`'s
- * `deleted_at IS NULL` profile read is the only render gate left. Control arm:
+ * Vector IM — a soft-deleted admin with the old cookies. Control arm:
  * the same session receives admin markup before the soft-delete.
  *
  * Vector QT — docs routes render gate (`/app/docs`, `/app/docs/roles`). A non-admin gets no docs
@@ -109,6 +108,11 @@ async function fetchBody(
     res = await context.request.fetch(location, { headers, maxRedirects: 0, timeout: 90_000 })
   }
   return { status: res.status(), body: await res.text(), location: res.headers().location ?? '' }
+}
+
+/** The target of a redirect in the header or, after the shell streamed, in the body. */
+function redirectTarget(res: { body: string; location: string }): string | undefined {
+  return res.location || res.body.match(/NEXT_REDIRECT;(?:replace|push);([^;]+);/)?.[1]
 }
 
 function rscHeaders(target?: Pick<Target, 'parent' | 'mountedFrom'>): Record<string, string> {
@@ -446,11 +450,19 @@ test.describe('admin render gate without the proxy role check', () => {
         }
         await softDeleteUser(throwawayAdminId)
         for (const t of sample) {
-          for (const headers of [{}, rscHeaders(), rscHeaders(t)]) {
+          // The exam gate of the proxy answers a docs path before the render. The forged tree skips
+          // the shell layout, so `requireAdmin()` redirects.
+          const isDocs = t.parent === 'docs'
+          const shell = { status: isDocs ? 307 : 200, target: '/auth/signout' }
+          const forged = isDocs ? shell : { status: 200, target: '/' }
+          for (const [headers, expected] of [
+            [{}, shell],
+            [rscHeaders(), shell],
+            [rscHeaders(t), forged],
+          ] as const) {
             const after = await fetchBody(ctx, t.path, headers)
             const label = `soft-deleted admin ${t.path} ${JSON.stringify(Object.keys(headers))}`
-            expect(after.status, label).toBe(200)
-            expect(after.body, label).toMatch(/NEXT_REDIRECT;(?:replace|push);\/app\/dashboard;/)
+            expect({ status: after.status, target: redirectTarget(after) }, label).toEqual(expected)
             expect(
               after.body,
               `soft-deleted admin ${t.path} ${JSON.stringify(Object.keys(headers))}`,

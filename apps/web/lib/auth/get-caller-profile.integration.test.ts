@@ -95,7 +95,7 @@ describe('getCallerProfile (app-layer integration)', () => {
     })
   })
 
-  it('returns no profile and no error for a user soft-deleted after sign-in', async () => {
+  it('returns no profile and the ended sign-in for a user soft-deleted after sign-in', async () => {
     await signInAs(deletedEmail, password)
     const { data: updated, error: updateError } = await admin
       .from('users')
@@ -109,7 +109,7 @@ describe('getCallerProfile (app-layer integration)', () => {
 
     const { data, error } = await getCallerProfile(deletedId)
 
-    expect(error).toBeNull()
+    expect(error?.code).toBe('sign_in_ended')
     expect(data).toBeNull()
 
     bypass.on = true

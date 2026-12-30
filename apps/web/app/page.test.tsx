@@ -40,24 +40,10 @@ describe('LoginPage', () => {
     )
   })
 
-  it('maps not_registered to the correct human-readable message', async () => {
-    await renderPage({ error: 'not_registered' })
-    expect(screen.getByTestId('login-form').dataset.initialError).toBe(
-      'Your account has not been set up yet. Please contact your flight school administrator.',
-    )
-  })
-
   it('maps profile_lookup_failed to the correct human-readable message', async () => {
     await renderPage({ error: 'profile_lookup_failed' })
     expect(screen.getByTestId('login-form').dataset.initialError).toBe(
       'We could not verify your account right now. Please try again.',
-    )
-  })
-
-  it('shows the deactivated-account message on the login page', async () => {
-    await renderPage({ error: 'account_inactive' })
-    expect(screen.getByTestId('login-form').dataset.initialError).toBe(
-      'Your account has been deactivated. Please contact your flight school administrator.',
     )
   })
 

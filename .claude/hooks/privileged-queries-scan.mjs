@@ -20,7 +20,6 @@ const SUPABASE = '@supabase/supabase-js'
 const SIGN_IN_FILES = new Set([
   'apps/web/app/app/admin/students/actions/create-student-profile.ts',
   'apps/web/app/app/admin/students/actions/create-student.ts',
-  'apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts',
   'apps/web/lib/auth/password-pending-marker.ts',
   'apps/web/lib/auth/recovery-code.ts',
 ])

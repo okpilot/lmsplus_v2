@@ -136,6 +136,25 @@ describe('requireAdmin', () => {
     expect(mockRedirect).toHaveBeenCalledWith('/app/dashboard')
   })
 
+  it('redirects to the sign-out address when the sign-in has ended', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-5' } }, error: null })
+    mockFrom.mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          is: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: null,
+              error: { code: 'sign_in_ended', message: 'not_authenticated' },
+            }),
+          }),
+        }),
+      }),
+    })
+
+    await expect(requireAdmin()).rejects.toThrow('NEXT_REDIRECT:/auth/signout')
+    expect(mockRedirect).toHaveBeenCalledWith('/auth/signout')
+  })
+
   it('throws a service error when the profile query fails', async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: 'user-3' } },

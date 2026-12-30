@@ -11,7 +11,7 @@
 // Also covers: clean no-op success when no discovery row is active, and cross-user
 // isolation (student B's endDiscovery must not touch student A's discovery row).
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   cleanupReferenceData,
   cleanupTestData,
@@ -207,19 +207,19 @@ describe('endDiscovery (app-layer integration)', () => {
     expect(await readDeletedAt(sessionB)).toBeNull()
   })
 
-  it('reports the account as inactive and keeps the live discovery row when a deactivated student with a live token exits', async () => {
+  it('refuses the ended sign-in and keeps the live discovery row when a deactivated student with a live token exits', async () => {
     const studentBClient = await getAuthenticatedClient({ email: emailB, password })
     const sessionId = await seedDiscoverySession(studentBClient, 1)
     // Non-vacuity: the live row exists and is active before the refused write.
     expect(await readDeletedAt(sessionId)).toBeNull()
 
-    // Deactivation hides the student's own users row (users_select) and RLS refuses the write.
     await signInAs(emailB, password)
     const { error: deactivateError } = await admin
       .from('users')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', studentBId)
     if (deactivateError) throw new Error(`deactivate: ${deactivateError.message}`)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     let restoreFailure: string | undefined
     let outcome: Awaited<ReturnType<typeof endDiscovery>> | undefined
     try {
@@ -232,7 +232,9 @@ describe('endDiscovery (app-layer integration)', () => {
       restoreFailure = restoreError?.message
     }
     if (restoreFailure) throw new Error(`restore: ${restoreFailure}`)
-    expect(outcome).toEqual({ success: false, error: 'Your account is no longer active.' })
+    expect(outcome).toEqual({ success: false, error: 'Failed to exit discovery' })
+    expect(log).toHaveBeenCalledWith(expect.any(String), 'not_authenticated', 'sign_in_ended')
+    log.mockRestore()
     expect(await readDeletedAt(sessionId)).toBeNull()
   })
 })

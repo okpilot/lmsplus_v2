@@ -251,8 +251,7 @@ test.describe('Red Team: complete_overdue_exam_session RPC', () => {
   })
 
   test('the owner cannot complete once their account is soft-deleted', async () => {
-    // Seed the session while the user is still active, then soft-delete the
-    // user. The org lookup (deleted_at IS NULL) fails before any session work.
+    // Seed the session while the user is still active, then soft-delete the user.
     const sessionId = await seedSession({ overdue: true })
     const { error: delErr } = await admin
       .from('users')
@@ -264,8 +263,7 @@ test.describe('Red Team: complete_overdue_exam_session RPC', () => {
       const { data, error } = await victimClient.rpc('complete_overdue_exam_session', {
         p_session_id: sessionId,
       })
-      expect(error).not.toBeNull()
-      expect(error?.message ?? '').toMatch(/user not found or inactive/i)
+      expect(error?.code).toBe('sign_in_ended')
       expect(data).toBeNull()
     } finally {
       // Restore the shared victim fixture so later runs/tests are unaffected.
@@ -279,6 +277,8 @@ test.describe('Red Team: complete_overdue_exam_session RPC', () => {
         console.error(`[complete-overdue] restore victim user failed: ${restoreErr.message}`)
       }
     }
+    // The restore ended the sign-in too; the next test uses the client.
+    victimClient = await createAuthenticatedClient(VICTIM_EMAIL, VICTIM_PASSWORD)
   })
 
   test('BC: concurrent completion on the same overdue session ends it exactly once', async () => {

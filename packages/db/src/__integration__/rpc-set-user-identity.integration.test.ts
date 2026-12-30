@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import {
@@ -54,6 +55,7 @@ beforeAll(async () => {
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', goneId)
   if (error) throw new Error(`deactivate: ${error.message}`)
+  clients.deactivated = asPerson(goneId) as unknown as SupabaseClient
   await mk(otherOrgId, 'admin', 'foreign', otherUserIds)
   clients.visitor = getAnonClient()
 })
@@ -128,6 +130,7 @@ describe('set_user_identity', () => {
     const on = await admin.from('users').update({ deleted_at: null }).eq('id', targetId)
 
     expect(on.error).toBeNull()
+    await signInAgain(clients.target as SupabaseClient, PASSWORD)
     expect(res.error?.message ?? 'no error').toMatch(/user_not_found/)
     expect(stored.full_name).toBe('Before Deactivation')
     expect(stored.date_of_birth).toBe('1986-06-06')

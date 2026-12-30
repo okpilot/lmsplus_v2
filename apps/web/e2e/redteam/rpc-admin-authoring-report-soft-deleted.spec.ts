@@ -12,29 +12,8 @@
  * All three RPCs are answer-key delivery paths, so a soft-deleted admin bypassing the
  * gate would be a CRITICAL answer-key leak — hence this coverage is P1.
  *
- * Two-layer defense (why the rejection regexes carry two tokens each):
- *
- *   Layer 1 — is_admin() (mig 057a): filters `AND deleted_at IS NULL`, so a
- *   soft-deleted admin fails `NOT is_admin()` and the RPC raises 'forbidden'.
- *   This is the PRIMARY defense and the one exercised today.
- *
- *   Layer 2 — active-user re-select in each RPC body: all three RPCs derive the
- *   caller's org via `... FROM users WHERE id = auth.uid() AND deleted_at IS NULL`
- *   as an independent backstop after is_admin(). If a future regression removes
- *   the deleted_at filter from is_admin() but leaves the re-select intact, the
- *   RPC raises 'user not found' (get_question_authoring_fields) /
- *   'Caller has no organization' (get_admin_report_correct_options and
- *   get_admin_report_answer_keys) instead. Those two guard blocks are
- *   EXECUTABLE-identical: same RAISE tokens in the same order, their only textual
- *   difference being one explanatory comment.
- *
- *   That is derived by diffing the migration BODIES (20260824000100 against
- *   20260619000400), not read off either file's header comment — a header comment
- *   is evidence of what an author believed, never of what the body does.
- *
- *   Both outcomes are correct rejections. Each regex covers both layers so the
- *   test pins the defence without coupling to which layer fires — a regression
- *   that swaps the error token is still caught.
+ * Expected: `sign_in_ended`. The request check answers before the function runs.
+ * The gate of each function: packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
  *
  * Non-vacuity: before soft-deleting, each RPC is called with the ACTIVE admin
  * client and asserted to pass the admin gate — get_question_authoring_fields
@@ -249,7 +228,7 @@ test.describe('Red Team: soft-deleted admin cannot call admin answer-key RPCs (V
     // Call each RPC with the ACTIVE (not yet soft-deleted) admin client and
     // assert it passes the admin gate. This proves the JWT and admin role are
     // genuinely valid — so the subsequent rejections (after soft-delete) are
-    // caused by the deleted_at filter, not a stale/invalid JWT.
+    // caused by the deactivation, not a stale/invalid JWT.
     //
     // get_question_authoring_fields: a REAL same-org question → exactly 1 row.
     // (A missing question returns 0 rows, not an error, so the .length === 1
@@ -299,9 +278,9 @@ test.describe('Red Team: soft-deleted admin cannot call admin answer-key RPCs (V
     // Use a finally block to guarantee restoration even if a rejection assertion
     // fails mid-test (noUnsafeFinally: assertions happen OUTSIDE the finally).
     let restoreError: string | null = null
-    let authResult: { data: unknown; error: { message: string } | null } | null = null
-    let reportResult: { data: unknown; error: { message: string } | null } | null = null
-    let answerKeysResult: { data: unknown; error: { message: string } | null } | null = null
+    let authResult: { data: unknown; error: { code: string } | null } | null = null
+    let reportResult: { data: unknown; error: { code: string } | null } | null = null
+    let answerKeysResult: { data: unknown; error: { code: string } | null } | null = null
 
     try {
       const { data: delData, error: delErr } = await admin
@@ -353,30 +332,17 @@ test.describe('Red Team: soft-deleted admin cannot call admin answer-key RPCs (V
     // restoreError check (Step 4) so a rejection regression yields the actionable
     // CI failure, not restore noise.
 
-    // get_question_authoring_fields must reject — and return NO answer-key payload.
-    //   Primary  — is_admin() filters deleted_at IS NULL → RAISE 'forbidden'
-    //   Backstop — active-user org re-select (v_org_id IS NULL) → RAISE 'user not found'
-    expect(authResult?.error).not.toBeNull()
-    expect(authResult?.error?.message ?? '').toMatch(/forbidden|user not found/i)
+    // The request check refuses each call before the function runs. The gates of the functions:
+    // packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
+    expect(authResult?.error?.code).toBe('sign_in_ended')
     // On a RAISE, PostgREST returns null data — no canonical_answer / correct_option_id leaked.
     expect(authResult?.data).toBeNull()
 
-    // get_admin_report_correct_options must reject — and return NO answer key.
-    //   Primary  — is_admin() filters deleted_at IS NULL → RAISE 'forbidden'
-    //   Backstop — active-user org re-select (v_org_id IS NULL) → RAISE 'Caller has no organization'
-    expect(reportResult?.error).not.toBeNull()
-    expect(reportResult?.error?.message ?? '').toMatch(/forbidden|caller has no organization/i)
+    expect(reportResult?.error?.code).toBe('sign_in_ended')
     // On a RAISE, PostgREST returns null data — no {question_id, correct_option_id} leaked.
     expect(reportResult?.data).toBeNull()
 
-    // get_admin_report_answer_keys must reject — and return NO answer key.
-    //   Primary  — is_admin() filters deleted_at IS NULL → RAISE 'forbidden'
-    //   Backstop — active-user org re-select (v_org_id IS NULL) → RAISE 'Caller has no organization'
-    // (Executable-identical guard block to get_admin_report_correct_options — derived by
-    // diffing migration BODIES 20260824000100 and 20260619000400, not by trusting either
-    // header comment — so the same two tokens apply here too.)
-    expect(answerKeysResult?.error).not.toBeNull()
-    expect(answerKeysResult?.error?.message ?? '').toMatch(/forbidden|caller has no organization/i)
+    expect(answerKeysResult?.error?.code).toBe('sign_in_ended')
     // On a RAISE, PostgREST returns null data — no {question_id, question_type,
     // blank_index, answer_key} rows leaked for short_answer/dialog_fill/ordering/diagram_label.
     expect(answerKeysResult?.data).toBeNull()

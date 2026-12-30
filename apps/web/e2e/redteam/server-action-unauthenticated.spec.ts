@@ -340,10 +340,8 @@ test.describe('Red Team: Unauthenticated RPC and Table Access', () => {
 
   test.describe('soft-deleted user is rejected by quiz RPCs (#603 Vector BJ)', () => {
     // A student whose users.deleted_at is set (soft-deleted) holds a valid JWT.
-    // start_quiz_session must reject with
-    // 'user not found or inactive' (mig 20260430000010 + mig 20260430000012,
-    // confirmed latest in mig 20260521000001 / mig 20260506000001) before reaching
-    // any question-selection or answer-submission logic.
+    // The request check refuses start_quiz_session with `sign_in_ended`. The active-user gate of
+    // the function: packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
     //
     // beforeAll: sign in as victim, then soft-delete them via admin.
     // afterEach: restore deleted_at = null so the victim user is healthy for
@@ -370,7 +368,7 @@ test.describe('Red Team: Unauthenticated RPC and Table Access', () => {
       victimSoftDeleted = false
     })
 
-    test('start_quiz_session rejects a soft-deleted user with user-not-found error', async () => {
+    test('start_quiz_session refuses a soft-deleted user', async () => {
       // Soft-delete the victim via admin (simulates account deactivation).
       const { data: deleted, error: delErr } = await adminClient
         .from('users')
@@ -383,16 +381,14 @@ test.describe('Red Team: Unauthenticated RPC and Table Access', () => {
       expect((deleted ?? []).length).toBeGreaterThan(0)
       victimSoftDeleted = true
 
-      // JWT is still valid (signInWithPassword succeeded in beforeAll), but the
-      // active-user gate in start_quiz_session checks users.deleted_at IS NULL.
+      // The JWT itself has not expired (signInWithPassword succeeded in beforeAll).
       const { data, error } = await victimAuthClient.rpc('start_quiz_session', {
         p_mode: 'quick_quiz',
         p_subject_id: knownSubjectId,
         p_topic_id: knownTopicId,
         p_question_ids: [knownQuestionId],
       })
-      expect(error).not.toBeNull()
-      expect(error?.message ?? '').toBe('user not found or inactive')
+      expect(error?.code).toBe('sign_in_ended')
       expect(data ?? null).toBeNull()
     })
   })

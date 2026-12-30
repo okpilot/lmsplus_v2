@@ -39,6 +39,19 @@ FROM pg_db_role_setting s CROSS JOIN unnest(s.setconfig) setting
 LEFT JOIN pg_roles r ON r.oid = s.setrole
 WHERE setting ~* 'pgrst';`
 
+/** The one `pgrst` setting that the migrations make: the check before each request. */
+const REQUEST_CHECK_LINE = 'authenticator sets pgrst.db_pre_request'
+
+const REQUEST_CHECK_SQL = `
+SELECT setting FROM pg_roles r CROSS JOIN unnest(r.rolconfig) setting
+WHERE r.rolname = 'authenticator' AND setting LIKE 'pgrst.%';`
+
+/** Each function, table and view of the schema of the request check. */
+const API_GUARD_SQL = `
+SELECT p.proname::text FROM pg_proc p WHERE p.pronamespace = to_regnamespace('api_guard')
+UNION ALL
+SELECT c.relname::text FROM pg_class c WHERE c.relnamespace = to_regnamespace('api_guard');`
+
 const PROFILE_COLUMNS = [
   'authenticated can update date_of_birth',
   'authenticated can update full_name',
@@ -206,8 +219,13 @@ describe('settings that can change the exposed schemas', () => {
     expect(remoteLines('[api]\n  # [remotes.live.api]')).toEqual([])
   })
 
-  it('are in no setting of the database or of a role', () => {
-    expect(linesOf(API_SETTINGS_SQL)).toEqual([])
+  it('are only the request check in the settings of the database and of each role', () => {
+    expect(linesOf(API_SETTINGS_SQL)).toEqual([REQUEST_CHECK_LINE])
+    expect(linesOf(REQUEST_CHECK_SQL)).toEqual(['pgrst.db_pre_request=api_guard.check_request'])
+  })
+
+  it('leave the schema of the request check with that check only', () => {
+    expect(linesOf(API_GUARD_SQL)).toEqual(['check_request'])
   })
 
   it('are reported for a role, for a role in one database and for the database', () => {
@@ -222,6 +240,7 @@ ALTER DATABASE postgres SET application_name = 'pgrst';
 ${API_SETTINGS_SQL}`)
 
     expect(lines).toEqual([
+      REQUEST_CHECK_LINE,
       'the database sets application_name',
       'zz_rights_local sets pgrst.db_schemas',
       'zz_rights_role sets pgrst.db_schemas',

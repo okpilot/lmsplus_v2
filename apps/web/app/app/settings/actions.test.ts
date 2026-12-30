@@ -275,6 +275,32 @@ describe('updateOwnIdentity', () => {
     })
   })
 
+  describe('ended sign-in', () => {
+    const ENDED = { message: 'not_authenticated', code: 'sign_in_ended' }
+
+    it('asks for a new sign-in when the profile read is refused', async () => {
+      mockAuthenticatedUser()
+      mockGetCallerProfile.mockResolvedValue({ data: null, error: ENDED })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const result = await updateOwnIdentity({ fullName: 'Alice' })
+
+      expect(result).toEqual({ success: false, error: SIGN_IN })
+      expect(mockFrom).not.toHaveBeenCalled()
+    })
+
+    it('asks for a new sign-in when the write is refused', async () => {
+      mockAuthenticatedUser()
+      buildUpdateChain({ error: ENDED })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const result = await updateOwnIdentity({ fullName: 'Alice' })
+
+      expect(result).toEqual({ success: false, error: SIGN_IN })
+      expect(mockRevalidatePath).not.toHaveBeenCalled()
+    })
+  })
+
   describe('database error', () => {
     it('reports a fault for an unknown database error', async () => {
       mockAuthenticatedUser()

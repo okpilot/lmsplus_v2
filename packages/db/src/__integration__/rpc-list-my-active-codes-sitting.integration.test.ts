@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedReferenceData } from './seed'
@@ -516,8 +517,10 @@ describe('RPC: list_my_active_internal_exam_codes (sitting columns)', () => {
     const id = await legacy({ student: w.s2 })
     expect((await list()).map((r) => r.id)).not.toContain(id)
     await w.setUser(w.s1, { deleted_at: new Date().toISOString() })
-    expect((await mine()).error?.message).toBe('user not found or inactive')
+    const refused = await asPerson(w.s1).rpc('list_my_active_internal_exam_codes')
+    expect(refused.error?.message).toBe('user not found or inactive')
     await w.setUser(w.s1, { deleted_at: null })
+    await signInAgain(w.clients.s1)
   })
 
   it('AC-47: results are ordered by COALESCE(sitting_scheduled_at, expires_at)', async () => {

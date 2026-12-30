@@ -38,3 +38,4 @@
 ## L31 — 2026-12-29 — An admin can make only multiple-choice questions with four options, on the screen. Other question types cannot be added to the real app or corrected there until the API exists. Decision 415, #1400.
 ## L32 — 2026-12-30 — After the Back button, a text like "5m ago" can be out of date until the page is refreshed. #1405.
 ## L33 — 2026-12-30 — After a release, a tab that already reloaded itself once can show the error page instead of reloading again, in the first minute after a page load. #1405.
+## L34 — 2026-12-30 — A deactivated person who knows the password can still change their own password and sign-in e-mail address. Decision 425.

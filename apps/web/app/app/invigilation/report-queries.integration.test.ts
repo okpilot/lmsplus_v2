@@ -307,13 +307,14 @@ describe('invigilation attempt report (app-layer integration)', () => {
       await mk('gone', 'instructor')
       await admin.from('users').update({ deleted_at: new Date().toISOString() }).eq('id', id.gone)
       const r = await summaryOf(clients.gone as Client, sc.sess)
-      expect(r.error?.message).toMatch(/^(not_staff|not_authenticated)$/)
+      expect(r.error?.code).toBe('sign_in_ended')
     })
 
     it('refuses anon', async () => {
       const sc = await scene()
       const anon = await getAuthenticatedClient({ email: email('insA'), password })
-      await anon.auth.signOut()
+      // Only this session: the other tests use another sign-in of the same person.
+      await anon.auth.signOut({ scope: 'local' })
       const r = await summaryOf(anon, sc.sess)
       expect(r.error).not.toBeNull()
     })

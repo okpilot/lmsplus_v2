@@ -1,4 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { clearActiveSessions } from './cleanup'
 import {
   type FinishResult,
@@ -133,11 +135,15 @@ describe('RPC: finish_quiz_session — soft-deleted questions and users', () => 
       try {
         await setStudentDeleted(true)
 
-        const { error } = await finishSession(f.student, sessionId)
+        const { error } = await finishSession(
+          asPerson(f.studentId) as unknown as SupabaseClient,
+          sessionId,
+        )
 
         expect(error?.message).toContain('user_not_found_or_inactive')
       } finally {
         await setStudentDeleted(false)
+        await signInAgain(f.student)
       }
       expect((await sessionRow(f, sessionId)).ended_at).toBeNull()
       expect(await answerRows(f, sessionId)).toHaveLength(0)
@@ -155,12 +161,16 @@ describe('RPC: finish_quiz_session — soft-deleted questions and users', () => 
       try {
         await setStudentDeleted(true)
 
-        const { data, error } = await finishSession(f.student, sessionId)
+        const { data, error } = await finishSession(
+          asPerson(f.studentId) as unknown as SupabaseClient,
+          sessionId,
+        )
 
         expect(error?.message).toContain('user_not_found_or_inactive')
         expect(data).toBeNull()
       } finally {
         await setStudentDeleted(false)
+        await signInAgain(f.student)
       }
       expect(await sessionRow(f, sessionId)).toEqual(before)
       expect(await answerRows(f, sessionId)).toHaveLength(1)

@@ -1,5 +1,6 @@
 // biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData, type ReferenceIds } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { psql } from './psql'
@@ -410,6 +411,7 @@ describe('RPC: notes and incidents readers and roster note_count (#1778 3.14b)',
       await admin.from('users').update({ deleted_at: null }).eq('id', w.u.a2).select('id'),
       'revive',
     )
+    await signInAgain(w.c.a2)
     must(await addInc(w.c.a2, sc.sid, 'third'), 'c')
     must(
       await admin

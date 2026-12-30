@@ -322,8 +322,7 @@ test.describe('Red Team: internal_exam_codes table RLS', () => {
       const beforeHistory = await victimClient.rpc('list_my_internal_exam_history')
       expect(beforeHistory.error).toBeNull()
 
-      // Soft-delete the owner via admin. The JWT minted in beforeAll stays valid — nothing
-      // revokes it — so the in-function gate is the only thing left in the way.
+      // Soft-delete the owner via admin. The JWT minted in beforeAll does not expire.
       const { data: deleted, error: delErr } = await admin
         .from('users')
         .update({ deleted_at: new Date().toISOString() })
@@ -335,13 +334,11 @@ test.describe('Red Team: internal_exam_codes table RLS', () => {
       victimSoftDeleted = true
 
       const codes = await victimClient.rpc('list_my_active_internal_exam_codes')
-      expect(codes.error).not.toBeNull()
-      expect(codes.error?.message ?? '').toMatch(/user not found or inactive/i)
+      expect(codes.error?.code).toBe('sign_in_ended')
       expect(codes.data).toBeNull()
 
       const history = await victimClient.rpc('list_my_internal_exam_history')
-      expect(history.error).not.toBeNull()
-      expect(history.error?.message ?? '').toMatch(/user not found or inactive/i)
+      expect(history.error?.code).toBe('sign_in_ended')
       expect(history.data).toBeNull()
     })
   })

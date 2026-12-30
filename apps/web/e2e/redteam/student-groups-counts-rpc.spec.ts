@@ -2,7 +2,8 @@
  * Red Team Spec: get_student_groups_with_counts scope and count integrity (Vectors MF, MG, #1776)
  *
  * MF: a student, an instructor, a soft-deleted admin holding a live JWT, and a cross-org admin call
- * the RPC. Expected: `not_admin` for the first three; the cross-org admin's rows hold none of the
+ * the RPC. Expected: `not_admin` for the student and the instructor, `not_authenticated` for
+ * the soft-deleted admin; the cross-org admin's rows hold none of the
  * egmont group ids. CONTROL: the egmont admin's rows hold the egmont group; the cross-org admin's
  * rows hold their own group.
  *
@@ -200,9 +201,13 @@ test.describe('Red Team: get_student_groups_with_counts (MF, MG)', () => {
     expect(crossIds).not.toContain(deletedGroupId)
 
     await setDeleted(admin, softDelAdminId, true)
-    for (const client of [student, instructor, softDelAdmin]) {
+    for (const [client, token] of [
+      [student, 'not_admin'],
+      [instructor, 'not_admin'],
+      [softDelAdmin, 'not_authenticated'],
+    ] as const) {
       const res = await client.rpc('get_student_groups_with_counts')
-      expect(res.error?.message).toBe('not_admin')
+      expect(res.error?.message).toBe(token)
       expect(res.data).toBeNull()
     }
   })

@@ -112,6 +112,18 @@
       "uses": []
     },
     {
+      "id": "private.end_sign_ins_on_status_change",
+      "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
+      "tags": ["database"],
+      "arguments": "",
+      "result": "trigger",
+      "language": "plpgsql",
+      "securityDefiner": true,
+      "settings": ["search_path=public, pg_temp"],
+      "grants": [],
+      "uses": []
+    },
+    {
       "id": "private.get_own_voided_answers",
       "file": "supabase/migrations/20261219000400_voided_attempt_answers_closed.sql",
       "tags": ["database"],
@@ -369,6 +381,18 @@
         { "id": "public.quiz_sessions" },
         { "id": "public.users" }
       ]
+    },
+    {
+      "id": "private.sign_in_is_live",
+      "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
+      "tags": ["database"],
+      "arguments": "",
+      "result": "boolean",
+      "language": "sql",
+      "securityDefiner": true,
+      "settings": ["search_path=public, pg_temp"],
+      "grants": ["authenticated"],
+      "uses": [{ "id": "public.users", "by": "name" }]
     },
     {
       "id": "private.sitting_admin_guard",

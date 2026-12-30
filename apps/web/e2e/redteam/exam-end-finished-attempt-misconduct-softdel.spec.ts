@@ -1,7 +1,7 @@
 /**
  * Red Team Spec: end_finished_attempt_misconduct soft-delete gates (Vector PY, #1778)
  *
- * PY: a soft-deleted admin with a live JWT → `not_admin`; a soft-deleted sitting entry or a soft-deleted
+ * PY: a soft-deleted admin with a live JWT → `not_authenticated`; a soft-deleted sitting entry or a soft-deleted
  * session → `sitting_not_found`; every refused row stays unvoided with no audit row. CONTROL: the same
  * throwaway admin token voids a finished attempt before its soft-delete.
  *
@@ -199,7 +199,7 @@ test.describe('Red Team: end_finished_attempt_misconduct soft-delete (PY)', () =
 
     await setUserDeleted(admin, sdaId, true)
     const softAdmin = await call(sda, { p_session_id: forAdmin.sessionId, p_text: `${MARKER} sd` })
-    expect(softAdmin.err).toBe('not_admin')
+    expect(softAdmin.err).toBe('not_authenticated')
     expect(softAdmin.data).toBeNull()
     await expectUntouched(forAdmin.sessionId)
 

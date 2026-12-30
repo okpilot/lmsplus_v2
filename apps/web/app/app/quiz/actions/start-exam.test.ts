@@ -20,6 +20,7 @@ vi.mock('@/lib/auth/verify-session-user', () => ({
 
 // ---- Subject under test ---------------------------------------------------
 
+import { SIGN_IN } from './progress-error-messages'
 import { startExamSession } from './start-exam'
 
 // ---- Fixtures -------------------------------------------------------------
@@ -150,6 +151,15 @@ describe('startExamSession — RPC error messages', () => {
     expect(result.success).toBe(false)
     if (result.success) return
     expect(result.error).toBe('Not enough questions available to start this Practice Exam.')
+  })
+
+  it('tells the student to sign in again when the sign-in has ended', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: 'sign_in_ended', message: 'not_authenticated' },
+    })
+    const result = await startExamSession({ subjectId: VALID_SUBJECT_ID })
+    expect(result).toEqual({ success: false, error: SIGN_IN })
   })
 
   it('tells the user to finish their other session when one is already active', async () => {

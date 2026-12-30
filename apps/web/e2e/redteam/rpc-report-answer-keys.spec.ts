@@ -16,7 +16,7 @@
  *  - EN3 the owner's own session that is still active (ended_at IS NULL) ->
  *        same message (the EXISTS guard requires ended_at IS NOT NULL).
  *  - EN4 a soft-deleted caller holding a valid JWT ->
- *        'user not found or inactive' (active-user gate, fires before ownership).
+ *        `sign_in_ended`.
  *  - positive control: the owner reads keys for a completed session seeded with
  *        a real short_answer + dialog_fill question (non-vacuity for EN1-EN4).
  *  - positive control (ordering, #996): the owner reads per-slot keys for a completed
@@ -689,7 +689,7 @@ test.describe('Red Team: get_report_answer_keys RPC (Vector EN)', () => {
       // restored to a clean state for the cascade delete (noUnsafeFinally: the
       // assertions live OUTSIDE the finally).
       let restoreError: string | null = null
-      let result: { data: unknown; error: { message: string } | null } | null = null
+      let result: { data: unknown; error: { code: string } | null } | null = null
       try {
         const { data: deleted, error: delErr } = await admin
           .from('users')
@@ -719,9 +719,8 @@ test.describe('Red Team: get_report_answer_keys RPC (Vector EN)', () => {
       // actually ran" explicit, so the proof below can never pass vacuously.
       expect(result).not.toBeNull()
 
-      // Security proof first: the active-user gate rejects and no key is leaked.
-      expect(result?.error).not.toBeNull()
-      expect(result?.error?.message ?? '').toMatch(/user not found or inactive/i)
+      // Security proof first: the request is refused and no key is leaked.
+      expect(result?.error?.code).toBe('sign_in_ended')
       expect(result?.data).toBeNull()
 
       // Infra check last so a restore failure never masks the security proof.

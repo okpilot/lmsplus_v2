@@ -282,8 +282,8 @@ describe('getSessionReports (app-layer integration)', () => {
     expect(active.totalCount).toBe(3)
 
     // Soft-delete B (deactivation does NOT cascade to quiz_sessions, so the per-session
-    // ownership filter still matches). The active-user gate (mig 122) fires first and must
-    // refuse even B's own owned, completed sessions.
+    // ownership filter still matches). The request check fires first and must refuse even B's
+    // own owned, completed sessions.
     const { error: softDeleteErr } = await admin
       .from('users')
       .update({ deleted_at: new Date().toISOString() })
@@ -294,7 +294,7 @@ describe('getSessionReports (app-layer integration)', () => {
       await signInAs(emailB, password)
       const r = await getSessionReports({ page: 1, sort: 'date', dir: 'desc' })
       expect(r.ok).toBe(false)
-      // The raw RAISE ('user not found or inactive') must be sanitized to the
+      // The raw refusal ('not_authenticated') must be sanitized to the
       // generic domain string — never leaked to the caller (reports.ts).
       if (!r.ok) expect(r.error).toBe('Failed to load reports')
     } finally {

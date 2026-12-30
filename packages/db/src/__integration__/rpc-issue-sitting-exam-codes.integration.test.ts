@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { enrolStudent } from '../enrol-students'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { psql } from './psql'
@@ -533,7 +534,7 @@ describe('RPC: issue_sitting_exam_codes', () => {
   beforeAll(async () => {
     w = await buildWorld('iss-sit')
     const a2 = await extraUser(w, 'iss-a2', 'admin')
-    a2Client = await getAuthenticatedClient({ email: a2.email, password: PW })
+    a2Client = asPerson(a2.id) as unknown as typeof a2Client
     await w.setUser(a2.id, { deleted_at: now() })
   }, 120_000)
   afterEach(async () => {

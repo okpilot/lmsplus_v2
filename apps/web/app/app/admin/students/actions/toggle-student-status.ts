@@ -2,10 +2,10 @@
 
 import { adminClient } from '@repo/db/admin'
 import { ToggleStudentStatusSchema } from '@repo/db/schema'
+import { revalidatePath } from 'next/cache'
 import type { ActionResult } from '@/lib/action-result'
 import { recordAuthEvent } from '@/lib/audit/record-auth-event'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { deactivateStudent, reactivateStudent } from './toggle-student-status-mutations'
 
 export async function toggleStudentStatus(input: unknown): Promise<ActionResult> {
   const parsed = ToggleStudentStatusSchema.safeParse(input)
@@ -14,39 +14,73 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
   }
 
   const { userId, organizationId, supabase } = await requireAdmin()
-  const { id } = parsed.data
+  const { id, deactivate } = parsed.data
 
   if (id === userId) {
     return { success: false, error: 'Cannot deactivate your own account' }
   }
 
-  const { data: target, error: fetchErr } = await adminClient
+  const readError = await findStudent(id, organizationId)
+  if (readError) {
+    return { success: false, error: readError }
+  }
+
+  const { data: changed, error } = await writeStatus({ id, deactivate, userId, organizationId })
+  if (error) {
+    return {
+      success: false,
+      error: `Failed to ${deactivate ? 'deactivate' : 'reactivate'} student`,
+    }
+  }
+
+  // No row: the person is in the wanted state already.
+  if (deactivate && changed.length > 0) {
+    // Best-effort: the student is deactivated, so a failed audit write is logged, not surfaced.
+    await recordAuthEvent(supabase, {
+      eventType: 'user.deactivated',
+      resourceId: id,
+      context: 'toggleStudentStatus',
+    })
+  }
+  revalidatePath('/app/admin/students')
+  return { success: true }
+}
+
+/** Returns the error text, or null if the person is in the organisation. */
+async function findStudent(id: string, organizationId: string): Promise<string | null> {
+  const { error: fetchErr } = await adminClient
     .from('users')
-    .select('id, deleted_at')
+    .select('id')
     .eq('id', id)
     .eq('organization_id', organizationId)
-    .single<{ id: string; deleted_at: string | null }>()
+    .single()
 
-  if (fetchErr) {
-    if (fetchErr.code === 'PGRST116') {
-      return { success: false, error: 'Student not found' }
-    }
-    console.error('[toggleStudentStatus] Fetch error:', fetchErr.message)
-    return { success: false, error: 'Failed to update student status' }
-  }
+  if (!fetchErr) return null
+  if (fetchErr.code === 'PGRST116') return 'Student not found'
+  console.error('[toggleStudentStatus] Fetch error:', fetchErr.message)
+  return 'Failed to update student status'
+}
 
-  if (target.deleted_at === null) {
-    const result = await deactivateStudent(id, userId, organizationId)
-    if (result.success) {
-      // Audit via the admin's user-context client (auth.uid() = admin). Best-effort:
-      // the student is deactivated, so a failed audit write is logged, not surfaced.
-      await recordAuthEvent(supabase, {
-        eventType: 'user.deactivated',
-        resourceId: id,
-        context: 'toggleStudentStatus',
-      })
-    }
-    return result
+async function writeStatus(opts: {
+  id: string
+  deactivate: boolean
+  userId: string
+  organizationId: string
+}) {
+  const { id, deactivate, userId, organizationId } = opts
+  const result = await adminClient
+    .from('users')
+    .update(
+      deactivate
+        ? { deleted_at: new Date().toISOString(), deleted_by: userId }
+        : { deleted_at: null, deleted_by: null },
+    )
+    .eq('id', id)
+    .eq('organization_id', organizationId)
+    .filter('deleted_at', deactivate ? 'is' : 'not.is', null)
+    .select('id')
+  if (result.error) {
+    console.error('[toggleStudentStatus] Update error:', result.error.message)
   }
-  return await reactivateStudent(id, organizationId)
+  return result
 }

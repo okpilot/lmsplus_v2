@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { psql } from './psql'
@@ -282,7 +283,7 @@ describe('the dates of birth of the candidates of a sitting', () => {
     expect(rowsOf(await read('i3', sit), 'before')).toHaveLength(1)
     await setUser('i3', { deleted_at: new Date().toISOString() })
 
-    const res = await read('i3', sit)
+    const res = await asPerson(uid.i3).rpc('get_sitting_birth_dates', { p_sitting_id: sit })
 
     expect(res.error?.message).toBe('not_staff')
     expect(res.data).toBeNull()

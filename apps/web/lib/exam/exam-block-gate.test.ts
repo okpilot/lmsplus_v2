@@ -118,13 +118,30 @@ describe('checkExamBlockGate', () => {
   })
 
   it('logs a lookup error and lets the request pass', async () => {
-    lookup(Promise.resolve({ data: null, error: { message: 'boom' } }))
+    // A key or clock fault has a code too: it must not end a live sign-in.
+    lookup(Promise.resolve({ data: null, error: { message: 'boom', code: 'PGRST301' } }))
 
     const res = await run('/app/dashboard')
 
     expect(res).toBeNull()
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('boom'))
   })
+
+  it.each(['GET', 'HEAD'])(
+    'sends a %s page request with an ended sign-in to the sign-out address',
+    async (method) => {
+      lookup(
+        Promise.resolve({
+          data: null,
+          error: { message: 'not_authenticated', code: 'sign_in_ended' },
+        }),
+      )
+
+      const res = await run('/app/dashboard', method)
+
+      expect(new URL(res?.headers.get('location') ?? '').pathname).toBe('/auth/signout')
+    },
+  )
 
   it('logs a thrown lookup and lets the request pass', async () => {
     lookup(Promise.reject(new Error('network down')))

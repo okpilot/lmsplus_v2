@@ -1,5 +1,6 @@
 // biome-ignore-all lint/suspicious/noConditionalExpect: place from before R-TEST-07 (#2282)
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { cleanupReferenceData, cleanupTestData, type ReferenceIds } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { psql } from './psql'
@@ -339,6 +340,7 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
   beforeAll(async () => {
     w = await buildWorld('nie', track)
     await w.setUser(w.u.a2, { deleted_at: new Date().toISOString() })
+    w.c.a2 = asPerson(w.u.a2) as unknown as typeof w.c.a2
   })
   afterAll(async () => {
     await teardownWorld(track)
@@ -561,9 +563,12 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
     expect(token(await edit(w.c.a2, id, 'other', 'x'))).toBe('not_staff')
     await w.setUser(w.u.i3, { deleted_at: new Date().toISOString() })
     try {
-      expect(token(await edit(w.c.i3, id, 'other', 'x'))).toBe('not_staff')
+      expect(
+        token(await edit(asPerson(w.u.i3) as unknown as typeof w.c.i3, id, 'other', 'x')),
+      ).toBe('not_staff')
     } finally {
       await w.setUser(w.u.i3, { deleted_at: null })
+      await signInAgain(w.c.i3)
     }
     expect(await incById(id)).toEqual(b)
   })

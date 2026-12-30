@@ -7,8 +7,11 @@
  * HR (sibling-guard-gap): a student soft-deleted while holding a still-valid JWT finishes an open
  * session, or re-reads a finished one (results carry correct_option_id).
  *
+ * Expected: `sign_in_ended`. The gate of each function:
+ * packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
+ *
  * Status: Expected to PASS. Each test carries a control arm: the same calls succeed once the
- * student is restored.
+ * student is restored and signs in again.
  */
 
 import { expect, test } from '@playwright/test'
@@ -83,6 +86,8 @@ test.describe('Red Team: finish_quiz_session deactivated student (Vector HR)', (
     if (error) throw new Error(`setVictimDeleted(${deleted}): ${error.message}`)
     if ((data?.length ?? 0) === 0) throw new Error(`setVictimDeleted(${deleted}): 0 rows`)
     victimSoftDeleted = deleted
+    // The restore ended the sign-in too.
+    if (!deleted) victim = await createAuthenticatedClient(VICTIM_EMAIL, VICTIM_PASSWORD)
   }
 
   const save = (sessionId: string, qid: string, opt: string) =>
@@ -177,7 +182,7 @@ test.describe('Red Team: finish_quiz_session deactivated student (Vector HR)', (
     await setVictimDeleted(true)
     const r = await finish(sessionId)
     expect(r.data).toBeNull()
-    expect(r.error?.message).toBe('user_not_found_or_inactive')
+    expect(r.error?.code).toBe('sign_in_ended')
     expect((await readSession(sessionId)).ended_at).toBeNull()
     expect(await countAnswers(sessionId)).toBe(0)
 
@@ -198,10 +203,10 @@ test.describe('Red Team: finish_quiz_session deactivated student (Vector HR)', (
     await setVictimDeleted(true)
     const replay = await finish(overdueId)
     expect(replay.data).toBeNull()
-    expect(replay.error?.message).toBe('user_not_found_or_inactive')
+    expect(replay.error?.code).toBe('sign_in_ended')
     const overdue = await victim.rpc('complete_overdue_exam_session', { p_session_id: overdueId })
     expect(overdue.data).toBeNull()
-    expect(overdue.error?.message).toBe('user not found or inactive')
+    expect(overdue.error?.code).toBe('sign_in_ended')
     expect(await readSession(overdueId)).toEqual(before)
 
     // Control: restored, both re-reads return the stored result.

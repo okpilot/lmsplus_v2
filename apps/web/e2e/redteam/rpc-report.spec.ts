@@ -225,11 +225,8 @@ test.describe('Red Team: get_report_correct_options RPC', () => {
   test.describe('ED: a soft-deleted caller is rejected by the active-user gate (#856)', () => {
     // The owner (victim) holds a valid JWT and owns a COMPLETED session whose
     // report they can read. After they are soft-deleted (users.deleted_at set),
-    // get_report_correct_options must reject with 'user not found or inactive'
-    // (mig 114 / 20260619000400, PR #856) — the active-user gate fires right after
-    // the auth.uid() check, BEFORE the session-ownership check, so the rejection is
-    // independent of session validity. Mirrors the BJ soft-deleted-user pattern in
-    // server-action-unauthenticated.spec.ts (start_quiz_session).
+    // the request check refuses the call with `sign_in_ended`. The active-user gate of the
+    // function: packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
     //
     // CRITICAL — victimUserId is the SHARED red-team victim used by every spec in
     // the run. The afterEach restores deleted_at = null (only when the flag is set)
@@ -288,11 +285,9 @@ test.describe('Red Team: get_report_correct_options RPC', () => {
       expect((deleted ?? []).length).toBeGreaterThan(0)
       victimSoftDeleted = true
 
-      // The active-user gate fires before the session-ownership check, so the same
-      // owned + completed session that was readable above is now rejected.
+      // The same owned + completed session that was readable above is now refused.
       const { data, error } = await victimClient.rpc(RPC, { p_session_id: sessionId })
-      expect(error).not.toBeNull()
-      expect(error?.message ?? '').toMatch(/user not found or inactive/i)
+      expect(error?.code).toBe('sign_in_ended')
       expect(data).toBeNull()
     })
   })

@@ -158,6 +158,7 @@ export type UpdateStudentInput = z.infer<typeof UpdateStudentSchema>
 
 export const ToggleStudentStatusSchema = z.object({
   id: z.uuid(),
+  deactivate: z.boolean(),
 })
 
 // --- Admin: Student Groups schemas ---

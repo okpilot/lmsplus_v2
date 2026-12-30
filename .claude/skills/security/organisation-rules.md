@@ -24,7 +24,7 @@ Why: Row rules then scope every request; a forgotten app filter can no longer le
 Check: existing check: CHK-SEC-06 (job `lint`, `.github/workflows/ci.yml`) runs `.claude/hooks/check-privileged-queries.mjs`: an app file that imports or receives the privileged client fails when it is not on the list `.claude/privileged-queries.json`; a call of the sign-in service with this client fails outside the sign-in account files below; the name of the key fails in each app file and in each file of `packages/*`, except `packages/db/src/admin.ts` and tests. The reviewer refuses a new file on the list, unless it is a sign-in account file. Not covered: a key that is read under another name.
 Derive: `grep -o '"file": "[^"]*"' .claude/privileged-queries.json | sort -u`
 Sources: https://supabase.com/docs/guides/database/postgres/row-level-security ("for administrative tasks that need to bypass RLS")
-- Sign-in account files: `create-student-profile.ts`, `create-student.ts` and `toggle-student-status-mutations.ts` in `apps/web/app/app/admin/students/actions/`; `recovery-code.ts` and `password-pending-marker.ts` in `apps/web/lib/auth/`.
+- Sign-in account files: `create-student-profile.ts` and `create-student.ts` in `apps/web/app/app/admin/students/actions/`; `recovery-code.ts` and `password-pending-marker.ts` in `apps/web/lib/auth/`.
 - A file uses the privileged key when it imports the privileged client, receives it as an argument or builds a client from the key.
 - A new file is a file that does not use the privileged key on `master`. A renamed file is not new.
 - Code from before this rule: #2305.

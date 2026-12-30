@@ -4,7 +4,8 @@
  * Attack: a cross-org admin, a student, an instructor and a soft-deleted admin with a live JWT call
  * void_sitting_code on an egmont sitting's live code; the egmont admin pairs that code with a
  * second, editable egmont sitting id.
- * Expected: cross-org `sitting_not_found`, the others `not_admin`, the mismatched pair
+ * Expected: cross-org `sitting_not_found`, soft-deleted admin `not_authenticated`, the others
+ * `not_admin`, the mismatched pair
  * `code_not_found`; the code stays unvoided and no `internal_exam.code_voided` audit row exists.
  * CONTROL: the egmont admin with the owning sitting id voids it (one audit row); a repeat is
  * `code_voided`.
@@ -114,7 +115,7 @@ test.describe('Red Team: void_sitting_code scope (MY)', () => {
         await createAuthenticatedClient(ins.email, ins.password),
         /not_admin/,
       ],
-      ['soft-deleted admin', softDel, /not_admin/],
+      ['soft-deleted admin', softDel, /^not_authenticated$/],
     ]
 
     sittingId = await createSittingRpc(egmontAdmin, ins.instructorUserId)

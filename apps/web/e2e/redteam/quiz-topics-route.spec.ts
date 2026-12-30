@@ -5,7 +5,7 @@
  * cookie bound to another user, no consent cookie, a missing / malformed / repeated / extra query
  * param and a POST. Expected: 401 / 403 / 403 / 403 / 400 / 405, `private, no-store` on each denial.
  * RX: a student whose enrolment is removed after login. Expected: the body of a random uuid.
- * RY: a student soft-deleted after login, JWT and consent cookie still valid. Expected: no topics.
+ * RY: a student soft-deleted after login, JWT and consent cookie not expired. Expected: 401.
  * RZ: a student in a live internal exam. Expected: no topics.
  * SA: a student of another organisation. Expected: counts of its own organisation only.
  * CONTROL (every vector): the enrolled, active, exam-free student gets 200 with the topics.
@@ -241,7 +241,7 @@ test.describe('Red Team: quiz topics route gates (RW, RX, RY, RZ, SA)', () => {
     }
   })
 
-  test('RY: a student deactivated after login gets no topics on a still-valid session', async ({
+  test('RY: a student deactivated after login gets no topics with the old cookies', async ({
     browser,
   }) => {
     const ctx = await login(browser, STUDENT)
@@ -254,7 +254,9 @@ test.describe('Red Team: quiz topics route gates (RW, RX, RY, RZ, SA)', () => {
         .select('id')
       expect(error).toBeNull()
       expect(data).toHaveLength(1)
-      await sameAsUnknownSubject(ctx, url)
+      const res = await ctx.request.get(url)
+      expect(res.status()).toBe(401)
+      expect(await res.json()).toEqual({ error: 'unauthenticated' })
     } finally {
       await ctx.close()
     }

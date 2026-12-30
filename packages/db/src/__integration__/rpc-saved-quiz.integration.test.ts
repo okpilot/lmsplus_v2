@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asPerson, signInAgain } from './as-person'
 import { clearActiveSessions } from './cleanup'
 import { requireRpcResult } from './guards'
 import {
@@ -383,15 +384,17 @@ describe('RPC: save a quiz for later on the same session id', () => {
       .eq('id', f.studentId)
     expect(offError).toBeNull()
     try {
-      expect((await save(f.student, open)).error?.message).toBe('user_not_found_or_inactive')
-      expect((await resume(f.student, saved)).error?.message).toBe('user_not_found_or_inactive')
-      expect((await discard(f.student, saved)).error?.message).toBe('user_not_found_or_inactive')
+      const gone = asPerson(f.studentId) as unknown as Client
+      expect((await save(gone, open)).error?.message).toBe('user_not_found_or_inactive')
+      expect((await resume(gone, saved)).error?.message).toBe('user_not_found_or_inactive')
+      expect((await discard(gone, saved)).error?.message).toBe('user_not_found_or_inactive')
     } finally {
       const { error } = await f.admin
         .from('users')
         .update({ deleted_at: null })
         .eq('id', f.studentId)
       expect(error).toBeNull()
+      await signInAgain(f.student)
     }
     expect((await state(saved)).saved_at).not.toBeNull()
     expect((await state(open)).saved_at).toBeNull()

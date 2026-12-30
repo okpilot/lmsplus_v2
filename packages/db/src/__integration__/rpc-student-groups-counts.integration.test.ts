@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asPerson } from './as-person'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import {
@@ -99,7 +100,7 @@ describe('RPC: get_student_groups_with_counts', () => {
     studentClient = await login('sgc-s0')
     instructorClient = await login('sgc-instr')
     otherAdminClient = await login('sgc-oadmin')
-    deactivatedAdminClient = await login('sgc-dadmin')
+    deactivatedAdminClient = asPerson(deactivatedAdminId) as unknown as SupabaseClient
   })
 
   afterAll(async () => {

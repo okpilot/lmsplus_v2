@@ -16,8 +16,12 @@ const LoginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 })
 
+const WRONG_CREDENTIALS = 'Invalid email or password.'
+
 const FRIENDLY_AUTH_ERRORS: Record<string, string> = {
-  'Invalid login credentials': 'Invalid email or password.',
+  'Invalid login credentials': WRONG_CREDENTIALS,
+  // The same text on the screen for a blocked account.
+  'User is banned': WRONG_CREDENTIALS,
   'Email rate limit exceeded': 'Too many attempts. Please wait a moment and try again.',
   'For security purposes, you can only request this once every 60 seconds':
     'Please wait 60 seconds before trying again.',

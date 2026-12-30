@@ -69,14 +69,18 @@ describe('settleOverdueInternalExam', () => {
     expect(mockRedirect).not.toHaveBeenCalled()
   })
 
-  it('tells the student to sign in again when the database says the caller is not authenticated', async () => {
-    mockRpc.mockResolvedValue({ data: null, error: { message: 'not authenticated' } })
+  // `not_authenticated` is the answer of the request check for an ended sign-in.
+  it.each(['not authenticated', 'not_authenticated'])(
+    'tells the student to sign in again when the database refuses with "%s"',
+    async (message) => {
+      mockRpc.mockResolvedValue({ data: null, error: { message } })
 
-    const result = await run(SESSION_ID)
+      const result = await run(SESSION_ID)
 
-    expect(result).toEqual({ success: false, error: SIGN_IN })
-    expect(mockRedirect).not.toHaveBeenCalled()
-  })
+      expect(result).toEqual({ success: false, error: SIGN_IN })
+      expect(mockRedirect).not.toHaveBeenCalled()
+    },
+  )
 
   it.each(['session is not an exam', 'session has no deadline to enforce'])(
     'returns a failure without a redirect when the database says "%s"',

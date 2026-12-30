@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { resolveZeroRowWrite } from './_caller-active'
 import { COMMENT_SELECT } from './comment-queries'
-import { NOT_ACTIVE } from './progress-error-messages'
+import { mapProgressRpcError, NOT_ACTIVE, SIGN_IN } from './progress-error-messages'
 
 const CreateCommentSchema = z.object({
   questionId: z.uuid(),
@@ -16,7 +16,7 @@ const DeleteCommentSchema = z.object({ commentId: z.uuid() })
 export async function createComment(raw: unknown) {
   const supabase = await createServerSupabaseClient()
   const user = await verifySessionUser(supabase)
-  if (!user) return { success: false as const, error: 'Not authenticated' }
+  if (!user) return { success: false as const, error: SIGN_IN }
 
   let parsed: z.infer<typeof CreateCommentSchema>
   try {
@@ -33,7 +33,10 @@ export async function createComment(raw: unknown) {
 
   if (error) {
     console.error('[createComment]', error.message)
-    return { success: false as const, error: 'Failed to create comment' }
+    return {
+      success: false as const,
+      error: mapProgressRpcError(error.message, 'Failed to create comment'),
+    }
   }
   return { success: true as const, comment: data }
 }
@@ -54,7 +57,7 @@ function commentNotDeletedResult(supabase: ServerSupabaseClient, userId: string)
 export async function deleteComment(raw: unknown) {
   const supabase = await createServerSupabaseClient()
   const user = await verifySessionUser(supabase)
-  if (!user) return { success: false as const, error: 'Not authenticated' }
+  if (!user) return { success: false as const, error: SIGN_IN }
 
   let parsed: z.infer<typeof DeleteCommentSchema>
   try {
@@ -72,7 +75,10 @@ export async function deleteComment(raw: unknown) {
 
   if (error) {
     console.error('[deleteComment]', error.message)
-    return { success: false as const, error: 'Failed to delete comment' }
+    return {
+      success: false as const,
+      error: mapProgressRpcError(error.message, 'Failed to delete comment'),
+    }
   }
   if (!data?.length) return commentNotDeletedResult(supabase, user.id)
   return { success: true as const }

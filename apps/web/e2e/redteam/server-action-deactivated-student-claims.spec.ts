@@ -3,22 +3,21 @@
  * still-unexpired access token.
  *
  * Server Actions identify the caller with getClaims() via verifySessionUser(), which checks the
- * JWT signature + expiry locally and never asks Auth whether the user is banned. A student
- * deactivated the way toggle-student-status does it (Auth ban + users.deleted_at) therefore
- * reaches the action body for the rest of the token lifetime. The guard that must hold is the
- * RPC's active-user gate: finishQuizSession → finish_quiz_session raises
- * user_not_found_or_inactive, the session stays open and ungraded.
+ * JWT signature + expiry locally. A student deactivated the way toggle-student-status does it
+ * (users.deleted_at) therefore reaches the action body for the rest of the token lifetime. The
+ * request check of the database must hold: finishQuizSession → `not_authenticated`, the session
+ * stays open and ungraded. The gate of finish_quiz_session itself:
+ * packages/db/src/__integration__/definer-caller-refusal.integration.test.ts.
  *
- * The action body running (a `"success":false` RSC payload without the SIGN_IN message, not a proxy
- * redirect) pins that the banned token passes verifySessionUser; the account-not-active message and
- * the unchanged session pin the RPC gate.
- * CONTROL: the same cookies, after the student is restored, finish and grade the session.
+ * The action body running (a `"success":false` RSC payload, not a proxy redirect) pins that the old
+ * token passes the proxy.
+ * CONTROL: after the restore and a new sign-in the same request finishes and grades the session.
  *
  * Status: Expected to PASS.
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'
-import { NOT_ACTIVE, SIGN_IN } from '../../app/app/quiz/actions/progress-error-messages'
+import { SIGN_IN } from '../../app/app/quiz/actions/progress-error-messages'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { cleanupStudentActiveSessions, getAdminClient } from '../helpers/supabase'
@@ -30,7 +29,6 @@ import { postServerAction, signInViaForm, watchServerActions } from './server-ac
 const BASE_URL = 'http://localhost:3000'
 const SESSION_PATH = '/app/quiz/session'
 const DEVICE = '00000000-0000-4000-8000-0000000000b1'
-const BAN = '876000h'
 
 type Captured = { headers: Record<string, string>; id: string }
 
@@ -89,14 +87,8 @@ test.describe('Red Team: deactivated student Server Action replay (IB)', () => {
     return data
   }
 
-  const banStudent = async (on: boolean) => {
-    const { error } = await admin.auth.admin.updateUserById(studentId, {
-      ban_duration: on ? BAN : 'none',
-    })
-    if (error) throw new Error(`ban(${on}): ${error.message}`)
-  }
-
-  const markStudentDeleted = async (on: boolean) => {
+  const setDeactivated = async (on: boolean) => {
+    if (on) deactivated = true
     const { data, error } = await admin
       .from('users')
       .update({ deleted_at: on ? new Date().toISOString() : null })
@@ -104,27 +96,7 @@ test.describe('Red Team: deactivated student Server Action replay (IB)', () => {
       .select('id')
     if (error) throw new Error(`users.deleted_at(${on}): ${error.message}`)
     if ((data?.length ?? 0) === 0) throw new Error(`users.deleted_at(${on}): 0 rows`)
-  }
-
-  // On: flag first so a half-applied ban is still restored. Off: both steps attempted,
-  // the flag clears only when both succeed.
-  const setDeactivated = async (on: boolean) => {
-    if (on) {
-      deactivated = true
-      await banStudent(true)
-      await markStudentDeleted(true)
-      return
-    }
-    const errors: string[] = []
-    for (const step of [() => banStudent(false), () => markStudentDeleted(false)]) {
-      try {
-        await step()
-      } catch (e) {
-        errors.push(e instanceof Error ? e.message : String(e))
-      }
-    }
-    if (errors.length > 0) throw new Error(errors.join('; '))
-    deactivated = false
+    if (!on) deactivated = false
   }
 
   const invoke = (sessionId: string) =>
@@ -235,7 +207,7 @@ test.describe('Red Team: deactivated student Server Action replay (IB)', () => {
     if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
 
-  test('IB: a banned, soft-deleted student cannot finish a session through the action', async () => {
+  test('IB: a soft-deleted student cannot finish a session through the action', async () => {
     await cleanupStudentActiveSessions(ATTACKER_EMAIL)
     const sessionId = await claimedSession()
     expect((await readSession(sessionId)).ended_at).toBeNull()
@@ -243,15 +215,18 @@ test.describe('Red Team: deactivated student Server Action replay (IB)', () => {
     await setDeactivated(true)
     const refused = await invoke(sessionId)
     expect(refused).toContain('"success":false')
-    expect(refused).toContain(NOT_ACTIVE)
-    expect(refused).not.toContain(SIGN_IN)
+    expect(refused).toContain(SIGN_IN)
     expect(refused).not.toContain('"success":true')
     const held = await readSession(sessionId)
     expect(held.ended_at).toBeNull()
     expect(held.correct_count).toBe(0)
 
-    // CONTROL: same cookies, student restored → the session is finished and graded.
+    // CONTROL: student restored, new sign-in → the session is finished and graded.
     await setDeactivated(false)
+    await ctx.clearCookies({ name: /^sb-/ })
+    const page = await ctx.newPage()
+    await signInViaForm(page, { email: ATTACKER_EMAIL, password: ATTACKER_PASSWORD })
+    await page.close()
     const own = await invoke(sessionId)
     expect(own).toContain('"success":true')
     const after = await readSession(sessionId)
