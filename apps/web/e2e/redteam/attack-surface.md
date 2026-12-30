@@ -556,6 +556,8 @@
 | UK | password-reset-actions-unauthenticated-over-long-email | LOW | recovery-code-email-length.spec.ts | BLOCKED | #2307 | input-injection |
 | UL | GET-api-version-and-session-status-forged-now-and-extraSeconds-late-answer | MEDIUM | exam-forged-server-time.spec.ts | BLOCKED | #1405 | timing |
 | UM | updateOwnIdentity-forged-or-blocked-api-version-now-and-confirmIdentity-future-date_of_birth | LOW | identity-forged-server-day.spec.ts | BLOCKED | #1405 | input-injection |
+| UN | end_sign_ins-ended-token-rest-head-count-rpc-openapi-root-graphql | HIGH | ended-sign-in-live-token.spec.ts | BLOCKED | #2397 | auth-bypass |
+| UO | GET-api-quiz-topics-comments-session-status-ended-sign-in-cookies | MEDIUM | ended-sign-in-live-token.spec.ts | BLOCKED | #2397 | sibling-guard-gap |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
