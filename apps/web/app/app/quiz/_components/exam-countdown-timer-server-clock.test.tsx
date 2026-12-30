@@ -163,6 +163,20 @@ describe('the end of the exam time', () => {
     expect(screen.getByText(/^00:(28|29|30)$/)).toBeInTheDocument()
   })
 
+  it('asks the server again when the countdown reaches 0 a second time', async () => {
+    const { onExpired } = await runToTheEnd('hold')
+    // The running clock was 10 s ahead of the server.
+    net.jump = -10_000
+    await release()
+    expect(screen.queryByText('00:00')).not.toBeInTheDocument()
+
+    await pass(11_000)
+    expect(screen.getByText('00:00')).toBeInTheDocument()
+    expect(onExpired).not.toHaveBeenCalled()
+    await release()
+    expect(onExpired).toHaveBeenCalledTimes(1)
+  })
+
   it('stays at 00:00 without a server, asks every 2 s and expires once it answers', async () => {
     const { onExpired } = await runToTheEnd('fail')
     const first = net.asks

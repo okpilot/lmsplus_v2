@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const mockRouterPush = vi.fn()
 const mockRouterReplace = vi.fn()
@@ -811,6 +811,9 @@ describe('QuizSession', () => {
   ])(
     'starts the countdown at the first time of the server when the start is %s',
     async (_n, value) => {
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
       // The server is 5 minutes ahead of the device.
       vi.stubGlobal('fetch', async () => ({
         ok: true,
@@ -841,7 +844,6 @@ describe('QuizSession', () => {
       expect(
         Number(screen.getAllByTestId('exam-countdown-timer')[0]!.getAttribute('data-started-at')),
       ).toBeLessThanOrEqual(Date.now() + 5 * 60_000)
-      vi.unstubAllGlobals()
     },
   )
 

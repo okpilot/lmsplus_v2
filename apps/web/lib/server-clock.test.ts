@@ -278,6 +278,19 @@ describe('a server that cannot be reached', () => {
   })
 })
 
+describe('a question that is still open when the last screen closes', () => {
+  it('leaves nothing "cannot be reached" for the next screen', async () => {
+    hangs()
+    const clock = await loadClock()
+    const { unmount } = renderHook(() => clock.useServerUnreachable())
+    unmount()
+    await pass(8_000)
+    const seen: boolean[] = []
+    renderHook(() => seen.push(clock.useServerUnreachable()))
+    expect(seen[0]).toBe(false)
+  })
+})
+
 describe('a fresh question for the time of the server', () => {
   it('gets the answer of the server, not the running clock', async () => {
     const { clock } = await use()
