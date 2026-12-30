@@ -30,6 +30,7 @@ vi.mock('./comment-queries', async () => {
 
 import * as commentActions from './comments'
 import { createComment, deleteComment } from './comments'
+import { SIGN_IN } from './progress-error-messages'
 
 // ---- Helpers ---------------------------------------------------------------
 
@@ -82,10 +83,10 @@ describe('createComment', () => {
 
   // ---- auth ----------------------------------------------------------------
 
-  it('returns not-authenticated when the session has no verified user', async () => {
+  it('asks for a new sign-in when the session has no verified user', async () => {
     mockVerifySessionUser.mockResolvedValue(null)
     const result = await createComment({ questionId: QUESTION_ID, body: 'A comment.' })
-    expect(result).toEqual({ success: false, error: 'Not authenticated' })
+    expect(result).toEqual({ success: false, error: SIGN_IN })
     expect(mockVerifySessionUser).toHaveBeenCalledWith(mockClient)
   })
 
@@ -159,6 +160,18 @@ describe('createComment', () => {
 
   // ---- error handling ------------------------------------------------------
 
+  it('asks for a new sign-in when the database refuses the new comment for an ended sign-in', async () => {
+    setupAuthenticatedUser()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFrom.mockReturnValue(
+      buildChain({ data: null, error: { message: 'not_authenticated', code: 'sign_in_ended' } }),
+    )
+
+    const result = await createComment({ questionId: QUESTION_ID, body: 'A comment.' })
+
+    expect(result).toEqual({ success: false, error: SIGN_IN })
+  })
+
   it('returns a failure when the insert query errors', async () => {
     setupAuthenticatedUser()
     mockFrom.mockReturnValue(buildChain({ data: null, error: { message: 'fk violation' } }))
@@ -178,10 +191,10 @@ describe('deleteComment', () => {
 
   // ---- auth ----------------------------------------------------------------
 
-  it('returns not-authenticated when the session has no verified user', async () => {
+  it('asks for a new sign-in when the session has no verified user', async () => {
     mockVerifySessionUser.mockResolvedValue(null)
     const result = await deleteComment({ commentId: COMMENT_ID })
-    expect(result).toEqual({ success: false, error: 'Not authenticated' })
+    expect(result).toEqual({ success: false, error: SIGN_IN })
     expect(mockVerifySessionUser).toHaveBeenCalledWith(mockClient)
   })
 
@@ -267,6 +280,18 @@ describe('deleteComment', () => {
   })
 
   // ---- error handling ------------------------------------------------------
+
+  it('asks for a new sign-in when the database refuses the removal for an ended sign-in', async () => {
+    setupAuthenticatedUser()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFrom.mockReturnValue(
+      buildChain({ data: null, error: { message: 'not_authenticated', code: 'sign_in_ended' } }),
+    )
+
+    const result = await deleteComment({ commentId: COMMENT_ID })
+
+    expect(result).toEqual({ success: false, error: SIGN_IN })
+  })
 
   it('returns a failure when the delete query errors', async () => {
     setupAuthenticatedUser()

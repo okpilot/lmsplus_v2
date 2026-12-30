@@ -10,16 +10,18 @@ import { Label } from '@/components/ui/label'
 import { Link } from '@/components/ui/link'
 import { LoadingButton } from '@/components/ui/loading-button'
 import { pathWithNext } from '@/lib/auth/safe-next-path'
-import { ACCOUNT_INACTIVE } from './account-inactive'
 
 const LoginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
 })
 
+const WRONG_CREDENTIALS = 'Invalid email or password.'
+
 const FRIENDLY_AUTH_ERRORS: Record<string, string> = {
-  'Invalid login credentials': 'Invalid email or password.',
-  'User is banned': ACCOUNT_INACTIVE,
+  'Invalid login credentials': WRONG_CREDENTIALS,
+  // The same text: it must not tell that the account exists.
+  'User is banned': WRONG_CREDENTIALS,
   'Email rate limit exceeded': 'Too many attempts. Please wait a moment and try again.',
   'For security purposes, you can only request this once every 60 seconds':
     'Please wait 60 seconds before trying again.',

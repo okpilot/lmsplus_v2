@@ -112,6 +112,22 @@
       "uses": []
     },
     {
+      "id": "private.end_sign_ins",
+      "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
+      "tags": ["database"],
+      "arguments": "p_user_id uuid",
+      "result": "void",
+      "language": "plpgsql",
+      "securityDefiner": true,
+      "settings": ["search_path=public, pg_temp"],
+      "grants": ["authenticated"],
+      "uses": [
+        { "id": "public.audit_events" },
+        { "id": "public.is_admin" },
+        { "id": "public.users" }
+      ]
+    },
+    {
       "id": "private.get_own_voided_answers",
       "file": "supabase/migrations/20261219000400_voided_attempt_answers_closed.sql",
       "tags": ["database"],
@@ -369,6 +385,18 @@
         { "id": "public.quiz_sessions" },
         { "id": "public.users" }
       ]
+    },
+    {
+      "id": "private.sign_in_is_live",
+      "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
+      "tags": ["database"],
+      "arguments": "",
+      "result": "boolean",
+      "language": "sql",
+      "securityDefiner": true,
+      "settings": ["search_path=public, pg_temp"],
+      "grants": ["authenticated"],
+      "uses": []
     },
     {
       "id": "private.sitting_admin_guard",
@@ -1272,6 +1300,18 @@
         { "id": "public.internal_exam_codes" },
         { "id": "public.quiz_sessions" }
       ]
+    },
+    {
+      "id": "public.end_sign_ins",
+      "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
+      "tags": ["database"],
+      "arguments": "p_user_id uuid",
+      "result": "void",
+      "language": "sql",
+      "securityDefiner": false,
+      "settings": ["search_path=\"\""],
+      "grants": ["authenticated", "service_role"],
+      "uses": [{ "id": "private.end_sign_ins", "by": "name" }]
     },
     {
       "id": "public.enforce_answer_blank_index_shape",

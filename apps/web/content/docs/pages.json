@@ -802,7 +802,6 @@
         "apps/web/app/page.tsx",
         "apps/web/app/auth/**",
         "apps/web/app/_components/login-form.tsx",
-        "apps/web/app/_components/account-inactive.ts",
         "apps/web/components/auth/**",
         "apps/web/proxy.ts",
         "apps/web/lib/auth/require-auth-user.ts",

@@ -31,7 +31,9 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_org uuid;
+  v_org   uuid;
+  v_role  text;
+  v_ended int;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'not_authenticated';
@@ -39,7 +41,7 @@ BEGIN
   IF NOT public.is_admin() THEN
     RAISE EXCEPTION 'not_admin';
   END IF;
-  SELECT u.organization_id INTO v_org
+  SELECT u.organization_id, u.role INTO v_org, v_role
   FROM public.users u
   WHERE u.id = auth.uid() AND u.deleted_at IS NULL;
   IF v_org IS NULL THEN
@@ -53,6 +55,15 @@ BEGIN
   END IF;
 
   DELETE FROM auth.sessions s WHERE s.user_id = p_user_id;
+  GET DIAGNOSTICS v_ended = ROW_COUNT;
+  IF v_ended > 0 THEN
+    INSERT INTO public.audit_events
+      (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
+    VALUES (
+      v_org, auth.uid(), v_role, 'user.sign_ins_ended', 'user', p_user_id,
+      jsonb_build_object('sign_ins_ended', v_ended)
+    );
+  END IF;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION private.end_sign_ins(uuid) FROM PUBLIC, anon;

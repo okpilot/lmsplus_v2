@@ -56,7 +56,7 @@ async function expectSignedOutOnStartPage(page: Page, path: string) {
 }
 
 test('a person whose sign-in has ended is signed out to the start page', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   await ensureLoginTestUser()
   await ensureInstructorTestUser()
 
@@ -64,6 +64,18 @@ test('a person whose sign-in has ended is signed out to the start page', async (
     await signIn(page, STUDENT)
     await endOtherSignIns(STUDENT)
     await expectSignedOutOnStartPage(page, '/app/dashboard')
+  })
+
+  await test.step('from a menu link in an open tab', async () => {
+    await signIn(page, STUDENT)
+    await endOtherSignIns(STUDENT)
+    await page.getByRole('link', { name: 'Reports', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible({ timeout: 15_000 })
+    const address = new URL(page.url())
+    expect(address.pathname).toBe('/')
+    expect(address.searchParams.get('error')).toBeNull()
+    const cookies = await page.context().cookies()
+    expect(cookies.filter((c) => c.name.startsWith('sb-'))).toEqual([])
   })
 
   await test.step('from a staff page', async () => {

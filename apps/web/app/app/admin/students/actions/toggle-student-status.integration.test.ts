@@ -22,6 +22,7 @@
 // applyStatusChange regressed to the RLS client, while every real deactivation
 // silently failed in production.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { requireAdmin } from '@/lib/auth/require-admin'
 import {
   cleanupTestData,
   createTestOrg,
@@ -32,6 +33,7 @@ import {
   signInAs,
 } from '@/lib/integration-support/harness'
 import { toggleStudentStatus } from './toggle-student-status'
+import { deactivateStudent } from './toggle-student-status-mutations'
 
 const admin = getAdminClient()
 const suffix = fixtureSuffix()
@@ -207,5 +209,20 @@ describe('toggleStudentStatus (app-layer integration)', () => {
     const after = await readUser(studentId)
     expect(after.deleted_at).toBeNull()
     expect(await readAuthBan(studentId)).toBeNull()
+  })
+
+  // The second admin read the row while the person was still active: the call below is what that
+  // admin's action does after the first one has finished.
+  it('reports success to both admins and keeps the person blocked when two deactivate at once', async () => {
+    expect((await readUser(studentId)).deleted_at).toBeNull()
+    await signInAs(adminAEmail, password)
+    const secondAdmin = await requireAdmin()
+    expect(await toggleStudentStatus({ id: studentId })).toEqual({ success: true })
+
+    expect(await deactivateStudent(studentId, secondAdmin)).toEqual({ success: true })
+
+    expect((await readUser(studentId)).deleted_at).not.toBeNull()
+    expect(await readAuthBan(studentId)).not.toBeNull()
+    await expect(signInAs(studentEmail, password)).rejects.toThrow('User is banned')
   })
 })

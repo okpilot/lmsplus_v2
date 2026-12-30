@@ -1271,6 +1271,7 @@ ORDER BY deleted_at DESC;
 | `easa_subjects/topics/subtopics` | Yes (soft) | `soft_delete_syllabus_item` only (audited `syllabus.item_deleted`, refused while in use); no DELETE for `authenticated` |
 | `courses` | No | Global reference data, never deleted |
 | `quiz_drafts` | Hard DELETE (approved exception) | Disposable temp storage; no recovery value |
+| `auth.sessions` | Hard DELETE (approved exception) | A deactivation cancels the open sign-ins (`end_sign_ins`); the event log stays |
 | `flagged_questions` | Yes (soft) | Unflag = set deleted_at; flags referenced in quiz filter queries |
 | `exam_configs` | Yes | Per-subject exam configuration; soft-deleted when org removes exam mode; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`) |
 | `exam_config_distributions` | Hard DELETE (approved exception) | No `deleted_at`; replaced atomically by `upsert_exam_config` RPC. Also cascades from parent `exam_configs` via `ON DELETE CASCADE`. RLS policies (admin SELECT/INSERT/DELETE) filter `ec.deleted_at IS NULL` on the parent join (mig 083), so direct PostgREST access to distributions of a soft-deleted exam config is blocked at the policy layer; `upsert_exam_config` runs as owner `postgres` (BYPASSRLS), so the replace-on-save flow is unaffected |
@@ -1781,6 +1782,8 @@ Admin-only. Deletes the rows of one user in `auth.sessions`, so `api_guard.check
 
 **Tokens:** `not_authenticated`; `not_admin`; `admin_not_found`; `user_not_found` (unknown, deactivated or other organisation).
 
+**Audit payload:** `event_type = 'user.sign_ins_ended'`, `resource_type = 'user'`, `resource_id = p_user_id`, `metadata = { sign_ins_ended }`, the number of deleted rows. No event when the number is 0.
+
 ##### `get_identity_step()` (migration `20261223000100`, #2319)
 
 SECURITY INVOKER. Returns `exam` while an exam of the caller of any exam mode runs; `step` for a student without `date_of_birth_confirmed_at` or without a name; `done` for every other live user; NULL without a live profile. Readers: `loadShellUser` and `/identity`.
@@ -2078,7 +2081,7 @@ No args; returns `(session_id uuid)`: one row for a student caller with a live i
 - `getQuestionStats` (`question-stats.ts`): live exam throws; error throws.
 - `resume-helpers.ts`: a missing draft with a live exam returns `LIVE_EXAM_IN_PROGRESS`; error throws.
 - `deleteDraft` (`draft-delete.ts`): after a successful settle, a live exam returns `success: false`; error returns `success: false`.
-- `apps/web/lib/exam/exam-block-gate.ts` (the `proxy.ts` gate, calls the RPC directly): live exam redirects to `/app/exam-running`; error, timeout (2 s) or non-array payload logs and passes (fails open).
+- `apps/web/lib/exam/exam-block-gate.ts` (the `proxy.ts` gate, calls the RPC directly): live exam redirects to `/app/exam-running`; the error `sign_in_ended` redirects to `/auth/signout`; any other error, timeout (2 s) or non-array payload logs and passes (fails open).
 - `apps/web/app/app/exam-running/page.tsx` (`getLiveInternalExamState` with a 10 s `AbortSignal`): live exam shows the screen, none redirects to `/app/dashboard`; error or timeout throws to `error.tsx` (fails closed).
 
 #### `private.live_exam_mode` — the live-exam predicate (#1397)

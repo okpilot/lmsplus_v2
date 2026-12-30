@@ -1615,7 +1615,7 @@
       "title": "A new table can record a deletion",
       "rule": "A new table has `deleted_at` and `deleted_by`. A new table may omit both only if it is append-only or is listed for a real delete. The migration says which, and the product owner approves it. Where a table has both columns, a soft delete fills both.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 25,
+      "line": 26,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
@@ -1625,7 +1625,7 @@
       "title": "Answers, events and consents are append-only",
       "rule": "Submitted answers, events and consents are append-only. Only a database function adds a row. No client and no product code changes or removes a row.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 39,
+      "line": 40,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["personal-data", "security"]
@@ -1635,7 +1635,7 @@
       "title": "Training records stay",
       "rule": "No job, function or person really deletes a training record, also not after the legal minimum time. A soft delete is allowed. New: no added link to a person, an organisation or a training record uses `ON DELETE CASCADE`.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 54,
+      "line": 55,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
@@ -1645,7 +1645,7 @@
       "title": "Test data lives only in test databases",
       "rule": "Test data lives only in test databases. There, test clean-up may really delete it, append-only rows included. Product code has no clean-up path. No script writes to another database. Checks of the production database only read.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 69,
+      "line": 70,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
@@ -1655,7 +1655,7 @@
       "title": "A deleted syllabus item stays unchanged",
       "rule": "Only the function `soft_delete_syllabus_item` deletes a syllabus item, and it writes an event. It refuses while a live record, an open or saved quiz, or an active exam code uses the item. A deleted item cannot be edited, and its code is not used again. Nothing new points to it.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 83,
+      "line": 84,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1665,7 +1665,7 @@
       "title": "One list of reads that show deleted records",
       "rule": "A read hides deleted records, unless its purpose is on the list in `docs/security.md` §15. New: the list covers database functions and app code, and the code names the purpose in a comment. A purpose permits only the people and the organisation that its entry names. A new purpose needs the approval of the product owner.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 94,
+      "line": 95,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]

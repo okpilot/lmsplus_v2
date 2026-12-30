@@ -13,6 +13,7 @@ Sources: `docs/database.md` §3; Decisions 30, 221, 234; Decision 371 (question 
 - `quiz_drafts`: a student deletes the own draft, and the app deletes a draft after it resumes.
 - `exam_config_distributions`: the function `upsert_exam_config` replaces the whole set in one step. No other new code deletes these rows.
 - A sign-in account that the app created a moment ago may be removed when its profile could not be saved (`apps/web/app/app/admin/students/actions/create-student-profile.ts`). It has no history.
+- `auth.sessions`: a deactivation deletes the open sign-ins of the person. The event log stays.
 - Test clean-up: R-REC-05.
 - `question_comments` stays on the §3 list until its delete is a soft delete. New code adds no other real delete of a comment.
 - A discarded or saved quiz is not a draft. It is a `quiz_sessions` row with a soft delete.

@@ -694,6 +694,7 @@ The one list of R-LOG-01.
 | `user.password_changed` | User sets or changes their own password (via the `setPasswordFromLink`, `resetOwnPassword` or `changePassword` Server Action, recorded by `record_auth_event()` RPC through `recordOwnPasswordSet`) |
 | `user.password_reset` | Whitelisted in `record_auth_event()`; emitted by admin Send/Resend (`sendLoginInstructions`) when the set-password token is issued — emitters: `git grep -n "user.password_reset" -- apps/web ':!*.test.*'` |
 | `user.deactivated` | Admin deactivates a student account (via `toggleStudentStatus` deactivate path, recorded by `record_auth_event()` RPC) |
+| `user.sign_ins_ended` | An admin ends the sign-ins of a person (via `end_sign_ins()` RPC, migration `20261230000100`; the deactivation calls it; metadata `{sign_ins_ended}`, the number; none when the person had no open sign-in) |
 | `user.created` | Admin creates a new student account (via `createStudent` Server Action, recorded by `record_auth_event()` RPC) |
 | `user.enrolments_changed` | An admin replaces a user's course enrolments (via `set_user_enrolments()` RPC, migrations `20261027000100`, `20261028000500`; metadata `{added, removed, sessions_ended, saved_cleared}`; none when the set is unchanged and the sweep ended nothing) |
 | `user.login_instructions_sent` | Admin sends/resends login instructions (set-password link) to a student or instructor (via `record_login_instructions_sent()` RPC, migration `20260925000100`) |

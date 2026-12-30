@@ -158,6 +158,16 @@ const endSignIns = (caller: SupabaseClient, userId: string) =>
 const readRow = (client: SupabaseClient, userId: string) =>
   client.from('users').select('id').eq('id', userId)
 
+async function endedEvents(targetId: string) {
+  const { data, error } = await admin
+    .from('audit_events')
+    .select('actor_id, resource_id, metadata')
+    .eq('event_type', 'user.sign_ins_ended')
+    .eq('resource_id', targetId)
+  if (error) throw new Error(`events: ${error.message}`)
+  return data
+}
+
 describe('ending the sign-ins of a person', () => {
   it('lets an admin end each sign-in of that person only, who can then sign in again', async () => {
     const boss = await signIn('one')
@@ -169,6 +179,11 @@ describe('ending the sign-ins of a person', () => {
     ])
 
     expect((await endSignIns(boss.client, first.userId)).error).toBeNull()
+
+    const events = await endedEvents(first.userId)
+    expect(events).toMatchObject([{ actor_id: boss.userId, resource_id: first.userId }])
+    // The number of ended sign-ins, and no other data.
+    expect(events.map((e) => Object.values(e.metadata ?? {}))).toEqual([[2]])
 
     expect(await readRow(withToken(first.token), first.userId)).toMatchObject(ENDED)
     expect(await readRow(withToken(second.token), second.userId)).toMatchObject(ENDED)
@@ -192,6 +207,8 @@ describe('ending the sign-ins of a person', () => {
     expect((await readRow(target.client, target.userId)).data).toEqual([{ id: target.userId }])
 
     expect((await endSignIns(caller, target.userId)).error?.code).toBe(code)
+
+    expect(await endedEvents(target.userId)).toEqual([])
 
     expect((await readRow(target.client, target.userId)).data).toEqual([{ id: target.userId }])
   })

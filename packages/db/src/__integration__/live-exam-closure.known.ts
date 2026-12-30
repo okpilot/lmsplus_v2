@@ -168,6 +168,7 @@ export const CALLER_RIGHTS_FUNCTIONS: ByReason = {
   'reads counted_student_responses, whose table is closed': ['get_student_streak()'],
   'calls private.get_own_voided_answers, which raises': ['get_own_voided_answers()'],
   'calls a staff function in private': [
+    'end_sign_ins(uuid)',
     'get_sitting_birth_dates(uuid)',
     'set_user_identity(uuid,text,date)',
   ],
@@ -243,6 +244,7 @@ export const STAFF_FUNCTIONS: ByReason = {
     'get_admin_weak_topics(integer)',
     'get_question_authoring_fields(uuid)',
     'get_student_groups_with_counts()',
+    'private.end_sign_ins(uuid)',
     'private.set_user_identity(uuid,text,date)',
     'record_internal_exam_code_emailed(uuid)',
     'record_login_instructions_sent(uuid)',
@@ -290,6 +292,7 @@ export const NO_ANSWER_FUNCTIONS: ByReason = {
     'check_consent_status(text,text)',
     'is_admin()',
   ],
+  'gives only true or false about the own sign-in': ['private.sign_in_is_live()'],
   'gives subject ids': ['private.accessible_subject_ids()'],
   'gives only the mode of the running exam: it is the closure': ['private.live_exam_mode()'],
 }

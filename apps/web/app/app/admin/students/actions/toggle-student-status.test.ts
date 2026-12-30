@@ -205,19 +205,39 @@ describe('toggleStudentStatus', () => {
       expect(mockRevalidatePath).not.toHaveBeenCalled()
     })
 
-    it('keeps the student active and reports the failure when the sign-ins cannot be ended', async () => {
+    // Another admin deactivated the person after this action read the row.
+    it('reports success and keeps the ban when another admin already ended the sign-ins', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       mockAdmin()
       const chain = buildFetchChain({ deletedAt: null })
       mockUpdateUserById.mockResolvedValue({ error: null })
-      mockRpc.mockResolvedValue({ error: { message: 'connection lost' } })
+      mockRpc.mockImplementation(async (name) => ({
+        error: name === 'end_sign_ins' ? { message: 'user_not_found' } : null,
+      }))
 
       const result = await toggleStudentStatus(VALID_INPUT)
 
-      expect(result).toEqual({ success: false, error: 'Failed to deactivate student' })
-      expect(mockUpdateUserById).toHaveBeenLastCalledWith(STUDENT_ID, { ban_duration: 'none' })
-      expect(chain.update).not.toHaveBeenCalled()
+      expect(result).toEqual({ success: true })
+      expect(mockUpdateUserById).not.toHaveBeenCalledWith(STUDENT_ID, { ban_duration: 'none' })
+      expect(chain.update).toHaveBeenCalled()
     })
+
+    it.each(['connection lost', 'admin_not_found', 'user_not_found_or_inactive'])(
+      'keeps the student active and reports the failure when ending the sign-ins fails with %s',
+      async (message) => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        mockAdmin()
+        const chain = buildFetchChain({ deletedAt: null })
+        mockUpdateUserById.mockResolvedValue({ error: null })
+        mockRpc.mockResolvedValue({ error: { message } })
+
+        const result = await toggleStudentStatus(VALID_INPUT)
+
+        expect(result).toEqual({ success: false, error: 'Failed to deactivate student' })
+        expect(mockUpdateUserById).toHaveBeenLastCalledWith(STUDENT_ID, { ban_duration: 'none' })
+        expect(chain.update).not.toHaveBeenCalled()
+      },
+    )
 
     it('returns failure and rolls back ban when the soft-delete update fails', async () => {
       mockAdmin()

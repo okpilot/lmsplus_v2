@@ -1,16 +1,21 @@
 import type { createServerSupabaseClient } from '@repo/db/server'
+import { isSignInEnded } from '@/lib/auth/sign-in-ended'
 import { resolveZeroRowWrite } from './_caller-active'
-import { NOT_ACTIVE } from './progress-error-messages'
+import { mapProgressRpcError, NOT_ACTIVE, SIGN_IN } from './progress-error-messages'
 
 type ServerSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 type FlagResult = { success: true; flagged: boolean } | { success: false; error: string }
 
+/** The text for the user when a read is refused for an ended sign-in. */
+const refusalOf = (error: { message: string; code?: string }) =>
+  isSignInEnded(error) ? SIGN_IN : undefined
+
 /** A student has at most one active session, so an active internal exam is the one that runs. */
 export async function findActiveInternalExamSession(
   supabase: ServerSupabaseClient,
   userId: string,
-): Promise<{ active: boolean; dbError: boolean }> {
+): Promise<{ active: boolean; dbError: boolean; refusal?: string }> {
   const { data, error } = await supabase
     .from('quiz_sessions')
     .select('id')
@@ -23,7 +28,7 @@ export async function findActiveInternalExamSession(
 
   if (error) {
     console.error('[toggleFlag] active-exam guard error:', error.message)
-    return { active: false, dbError: true }
+    return { active: false, dbError: true, refusal: refusalOf(error) }
   }
   return { active: data !== null, dbError: false }
 }
@@ -32,7 +37,7 @@ export async function lookupActiveFlag(
   supabase: ServerSupabaseClient,
   userId: string,
   questionId: string,
-): Promise<{ flagged: boolean } | { error: true }> {
+): Promise<{ flagged: boolean } | { error: true; refusal?: string }> {
   const { data: existing, error: lookupError } = await supabase
     .from('active_flagged_questions')
     .select('student_id')
@@ -42,7 +47,7 @@ export async function lookupActiveFlag(
 
   if (lookupError) {
     console.error('[toggleFlag] Lookup error:', lookupError.message)
-    return { error: true }
+    return { error: true, refusal: refusalOf(lookupError) }
   }
   return { flagged: Boolean(existing) }
 }
@@ -72,7 +77,7 @@ export async function unflagQuestion(
     .select('student_id')
   if (error) {
     console.error('[toggleFlag] Unflag error:', error.message)
-    return { success: false, error: 'Failed to unflag' }
+    return { success: false, error: mapProgressRpcError(error.message, 'Failed to unflag') }
   }
   // Zero rows: unflagged concurrently, or RLS refused a deactivated caller.
   if (!data?.length) {
@@ -97,7 +102,7 @@ export async function flagQuestion(
   )
   if (error) {
     console.error('[toggleFlag] Flag error:', error.message)
-    return { success: false, error: 'Failed to flag' }
+    return { success: false, error: mapProgressRpcError(error.message, 'Failed to flag') }
   }
   return { success: true, flagged: true }
 }

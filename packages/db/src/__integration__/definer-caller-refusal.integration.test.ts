@@ -26,15 +26,12 @@ const ARGS: Record<string, Record<string, string>> = {
   'public.start_quiz_session': { p_mode: 'smart_review' },
 }
 
-/** Functions that answer false and do not raise. */
-const ANSWERS_FALSE = ['public.is_admin']
-
 /**
- * It answers false and does not raise for a caller with no sign-in session. The probe gives each
- * caller with an id a session. It answers true for the deactivated caller, whose sign-ins nobody
- * ended: a true answer opens nothing by itself.
+ * Functions that answer false and do not raise. The sign-in check answers false for a caller with no
+ * sign-in session; the probe gives each caller with an id a session.
  */
 const SIGN_IN_CHECK = 'private.sign_in_is_live'
+const ANSWERS_FALSE = ['public.is_admin', SIGN_IN_CHECK]
 
 /**
  * Check functions that answer no row or an empty text and do not raise. The active caller gets a
@@ -44,10 +41,12 @@ const LIVE_EXAM = 'private.live_exam_mode'
 const ANSWERS_NOTHING = ['private.accessible_subject_ids', LIVE_EXAM]
 
 /**
- * Answers a deactivated caller with that caller's own open exam. Its answer only closes data. The test
- * fails when the function no longer answers that caller: then remove the name from this list.
+ * Each answers a deactivated caller: the exam check with that caller's own open exam, which only
+ * closes data; the sign-in check with true, because nobody ended that sign-in, and a true answer
+ * opens nothing by itself. The test fails when such a function no longer answers that caller: then
+ * remove the name from this list.
  */
-const ANSWERS_DEACTIVATED = [LIVE_EXAM]
+const ANSWERS_DEACTIVATED = [LIVE_EXAM, SIGN_IN_CHECK]
 
 type Refusal = { nobody: string; deactivated: string }
 
@@ -61,7 +60,10 @@ const MARKER = 'caller-refusal-probe'
 const CONTROL = 'caller_refusal_control_'
 
 /** Planted control that the evaluation reads as a function that answers a deactivated caller. */
-const ANSWERS_DEACTIVATED_CONTROLS = [`private.${CONTROL}private_answers_deactivated`]
+const ANSWERS_DEACTIVATED_CONTROLS = [
+  `private.${CONTROL}private_answers_deactivated`,
+  `private.${CONTROL}private_false_to_listed_deactivated`,
+]
 
 const LOGIN_CHECK = `IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;`
 const IS_ACTIVE = 'EXISTS (SELECT 1 FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL)'
@@ -119,6 +121,15 @@ const ANSWER_CONTROLS: Record<string, string> = {
 }
 
 const ANSWERS_NOTHING_CONTROLS = Object.keys(ANSWER_CONTROLS).map(
+  (name) => `private.${CONTROL}${name}`,
+)
+
+/** Control for a name in `ANSWERS_FALSE` and in the list above: it answers only an active caller. */
+const FALSE_CONTROLS: Record<string, string> = {
+  private_false_to_listed_deactivated: `RETURN ${IS_ACTIVE};`,
+}
+
+const ANSWERS_FALSE_CONTROLS = Object.keys(FALSE_CONTROLS).map(
   (name) => `private.${CONTROL}${name}`,
 )
 
@@ -214,6 +225,7 @@ ${CALLERS_SQL}
 ${controlsSql('public', PUBLIC_CONTROLS)}
 ${controlsSql('private', PRIVATE_CONTROLS)}
 ${controlsSql('private', ANSWER_CONTROLS, 'SETOF uuid')}
+${controlsSql('private', FALSE_CONTROLS, 'boolean')}
 ${FUNCTIONS_SQL}
 ${CALLS_SQL}
 ${REPORT_SQL}
@@ -233,17 +245,11 @@ function admitted(fn: Fn, refusals = REFUSALS): Caller[] {
   const key = keyOf(fn)
   const { nobody, deactivated, active } = outcomes
   const answers = (o: Outcome, value: string) => !o.raised && o.text === value
-  if (ANSWERS_FALSE.includes(key)) {
+  const mayAnswer = [...ANSWERS_DEACTIVATED, ...ANSWERS_DEACTIVATED_CONTROLS].includes(key)
+  if ([...ANSWERS_FALSE, ...ANSWERS_FALSE_CONTROLS].includes(key)) {
     const callers: Caller[] = []
     if (!answers(nobody, 'f')) callers.push('nobody')
-    if (!answers(deactivated, 'f')) callers.push('deactivated')
-    if (!answers(active, 't')) callers.push('active')
-    return callers
-  }
-  if (key === SIGN_IN_CHECK) {
-    const callers: Caller[] = []
-    if (!answers(nobody, 'f')) callers.push('nobody')
-    if (!answers(deactivated, 't')) callers.push('deactivated')
+    if (!answers(deactivated, mayAnswer ? 't' : 'f')) callers.push('deactivated')
     if (!answers(active, 't')) callers.push('active')
     return callers
   }
@@ -252,7 +258,6 @@ function admitted(fn: Fn, refusals = REFUSALS): Caller[] {
     const answersNothing = (o: Outcome) => !o.raised && empty(o)
     const callers: Caller[] = []
     if (!answersNothing(nobody)) callers.push('nobody')
-    const mayAnswer = [...ANSWERS_DEACTIVATED, ...ANSWERS_DEACTIVATED_CONTROLS].includes(key)
     if (mayAnswer ? deactivated.raised || empty(deactivated) : !answersNothing(deactivated))
       callers.push('deactivated')
     if (active.raised || empty(active)) callers.push('active')
@@ -306,6 +311,7 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
       private_answers_to_nobody: ['active'],
       private_answers_deactivated: [],
       private_answers_deactivated_unlisted: ['deactivated'],
+      private_false_to_listed_deactivated: ['deactivated'],
     })
   })
 
@@ -314,7 +320,6 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
     const listed = [
       ...Object.keys(ARGS),
       ...ANSWERS_FALSE,
-      SIGN_IN_CHECK,
       ...ANSWERS_NOTHING,
       ...ANSWERS_DEACTIVATED,
       ...REFUSALS.keys(),
@@ -323,7 +328,12 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
   })
 
   it('leave no probe user, organisation, subject or control function in public and private', () => {
-    const planted = Object.keys({ ...PUBLIC_CONTROLS, ...PRIVATE_CONTROLS, ...ANSWER_CONTROLS })
+    const planted = Object.keys({
+      ...PUBLIC_CONTROLS,
+      ...PRIVATE_CONTROLS,
+      ...ANSWER_CONTROLS,
+      ...FALSE_CONTROLS,
+    })
     expect(controls).toHaveLength(planted.length)
     const left = psql(`
 SELECT (SELECT count(*) FROM auth.users WHERE email LIKE '%@${MARKER}.invalid')

@@ -24,11 +24,13 @@ type StatusChange = {
   failureMessage: string
 }
 
+/** `user_not_found`: another admin deactivated the person a moment ago and ended the sign-ins. */
 async function endSignIns({ id, context, endSignInsWith }: StatusChange): Promise<boolean> {
   if (!endSignInsWith) return true
   const { error } = await endSignInsWith.rpc('end_sign_ins', { p_user_id: id })
-  if (error) console.error(`[${context}] End sign-ins error:`, error.message)
-  return !error
+  if (!error || error.message === 'user_not_found') return true
+  console.error(`[${context}] End sign-ins error:`, error.message)
+  return false
 }
 
 async function updateRow({ id, orgId, context, update }: StatusChange): Promise<boolean> {
