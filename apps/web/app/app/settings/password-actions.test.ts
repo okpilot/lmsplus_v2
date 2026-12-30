@@ -121,7 +121,10 @@ describe('changePassword', () => {
 
       expect(result.success).toBe(true)
       expect(mockSignIn).toHaveBeenCalledWith({ email: 'test@example.com', password: 'oldpass123' })
-      expect(mockUpdateUser).toHaveBeenCalledWith({ password: 'newpass123' })
+      expect(mockUpdateUser).toHaveBeenCalledWith({
+        password: 'newpass123',
+        current_password: 'oldpass123',
+      })
     })
 
     it('clears the pending-password marker after a successful password change', async () => {
