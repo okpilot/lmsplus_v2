@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { clampIndex } from '../_utils/clamp-index'
+import { stopwatchMs } from '../_utils/stopwatch'
 
 export function useQuizNavigation(opts: { totalQuestions: number; initialIndex?: number }) {
   const startIndex = clampIndex(opts.initialIndex, opts.totalQuestions)
@@ -10,13 +11,13 @@ export function useQuizNavigation(opts: { totalQuestions: number; initialIndex?:
   const [seenIndices, setSeenIndices] = useState<Set<number>>(() =>
     opts.totalQuestions > 0 ? new Set([startIndex]) : new Set(),
   )
-  const answerStartTime = useRef(Date.now())
+  const answerStartTime = useRef(stopwatchMs())
 
   function navigateTo(index: number) {
     if (index >= 0 && index < opts.totalQuestions) {
       setCurrentIndex(index)
       setSeenIndices((prev) => (prev.has(index) ? prev : new Set(prev).add(index)))
-      answerStartTime.current = Date.now()
+      answerStartTime.current = stopwatchMs()
     }
   }
 

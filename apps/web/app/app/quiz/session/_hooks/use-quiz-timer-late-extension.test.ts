@@ -1,16 +1,21 @@
 import { act, renderHook } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { useFinishQuizDialog } from '../../_components/finish-quiz-dialog/use-finish-quiz-dialog'
 import { useQuizTimer } from './use-quiz-timer'
 
 const onSubmit = vi.fn()
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   onSubmit.mockReset()
+  await startServerClock()
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 const seconds = (count: number) => act(() => vi.advanceTimersByTimeAsync(count * 1_000))
 

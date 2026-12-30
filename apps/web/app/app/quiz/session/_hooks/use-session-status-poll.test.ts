@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportUrl } from '@/lib/constants/report-paths'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import {
   _resetRunnerExit,
   isRunnerExiting,
@@ -62,12 +63,12 @@ function mountPoll(over: Partial<Parameters<typeof useSessionStatusPoll>[0]> = {
   })
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetAllMocks()
   _resetRunnerExit()
   sessionStorage.clear()
-  vi.stubGlobal('fetch', mockFetch)
+  await startServerClock(mockFetch)
   mockFetch.mockResolvedValue(OK())
   setHidden(false)
   Object.defineProperty(window, 'location', {
@@ -303,7 +304,10 @@ describe('useSessionStatusPoll', () => {
     const NOW = new Date('2026-10-01T10:00:00.000Z').getTime()
     const startedAt = (agoMs: number) => new Date(NOW - agoMs).toISOString()
 
-    beforeEach(() => vi.setSystemTime(NOW))
+    beforeEach(async () => {
+      vi.setSystemTime(NOW)
+      await startServerClock(mockFetch)
+    })
 
     it('fetches once at the deadline, not 1 ms before it', async () => {
       mountPoll({ startedAt: startedAt(0), timeLimitSeconds: 4 })
@@ -594,7 +598,10 @@ describe('useSessionStatusPoll', () => {
   // P1
   describe('deadline tick while hidden', () => {
     const NOW = new Date('2026-10-01T10:00:00.000Z').getTime()
-    beforeEach(() => vi.setSystemTime(NOW))
+    beforeEach(async () => {
+      vi.setSystemTime(NOW)
+      await startServerClock(mockFetch)
+    })
 
     it('fetches at the deadline while the tab is hidden', async () => {
       setHidden(true)

@@ -282,7 +282,8 @@ describe('answers that wait when the page reloads', () => {
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
     holdSends()
     const before = mount({ questions })
-    vi.setSystemTime(Date.now() + 3_000)
+    vi.advanceTimersByTime(3_000)
+    vi.setSystemTime(Date.now() + 60_000)
     await press(before, c.press)
     before.unmount()
     resetPage()
@@ -305,7 +306,8 @@ describe('answers that wait when the page reloads', () => {
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
     holdSends()
     const before = mount({ ...EXAM, questions })
-    vi.setSystemTime(Date.now() + 3_000)
+    vi.advanceTimersByTime(3_000)
+    vi.setSystemTime(Date.now() + 60_000)
     await press(before, c.press)
     before.unmount()
     resetPage()
@@ -511,7 +513,8 @@ describe('the stored value', () => {
         ],
       ]),
     })
-    vi.setSystemTime(Date.now() + 3_000)
+    vi.advanceTimersByTime(3_000)
+    vi.setSystemTime(Date.now() + 60_000)
     await press(m)
 
     expect(stored()).toEqual({

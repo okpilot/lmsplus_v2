@@ -45,7 +45,7 @@ beforeEach(() => {
   _resetSessionTakeover()
   mockSaveAnswer.mockResolvedValue({ success: true })
   mockSavePosition.mockResolvedValue({ success: true })
-  vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+  vi.spyOn(performance, 'now').mockReturnValue(1_000_000.2)
 })
 
 afterEach(() => {
@@ -55,14 +55,16 @@ afterEach(() => {
 describe('useProgressSync — navigation', () => {
   it('saves the new position with the question being left and its visit time', () => {
     const { result } = renderHook(() => useProgressSync(opts()))
-    vi.spyOn(Date, 'now').mockReturnValue(1_004_500)
+    vi.spyOn(performance, 'now').mockReturnValue(1_004_500.9)
+    // The device clock jumps; it does not count.
+    vi.spyOn(Date, 'now').mockReturnValue(9_000_000)
     act(() => result.current.nav.navigateTo(2))
     expect(mockSavePosition).toHaveBeenCalledWith(
       expect.objectContaining({
         sessionId: SESSION,
         currentIndex: 2,
         pinnedQuestionIds: [],
-        leaving: { questionId: Q[0], timeSpentMs: 4500 },
+        leaving: { questionId: Q[0], timeSpentMs: 4501 },
       }),
     )
     expect(result.current.nav.currentIndex).toBe(2)
@@ -120,7 +122,8 @@ describe('useProgressSync — pins', () => {
 describe('useProgressSync — answers', () => {
   it('saves the answer for the current question with its elapsed time', () => {
     const { result } = renderHook(() => useProgressSync(opts({ mode: 'exam' })))
-    vi.spyOn(Date, 'now').mockReturnValue(1_002_000)
+    vi.spyOn(performance, 'now').mockReturnValue(1_002_000.2)
+    vi.spyOn(Date, 'now').mockReturnValue(9_000_000)
     act(() => {
       result.current.saveAnswer({ selectedOptionId: 'b' })
     })

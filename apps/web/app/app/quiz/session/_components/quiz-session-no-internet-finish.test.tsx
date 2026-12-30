@@ -57,6 +57,7 @@ vi.mock('../_utils/classify-failure', () => ({
 }))
 
 import { installHistoryGuard } from '@/lib/history-guard'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -141,8 +142,10 @@ const texts = (role: 'alert' | 'status') =>
   screen.queryAllByRole(role).map((el) => el.textContent?.trim() ?? '')
 const bodyText = () => document.body.textContent ?? ''
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
+  net.down = false
+  await startServerClock(undefined, () => net.down)
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: false,
     media: q,
@@ -291,9 +294,19 @@ describe('a quiz without internet: finishing', () => {
     disconnect()
     await answer(1)
 
-    // Past the end of the time and past the countdown that submits by itself.
-    // One second at a time: the countdown renders between its steps.
+    // Past the end of the time: without an answer of the server nothing expires.
     for (let second = 0; second < 25; second++) await pass(1_000)
+    expect(bodyText()).toContain('00:00')
+    expect(bodyText()).not.toContain('Time expired!')
+    expect(net.finish).not.toHaveBeenCalled()
+
+    // The server says that the time is over, then the connection drops again.
+    await reconnect()
+    for (let second = 0; second < 3; second++) await pass(1_000)
+    expect(bodyText()).toContain('Time expired!')
+    disconnect()
+    // Past the countdown that submits by itself. One second at a time: it renders between its steps.
+    for (let second = 0; second < 12; second++) await pass(1_000)
 
     expect(bodyText()).toContain(
       'No internet. The exam is submitted when the connection is back. Keep this page open.',

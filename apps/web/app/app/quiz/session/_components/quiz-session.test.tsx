@@ -805,46 +805,45 @@ describe('QuizSession', () => {
     }
   })
 
-  it('falls back to Date.now() for the timer start when startedAt prop is absent', () => {
-    const before = Date.now()
-    render(
-      <QuizSession
-        sessionId="sess-exam"
-        questions={QUESTIONS}
-        userId="test-user-id"
-        mode="exam"
-        timeLimitSeconds={1800}
-        passMark={75}
-      />,
-    )
-    const after = Date.now()
+  it.each([
+    ['absent', undefined],
+    ['not a date', 'not-a-real-date'],
+  ])(
+    'starts the countdown at the first time of the server when the start is %s',
+    async (_n, value) => {
+      // The server is 5 minutes ahead of the device.
+      vi.stubGlobal('fetch', async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ version: null, now: Date.now() + 5 * 60_000 }),
+      }))
+      // The clock keeps its last answer for the whole app, so this test loads its own.
+      vi.resetModules()
+      const { QuizSession: Fresh } = await import('./quiz-session')
+      const before = Date.now() + 5 * 60_000
+      render(
+        <Fresh
+          sessionId="sess-exam"
+          questions={QUESTIONS}
+          userId="test-user-id"
+          mode="exam"
+          timeLimitSeconds={1800}
+          passMark={75}
+          startedAt={value}
+        />,
+      )
 
-    const timer = screen.getAllByTestId('exam-countdown-timer')[0]!
-    const startedAtAttr = Number(timer.getAttribute('data-started-at'))
-    expect(startedAtAttr).toBeGreaterThanOrEqual(before)
-    expect(startedAtAttr).toBeLessThanOrEqual(after)
-  })
-
-  it('falls back to Date.now() when startedAt is a malformed ISO string', () => {
-    const before = Date.now()
-    render(
-      <QuizSession
-        sessionId="sess-exam"
-        questions={QUESTIONS}
-        userId="test-user-id"
-        mode="exam"
-        timeLimitSeconds={1800}
-        passMark={75}
-        startedAt="not-a-real-date"
-      />,
-    )
-    const after = Date.now()
-
-    const timer = screen.getAllByTestId('exam-countdown-timer')[0]!
-    const startedAtAttr = Number(timer.getAttribute('data-started-at'))
-    expect(startedAtAttr).toBeGreaterThanOrEqual(before)
-    expect(startedAtAttr).toBeLessThanOrEqual(after)
-  })
+      await waitFor(() =>
+        expect(
+          Number(screen.getAllByTestId('exam-countdown-timer')[0]!.getAttribute('data-started-at')),
+        ).toBeGreaterThanOrEqual(before),
+      )
+      expect(
+        Number(screen.getAllByTestId('exam-countdown-timer')[0]!.getAttribute('data-started-at')),
+      ).toBeLessThanOrEqual(Date.now() + 5 * 60_000)
+      vi.unstubAllGlobals()
+    },
+  )
 
   it('shows one countdown in the header at every width', () => {
     render(

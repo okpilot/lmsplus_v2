@@ -23,6 +23,7 @@ vi.mock('../_utils/classify-failure', () => ({
 }))
 
 import { reportUrl } from '@/lib/constants/report-paths'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -83,7 +84,7 @@ async function seconds(count: number) {
   for (let i = 0; i < count; i++) await act(() => vi.advanceTimersByTimeAsync(1_000))
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: false,
@@ -99,7 +100,7 @@ beforeEach(() => {
       unobserve() {}
     },
   )
-  vi.stubGlobal('fetch', async () => net.read())
+  await startServerClock(async () => net.read())
   sessionStorage.clear()
   localStorage.clear()
   net.finish.mockReset().mockReturnValue({ success: true })

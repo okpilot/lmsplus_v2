@@ -12,6 +12,7 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: vi.fn() }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: vi.fn() }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: vi.fn() }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
@@ -62,17 +63,16 @@ function renderTable(rows: RosterRow[], admit: Admit = OPEN) {
   )
 }
 
-beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
+beforeEach(() =>
+  startServerClock(
     vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ notes: [], totalCount: 0 }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       }),
     ),
-  )
-})
+  ),
+)
 afterEach(() => vi.unstubAllGlobals())
 
 async function items(): Promise<string[]> {

@@ -11,7 +11,10 @@ const BANNER_TEXT = 'A new version is available.'
 
 async function mockVersion(page: Page, current: { value: string }) {
   await page.route('**/api/version', (route) =>
-    route.fulfill({ json: { version: current.value }, headers: { 'Cache-Control': 'no-store' } }),
+    route.fulfill({
+      json: { version: current.value, now: Date.now() },
+      headers: { 'Cache-Control': 'no-store' },
+    }),
   )
 }
 
@@ -27,18 +30,12 @@ async function pollAndSettle(page: Page) {
   await page.waitForTimeout(300)
 }
 
-// A live quiz suppresses the poll: a triggered check makes no version request and no prompt shows.
-async function pollSuppressed(page: Page) {
-  let requested = 0
-  const count = (r: { url(): string }) => {
-    if (r.url().includes('/api/version')) requested += 1
-  }
-  page.on('request', count)
+// A live quiz shows no prompt. The clock of the server reads the same address, so requests
+// are still made: what must not happen is a dialog or a banner.
+async function quizShowsNoPrompt(page: Page) {
   await pollNow(page)
   // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: place from before R-TEST-06, it proves that nothing happens (#2282)
   await page.waitForTimeout(500)
-  page.off('request', count)
-  expect(requested).toBe(0)
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(page.getByRole('status').filter({ hasText: BANNER_TEXT })).toHaveCount(0)
 }
@@ -199,12 +196,12 @@ test.describe('New version prompt during a live quiz', () => {
     await startStudyQuiz(page)
     await baseline
     current.value = 'dpl_b'
-    await pollSuppressed(page)
+    await quizShowsNoPrompt(page)
 
     const rebaselined = page.waitForResponse('**/api/version')
     await page.reload()
     await rebaselined
     await expect(page).toHaveURL(SESSION_ID_URL)
-    await pollSuppressed(page)
+    await quizShowsNoPrompt(page)
   })
 })

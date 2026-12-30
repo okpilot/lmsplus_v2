@@ -20,7 +20,9 @@ beforeEach(() => {
   vi.resetAllMocks()
   mockFire.mockResolvedValue({ outcome: 'saved' })
   _resetQuizDeviceId()
-  vi.spyOn(Date, 'now').mockReturnValue(1_005_000)
+  // The stopwatch of the page. The device clock says something else.
+  vi.spyOn(performance, 'now').mockReturnValue(1_005_000)
+  vi.spyOn(Date, 'now').mockReturnValue(9_000_000)
 })
 
 describe('sendPositionSave', () => {

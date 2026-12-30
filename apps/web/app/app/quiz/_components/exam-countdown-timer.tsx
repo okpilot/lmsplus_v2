@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
+import { ASK_AGAIN_MS, askServerNow, useServerNow } from '@/lib/server-clock'
 import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import { formatClock } from '../../_components/format-clock'
 
@@ -8,7 +9,7 @@ type ExamCountdownTimerProps = {
   timeLimitSeconds: number
   extraSeconds?: number
   extraCaption?: 'student' | 'staff'
-  startedAt: number
+  startedAt: number | null
   onExpired: () => void
   className?: string
 }
@@ -25,33 +26,48 @@ function remainingClass(remaining: number | null): string {
   return remaining === null ? 'text-muted-foreground' : getTimerClass(remaining)
 }
 
-function useCountdownRemaining(
-  effectiveLimit: number,
-  startedAt: number,
-  onExpired: () => void,
-): number | null {
+type CountdownOpts = {
+  effectiveLimit: number
+  startedAt: number | null
+  onExpired: () => void
+}
+
+/** Calls `onExpired` once per limit, only after a fresh answer of the server at or after the end. */
+function useExpiry(over: boolean, { effectiveLimit, startedAt, onExpired }: CountdownOpts) {
   // Effective limit onExpired last fired for; an extension changes it and re-arms the expiry.
   const firedForLimitRef = useRef<number | null>(null)
-  const calcRemaining = useEffectEvent(() =>
-    Math.max(0, effectiveLimit - Math.floor((Date.now() - startedAt) / 1000)),
-  )
-  const expire = useEffectEvent(onExpired)
-  const [remaining, setRemaining] = useState<number | null>(null)
-  const tick = useEffectEvent(() => {
-    const r = calcRemaining()
-    setRemaining(r)
-    if (r <= 0 && firedForLimitRef.current !== effectiveLimit) {
-      firedForLimitRef.current = effectiveLimit
-      expire()
-    }
+  /** False while the server says that time is left. */
+  const expire = useEffectEvent((now: number) => {
+    if (startedAt === null || now < startedAt + effectiveLimit * 1000) return false
+    firedForLimitRef.current = effectiveLimit
+    onExpired()
+    return true
   })
-  useLayoutEffect(() => {
-    setRemaining(calcRemaining())
-  }, [])
   useEffect(() => {
-    const id = setInterval(() => tick(), 1000)
-    return () => clearInterval(id)
-  }, [])
+    if (!over || firedForLimitRef.current === effectiveLimit) return
+    let disposed = false
+    let again: ReturnType<typeof setTimeout> | undefined
+    async function confirmEnd() {
+      const now = await askServerNow().catch(() => null)
+      if (disposed || (now !== null && expire(now))) return
+      again = setTimeout(confirmEnd, ASK_AGAIN_MS)
+    }
+    void confirmEnd()
+    return () => {
+      disposed = true
+      clearTimeout(again)
+    }
+  }, [over, effectiveLimit])
+}
+
+function useCountdownRemaining(opts: CountdownOpts): number | null {
+  const now = useServerNow()
+  const { startedAt, effectiveLimit } = opts
+  const remaining =
+    now === null || startedAt === null
+      ? null
+      : Math.max(0, effectiveLimit - Math.floor((now - startedAt) / 1000))
+  useExpiry(remaining === 0, opts)
   return remaining
 }
 
@@ -63,11 +79,11 @@ export function ExamCountdownTimer({
   onExpired,
   className,
 }: Readonly<ExamCountdownTimerProps>) {
-  const remaining = useCountdownRemaining(
-    effectiveLimitSeconds(timeLimitSeconds, extraSeconds),
+  const remaining = useCountdownRemaining({
+    effectiveLimit: effectiveLimitSeconds(timeLimitSeconds, extraSeconds),
     startedAt,
     onExpired,
-  )
+  })
 
   return (
     <>

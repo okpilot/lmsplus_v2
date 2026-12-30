@@ -8,6 +8,7 @@ vi.mock('../../_components/exam-countdown-timer', () => ({ ExamCountdownTimer: (
 vi.mock('../../_components/question-tabs', () => ({ QuestionTabs: () => null }))
 vi.mock('./keyboard-legend', () => ({ KeyboardLegend: () => null }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { QuizSessionHeader } from './quiz-session-header'
 
 const props = (timerStart: number) => ({
@@ -21,8 +22,14 @@ const props = (timerStart: number) => ({
 })
 
 describe('QuizSessionHeader reload', () => {
-  beforeEach(() => vi.useFakeTimers())
-  afterEach(() => vi.useRealTimers())
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    await startServerClock()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('shows the elapsed time derived from the server started_at after a reload', () => {
     const startedAt = Date.now() - 52_000

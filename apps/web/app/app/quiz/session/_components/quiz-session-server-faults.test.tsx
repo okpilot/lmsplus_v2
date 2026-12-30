@@ -56,6 +56,7 @@ vi.mock('../_utils/classify-failure', () => ({
   linkIsDown: () => Promise.resolve(net.down),
 }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -145,8 +146,10 @@ const texts = (role: 'alert' | 'status') =>
   screen.queryAllByRole(role).map((el) => el.textContent?.trim() ?? '')
 const bodyText = () => document.body.textContent ?? ''
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
+  net.down = false
+  await startServerClock(undefined, () => net.down)
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: false,
     media: q,
@@ -223,8 +226,6 @@ const SLOW_EXAM_1 =
   'Saving takes longer than usual. You can continue. 1 answer is not saved yet. It counts only if it is saved before the time ends. Keep this page open.'
 const NOT_SAVED_1 = 'Question 1 was not saved. Open it to see why.'
 const ANSWER_AGAIN = 'This answer was not saved. Answer again.'
-const SUBMITS_LATER =
-  'No internet. The exam is submitted when the connection is back. Keep this page open.'
 const UNREACHABLE =
   'The server could not be reached. Check your internet and press the button again.'
 const NOT_FINISHED = 'Not available: saving is not finished.'
@@ -392,7 +393,8 @@ describe('an exam whose time is over', () => {
     disconnect()
     await seconds(25)
 
-    expect(bodyText()).toContain(SUBMITS_LATER)
+    expect(bodyText()).toContain('00:00')
+    expect(bodyText()).not.toContain('Time expired!')
     expect(net.finish).not.toHaveBeenCalled()
     await reconnect()
     await seconds(30)

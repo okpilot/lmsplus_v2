@@ -6,6 +6,7 @@ import {
   type SaveResult,
 } from './progress-save'
 import { getQuizDeviceId, nextAnswerSeq } from './quiz-device-id'
+import { stopwatchMs } from './stopwatch'
 
 type SaveHandlers = {
   onSuccess: () => void
@@ -33,7 +34,7 @@ export function sendPositionSave(opts: PositionSaveOpts): void {
       pinnedQuestionIds: opts.pins,
       leaving: leaving && {
         questionId: leaving.questionId,
-        timeSpentMs: Date.now() - leaving.startedAt,
+        timeSpentMs: stopwatchMs() - leaving.startedAt,
       },
     }),
   }).then((r) => {
@@ -58,7 +59,7 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveResult | undef
     deviceId: getQuizDeviceId(),
     questionId: opts.questionId,
     draft: opts.draft,
-    timeSpentMs: Date.now() - opts.startedAt,
+    timeSpentMs: stopwatchMs() - opts.startedAt,
     seq: nextAnswerSeq(),
   })
   if (!input) return Promise.resolve(undefined)
@@ -100,7 +101,7 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         ...base,
         questionId,
         draft,
-        startedAt: recorded ? Date.now() - recorded.responseTimeMs : visitStartedAt(),
+        startedAt: recorded ? stopwatchMs() - recorded.responseTimeMs : visitStartedAt(),
         isLastSend: recorded?.isLastSend,
       })
     },

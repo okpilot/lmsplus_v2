@@ -1,6 +1,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { reportUrl } from '@/lib/constants/report-paths'
+import { askServerNow, serverNow, useServerAnswer } from '@/lib/server-clock'
 import { effectiveLimitSeconds, SESSION_GRACE_SECONDS } from '@/lib/session-deadline'
 import type { ConfirmTimeOver } from '../../session-types'
 import { parseStartedAt } from '../_utils/parse-started-at'
@@ -179,55 +180,55 @@ async function runTick(state: PollState, req: TickRequest, isDeadline: boolean):
 type DeadlinePlan = Readonly<{ delayMs: number; windowEndMs: number }>
 
 function planDeadline(deadlineMs: number | null): DeadlinePlan | null {
-  if (deadlineMs === null) return null
+  const now = serverNow()
+  if (deadlineMs === null || now === null) return null
   return {
-    delayMs: Math.max(0, deadlineMs - Date.now()),
+    delayMs: Math.max(0, deadlineMs - now),
     windowEndMs: deadlineMs + SESSION_GRACE_SECONDS * 1000,
   }
 }
 
 /**
- * Polls every 10 s, at the deadline (null plan: none) and when the tab returns. From the deadline
- * until the server grace ends it also polls every 2 s, so a late extension lands before the
- * 10 s auto-submit. The 8 s request timeout fits inside the 10 s auto-submit.
+ * Polls at the deadline, then every 2 s until the server grace ends, so a late extension lands
+ * before the 10 s auto-submit. The 8 s request timeout fits inside the 10 s auto-submit.
  */
-function startPolling(
-  state: PollState,
-  tick: (isDeadline: boolean) => void,
-  plan: DeadlinePlan | null,
-) {
-  const interval = setInterval(() => tick(false), SESSION_STATUS_POLL_MS)
-  let followUp: ReturnType<typeof setInterval> | null = null
-  const onDeadline = () => {
-    tick(true)
-    if (plan === null) return
+function startDeadline(plan: DeadlinePlan, tick: () => void) {
+  let followUp: ReturnType<typeof setInterval> | undefined
+  const deadline = setTimeout(() => {
+    tick()
     followUp = setInterval(() => {
-      const over = state.done || state.disposed || Date.now() > plan.windowEndMs
-      if (over && followUp !== null) clearInterval(followUp)
-      else tick(true)
+      const now = serverNow()
+      if (now === null || now > plan.windowEndMs) clearInterval(followUp)
+      else tick()
     }, DEADLINE_FOLLOWUP_MS)
+  }, plan.delayMs)
+  return () => {
+    clearTimeout(deadline)
+    clearInterval(followUp)
   }
-  const deadline = plan === null ? null : setTimeout(onDeadline, plan.delayMs)
+}
+
+/** Polls every 10 s and when the tab returns. */
+function startPolling(state: PollState, tick: () => void) {
+  const interval = setInterval(tick, SESSION_STATUS_POLL_MS)
   const onVisible = () => {
-    if (!document.hidden) tick(false)
+    if (!document.hidden) tick()
   }
   document.addEventListener('visibilitychange', onVisible)
   return () => {
     state.disposed = true
     clearInterval(interval)
-    if (deadline !== null) clearTimeout(deadline)
-    if (followUp !== null) clearInterval(followUp)
     document.removeEventListener('visibilitychange', onVisible)
     state.controller?.abort()
   }
 }
 
 function deadlineMsOf(
-  startMs: number,
+  startMs: number | null,
   timeLimitSeconds: number | null,
   extraSeconds: number,
 ): number | null {
-  if (timeLimitSeconds === null) return null
+  if (startMs === null || timeLimitSeconds === null) return null
   return startMs + effectiveLimitSeconds(timeLimitSeconds, extraSeconds) * 1000
 }
 
@@ -246,7 +247,7 @@ async function readTimeOver(
     if (isCurrentRunner(token) && !isRunnerExiting()) applyStatus(ctx, result)
     if (result.ended) return 'ended'
     const end = endMs(result.extraSeconds)
-    return end !== null && end <= Date.now() ? 'over' : 'running'
+    return end !== null && end <= (await askServerNow()) ? 'over' : 'running'
   } finally {
     clearTimeout(timeout)
   }
@@ -269,6 +270,34 @@ function useReportReplace(): (url: string) => void {
   }
 }
 
+type PollingOptions = Readonly<{ ctx: ApplyCtx; enabled: boolean; deadlineMs: number | null }>
+
+function useStatusPolling({ ctx, enabled, deadlineMs }: PollingOptions): void {
+  const stateRef = useRef<PollState | null>(null)
+  const serverAnswer = useServerAnswer(enabled)
+  const tick = useEffectEvent((state: PollState, isDeadline: boolean) => {
+    const onResult = (r: PollResult) => applyResult(ctx, state, r)
+    return runTick(state, { sessionId: ctx.sessionId, onResult }, isDeadline)
+  })
+  useEffect(() => {
+    if (!enabled) return
+    const state = initialPollState()
+    stateRef.current = state
+    return startPolling(state, () => void tick(state, false))
+  }, [enabled])
+  // Planned again with each answer of the server: a timeout stands still while the device sleeps.
+  useEffect(() => {
+    const state = stateRef.current
+    const plan = serverAnswer && planDeadline(deadlineMs)
+    if (!enabled || !state || !plan) return
+    const stop = startDeadline(plan, () => void tick(state, true))
+    return () => {
+      state.pendingTick = false
+      stop()
+    }
+  }, [enabled, deadlineMs, serverAnswer])
+}
+
 type PollOptions = Readonly<{
   userId: string
   sessionId: string
@@ -284,9 +313,7 @@ export function useSessionStatusPoll(opts: PollOptions): {
   confirmTimeOver?: ConfirmTimeOver
 } {
   const { userId, sessionId, enabled, initialExtraSeconds, startedAt } = opts
-  const startRef = useRef<number | null>(null)
-  startRef.current ??= parseStartedAt(startedAt)
-  const startMs = startRef.current
+  const startMs = parseStartedAt(startedAt)
   const [polled, setPolled] = useState(0)
   const extraSeconds = Math.max(polled, initialExtraSeconds)
   const endMs = (extra: number) =>
@@ -294,19 +321,7 @@ export function useSessionStatusPoll(opts: PollOptions): {
   const deadlineMs = endMs(extraSeconds)
   const replace = useReportReplace()
   const ctx: ApplyCtx = { userId, sessionId, replace, setPolled }
-  const tick = useEffectEvent((state: PollState, isDeadline: boolean) => {
-    const onResult = (r: PollResult) => applyResult(ctx, state, r)
-    return runTick(state, { sessionId, onResult }, isDeadline)
-  })
-  useEffect(() => {
-    if (!enabled) return
-    const state = initialPollState()
-    return startPolling(
-      state,
-      (isDeadline) => void tick(state, isDeadline),
-      planDeadline(deadlineMs),
-    )
-  }, [enabled, deadlineMs])
+  useStatusPolling({ ctx, enabled, deadlineMs })
   const confirmTimeOver: ConfirmTimeOver = (token) => readTimeOver(ctx, endMs, token)
   return { extraSeconds, confirmTimeOver: enabled ? confirmTimeOver : undefined }
 }
