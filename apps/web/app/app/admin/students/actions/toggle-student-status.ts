@@ -5,7 +5,7 @@ import { ToggleStudentStatusSchema } from '@repo/db/schema'
 import type { ActionResult } from '@/lib/action-result'
 import { recordAuthEvent } from '@/lib/audit/record-auth-event'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { deactivateStudent, reactivateStudent } from './toggle-student-status-mutations'
+import { banAgain, deactivateStudent, reactivateStudent } from './toggle-student-status-mutations'
 
 export async function toggleStudentStatus(input: unknown): Promise<ActionResult> {
   const parsed = ToggleStudentStatusSchema.safeParse(input)
@@ -15,7 +15,7 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
 
   const admin = await requireAdmin()
   const { userId, organizationId, supabase } = admin
-  const { id } = parsed.data
+  const { id, deactivate } = parsed.data
 
   if (id === userId) {
     return { success: false, error: 'Cannot deactivate your own account' }
@@ -36,18 +36,18 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
     return { success: false, error: 'Failed to update student status' }
   }
 
-  if (target.deleted_at === null) {
-    const result = await deactivateStudent(id, admin)
-    if (result.success) {
-      // Audit via the admin's user-context client (auth.uid() = admin). Best-effort:
-      // the student is deactivated, so a failed audit write is logged, not surfaced.
-      await recordAuthEvent(supabase, {
-        eventType: 'user.deactivated',
-        resourceId: id,
-        context: 'toggleStudentStatus',
-      })
-    }
-    return result
+  if (!deactivate) return await reactivateStudent(id, organizationId)
+  if (target.deleted_at !== null) return await banAgain(id, organizationId)
+
+  const result = await deactivateStudent(id, admin)
+  if (result.success) {
+    // Audit via the admin's user-context client (auth.uid() = admin). Best-effort:
+    // the student is deactivated, so a failed audit write is logged, not surfaced.
+    await recordAuthEvent(supabase, {
+      eventType: 'user.deactivated',
+      resourceId: id,
+      context: 'toggleStudentStatus',
+    })
   }
-  return await reactivateStudent(id, organizationId)
+  return result
 }

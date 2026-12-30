@@ -30,7 +30,7 @@ export function ToggleStatusDialog({ student, open, onOpenChange }: Readonly<Pro
   function handleConfirm() {
     if (!student) return
     startTransition(async () => {
-      const result = await toggleStudentStatus({ id: student.id })
+      const result = await toggleStudentStatus({ id: student.id, deactivate: isActive })
       if (result.success) {
         toast.success(isActive ? 'Student deactivated' : 'Student reactivated')
         onOpenChange(false)
