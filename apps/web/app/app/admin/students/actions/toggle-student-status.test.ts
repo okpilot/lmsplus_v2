@@ -44,7 +44,16 @@ function buildFetchChain({
   fetchError?: { message: string; code?: string } | null
   deletedAt?: string | null
 } = {}) {
+  const read = vi.fn().mockResolvedValue({
+    data: fetchError ? null : { id: STUDENT_ID, deleted_at: deletedAt },
+    error: fetchError,
+  })
+  const readFilter = vi.fn()
+  const readChain = { eq: readFilter, single: read, maybeSingle: read }
+  readFilter.mockReturnValue(readChain)
   const updateChain = {
+    read,
+    readFilter,
     update: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
@@ -52,16 +61,7 @@ function buildFetchChain({
         }),
       }),
     }),
-    select: vi.fn().mockReturnValue({
-      eq: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          single: vi.fn().mockResolvedValue({
-            data: fetchError ? null : { id: STUDENT_ID, deleted_at: deletedAt },
-            error: fetchError,
-          }),
-        }),
-      }),
-    }),
+    select: vi.fn().mockReturnValue(readChain),
   }
 
   mockFrom.mockReturnValue(updateChain)
@@ -239,6 +239,49 @@ describe('toggleStudentStatus', () => {
       },
     )
 
+    // Another admin finished the deactivation between this action's first read and its failure.
+    it('keeps the ban when a deactivation fails after another admin has deactivated the person', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockAdmin()
+      const chain = buildFetchChain({ deletedAt: null })
+      chain.read
+        .mockResolvedValueOnce({ data: { id: STUDENT_ID, deleted_at: null }, error: null })
+        .mockResolvedValue({
+          data: { id: STUDENT_ID, deleted_at: '2026-01-01T00:00:00Z' },
+          error: null,
+        })
+      mockUpdateUserById.mockResolvedValue({ error: null })
+      mockRpc.mockResolvedValue({ error: { message: 'connection lost' } })
+
+      const result = await toggleStudentStatus(VALID_INPUT)
+
+      expect(result).toEqual({ success: false, error: 'Failed to deactivate student' })
+      expect(mockUpdateUserById).not.toHaveBeenCalledWith(STUDENT_ID, { ban_duration: 'none' })
+      // The service role reads past RLS, so both reads stay inside the admin's organisation.
+      const orgFilters = chain.readFilter.mock.calls.filter(([col]) => col === 'organization_id')
+      expect(orgFilters).toEqual([
+        ['organization_id', 'org-1'],
+        ['organization_id', 'org-1'],
+      ])
+    })
+
+    it('keeps the ban and logs when the person cannot be read after a failed deactivation', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockAdmin()
+      const chain = buildFetchChain({ deletedAt: null })
+      chain.read
+        .mockResolvedValueOnce({ data: { id: STUDENT_ID, deleted_at: null }, error: null })
+        .mockResolvedValue({ data: null, error: { message: 'read timed out' } })
+      mockUpdateUserById.mockResolvedValue({ error: null })
+      mockRpc.mockResolvedValue({ error: { message: 'connection lost' } })
+
+      const result = await toggleStudentStatus(VALID_INPUT)
+
+      expect(result).toEqual({ success: false, error: 'Failed to deactivate student' })
+      expect(mockUpdateUserById).not.toHaveBeenCalledWith(STUDENT_ID, { ban_duration: 'none' })
+      expect(consoleSpy.mock.calls.flat()).toContain('read timed out')
+    })
+
     it('returns failure and rolls back ban when the soft-delete update fails', async () => {
       mockAdmin()
       const chain = buildFetchChain({ deletedAt: null })
@@ -293,6 +336,13 @@ describe('toggleStudentStatus', () => {
       mockAdmin()
       const chain = buildFetchChain({ deletedAt: '2026-01-01T00:00:00Z' })
       mockUpdateUserById.mockResolvedValue({ error: null })
+      // The rollback of a reactivation does not depend on a second read.
+      chain.read
+        .mockResolvedValueOnce({
+          data: { id: STUDENT_ID, deleted_at: '2026-01-01T00:00:00Z' },
+          error: null,
+        })
+        .mockResolvedValue({ data: null, error: { message: 'read timed out' } })
       chain.update.mockReturnValue({
         eq: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -308,6 +358,8 @@ describe('toggleStudentStatus', () => {
       expect(result.error).toBe('Failed to reactivate student')
       // Auth unban was called first, then rollback re-ban after DB failure
       expect(mockUpdateUserById).toHaveBeenCalledTimes(2)
+      expect(mockUpdateUserById).toHaveBeenLastCalledWith(STUDENT_ID, { ban_duration: '876600h' })
+      expect(chain.read).toHaveBeenCalledTimes(1)
     })
   })
 

@@ -184,6 +184,9 @@ describe('ending the sign-ins of a person', () => {
     expect(events).toMatchObject([{ actor_id: boss.userId, resource_id: first.userId }])
     // The number of ended sign-ins, and no other data.
     expect(events.map((e) => Object.values(e.metadata ?? {}))).toEqual([[2]])
+    // Nothing is left to end: the call succeeds and records no second event.
+    expect((await endSignIns(boss.client, first.userId)).error).toBeNull()
+    expect(await endedEvents(first.userId)).toHaveLength(1)
 
     expect(await readRow(withToken(first.token), first.userId)).toMatchObject(ENDED)
     expect(await readRow(withToken(second.token), second.userId)).toMatchObject(ENDED)

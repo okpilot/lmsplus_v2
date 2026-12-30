@@ -81,19 +81,24 @@ beforeEach(() => {
 })
 
 describe('recordConsent', () => {
-  it('redirects to the sign-out address when the sign-in has ended', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockAuthenticatedUser()
-    mockRpc.mockResolvedValue({
-      data: null,
-      error: { code: 'sign_in_ended', message: 'not_authenticated' },
-    })
+  it.each(['terms_of_service', 'privacy_policy'])(
+    'redirects to the sign-out address when the %s record is refused for an ended sign-in',
+    async (refused) => {
+      mockAuthenticatedUser()
+      mockRpc.mockImplementation(async (_fn, args) => ({
+        data: null,
+        error:
+          args.p_document_type === refused
+            ? { code: 'sign_in_ended', message: 'not_authenticated' }
+            : null,
+      }))
 
-    await expect(recordConsent({ acceptedTos: true, acceptedPrivacy: true })).rejects.toMatchObject(
-      { digest: expect.stringContaining(';/auth/signout;') },
-    )
-    expect(mockSetConsentCookie).not.toHaveBeenCalled()
-  })
+      await expect(
+        recordConsent({ acceptedTos: true, acceptedPrivacy: true }),
+      ).rejects.toMatchObject({ digest: expect.stringContaining(';/auth/signout;') })
+      expect(mockSetConsentCookie).not.toHaveBeenCalled()
+    },
+  )
 
   describe('input validation', () => {
     it('returns failure when acceptedTos is false', async () => {

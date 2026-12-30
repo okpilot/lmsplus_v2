@@ -217,9 +217,21 @@ describe('toggleStudentStatus (app-layer integration)', () => {
     expect((await readUser(studentId)).deleted_at).toBeNull()
     await signInAs(adminAEmail, password)
     const secondAdmin = await requireAdmin()
+    // A call that fails after the ban: the database call is faked, the ban and the row are real.
+    const failingAdmin = {
+      ...secondAdmin,
+      supabase: {
+        rpc: async () => ({ error: { message: 'connection lost' } }),
+      } as unknown as typeof secondAdmin.supabase,
+    }
+    const failed = { success: false, error: 'Failed to deactivate student' }
+    expect(await deactivateStudent(studentId, failingAdmin)).toEqual(failed)
+    expect(await readAuthBan(studentId)).toBeNull()
+
     expect(await toggleStudentStatus({ id: studentId })).toEqual({ success: true })
 
     expect(await deactivateStudent(studentId, secondAdmin)).toEqual({ success: true })
+    expect(await deactivateStudent(studentId, failingAdmin)).toEqual(failed)
 
     expect((await readUser(studentId)).deleted_at).not.toBeNull()
     expect(await readAuthBan(studentId)).not.toBeNull()

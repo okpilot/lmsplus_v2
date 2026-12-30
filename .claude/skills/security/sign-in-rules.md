@@ -41,7 +41,7 @@ Sources: https://supabase.com/docs/guides/auth/server-side/creating-a-client ("N
 - Use `verifySessionUser()`, or `getSessionUser()` in render code.
 - These steps ask the sign-in service with `getUser()`: password reset, password change, data export, the sign-in return routes `/auth/callback` and `/auth/login-complete`, and the admin check. In the browser: the check after a failed quiz save (`classify-failure.ts`).
 - The two password forms behind a gate redirect use a stronger check. The reset form asks the sign-in service. The set-password form takes the user from its own one-time link check (`verifyOtp`).
-- The database refuses the token of an ended sign-in at the next request, and a block ends the sign-ins of the person (`api_guard.check_request`). Known limit (Decision 136): a withdrawn signing key is trusted until the next release.
+- The database refuses the token of an ended sign-in at the next request, and a deactivation ends the sign-ins of the person (`api_guard.check_request`). Known limit (Decision 136): a withdrawn signing key is trusted until the next release.
 - Review: flag `auth.getSession()` as identity in server code, and `auth.getUser()` in a step that the list above does not name.
 - Review: only the two password forms above may use a stronger identity check than the gate. A weaker check is always a finding.
 

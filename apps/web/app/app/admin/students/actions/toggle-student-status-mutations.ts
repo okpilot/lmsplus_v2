@@ -44,7 +44,23 @@ async function updateRow({ id, orgId, context, update }: StatusChange): Promise<
   return !error && !!data?.length
 }
 
-async function rollBackBan({ id, context, rollbackBan }: StatusChange): Promise<void> {
+/** True when another admin has deactivated the person, or when the row cannot be read. */
+async function mustKeepBan({ id, orgId, context }: StatusChange): Promise<boolean> {
+  if (context !== 'deactivateStudent') return false
+  // Reads a deactivated person too: docs/security.md §15 (k).
+  const { data, error } = await adminClient
+    .from('users')
+    .select('deleted_at')
+    .eq('id', id)
+    .eq('organization_id', orgId)
+    .single<{ deleted_at: string | null }>()
+  if (error) console.error(`[${context}] Read before rollback failed, ban kept:`, id, error.message)
+  return !!error || data.deleted_at !== null
+}
+
+async function rollBackBan(change: StatusChange): Promise<void> {
+  if (await mustKeepBan(change)) return
+  const { id, context, rollbackBan } = change
   const { error } = await adminClient.auth.admin.updateUserById(id, { ban_duration: rollbackBan })
   if (!error) return
   console.error(
@@ -58,7 +74,8 @@ async function rollBackBan({ id, context, rollbackBan }: StatusChange): Promise<
  * Shared status flip: set the auth ban, end the sign-ins on a deactivation, then write the
  * soft-delete column. The ban comes first, so no new sign-in can start in between. If a later step
  * fails (error or zero rows), the ban is rolled back so auth state and the profile row do not
- * diverge; ended sign-ins stay ended. Best-effort rollback failures are logged.
+ * diverge; ended sign-ins stay ended. The ban of a deactivation stays when another admin has
+ * deactivated the person, or when the row cannot be read. Best-effort rollback failures are logged.
  */
 async function applyStatusChange(change: StatusChange): Promise<ActionResult> {
   const { id, context, ban, failureMessage } = change

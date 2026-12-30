@@ -17,6 +17,7 @@ const NOT_OVERDUE = 'session is not overdue'
 const CANNOT_CLOSE = 'Your exam cannot be closed here. Contact your invigilator.'
 const KNOWN_ERRORS: Record<string, string> = {
   'not authenticated': SIGN_IN,
+  not_authenticated: SIGN_IN,
   [INACTIVE]: START_INTERNAL_EXAM_ERROR_MESSAGES[INACTIVE] ?? '',
   [NOT_OVERDUE]: 'Your time is not over yet. Try again in a few seconds.',
   'session is not an exam': CANNOT_CLOSE,
