@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
@@ -50,6 +50,10 @@ const MOCK_PAYLOAD = {
 }
 
 // ---- Tests ----------------------------------------------------------------
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -112,8 +116,6 @@ describe('DataExportCard', () => {
           expect(mockToastSuccess).toHaveBeenCalledWith('Data exported successfully')
         })
         expect(downloads).toEqual(['lmsplus-data-export-2026-03-27.json'])
-        append.mockRestore()
-        vi.useRealTimers()
       } finally {
         createElementSpy.mockRestore()
       }

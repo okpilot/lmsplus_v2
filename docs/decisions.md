@@ -414,4 +414,4 @@
 ## 421 — 2026-12-29 — The actions for ticked rows stand in the title row of the table, not in a floating bar (product owner's yes, 2026-12-29). Amends 208. #2017
 ## 422 — 2026-12-29 — A control that can do nothing now is left out, or the screen shows the fact in its place; the line with the save state is only on a screen on which a person can change data (product owner's yes, 2026-12-29). Amends 381, 382. #2017
 ## 423 — 2026-12-30 — The exam countdown and the quiz timer show the server time: an answer of the server plus the seconds on the stopwatch of the page. The date and time of the browser are never used. A session without a start counts from the first server time after the page opens. Amends 226. #1405 Amended by 424.
-## 424 — 2026-12-30 — Each time in the whole app comes from the server and is shown in UTC. The date and time of the browser are never used. The one exception is the pause between two automatic reloads of an old version. Amends 423. #1405
+## 424 — 2026-12-30 — Each time in the whole app comes from the server and is shown in UTC. The date and time of the browser are never used. Amends 423. #1405

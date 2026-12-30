@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
@@ -73,6 +73,10 @@ const MOCK_PAYLOAD = {
 
 // ---- Tests ----------------------------------------------------------------
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 beforeEach(() => {
   vi.resetAllMocks()
 })
@@ -127,8 +131,6 @@ describe('ExportStudentDialog', () => {
         expect(mockOnOpenChange).toHaveBeenCalledWith(false)
       })
       expect(downloads).toEqual(['student-export-jane-2026-03-27.json'])
-      append.mockRestore()
-      vi.useRealTimers()
     })
 
     it('shows a warning toast (not success) but still closes when the export is incomplete', async () => {

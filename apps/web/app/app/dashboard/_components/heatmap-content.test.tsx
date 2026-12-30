@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { notFound, redirect } from 'next/navigation'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HeatmapContent } from './heatmap-content'
 
 const { mockGetDailyActivity } = vi.hoisted(() => ({
@@ -19,6 +19,10 @@ vi.mock('./activity-heatmap', () => ({
 }))
 
 describe('HeatmapContent', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   beforeEach(() => {
     vi.resetAllMocks()
   })
@@ -50,7 +54,6 @@ describe('HeatmapContent', () => {
     mockGetDailyActivity.mockResolvedValue([])
 
     render(await HeatmapContent())
-    vi.useRealTimers()
 
     expect(screen.getByTestId('activity-heatmap')).toHaveAttribute('data-today', '2026-12-23')
   })

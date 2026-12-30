@@ -16,8 +16,6 @@ import { isClientFile, loadedFrom, problem } from './result-analysis'
 
 /** `<path>` or `<path>:<function>`, with the reason. Each one must have a match. */
 const EXCEPTIONS = {
-  'apps/web/lib/stale-deployment.ts':
-    'the pause between two automatic reloads must survive a reload, and no user sees it',
   'packages/db/src/schema.ts:maxDateOfBirth': 'only the schemas of the server call it',
 }
 
