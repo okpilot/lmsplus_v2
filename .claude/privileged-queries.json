@@ -444,14 +444,14 @@
     },
     {
       "file": "apps/web/app/app/admin/students/actions/toggle-student-status.ts",
-      "function": "toggleStudentStatus",
+      "function": "findStudent",
       "table": "users",
       "command": "select",
       "filters": ["eq('id', id)", "eq('organization_id', organizationId)"]
     },
     {
       "file": "apps/web/app/app/admin/students/actions/toggle-student-status.ts",
-      "function": "toggleStudentStatus",
+      "function": "writeStatus",
       "table": "users",
       "command": "update",
       "values": "deactivate ? { deleted_at: new Date().toISOString(), deleted_by: userId } : { deleted_at: null, deleted_by: null }",

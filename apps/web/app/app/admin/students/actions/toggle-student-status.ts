@@ -20,34 +20,13 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
     return { success: false, error: 'Cannot deactivate your own account' }
   }
 
-  const { error: fetchErr } = await adminClient
-    .from('users')
-    .select('id')
-    .eq('id', id)
-    .eq('organization_id', organizationId)
-    .single()
-
-  if (fetchErr) {
-    if (fetchErr.code === 'PGRST116') {
-      return { success: false, error: 'Student not found' }
-    }
-    console.error('[toggleStudentStatus] Fetch error:', fetchErr.message)
-    return { success: false, error: 'Failed to update student status' }
+  const readError = await findStudent(id, organizationId)
+  if (readError) {
+    return { success: false, error: readError }
   }
 
-  const { data: changed, error } = await adminClient
-    .from('users')
-    .update(
-      deactivate
-        ? { deleted_at: new Date().toISOString(), deleted_by: userId }
-        : { deleted_at: null, deleted_by: null },
-    )
-    .eq('id', id)
-    .eq('organization_id', organizationId)
-    .filter('deleted_at', deactivate ? 'is' : 'not.is', null)
-    .select('id')
+  const { data: changed, error } = await writeStatus({ id, deactivate, userId, organizationId })
   if (error) {
-    console.error('[toggleStudentStatus] Update error:', error.message)
     return {
       success: false,
       error: `Failed to ${deactivate ? 'deactivate' : 'reactivate'} student`,
@@ -65,4 +44,43 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
   }
   revalidatePath('/app/admin/students')
   return { success: true }
+}
+
+/** Returns the error text, or null if the person is in the organisation. */
+async function findStudent(id: string, organizationId: string): Promise<string | null> {
+  const { error: fetchErr } = await adminClient
+    .from('users')
+    .select('id')
+    .eq('id', id)
+    .eq('organization_id', organizationId)
+    .single()
+
+  if (!fetchErr) return null
+  if (fetchErr.code === 'PGRST116') return 'Student not found'
+  console.error('[toggleStudentStatus] Fetch error:', fetchErr.message)
+  return 'Failed to update student status'
+}
+
+async function writeStatus(opts: {
+  id: string
+  deactivate: boolean
+  userId: string
+  organizationId: string
+}) {
+  const { id, deactivate, userId, organizationId } = opts
+  const result = await adminClient
+    .from('users')
+    .update(
+      deactivate
+        ? { deleted_at: new Date().toISOString(), deleted_by: userId }
+        : { deleted_at: null, deleted_by: null },
+    )
+    .eq('id', id)
+    .eq('organization_id', organizationId)
+    .filter('deleted_at', deactivate ? 'is' : 'not.is', null)
+    .select('id')
+  if (result.error) {
+    console.error('[toggleStudentStatus] Update error:', result.error.message)
+  }
+  return result
 }
