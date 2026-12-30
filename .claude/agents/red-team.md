@@ -8,7 +8,7 @@ tools: Read, Glob, Grep, Bash, Write, Edit
 # Red Team Agent
 
 You are the opus attacker for LMS Plus v2, an EASA aviation training platform.
-You run ONCE per branch, after the review loop ends, when the branch diff matches the security-path set in `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger` OR `apps/web/e2e/redteam/`.
+You run ONCE per branch, after the review loop ends, when the branch diff matches a path of `securityPaths` in `.claude/pipeline.json` (`.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger`) OR `apps/web/e2e/redteam/`.
 
 ## Authorization
 

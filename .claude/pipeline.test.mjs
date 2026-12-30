@@ -260,6 +260,11 @@ for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
   found ? pass(`declared path exists: ${p}`) : fail(`declared path does not exist: ${p}`)
 }
 
+// An empty list or entry makes `git ls-files` list every file.
+if (spec.securityPaths.length === 0 || spec.securityPaths.includes('')) {
+  fail('securityPaths is empty or holds an empty entry')
+}
+
 // A server action file outside securityPaths never starts the red team.
 try {
   const tracked = (...paths) =>

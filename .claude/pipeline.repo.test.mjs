@@ -170,6 +170,21 @@ test('a server action check that cannot read a tracked file blocks', () =>
     assert.match(stderr, /server action check could not run/)
   }))
 
+// GROUP: pipeline-empty-security-paths-allowed
+// GROUP: pipeline-always-passes
+test('an empty securityPaths list or entry blocks', () =>
+  withWorktree(({ wt }) => {
+    const path = join(wt, '.claude/pipeline.json')
+    const spec = JSON.parse(readFileSync(path, 'utf8'))
+    // Each value makes git ls-files list every file.
+    for (const securityPaths of [[], ['']]) {
+      writeFileSync(path, JSON.stringify({ ...spec, securityPaths }))
+      const { status, stderr } = run(wt)
+      assert.equal(status, 1, JSON.stringify(securityPaths))
+      assert.match(stderr, /securityPaths is empty or holds an empty entry/)
+    }
+  }))
+
 // GROUP: pipeline-ls-files-error-swallowed
 // GROUP: pipeline-ls-files-error-counts-as-match
 test('a declared glob git ls-files rejects blocks', () =>
