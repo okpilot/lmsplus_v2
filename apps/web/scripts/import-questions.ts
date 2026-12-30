@@ -308,10 +308,7 @@ async function uploadImage(
     upsert: true,
   })
 
-  if (error) {
-    console.warn(`  WARNING: Upload failed for ${filename}: ${error.message}`)
-    return filename
-  }
+  if (error) throw new Error(`Upload failed for ${filename}: ${error.message}`)
 
   const { data } = db.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath)
   return data.publicUrl

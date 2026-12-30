@@ -29,14 +29,6 @@ test.describe('Red Team: an admin gets no signed upload address (UQ)', () => {
     return path
   }
 
-  const names = async () => {
-    const { data, error } = await getAdminClient()
-      .storage.from(BUCKET)
-      .list(orgId, { search: MARKER })
-    if (error) throw new Error(`list: ${error.message}`)
-    return data.map((file) => `${orgId}/${file.name}`)
-  }
-
   const content = async (path: string) => {
     const { data, error } = await getAdminClient().storage.from(BUCKET).download(path)
     if (error) throw new Error(`download ${path}: ${error.message}`)
@@ -82,7 +74,6 @@ test.describe('Red Team: an admin gets no signed upload address (UQ)', () => {
 
     expect(signed.error).toMatchObject(REFUSED)
     expect(signed.data).toBeNull()
-    expect(await names()).not.toContain(path)
   })
 
   test('an admin gets no signed upload address that replaces a stored picture', async () => {

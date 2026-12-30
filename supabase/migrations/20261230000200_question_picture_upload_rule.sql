@@ -1,6 +1,6 @@
 -- The row rules allow an admin only a normal upload of a question picture.
 -- storage.operation() is the name the storage service gives to the kind of the request.
--- https://supabase.com/docs/guides/storage/schema/helper-functions
+-- https://supabase.com/docs/guides/storage/security/permissions
 
 DROP POLICY IF EXISTS question_images_admin_insert ON storage.objects;
 

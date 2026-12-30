@@ -174,3 +174,54 @@ describe('a signed-in admin and the question pictures of the own organisation', 
     expect(refused).toEqual({ status: 403, stored: null })
   })
 })
+
+/** The stored size in bytes, or null when the store has no such file. */
+async function storedSize(path: string): Promise<number | null> {
+  const [folder, name] = path.split('/')
+  const found = await service.storage.from(BUCKET).list(folder, { search: name })
+  if (found.error) throw new Error(`list: ${found.error.message}`)
+  const file = found.data.find((entry) => entry.name === name)
+  return file ? (file.metadata?.size ?? null) : null
+}
+
+/** Upload a new file of this type and size. The type of the Blob is the type that is sent. */
+async function uploadFile(client: SupabaseClient, type: string, size: number) {
+  const path = newPath()
+  const file = new Blob([new Uint8Array(size)], { type })
+  const { error } = await client.storage.from(BUCKET).upload(path, file, { contentType: type })
+  return { error, stored: await storedSize(path) }
+}
+
+const TWO_MB = 2_097_152
+const WRONG_TYPE = { message: expect.stringContaining('mime type') }
+const TOO_LARGE = { message: expect.stringContaining('maximum allowed size') }
+
+describe('the file limits of the question picture store', () => {
+  // The controls of the refusals below.
+  it.each([
+    ['a PNG', 'image/png', 64],
+    ['a JPEG', 'image/jpeg', 64],
+    ['a WebP', 'image/webp', 64],
+    ['a picture of exactly 2 MB', 'image/png', TWO_MB],
+  ])('stores %s from an admin', async (_name, type, size) => {
+    expect(await uploadFile(orgAdmin, type, size)).toEqual({ error: null, stored: size })
+  })
+
+  it.each([
+    ['an SVG file', 'image/svg+xml', 64, WRONG_TYPE],
+    ['an HTML file', 'text/html', 64, WRONG_TYPE],
+    ['a picture of 2 MB plus one byte', 'image/png', TWO_MB + 1, TOO_LARGE],
+  ])('refuses %s from an admin and stores nothing', async (_name, type, size, reason) => {
+    const refused = await uploadFile(orgAdmin, type, size)
+
+    expect(refused.error).toMatchObject(reason)
+    expect(refused.stored).toBeNull()
+  })
+
+  it('refuses an SVG file with the privileged key too', async () => {
+    const refused = await uploadFile(service, 'image/svg+xml', 64)
+
+    expect(refused.error).toMatchObject(WRONG_TYPE)
+    expect(refused.stored).toBeNull()
+  })
+})
