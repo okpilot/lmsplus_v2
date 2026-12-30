@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
+import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
 import { safeNextPath } from '@/lib/auth/safe-next-path'
 import { acceptedVersions } from '@/lib/consent/accepted-versions'
 import { setConsentCookie } from '@/lib/consent/consent-cookie'
@@ -9,7 +10,14 @@ export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient()
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser()
+  if (authError && !isSessionExpiredAuthError(authError))
+    console.error(
+      '[login-complete] getUser failed:',
+      authError.code ?? authError.name,
+      authError.status,
+    )
   if (!user) return NextResponse.redirect(new URL('/', request.url))
 
   const next = safeNextPath(new URL(request.url).searchParams.get('next'))

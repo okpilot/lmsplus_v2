@@ -1,3 +1,8 @@
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+} from '@supabase/supabase-js'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET } from './route'
@@ -47,8 +52,12 @@ describe('GET /auth/login-complete', () => {
     vi.clearAllMocks()
   })
 
-  it('redirects to login when no session exists', async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } })
+  it.each([
+    ['there is no session', new AuthSessionMissingError()],
+    ['the session has ended', new AuthApiError('Session expired', 403, 'session_expired')],
+  ])('redirects to login without a log line when %s', async (_case, error) => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockGetUser.mockResolvedValue({ data: { user: null }, error })
 
     const response = await GET(makeRequest('http://localhost:3000/auth/login-complete'))
 
@@ -57,6 +66,35 @@ describe('GET /auth/login-complete', () => {
     expect(location.pathname).toBe('/')
     expect(location.search).toBe('')
     expect(mockRpcHelper).not.toHaveBeenCalled()
+    expect(consoleSpy).not.toHaveBeenCalled()
+    consoleSpy.mockRestore()
+  })
+
+  it.each([
+    [
+      'the sign-in service fails',
+      new AuthRetryableFetchError('fetch failed', 0),
+      'AuthRetryableFetchError',
+    ],
+    ['the session is forged', new AuthApiError('bad kid\nforged line', 403, 'bad_jwt'), 'bad_jwt'],
+  ])('redirects to login and logs no text of the request when %s', async (_case, error, logged) => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockGetUser.mockResolvedValue({
+      data: { user: null },
+      error,
+    })
+
+    const response = await GET(makeRequest('http://localhost:3000/auth/login-complete'))
+
+    expect(response.status).toBe(307)
+    const location = new URL(response.headers.get('location') ?? '')
+    expect(location.pathname).toBe('/')
+    expect(location.search).toBe('')
+    expect(mockRpcHelper).not.toHaveBeenCalled()
+    expect(consoleSpy.mock.calls).toEqual([
+      ['[login-complete] getUser failed:', logged, error.status],
+    ])
+    consoleSpy.mockRestore()
   })
 
   it('redirects to /app/dashboard when consent is satisfied', async () => {

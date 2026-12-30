@@ -1,3 +1,4 @@
+import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetClaims, mockGetUser } = vi.hoisted(() => ({
@@ -115,16 +116,19 @@ describe('verifySessionUser', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  it('returns null and logs without a user lookup when claims verification errors', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    mockGetClaims.mockResolvedValue({ data: null, error: new Error('Invalid JWT signature') })
-    await expect(verify()).resolves.toBeNull()
-    expect(spy).toHaveBeenCalledWith(
-      '[verifySessionUser] getClaims failed:',
-      'Invalid JWT signature',
-    )
-    expect(mockGetUser).not.toHaveBeenCalled()
-  })
+  it.each([
+    [new AuthApiError('text of the request\nsecond line', 403, 'bad_jwt'), 'bad_jwt', 403],
+    [new AuthRetryableFetchError('fetch failed', 0), 'AuthRetryableFetchError', 0],
+  ])(
+    'returns null and logs the code or the name of the error, not its message (case %#)',
+    async (error, logged, status) => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mockGetClaims.mockResolvedValue({ data: null, error })
+      await expect(verify()).resolves.toBeNull()
+      expect(spy.mock.calls).toEqual([['[verifySessionUser] getClaims failed:', logged, status]])
+      expect(mockGetUser).not.toHaveBeenCalled()
+    },
+  )
 
   it('returns null and logs without a user lookup when claims verification throws', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
