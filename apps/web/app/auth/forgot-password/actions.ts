@@ -15,7 +15,7 @@ import { withMinimumDuration } from '@/lib/utils/with-minimum-duration'
 
 // Auth lowercases addresses; users.email keeps the admin's original casing, so
 // normalise the input and look it up case-insensitively.
-const EmailSchema = z.string().trim().toLowerCase().email()
+const EmailSchema = z.string().trim().toLowerCase().email().max(254)
 
 const RequestRecoveryCodeSchema = z.object({ email: EmailSchema })
 

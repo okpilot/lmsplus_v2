@@ -469,3 +469,20 @@ describe('the name in a student form', () => {
     expect(CreateStudentSchema.safeParse(create).success).toBe(false)
   })
 })
+
+describe('the e-mail address of a new student', () => {
+  const create = { full_name: 'Jane', role: 'student' as const, date_of_birth: '1990-05-04' }
+  // '@example.com' is 12 characters.
+  const addressOf254 = `${'a'.repeat(242)}@example.com`
+  const addressOf255 = `${'a'.repeat(243)}@example.com`
+
+  it('accepts 254 characters and refuses 255', () => {
+    expect(CreateStudentSchema.safeParse({ ...create, email: addressOf254 }).success).toBe(true)
+
+    const result = CreateStudentSchema.safeParse({ ...create, email: addressOf255 })
+
+    expect(result.error?.issues ?? []).toContainEqual(
+      expect.objectContaining({ code: 'too_big', path: ['email'] }),
+    )
+  })
+})

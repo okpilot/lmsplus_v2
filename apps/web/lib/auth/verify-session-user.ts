@@ -22,7 +22,11 @@ export async function verifySessionUser(supabase: AuthClient): Promise<SessionUs
       ? supabase.auth.getClaims(undefined, { jwks: BUILD_JWKS })
       : supabase.auth.getClaims())
     if (claimsError) {
-      console.error('[verifySessionUser] getClaims failed:', claimsError.message)
+      console.error(
+        '[verifySessionUser] getClaims failed:',
+        claimsError.code ?? claimsError.name,
+        claimsError.status,
+      )
       return null
     }
     if (!verified) return null

@@ -117,7 +117,7 @@ export const DateOfBirthSchema = z.iso
 
 export const CreateStudentSchema = z
   .object({
-    email: z.email(),
+    email: z.email().max(254),
     full_name: z.string().trim().min(1).max(200),
     role: z.enum(['student', 'instructor']),
     course_ids: z.array(z.uuid()).max(20).default([]),
