@@ -250,3 +250,6 @@ export const E2E_REDTEAM_OVERDUE_RT_MARKER = '[E2E_REDTEAM_OVERDUE_RT]'
 
 // server-action-discard-taken-over.spec.ts (Vectors UG, UH, UI, #1759): fixture quiz_sessions, `config.e2e_marker`.
 export const E2E_REDTEAM_DISCARD_DEVICE_MARKER = '[E2E_REDTEAM_DISCARD_DEVICE]'
+
+// question-picture-signed-upload.spec.ts (Vector UQ, #2397): file name prefix in `question-images`.
+export const E2E_REDTEAM_UQ_MARKER = 'redteam-uq-'

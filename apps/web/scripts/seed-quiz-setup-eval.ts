@@ -12,6 +12,8 @@
  * Usage: cd apps/web && npx tsx scripts/seed-quiz-setup-eval.ts
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { findAuthUserIdByEmail } from './find-auth-user'
@@ -174,31 +176,19 @@ function makeQuestion(num: number, subtopicName: string) {
 }
 
 /**
- * Uploads a sample SVG to the public `question-images` bucket and returns its
+ * Uploads a fixture PNG to the public `question-images` bucket and returns its
  * Storage public URL. Same-origin (http://127.0.0.1:54321/...), so the app's CSP
  * `img-src` allows it to render AND #863's open-in-new-tab works. Idempotent via
- * upsert. The two seeded variants (question vs explanation) differ only in label.
+ * upsert.
  */
-async function uploadSampleImage(label: string, color: string): Promise<string> {
-  // Escape interpolated values so the SVG stays well-formed. Both call sites pass
-  // hardcoded literals today; this keeps the constraint explicit if a future caller
-  // ever passes a config- or user-derived string.
-  const esc = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420">
-  <rect width="640" height="420" fill="${esc(color)}"/>
-  <text x="320" y="210" font-family="sans-serif" font-size="40" fill="#ffffff"
-    text-anchor="middle" dominant-baseline="middle">${esc(label)}</text>
-</svg>`
-  const path = `eval/${label.toLowerCase().replace(/\s+/g, '-')}.svg`
+async function uploadSampleImage(file: string): Promise<string> {
+  const buf = readFileSync(resolve(__dirname, 'fixtures/quiz-setup', file))
+  const path = `eval/${file}`
   const { error } = await db.storage
     .from('question-images')
-    .upload(path, new Blob([svg], { type: 'image/svg+xml' }), {
-      upsert: true,
-      contentType: 'image/svg+xml',
-    })
+    .upload(path, buf, { upsert: true, contentType: 'image/png' })
   if (error) throw new Error(`Sample image upload (${path}): ${error.message}`)
-  const { data } = db.storage.from('question-images').getPublicUrl(path)
-  return data.publicUrl
+  return db.storage.from('question-images').getPublicUrl(path).data.publicUrl
 }
 
 type DraftSeed = { studentId: string; orgId: string; questionIds: string[] }
@@ -368,8 +358,8 @@ async function seed() {
   let firstSubjectQuestionIds: string[] = []
 
   // Upload the two sample images once; reuse their URLs across all image questions.
-  const questionImageUrl = await uploadSampleImage('Question image', '#1d4ed8')
-  const explanationImageUrl = await uploadSampleImage('Explanation image', '#047857')
+  const questionImageUrl = await uploadSampleImage('question-image.png')
+  const explanationImageUrl = await uploadSampleImage('explanation-image.png')
   console.log('  Uploaded sample images to question-images bucket')
 
   for (const subj of SUBJECTS) {

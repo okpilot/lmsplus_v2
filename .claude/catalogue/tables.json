@@ -3500,12 +3500,12 @@
         },
         {
           "name": "question_images_admin_insert",
-          "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
+          "file": "supabase/migrations/20261230000200_question_picture_upload_rule.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
           "roles": ["authenticated"],
-          "check": "((bucket_id = 'question-images'::text) AND ( SELECT private.sign_in_is_live() AS sign_in_is_live) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))))",
+          "check": "((bucket_id = 'question-images'::text) AND ( SELECT private.sign_in_is_live() AS sign_in_is_live) AND ( SELECT public.is_admin() AS is_admin) AND ((storage.foldername(name))[1] = ( SELECT (users.organization_id)::text AS organization_id\n   FROM public.users\n  WHERE (users.id = ( SELECT auth.uid() AS uid)))) AND (( SELECT storage.operation() AS operation) = 'storage.object.upload'::text))",
           "uses": [
             { "id": "private.sign_in_is_live" },
             { "id": "public.is_admin" },

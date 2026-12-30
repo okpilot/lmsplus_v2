@@ -1,10 +1,11 @@
 /**
  * Red Team Spec — Vector IF: direct Storage API writes to the `question-images` bucket.
- * Guards: question_images_admin_insert / _update / _delete on storage.objects (latest def
- * mig 20261017000250): bucket_id = 'question-images' AND is_admin() AND first path segment =
- * caller's organization_id. Attacks: a student writes in their own org folder; an admin writes
- * in another org's folder; a student / cross-org admin deletes or overwrites an in-org object;
- * an in-org admin moves an in-org object into another org's folder (UPDATE WITH CHECK).
+ * Guards: question_images_admin_insert / _update / _delete on storage.objects: bucket_id =
+ * 'question-images' AND a live sign-in AND is_admin() AND first path segment = caller's
+ * organization_id; for INSERT also a normal upload.
+ * Attacks: a student writes in their own org folder; an admin writes in another org's folder; a
+ * student / cross-org admin deletes or overwrites an in-org object; an in-org admin moves an
+ * in-org object into another org's folder (UPDATE WITH CHECK).
  * CONTROL: the in-org admin's upload, overwrite and delete each take effect.
  */
 
