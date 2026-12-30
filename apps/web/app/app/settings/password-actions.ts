@@ -56,7 +56,10 @@ async function finishPasswordChange(
     return { success: false, error: 'Current password is incorrect' }
   }
 
-  const { error } = await supabase.auth.updateUser({ password })
+  const { error } = await supabase.auth.updateUser({
+    password,
+    current_password: currentPassword,
+  })
   if (error) {
     console.error('[changePassword] Auth update error:', error.message)
     if (isSessionExpiredAuthError(error)) {
