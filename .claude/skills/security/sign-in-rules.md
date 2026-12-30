@@ -46,19 +46,12 @@ Sources: https://supabase.com/docs/guides/auth/server-side/creating-a-client ("N
 - Review: only the two password forms above may use a stronger identity check than the gate. A weaker check is always a finding.
 
 ### R-AUTH-04 Server endpoints check the sign-in before work
-Rule: Every server endpoint checks the sign-in before any read or write, itself or in the first helper that it calls. It may leave the check to its database function only under the four conditions below. An endpoint that a signed-out person needs is on the list of the Check. A file of server actions starts with the server directive.
+Rule: Every server endpoint checks the sign-in before any read or write, itself or in the first helper that it calls. An endpoint that a signed-out person needs is on the list of the Check. A file of server actions starts with the server directive.
 Why: Anyone on the internet can call a server endpoint directly.
 Check: new check: every exported function in a `'use server'` file reaches a sign-in check before the first `.from(` or `.rpc(`, or is on the list (#2306). The list for signed-out people: `requestRecoveryCode`, `verifyRecoveryCode`, `setPasswordFromLink`, `/auth/callback`, `/auth/reset-password/done` (it only clears a cookie), `/api/version` (no user data). Tests: the unit tests beside the actions; `apps/web/lib/auth/guard-route-request.test.ts`. `apps/web/e2e/redteam/server-action-unauthenticated.spec.ts` calls the database only.
 Derive: `git grep -lE "^'use server'" -- apps/web`
 Sources: https://nextjs.org/docs/app/guides/data-security ("treat Server Actions as reachable via direct POST requests and verify authentication and authorization inside each one"); https://nextjs.org/docs/app/guides/authentication ("verify if the user is allowed to access the Route Handler"); https://react.dev/reference/rsc/use-server (the directive is "at the very beginning")
-- A server action may leave the check to its database function only when all four conditions are true:
-  1. The action checks its input with a schema before the call.
-  2. The function is a definer function that refuses a caller with no sign-in, or a caller-rights wrapper (R-FN-02) whose private definer function does.
-  3. The answer holds no personal data, no answer key, no admin-only field and no data of another student.
-  4. A comment in the action says why this is safe.
 - The first helper that the action calls may make the check. Examples: `requireAuthUser()`, `requireAdmin()`.
-- Example of the comment: `// Delegated auth: Zod-validated input, RPC has SECURITY DEFINER + auth.uid(), non-sensitive response`.
-- Review: read the function in the diff or in `supabase/migrations/` for conditions 2 and 3. A condition that you cannot verify is not met.
 
 ### R-AUTH-05 Protect the sign-in return path
 Rule: The sign-in callback and the set-password step check the account before they send the user into the app. If that check fails after a sign-in session exists, they sign the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.

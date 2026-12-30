@@ -1,6 +1,5 @@
-'use server'
-
 import { createServerSupabaseClient } from '@repo/db/server'
+import { requireAuthUser } from '@/lib/auth/require-auth-user'
 import type { SubjectOption, TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
 import { getVfrRtExamQuestionCount } from '@/lib/queries/vfr-rt-exam-question-count'
 import { fetchExamSubjectsOrEmpty, fetchTopicsOrNull } from './rt-subject-reads'
@@ -45,6 +44,7 @@ async function fetchRtSubjectId(): Promise<string | null> {
  * failure (non-critical — the form shows a retry alert).
  */
 export async function getRtSubjectData(): Promise<RtSubjectData | null> {
+  await requireAuthUser()
   const [id, examSubjects] = await Promise.all([fetchRtSubjectId(), fetchExamSubjectsOrEmpty()])
   if (id === null) return null
   const available = examSubjects.some((s) => s.id === id)

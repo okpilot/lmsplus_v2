@@ -3,18 +3,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ------------------------------------------------------------------
 
-const { mockGetUser, mockUpdateUser, mockSignOut, mockClearMarker, mockRecordAuthEvent } =
-  vi.hoisted(() => ({
-    mockGetUser: vi.fn(),
-    mockUpdateUser: vi.fn(),
-    mockSignOut: vi.fn(),
-    mockClearMarker: vi.fn(),
-    mockRecordAuthEvent: vi.fn(),
-  }))
+const {
+  mockGetUser,
+  mockGetClaims,
+  mockUpdateUser,
+  mockSignOut,
+  mockClearMarker,
+  mockRecordAuthEvent,
+} = vi.hoisted(() => ({
+  mockGetUser: vi.fn(),
+  mockGetClaims: vi.fn(),
+  mockUpdateUser: vi.fn(),
+  mockSignOut: vi.fn(),
+  mockClearMarker: vi.fn(),
+  mockRecordAuthEvent: vi.fn(),
+}))
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
-    auth: { getUser: mockGetUser, updateUser: mockUpdateUser, signOut: mockSignOut },
+    auth: {
+      getUser: mockGetUser,
+      getClaims: mockGetClaims,
+      updateUser: mockUpdateUser,
+      signOut: mockSignOut,
+    },
   }),
 }))
 
@@ -35,6 +47,19 @@ import { resetOwnPassword } from './actions'
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000002'
 const validInput = { password: 'newpassword123', confirmPassword: 'newpassword123' }
 
+function mockSignInMethod(method: 'otp' | 'password') {
+  mockGetClaims.mockResolvedValue({
+    data: {
+      claims: {
+        sub: USER_ID,
+        role: 'authenticated',
+        amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }],
+      },
+    },
+    error: null,
+  })
+}
+
 function mockAuthenticatedUser() {
   mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null })
 }
@@ -44,6 +69,7 @@ beforeEach(() => {
   mockSignOut.mockResolvedValue({})
   mockRecordAuthEvent.mockResolvedValue(undefined)
   mockClearMarker.mockResolvedValue(undefined)
+  mockSignInMethod('otp')
 })
 
 describe('resetOwnPassword', () => {
@@ -89,6 +115,24 @@ describe('resetOwnPassword', () => {
       expect(result.ok).toBe(false)
       if (result.ok) return
       expect(result.isSessionMissing).toBe(true)
+    })
+  })
+
+  describe('sign-in that is not a recovery sign-in', () => {
+    it('refuses a password sign-in and leaves the password unchanged', async () => {
+      mockAuthenticatedUser()
+      mockSignInMethod('password')
+      mockUpdateUser.mockResolvedValue({ error: null })
+
+      const result = await resetOwnPassword(validInput)
+
+      expect(result).toEqual({
+        ok: false,
+        isSessionMissing: true,
+        message: 'Your reset session has expired. Please request a new code.',
+      })
+      expect(mockUpdateUser).not.toHaveBeenCalled()
+      expect(mockClearMarker).not.toHaveBeenCalled()
     })
   })
 

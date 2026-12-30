@@ -184,8 +184,8 @@ Fix: Add the same `for (const cookie of response.cookies.getAll())` loop.
 
 [ISSUE] apps/web/app/app/<feature>/actions/<action>.ts:<line> — no auth check before RPC call
 `<action>` calls `supabase.rpc('<rpc>')` without first
-verifying `auth.uid()` is non-null. The RPC has its own auth check, but the action
-does not meet the four conditions of R-AUTH-04: its answer holds personal data.
+verifying `auth.uid()` is non-null. The RPC has its own auth check, but R-AUTH-04
+asks for a sign-in check before the call.
 EVIDENCE: `git show <branch>:<the file> | sed -n '<range>p'` -> no `verifySessionUser` before the `.rpc(` call.
 Fix: Add `if (!(await verifySessionUser(supabase))) return { success: false, error: SIGN_IN }` before the RPC call.
 

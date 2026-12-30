@@ -22,7 +22,7 @@ Route Handler. Facts of single handlers: docs/security.md Route Handler reads. E
 ## `apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts` (excluding `*.test.ts`)
 
 Server Action file. Enforce:
-- R-AUTH-04, sign-in check (`.claude/skills/security/sign-in-rules.md`): CRITICAL. SUGGESTION when only the comment of condition 4 is missing.
+- R-AUTH-04, sign-in check (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
 - R-INPUT-01, input check (`.claude/skills/security/input-rules.md`): CRITICAL.
 - R-AUTH-03, identity (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
 - R-AUTH-02, role check (`.claude/skills/security/sign-in-rules.md`): CRITICAL.

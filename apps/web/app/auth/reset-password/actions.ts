@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from '@repo/db/server'
 import { recordOwnPasswordSet } from '@/lib/auth/finish-self-password-change'
+import { isRecoverySignIn } from '@/lib/auth/is-recovery-sign-in'
 import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
 
@@ -23,7 +24,7 @@ export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordRe
     data: { user },
     error: authError,
   } = await supabase.auth.getUser()
-  if (authError || !user) {
+  if (authError || !user || !(await isRecoverySignIn(supabase))) {
     return {
       ok: false,
       isSessionMissing: true,

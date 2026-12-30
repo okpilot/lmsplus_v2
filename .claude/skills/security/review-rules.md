@@ -45,7 +45,6 @@ Check: new check: a test that each output format of a security agent allows the 
 Derive: none
 Sources: `CLAUDE.md` RULE 00 point 2 ("If you cannot, write "not verified""); Decision 388
 - "Outside the repo" means a setting of a vendor, a production value or a legal fact. A fact that a file can answer is read, not marked.
-- A migration that the auditor cannot verify stays HIGH (R-AUTH-04).
 - A red-team run with the verdict INCONCLUSIVE is not this mark. It is run again or goes to the product owner.
 - The product owner gets each marked finding in the hand-off of the push.
 
