@@ -25,8 +25,11 @@ export function sessionDeadlineMs(
   return startedMs + (effectiveLimitSeconds(limit, extra) + SESSION_GRACE_SECONDS) * 1000
 }
 
-export function isSessionOverdue(startedAt: string, limit: number, extra = 0): boolean {
+type SessionTimes = { startedAt: string; limit: number; extra?: number }
+
+/** `now` is the time of the server in ms. */
+export function isSessionOverdue({ startedAt, limit, extra }: SessionTimes, now: number): boolean {
   if (limit <= 0) return false
   const deadline = sessionDeadlineMs(startedAt, limit, extra)
-  return deadline !== null && Date.now() > deadline
+  return deadline !== null && now > deadline
 }

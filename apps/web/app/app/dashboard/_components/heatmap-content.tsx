@@ -10,5 +10,5 @@ export async function HeatmapContent() {
     unstable_rethrow(error)
     // degrade gracefully — heatmap renders empty rather than crashing the boundary
   }
-  return <ActivityHeatmap data={daily} />
+  return <ActivityHeatmap today={new Date().toISOString().slice(0, 10)} data={daily} />
 }

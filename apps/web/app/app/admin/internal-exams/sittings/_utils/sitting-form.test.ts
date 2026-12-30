@@ -25,15 +25,13 @@ const values = {
 beforeEach(() => vi.resetAllMocks())
 
 describe('defaultWhen', () => {
-  it('is tomorrow 09:00 UTC in datetime-local form', () => {
-    expect(defaultWhen()).toMatch(/^\d{4}-\d{2}-\d{2}T09:00$/)
-  })
-
-  it('rolls over the month and year boundary', () => {
-    vi.useFakeTimers()
+  it.each([
+    ['the next day', '2026-11-20T00:00:00.000Z', '2026-11-21T09:00'],
+    ['over the month and year boundary', '2026-12-31T23:30:00.000Z', '2027-01-01T09:00'],
+  ])("is 09:00 UTC of %s after the server's time", (_what, now, expected) => {
+    vi.useFakeTimers({ now: new Date('2030-06-15T12:00:00.000Z'), toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date('2026-12-31T23:30:00.000Z'))
-      expect(defaultWhen()).toBe('2027-01-01T09:00')
+      expect(defaultWhen(Date.parse(now))).toBe(expected)
     } finally {
       vi.useRealTimers()
     }

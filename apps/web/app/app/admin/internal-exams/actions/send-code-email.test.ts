@@ -53,12 +53,14 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 
 describe('sendInternalExamCodeEmail', () => {
   it('sends the email and records the audit event on success', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T09:05:00Z'), toFake: ['Date'] })
     mockAdmin()
     mockGetCode.mockResolvedValue(activePayload())
     mockSendEmail.mockResolvedValue({ ok: true })
@@ -66,7 +68,7 @@ describe('sendInternalExamCodeEmail', () => {
 
     const result = await sendInternalExamCodeEmail(VALID_INPUT)
 
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ success: true, emailedAt: '2026-12-23T09:05:00.000Z' })
     expect(mockSendEmail).toHaveBeenCalledTimes(1)
     expect(mockRpc.mock.contexts[0]).toBe(SUPABASE)
     expect(mockRpc).toHaveBeenCalledWith('record_internal_exam_code_emailed', {
@@ -140,6 +142,7 @@ describe('sendInternalExamCodeEmail', () => {
   })
 
   it('still succeeds and logs when the audit RPC returns an error (best-effort)', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T09:05:00Z'), toFake: ['Date'] })
     mockAdmin()
     mockGetCode.mockResolvedValue(activePayload())
     mockSendEmail.mockResolvedValue({ ok: true })
@@ -148,7 +151,7 @@ describe('sendInternalExamCodeEmail', () => {
 
     const result = await sendInternalExamCodeEmail(VALID_INPUT)
 
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ success: true, emailedAt: '2026-12-23T09:05:00.000Z' })
     expect(errorSpy).toHaveBeenCalledWith(
       '[sendInternalExamCodeEmail] Audit event failed:',
       'audit boom',
@@ -207,7 +210,7 @@ describe('sendInternalExamCodeEmail sitting codes', () => {
 
     const result = await sendInternalExamCodeEmail(VALID_INPUT)
 
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ success: true, emailedAt: expect.any(String) })
     const arg = mockSendEmail.mock.calls[0]?.[0] as { to: string; subject: string; text: string }
     expect(arg.to).toBe('alice@example.com')
     expect(arg.subject).toMatch(/^Your access code: Meteorology internal exam, /)

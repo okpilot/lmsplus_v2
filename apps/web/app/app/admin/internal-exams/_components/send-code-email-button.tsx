@@ -9,19 +9,17 @@ import { CodeSentAt } from './code-sent-at'
 type Props = Readonly<{ codeId: string; emailedAt: string | null; disabled?: boolean }>
 
 export function SendCodeEmailButton({ codeId, emailedAt, disabled = false }: Readonly<Props>) {
-  // Optimistic-only: the server-stamped `emailedAt` prop wins once revalidation
-  // refreshes the row, so a re-render replaces the client clock with the real
-  // emailed_at (copying the prop into state once would freeze it — props-to-state).
-  const [optimisticSentAt, setOptimisticSentAt] = useState<string | null>(null)
+  // The time in the answer shows only until revalidation brings the `emailedAt` prop of the row.
+  const [answeredAt, setAnsweredAt] = useState<string | null>(null)
   const [isSending, startSending] = useTransition()
-  const sentAt = emailedAt ?? optimisticSentAt
+  const sentAt = emailedAt ?? answeredAt
 
   function handleSend() {
     startSending(async () => {
       try {
         const result = await sendInternalExamCodeEmail({ codeId })
         if (result.success) {
-          setOptimisticSentAt(new Date().toISOString())
+          setAnsweredAt(result.emailedAt)
           toast.success('Code emailed to student')
         } else {
           toast.error(result.error)

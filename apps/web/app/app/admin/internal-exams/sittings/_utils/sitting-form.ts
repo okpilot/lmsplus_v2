@@ -4,8 +4,9 @@ import { updateSitting } from '../actions/update-sitting'
 import type { SittingRow } from '../types'
 import { editChanges, type SittingFormValues } from './edit-changes'
 
-export function defaultWhen(): string {
-  const d = new Date()
+/** 09:00 UTC of the day after `now`, for a `datetime-local` input. */
+export function defaultWhen(now: number): string {
+  const d = new Date(now)
   d.setUTCDate(d.getUTCDate() + 1)
   d.setUTCHours(9, 0, 0, 0)
   return d.toISOString().slice(0, 16)

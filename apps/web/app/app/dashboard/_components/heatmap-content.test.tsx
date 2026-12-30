@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { notFound, redirect } from 'next/navigation'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HeatmapContent } from './heatmap-content'
 
 const { mockGetDailyActivity } = vi.hoisted(() => ({
@@ -13,12 +13,16 @@ vi.mock('@/lib/queries/analytics', () => ({
 
 // ActivityHeatmap is a client component — render a minimal stand-in
 vi.mock('./activity-heatmap', () => ({
-  ActivityHeatmap: ({ data }: { data: { day: string }[] }) => (
-    <div data-testid="activity-heatmap" data-count={data.length} />
+  ActivityHeatmap: ({ data, today }: { data: { day: string }[]; today?: string }) => (
+    <div data-testid="activity-heatmap" data-count={data.length} data-today={today} />
   ),
 }))
 
 describe('HeatmapContent', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   beforeEach(() => {
     vi.resetAllMocks()
   })
@@ -43,6 +47,15 @@ describe('HeatmapContent', () => {
     render(jsx)
 
     expect(screen.getByTestId('activity-heatmap')).toHaveAttribute('data-count', '0')
+  })
+
+  it('gives the calendar the day of the server in UTC', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T23:30:00Z'), toFake: ['Date'] })
+    mockGetDailyActivity.mockResolvedValue([])
+
+    render(await HeatmapContent())
+
+    expect(screen.getByTestId('activity-heatmap')).toHaveAttribute('data-today', '2026-12-23')
   })
 
   it('calls getDailyActivity with 365 days', async () => {

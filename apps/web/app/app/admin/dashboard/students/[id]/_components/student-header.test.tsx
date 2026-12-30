@@ -1,9 +1,15 @@
 import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StudentDetail } from '../../../types'
 
+// The time of the server that renders the header: two days after the default last activity.
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.useFakeTimers({ now: new Date('2026-04-08T10:00:00Z'), toFake: ['Date'] })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 // Stub next/link — we only care about rendered text/href, not routing.
@@ -21,12 +27,6 @@ vi.mock('next/link', () => ({
       {children}
     </a>
   ),
-}))
-
-// formatRelativeTime is used by StudentHeader via student-table-helpers.
-// Stub it to a deterministic string so tests aren't time-dependent.
-vi.mock('../../../_components/student-table-helpers', () => ({
-  formatRelativeTime: () => '2d ago',
 }))
 
 import { StudentHeader } from './student-header'
@@ -113,9 +113,9 @@ describe('StudentHeader', () => {
     expect(link).toHaveAttribute('href', '/app/admin/dashboard')
   })
 
-  it('renders the last-active label', () => {
+  it('shows how long ago the student was last active', () => {
     render(<StudentHeader student={makeStudent()} />)
-    expect(screen.getByText(/Last active:/)).toBeInTheDocument()
+    expect(screen.getByText('Last active: 2d ago')).toBeInTheDocument()
   })
 
   it.each([

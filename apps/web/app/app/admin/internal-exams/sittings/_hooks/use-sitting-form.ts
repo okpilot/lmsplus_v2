@@ -6,12 +6,12 @@ import { toast } from 'sonner'
 import { isoToUtcInput } from '../_components/sitting-labels'
 import { detailsSavedBanner } from '../_utils/copy'
 import type { SittingFormValues } from '../_utils/edit-changes'
-import { defaultWhen, persist, toIsoOrNull } from '../_utils/sitting-form'
+import { persist, toIsoOrNull } from '../_utils/sitting-form'
 import { SITTING_BASE, type SittingRow } from '../types'
 import { useSittingUi } from './sitting-ui-context'
 
-function useFormFields(sitting: SittingRow | undefined) {
-  const [when, setWhen] = useState(sitting ? isoToUtcInput(sitting.scheduledAt) : defaultWhen())
+function useFormFields(sitting: SittingRow | undefined, startWhen: string) {
+  const [when, setWhen] = useState(sitting ? isoToUtcInput(sitting.scheduledAt) : startWhen)
   const [mode, setMode] = useState<'remote' | 'in_person'>(sitting?.mode ?? 'remote')
   const [invigilatorId, setInvigilatorId] = useState(sitting?.invigilatorId ?? '')
   return { when, setWhen, mode, setMode, invigilatorId, setInvigilatorId }
@@ -80,10 +80,11 @@ async function runLocked(
   }
 }
 
-export function useSittingForm(sitting: SittingRow | undefined) {
+/** `startWhen`: the first value of the time field of a new sitting. */
+export function useSittingForm(sitting: SittingRow | undefined, startWhen = '') {
   const { close, setLocked, setBanner } = useSittingUi()
   const [pending, startTransition] = useTransition()
-  const fields = useFormFields(sitting)
+  const fields = useFormFields(sitting, startWhen)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState(false)
   const save = useSaveSitting(sitting, fields, { setError, setCreated })

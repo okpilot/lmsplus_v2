@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
+import { useServerToday } from '@/lib/server-clock'
 import {
   baselineAfterSend,
   baselineOf,
@@ -117,7 +118,7 @@ export function useStudentForm({ student, open, onClose }: Options) {
     })
   }
 
-  const canSubmit = canSubmitStudent(payload, !!student)
+  const canSubmit = canSubmitStudent(payload, !!student, useServerToday(open))
   return {
     values,
     change,

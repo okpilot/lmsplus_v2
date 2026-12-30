@@ -13,6 +13,8 @@ vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
 }))
 
 const SAVE_FAULT = 'Your changes were not saved. Your text is still here. Try again.'
+// The server's time of the save. The browser's clock is one day ahead of it.
+const SAVED_AT = Date.parse('2026-12-22T09:05:00Z')
 const save = vi.fn()
 const onSaved = vi.fn()
 
@@ -48,8 +50,8 @@ describe('useRetryingSave', () => {
     act(() => void result.current.submit('a'))
     expect(result.current.state).toEqual({ kind: 'saving' })
 
-    await act(async () => answer({ success: true }))
-    expect(result.current.state).toEqual({ kind: 'saved', at: Date.now() })
+    await act(async () => answer({ success: true, savedAt: SAVED_AT }))
+    expect(result.current.state).toEqual({ kind: 'saved', at: SAVED_AT })
     expect(onSaved).toHaveBeenCalledWith('a')
   })
 
@@ -57,7 +59,7 @@ describe('useRetryingSave', () => {
     save
       .mockImplementationOnce(networkFault)
       .mockImplementationOnce(networkFault)
-      .mockResolvedValue({ success: true })
+      .mockResolvedValue({ success: true, savedAt: SAVED_AT })
     const { result } = setup()
 
     await act(async () => void result.current.submit('a'))
@@ -69,7 +71,7 @@ describe('useRetryingSave', () => {
     expect(save).toHaveBeenCalledTimes(2)
     await act(async () => void (await vi.advanceTimersByTimeAsync(2000)))
     expect(save).toHaveBeenCalledTimes(3)
-    expect(result.current.state.kind).toBe('saved')
+    expect(result.current.state).toEqual({ kind: 'saved', at: SAVED_AT })
   })
 
   it('sends at once when the browser is online again', async () => {
@@ -314,8 +316,8 @@ describe('useRetryingSave', () => {
     await pass(60_000)
     expect(save).toHaveBeenCalledTimes(1)
 
-    await act(async () => answer({ success: true }))
-    expect(result.current.state).toEqual({ kind: 'saved', at: Date.now() })
+    await act(async () => answer({ success: true, savedAt: SAVED_AT }))
+    expect(result.current.state).toEqual({ kind: 'saved', at: SAVED_AT })
     expect(onSaved.mock.calls).toEqual([['a']])
   })
 

@@ -53,14 +53,9 @@ async function isAttemptOverdue(
       console.error('[getLiveInternalExamState] Session read failed:', error.message)
       return false
     }
-    if (
-      !data ||
-      typeof data.started_at !== 'string' ||
-      typeof data.time_limit_seconds !== 'number'
-    ) {
-      return false
-    }
-    return isSessionOverdue(data.started_at, data.time_limit_seconds, data.extra_seconds ?? 0)
+    const { started_at: startedAt, time_limit_seconds: limit, extra_seconds: extra } = data ?? {}
+    if (typeof startedAt !== 'string' || typeof limit !== 'number') return false
+    return isSessionOverdue({ startedAt, limit, extra: extra ?? 0 }, Date.now())
   } catch (e) {
     console.error('[getLiveInternalExamState] Session read threw:', e)
     return false

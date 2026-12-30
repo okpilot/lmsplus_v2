@@ -8,7 +8,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LoadingButton } from '@/components/ui/loading-button'
-import { DATE_OF_BIRTH_REQUIRED, NOT_SAVED, OwnIdentitySchema } from '@/lib/identity/own-identity'
+import {
+  DATE_OF_BIRTH_REQUIRED,
+  NOT_SAVED,
+  ownIdentityFormSchema,
+} from '@/lib/identity/own-identity'
+import { useServerToday } from '@/lib/server-clock'
 import { updateOwnIdentity } from '../actions'
 
 type EditNameFormProps = {
@@ -21,6 +26,7 @@ type Values = { fullName?: string; dateOfBirth?: string }
 
 function useIdentityForm({ currentName, dateOfBirth }: Readonly<EditNameFormProps>) {
   const [name, setName] = useState(currentName ?? '')
+  const today = useServerToday(dateOfBirth !== undefined)
   const [date, setDate] = useState(dateOfBirth?.current ?? '')
   // A sent field has no saved value until a success answer: a lost answer can hide a stored value.
   const [saved, setSaved] = useState<Values>({ fullName: name.trim(), dateOfBirth: date })
@@ -36,7 +42,7 @@ function useIdentityForm({ currentName, dateOfBirth }: Readonly<EditNameFormProp
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     if (dateOfBirth && !date) return refuse(DATE_OF_BIRTH_REQUIRED)
-    const parsed = OwnIdentitySchema.safeParse(changed)
+    const parsed = ownIdentityFormSchema(today).safeParse(changed)
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? NOT_SAVED)
     setSaved((prev) => ({
       fullName: 'fullName' in changed ? undefined : prev.fullName,

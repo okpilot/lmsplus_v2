@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockVerify, mockConsent, mockProfile, mockUpdate, mockResult } = vi.hoisted(() => ({
   mockVerify: vi.fn(),
@@ -19,11 +19,17 @@ vi.mock('@repo/db/server', () => ({
 import { confirmIdentity } from './confirm-identity'
 
 const DATE = '1990-05-04'
+const SERVER_NOW = Date.parse('2026-12-23T09:05:00Z')
 const NOT_SAVED = 'Your changes were not saved. Check them and try again.'
 const SAVE_FAULT = 'Your changes were not saved. Your text is still here. Try again.'
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.useFakeTimers({ now: SERVER_NOW, toFake: ['Date'] })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   mockVerify.mockResolvedValue({ id: 'u1' })
   mockConsent.mockResolvedValue('satisfied')
@@ -36,12 +42,16 @@ describe('confirmIdentity', () => {
   it('stores the typed name in place of a stored one', async () => {
     expect(await confirmIdentity({ dateOfBirth: DATE, fullName: 'Other' })).toEqual({
       success: true,
+      savedAt: SERVER_NOW,
     })
     expect(mockUpdate).toHaveBeenCalledWith({ full_name: 'Other', date_of_birth: DATE })
   })
 
   it('stores the date only, when no name is typed and one is stored', async () => {
-    expect(await confirmIdentity({ dateOfBirth: DATE })).toEqual({ success: true })
+    expect(await confirmIdentity({ dateOfBirth: DATE })).toEqual({
+      success: true,
+      savedAt: SERVER_NOW,
+    })
     expect(mockUpdate).toHaveBeenCalledWith({ date_of_birth: DATE })
   })
 

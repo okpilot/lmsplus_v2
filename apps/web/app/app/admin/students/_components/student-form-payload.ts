@@ -1,4 +1,4 @@
-import { DateOfBirthSchema } from '@repo/db/schema'
+import { isDateOfBirth } from '@repo/db/schema'
 import { sameIdSet } from '../_utils/same-id-set'
 import type { StudentRow } from '../types'
 
@@ -87,13 +87,15 @@ export function buildStudentPayload(input: PayloadInput) {
   return { ...shared, email, course_ids: courseIds }
 }
 
+/** `today` is the day of the server; null while it is not known. */
 export function canSubmitStudent(
   payload: ReturnType<typeof buildStudentPayload>,
   isEdit: boolean,
+  today: string | null,
 ): boolean {
   if (payload.full_name?.trim() === '') return false
   const date = payload.date_of_birth
-  if (date !== undefined && !DateOfBirthSchema.safeParse(date).success) return false
+  if (date !== undefined && !isDateOfBirth(date, today)) return false
   if (isEdit) return true
   return 'email' in payload && payload.email.trim() !== ''
 }

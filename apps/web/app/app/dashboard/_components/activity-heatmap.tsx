@@ -9,6 +9,8 @@ import { HeatmapHeader } from './heatmap-header'
 import { useDragScroll } from './use-drag-scroll'
 
 type ActivityHeatmapProps = {
+  /** The day of the server in UTC, as an ISO date. */
+  today: string
   data: DailyActivity[]
 }
 
@@ -16,8 +18,8 @@ const MIN_MONTH_OFFSET = -11
 const MAX_MONTH_OFFSET = 0
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
-export function ActivityHeatmap({ data }: Readonly<ActivityHeatmapProps>) {
-  const now = useMemo(() => new Date(), [])
+export function ActivityHeatmap({ today, data }: Readonly<ActivityHeatmapProps>) {
+  const now = useMemo(() => new Date(today), [today])
   const [offset, setOffset] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
 

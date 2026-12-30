@@ -72,8 +72,9 @@ describe('EditNameForm', () => {
     expect(updateOwnIdentity).not.toHaveBeenCalled()
   })
 
-  it('saves the updated name and shows the time in the save line', async () => {
-    vi.mocked(updateOwnIdentity).mockResolvedValue({ success: true })
+  it("saves the updated name and shows the server's time in the save line", async () => {
+    const answer = { success: true as const, savedAt: Date.parse('2001-02-03T04:05:00Z') }
+    vi.mocked(updateOwnIdentity).mockResolvedValue(answer)
     const user = userEvent.setup()
     render(<EditNameForm currentName="Alice Smith" />)
 
@@ -85,7 +86,7 @@ describe('EditNameForm', () => {
     await waitFor(() => {
       expect(updateOwnIdentity).toHaveBeenCalledWith({ fullName: 'New Name' })
     })
-    expect(await screen.findByText(/^Saved \d{2}:\d{2} UTC$/)).toBeInTheDocument()
+    expect(await screen.findByText('Saved 04:05 UTC')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
   })
 
@@ -124,7 +125,7 @@ describe('EditNameForm', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(updateOwnIdentity)
       .mockRejectedValueOnce(new Error('Server error'))
-      .mockResolvedValue({ success: true })
+      .mockResolvedValue({ success: true, savedAt: 0 })
     const user = userEvent.setup()
     render(<EditNameForm currentName="Alice Smith" />)
     const input = screen.getByLabelText(/full name/i)

@@ -21,13 +21,15 @@ const SORTABLE_COLUMNS: { field: DashboardFilters['sort']; label: string }[] = [
 ]
 
 type Props = Readonly<{
+  /** The time of the server in ms. */
+  now: number
   students: DashboardStudent[]
   totalCount: number
   filters: DashboardFilters
 }>
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
-export function StudentTableShell({ students, totalCount, filters }: Readonly<Props>) {
+export function StudentTableShell({ now, students, totalCount, filters }: Readonly<Props>) {
   const router = useRouter()
   const updateParams = useUpdateSearchParams()
 
@@ -100,6 +102,7 @@ export function StudentTableShell({ students, totalCount, filters }: Readonly<Pr
           {students.map((s) => (
             <StudentRow
               key={s.id}
+              now={now}
               student={s}
               onClick={() => router.push(`/app/admin/dashboard/students/${s.id}`)}
             />

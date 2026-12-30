@@ -41,29 +41,38 @@ describe('reloadOnceForStaleDeployment', () => {
     vi.stubGlobal('location', { pathname, reload })
   }
 
+  // The time since the page loaded, on the stopwatch of the page.
+  function pageAge(ms: number) {
+    vi.spyOn(performance, 'now').mockReturnValue(ms)
+  }
+
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.useRealTimers()
     sessionStorage.clear()
     setLocation('/app/dashboard')
   })
 
-  it('reloads and records the time on the first stale error', () => {
+  it('reloads on the first stale error, also on a young page, and marks the tab', () => {
+    pageAge(1_000)
     expect(reloadOnceForStaleDeployment()).toBe(true)
     expect(reload).toHaveBeenCalledOnce()
-    expect(sessionStorage.getItem(KEY)).not.toBeNull()
+    expect(sessionStorage.getItem(KEY)).toBe('1')
   })
 
-  it('does not reload again within a minute', () => {
-    sessionStorage.setItem(KEY, String(Date.now() - 1_000))
+  it('does not reload a marked tab while its page is younger than a minute', () => {
+    pageAge(1_000)
+    reloadOnceForStaleDeployment()
+    pageAge(59_999)
     expect(reloadOnceForStaleDeployment()).toBe(false)
-    expect(reload).not.toHaveBeenCalled()
+    expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('reloads again once a minute has passed', () => {
-    sessionStorage.setItem(KEY, String(Date.now() - 61_000))
+  it.each([60_000, 3_600_000])('reloads a marked tab again when its page is %i ms old', (age) => {
+    pageAge(1_000)
+    reloadOnceForStaleDeployment()
+    pageAge(age)
     expect(reloadOnceForStaleDeployment()).toBe(true)
-    expect(reload).toHaveBeenCalledOnce()
+    expect(reload).toHaveBeenCalledTimes(2)
   })
 
   it('never reloads on a live quiz session page', () => {
@@ -72,13 +81,16 @@ describe('reloadOnceForStaleDeployment', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('does not reload when session storage is unavailable', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('denied')
-    })
-    expect(reloadOnceForStaleDeployment()).toBe(false)
-    expect(reload).not.toHaveBeenCalled()
-  })
+  it.each(['getItem', 'setItem'] as const)(
+    'does not reload when session storage refuses %s',
+    (method) => {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error('denied')
+      })
+      expect(reloadOnceForStaleDeployment()).toBe(false)
+      expect(reload).not.toHaveBeenCalled()
+    },
+  )
 
   it('does not reload while the browser is offline', () => {
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)

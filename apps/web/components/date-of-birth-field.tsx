@@ -1,6 +1,6 @@
 'use client'
 
-import { MIN_DATE_OF_BIRTH, maxDateOfBirth } from '@repo/db/schema'
+import { MIN_DATE_OF_BIRTH } from '@repo/db/schema'
 import type { Ref } from 'react'
 import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
@@ -25,7 +25,7 @@ export function DateOfBirthField({ value, onChange, error, ...input }: Readonly<
         id="dateOfBirth"
         type="date"
         min={MIN_DATE_OF_BIRTH}
-        max={maxDateOfBirth()}
+        max="9999-12-31"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}

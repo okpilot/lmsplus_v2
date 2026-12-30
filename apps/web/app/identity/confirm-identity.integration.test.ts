@@ -81,7 +81,7 @@ describe('confirming the own date of birth', () => {
 
     const result = await confirmIdentity({ dateOfBirth: '1991-06-07', fullName: 'Other Name' })
 
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ success: true, savedAt: expect.any(Number) })
     const after = await stored(acceptedId)
     expect(after).toMatchObject({ full_name: 'Other Name', date_of_birth: '1991-06-07' })
     expect(after?.date_of_birth_confirmed_at).toEqual(expect.any(String))

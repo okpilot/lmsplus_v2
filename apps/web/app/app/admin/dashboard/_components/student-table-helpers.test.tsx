@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DashboardStudent } from '../types'
 import { formatRelativeTime, StudentRow } from './student-table-helpers'
 
+const NOW = 1_800_000_000_000
+
 beforeEach(() => {
   vi.resetAllMocks()
 })
@@ -15,62 +17,71 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('formatRelativeTime', () => {
+  // The browser's clock is one day ahead of the server's time in each case.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW + 24 * 60 * 60_000, toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('returns "Never" when value is null', () => {
-    expect(formatRelativeTime(null)).toBe('Never')
+    expect(formatRelativeTime(null, NOW)).toBe('Never')
   })
 
   it('returns minutes when elapsed is under 60 minutes', () => {
-    const iso = new Date(Date.now() - 30 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('30m ago')
+    const iso = new Date(NOW - 30 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('30m ago')
   })
 
   it('returns "0m ago" for a timestamp equal to now', () => {
-    const iso = new Date(Date.now()).toISOString()
-    expect(formatRelativeTime(iso)).toBe('0m ago')
+    const iso = new Date(NOW).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('0m ago')
   })
 
   it('returns hours when elapsed is 1–23 hours', () => {
-    const iso = new Date(Date.now() - 5 * 60 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('5h ago')
+    const iso = new Date(NOW - 5 * 60 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('5h ago')
   })
 
   it('returns days when elapsed is 1–29 days', () => {
-    const iso = new Date(Date.now() - 10 * 24 * 60 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('10d ago')
+    const iso = new Date(NOW - 10 * 24 * 60 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('10d ago')
   })
 
   it('returns months when elapsed is 30+ days', () => {
-    const iso = new Date(Date.now() - 60 * 24 * 60 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('2mo ago')
+    const iso = new Date(NOW - 60 * 24 * 60 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('2mo ago')
   })
 
   it('returns "1h ago" at the 60-minute boundary', () => {
-    const iso = new Date(Date.now() - 60 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('1h ago')
+    const iso = new Date(NOW - 60 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('1h ago')
   })
 
   it('returns "1d ago" at the 24-hour boundary', () => {
-    const iso = new Date(Date.now() - 24 * 60 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('1d ago')
+    const iso = new Date(NOW - 24 * 60 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('1d ago')
   })
 
   it('returns "29d ago" just before the month boundary', () => {
-    const iso = new Date(Date.now() - 29 * 24 * 60 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('29d ago')
+    const iso = new Date(NOW - 29 * 24 * 60 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('29d ago')
   })
 
   it('returns "1mo ago" at the 30-day boundary', () => {
-    const iso = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString()
-    expect(formatRelativeTime(iso)).toBe('1mo ago')
+    const iso = new Date(NOW - 30 * 24 * 60 * 60_000).toISOString()
+    expect(formatRelativeTime(iso, NOW)).toBe('1mo ago')
   })
 
   it('returns "Never" for invalid ISO strings', () => {
-    expect(formatRelativeTime('not-a-date')).toBe('Never')
+    expect(formatRelativeTime('not-a-date', NOW)).toBe('Never')
   })
 
   it('clamps future timestamps to "0m ago"', () => {
-    const future = new Date(Date.now() + 60_000).toISOString()
-    expect(formatRelativeTime(future)).toBe('0m ago')
+    const future = new Date(NOW + 60_000).toISOString()
+    expect(formatRelativeTime(future, NOW)).toBe('0m ago')
   })
 })
 
@@ -97,7 +108,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent()} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent()} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -109,7 +120,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ fullName: null })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ fullName: null })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -120,7 +131,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ lastActiveAt: null })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ lastActiveAt: null })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -131,7 +142,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ avgScore: 88 })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ avgScore: 88 })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -142,7 +153,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ avgScore: null })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ avgScore: null })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -154,7 +165,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ isActive: true })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ isActive: true })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -169,7 +180,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ isActive: false })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ isActive: false })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -182,7 +193,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ isActive: false })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ isActive: false })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -198,7 +209,11 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ isActive, mastery: 95 })} onClick={vi.fn()} />
+          <StudentRow
+            now={NOW}
+            student={buildStudent({ isActive, mastery: 95 })}
+            onClick={vi.fn()}
+          />
         </tbody>
       </table>,
     )
@@ -212,7 +227,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent()} onClick={onClick} />
+          <StudentRow now={NOW} student={buildStudent()} onClick={onClick} />
         </tbody>
       </table>,
     )
@@ -225,7 +240,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent()} onClick={onClick} />
+          <StudentRow now={NOW} student={buildStudent()} onClick={onClick} />
         </tbody>
       </table>,
     )
@@ -239,7 +254,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent()} onClick={onClick} />
+          <StudentRow now={NOW} student={buildStudent()} onClick={onClick} />
         </tbody>
       </table>,
     )
@@ -253,7 +268,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ isActive: false })} onClick={onClick} />
+          <StudentRow now={NOW} student={buildStudent({ isActive: false })} onClick={onClick} />
         </tbody>
       </table>,
     )
@@ -266,7 +281,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ isActive: false })} onClick={onClick} />
+          <StudentRow now={NOW} student={buildStudent({ isActive: false })} onClick={onClick} />
         </tbody>
       </table>,
     )
@@ -279,7 +294,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ isActive: false })} onClick={onClick} />
+          <StudentRow now={NOW} student={buildStudent({ isActive: false })} onClick={onClick} />
         </tbody>
       </table>,
     )
@@ -291,7 +306,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ mastery: 90 })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ mastery: 90 })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -302,7 +317,7 @@ describe('StudentRow', () => {
     render(
       <table>
         <tbody>
-          <StudentRow student={buildStudent({ mastery: 30 })} onClick={vi.fn()} />
+          <StudentRow now={NOW} student={buildStudent({ mastery: 30 })} onClick={vi.fn()} />
         </tbody>
       </table>,
     )
@@ -315,7 +330,6 @@ describe('StudentRow', () => {
 // ---------------------------------------------------------------------------
 
 describe('StudentRow hydration', () => {
-  const NOW = 1_800_000_000_000
   const STUDENT = buildStudent({
     id: 'stu-1',
     fullName: 'Alice Martin',
@@ -331,7 +345,7 @@ describe('StudentRow hydration', () => {
     return (
       <table>
         <tbody>
-          <StudentRow student={STUDENT} onClick={() => undefined} />
+          <StudentRow now={NOW} student={STUDENT} onClick={() => undefined} />
         </tbody>
       </table>
     )
@@ -348,12 +362,10 @@ describe('StudentRow hydration', () => {
     vi.restoreAllMocks()
   })
 
-  it('hydrates the Last Active cell without a hydration error when the minute rolls over after server render', async () => {
-    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(NOW)
+  it("hydrates the Last Active cell from the server's time when the browser's clock is one day ahead", async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW + 24 * 60 * 60_000)
     const html = renderToString(<Tree />)
     expect(html).toContain('0m ago')
-
-    nowSpy.mockReturnValue(NOW + 90_000)
     const root = document.createElement('div')
     container = root
     root.innerHTML = html
@@ -369,5 +381,6 @@ describe('StudentRow hydration', () => {
     expect(onRecoverableError).not.toHaveBeenCalled()
     const hydrationLogs = consoleError.mock.calls.filter((c) => String(c[0]).includes('ydrat'))
     expect(hydrationLogs).toEqual([])
+    expect(root).toHaveTextContent('0m ago')
   })
 })

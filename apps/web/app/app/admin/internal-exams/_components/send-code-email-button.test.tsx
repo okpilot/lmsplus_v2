@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
@@ -30,6 +30,10 @@ beforeEach(() => {
   vi.resetAllMocks()
 })
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('SendCodeEmailButton', () => {
   it('renders "Send email" label and no sent indicator when emailedAt is null', () => {
     render(<SendCodeEmailButton codeId={CODE_ID} emailedAt={null} />)
@@ -45,8 +49,10 @@ describe('SendCodeEmailButton', () => {
     expect(screen.getByText('Sent 28/04/2026, 10:30 UTC')).toBeInTheDocument()
   })
 
-  it('shows the sent indicator, success toast, and flips label to "Resend" after a successful send', async () => {
-    mockSendEmail.mockResolvedValue({ success: true })
+  it('shows the server\'s sent time, a success toast and "Resend" after a successful send', async () => {
+    // The browser's clock is one day ahead of the server's time of the send.
+    vi.useFakeTimers({ now: new Date('2026-04-29T10:30:00Z'), toFake: ['Date'] })
+    mockSendEmail.mockResolvedValue({ success: true, emailedAt: SENT_ISO })
     render(<SendCodeEmailButton codeId={CODE_ID} emailedAt={null} />)
 
     fireEvent.click(screen.getByRole('button', { name: /send email/i }))
@@ -54,11 +60,11 @@ describe('SendCodeEmailButton', () => {
     await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith('Code emailed to student'))
     expect(mockSendEmail).toHaveBeenCalledWith({ codeId: CODE_ID })
     expect(await screen.findByRole('button', { name: /resend/i })).toBeInTheDocument()
-    expect(screen.getByText(/^Sent /)).toBeInTheDocument()
+    expect(screen.getByText('Sent 28/04/2026, 10:30 UTC')).toBeInTheDocument()
   })
 
   it('shows the server-recorded sent time after the row refreshes', async () => {
-    mockSendEmail.mockResolvedValue({ success: true })
+    mockSendEmail.mockResolvedValue({ success: true, emailedAt: '2026-04-27T08:15:00.000Z' })
     const { rerender } = render(<SendCodeEmailButton codeId={CODE_ID} emailedAt={null} />)
 
     fireEvent.click(screen.getByRole('button', { name: /send email/i }))

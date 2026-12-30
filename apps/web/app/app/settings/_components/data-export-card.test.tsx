@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
@@ -51,6 +51,10 @@ const MOCK_PAYLOAD = {
 
 // ---- Tests ----------------------------------------------------------------
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 beforeEach(() => {
   vi.resetAllMocks()
 })
@@ -92,6 +96,14 @@ describe('DataExportCard', () => {
 
   describe('happy path', () => {
     it('shows success toast when export succeeds', async () => {
+      // The browser's clock is one day after the export that the server made.
+      vi.useFakeTimers({ now: new Date('2026-03-28T10:00:00Z'), toFake: ['Date'] })
+      const downloads: string[] = []
+      const append = vi.spyOn(document.body, 'appendChild')
+      append.mockImplementation(<T extends Node>(node: T): T => {
+        if (node instanceof HTMLAnchorElement) downloads.push(node.download)
+        return Element.prototype.appendChild.call(document.body, node) as T
+      })
       mockExportMyData.mockResolvedValue({ success: true, data: MOCK_PAYLOAD })
       const createElementSpy = stubLinkClick()
       try {
@@ -103,6 +115,7 @@ describe('DataExportCard', () => {
         await waitFor(() => {
           expect(mockToastSuccess).toHaveBeenCalledWith('Data exported successfully')
         })
+        expect(downloads).toEqual(['lmsplus-data-export-2026-03-27.json'])
       } finally {
         createElementSpy.mockRestore()
       }

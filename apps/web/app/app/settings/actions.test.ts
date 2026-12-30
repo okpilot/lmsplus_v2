@@ -66,6 +66,10 @@ beforeEach(() => {
   vi.resetAllMocks()
 })
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('updateOwnIdentity', () => {
   describe('input validation (runs before auth)', () => {
     afterEach(() => {
@@ -170,12 +174,13 @@ describe('updateOwnIdentity', () => {
 
   describe('date of birth', () => {
     it('writes name and date for a student', async () => {
+      vi.useFakeTimers({ now: new Date('2026-12-23T09:05:00Z'), toFake: ['Date'] })
       mockAuthenticatedUser('student')
       const update = buildUpdateChain()
 
       const result = await updateOwnIdentity({ fullName: 'Alice', dateOfBirth: DATE })
 
-      expect(result).toEqual({ success: true })
+      expect(result).toEqual({ success: true, savedAt: Date.parse('2026-12-23T09:05:00Z') })
       expect(update).toHaveBeenCalledWith({ full_name: 'Alice', date_of_birth: DATE })
     })
 
@@ -185,7 +190,7 @@ describe('updateOwnIdentity', () => {
 
       const result = await updateOwnIdentity({ fullName: 'Alice' })
 
-      expect(result).toEqual({ success: true })
+      expect(result).toEqual({ success: true, savedAt: expect.any(Number) })
       expect(update).toHaveBeenCalledWith({ full_name: 'Alice' })
     })
 
@@ -205,14 +210,17 @@ describe('updateOwnIdentity', () => {
 
       const result = await updateOwnIdentity({ fullName: 'Alice', dateOfBirth: DATE })
 
-      expect(result).toEqual({ success: true })
+      expect(result).toEqual({ success: true, savedAt: expect.any(Number) })
       expect(update).toHaveBeenCalledWith({ full_name: 'Alice' })
     })
 
     it('saves nothing for staff who send only a date', async () => {
       mockAuthenticatedUser('admin')
       const update = buildUpdateChain()
-      expect(await updateOwnIdentity({ fullName: 'Alice' })).toEqual({ success: true })
+      expect(await updateOwnIdentity({ fullName: 'Alice' })).toEqual({
+        success: true,
+        savedAt: expect.any(Number),
+      })
       update.mockClear()
 
       const result = await updateOwnIdentity({ dateOfBirth: DATE })

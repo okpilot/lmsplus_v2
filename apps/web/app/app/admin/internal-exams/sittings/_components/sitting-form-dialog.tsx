@@ -11,13 +11,13 @@ import { PopupBody, PopupFooter, PopupHeader } from './popup-parts'
 import { SittingFormFields } from './sitting-form-fields'
 
 type Props =
-  | { mode: 'new'; sitting?: undefined; invigilators: InvigilatorOption[] }
-  | { mode: 'edit'; sitting: SittingRow; invigilators: InvigilatorOption[] }
+  | { mode: 'new'; sitting?: undefined; startWhen: string; invigilators: InvigilatorOption[] }
+  | { mode: 'edit'; sitting: SittingRow; startWhen?: undefined; invigilators: InvigilatorOption[] }
 
-export function SittingFormDialog({ sitting, invigilators }: Readonly<Props>) {
+export function SittingFormDialog({ sitting, startWhen, invigilators }: Readonly<Props>) {
   return (
     <DialogShell>
-      <SittingForm sitting={sitting} invigilators={invigilators} />
+      <SittingForm sitting={sitting} startWhen={startWhen} invigilators={invigilators} />
     </DialogShell>
   )
 }
@@ -62,9 +62,10 @@ function FormFooter({ pending, created, valid, close, submit }: Readonly<FooterP
 
 function SittingForm({
   sitting,
+  startWhen,
   invigilators,
-}: Readonly<{ sitting?: SittingRow; invigilators: InvigilatorOption[] }>) {
-  const { pending, locked, error, fields, ...footer } = useSittingForm(sitting)
+}: Readonly<{ sitting?: SittingRow; startWhen?: string; invigilators: InvigilatorOption[] }>) {
+  const { pending, locked, error, fields, ...footer } = useSittingForm(sitting, startWhen)
   const options = withAssignedInvigilator(sitting, invigilators)
   return (
     <>
