@@ -4,11 +4,24 @@ import { type Dispatch, type SetStateAction, useCallback, useRef, useState } fro
 import { serverNow, useServerAnswer } from '@/lib/server-clock'
 import { parseStartedAt } from '../_utils/parse-started-at'
 
+/** A session without a start gets the first time of the server after the mount. */
+function useTimerStart(startedAt: string | undefined): number | null {
+  const [timerStart, setTimerStart] = useState(() => parseStartedAt(startedAt))
+  const serverAnswer = useServerAnswer()
+  const [answerAtMount] = useState(serverAnswer)
+  if (timerStart === null && serverAnswer !== answerAtMount) setTimerStart(serverNow())
+  return timerStart
+}
+
+function endsAfterNow(timerStart: number | null, effectiveLimit: number): boolean {
+  const now = serverNow()
+  return timerStart !== null && now !== null && timerStart + effectiveLimit * 1000 > now
+}
+
 /**
  * Owns the exam timer start and the auto-submit on expiry, re-armed by an extension. Returns the
  * (stable) timer start, whether time has expired, and the expiry handler that
- * opens the finish dialog once per effective limit. A session without a start gets the first time
- * of the server after the mount.
+ * opens the finish dialog once per effective limit.
  */
 // biome-ignore lint/complexity/useMaxParams: four domain roles (session start, dialog setter, effective limit, submitting state); options-object split deferred (#1619)
 export function useQuizTimer(
@@ -17,10 +30,7 @@ export function useQuizTimer(
   effectiveLimit: number,
   submitting: boolean,
 ) {
-  const [timerStart, setTimerStart] = useState(() => parseStartedAt(startedAt))
-  const serverAnswer = useServerAnswer()
-  const [answerAtMount] = useState(serverAnswer)
-  if (timerStart === null && serverAnswer !== answerAtMount) setTimerStart(serverNow())
+  const timerStart = useTimerStart(startedAt)
   // Effective limit the expiry last fired for; an extension changes it and re-arms the expiry.
   const firedForLimitRef = useRef<number | null>(null)
   const [timeExpired, setTimeExpired] = useState(false)
@@ -28,10 +38,7 @@ export function useQuizTimer(
   if (prevLimit !== effectiveLimit && !submitting) {
     setPrevLimit(effectiveLimit)
     // A raised limit that is still in the past leaves the expired dialog open.
-    const now = serverNow()
-    const raisedIntoFuture =
-      timerStart !== null && now !== null && timerStart + effectiveLimit * 1000 > now
-    if (effectiveLimit > prevLimit && timeExpired && raisedIntoFuture) {
+    if (effectiveLimit > prevLimit && timeExpired && endsAfterNow(timerStart, effectiveLimit)) {
       setTimeExpired(false)
       setShowFinishDialog(false)
     }
