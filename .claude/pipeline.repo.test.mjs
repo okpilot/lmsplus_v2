@@ -159,6 +159,17 @@ test('a server action file outside the security paths blocks and is named', () =
     assert.doesNotMatch(stderr, /save-note\.test\.ts/)
   }))
 
+// GROUP: pipeline-server-action-check-error-passes
+// GROUP: pipeline-always-passes
+test('a server action check that cannot read a tracked file blocks', () =>
+  withWorktree(({ wt }) => {
+    // Tracked, outside securityPaths, and gone from disk: only the server action check reads it.
+    rmSync(join(wt, 'apps/web/lib/stale-deployment.ts'))
+    const { status, stderr } = run(wt)
+    assert.equal(status, 1)
+    assert.match(stderr, /server action check could not run/)
+  }))
+
 // GROUP: pipeline-ls-files-error-swallowed
 // GROUP: pipeline-ls-files-error-counts-as-match
 test('a declared glob git ls-files rejects blocks', () =>

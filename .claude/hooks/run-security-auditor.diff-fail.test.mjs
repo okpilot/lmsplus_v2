@@ -1,14 +1,16 @@
 // F3: run-security-auditor.sh fails closed when the diff cannot be computed.
+// Also: the files a large diff shows the auditor.
 // Run: node --test .claude/hooks/run-security-auditor.diff-fail.test.mjs
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import {
   commitInit,
   gitFactory,
+  HOOK,
   initBareRemote,
   initShimScratch,
   runHookAndCleanup,
@@ -84,6 +86,7 @@ function upstreamRepo(prefix, shimBody, files) {
   git(['branch', '-M', 'master'])
   git(['push', '-q', '-u', 'origin', 'master'])
   for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(built.repoDir, name)), { recursive: true })
     writeFileSync(join(built.repoDir, name), content)
   }
   git(['add', '-A'])
@@ -139,4 +142,81 @@ test('exits 1 when a large diff has no security-sensitive file and its stat is e
   const r = runHookAndCleanup(built)
   assert.equal(r.status, 1)
   assert.match(r.stderr, /nothing to audit/)
+})
+
+const CAPTURE_SHIM = '#!/usr/bin/env bash\ncat > "$(dirname "$0")/../prompt.txt"\necho APPROVED\n'
+const BIG_TEXT = `${BIG_LINES.join('\n')}\n`
+const ACTION = 'apps/web/app/app/notes/actions/save-note.ts'
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-dropped
+// GROUP: run-security-auditor-stat-replaced-by-added
+test('shows the LLM a changed server action file of a large diff, without its test file', () => {
+  const built = upstreamRepo('sec-aud-added-', CAPTURE_SHIM, {
+    'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
+    'apps/web/app/app/notes/actions/save-note.test.ts': 'export const fromActionTest = 1\n',
+  })
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  assert.match(prompt, /^\+export const fromAction = 1$/m)
+  assert.doesNotMatch(prompt, /fromActionTest/)
+  // No file of the present selection changed: the stat of every file stays.
+  assert.match(prompt, /^ big\.ts +\| +3500 /m)
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-first
+test('keeps a migration in full when a big server action file fills a large diff', () => {
+  const sql = Array.from({ length: 20 }, (_, i) => `select ${i};`)
+  const built = upstreamRepo('sec-aud-order-', CAPTURE_SHIM, {
+    [ACTION]: BIG_TEXT,
+    'supabase/migrations/001_init.sql': `${sql.join('\n')}\n`,
+  })
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  for (const line of sql) assert.ok(prompt.split('\n').includes(`+${line}`), line)
+  assert.match(prompt, /^\+export const v0 = 0$/m)
+})
+
+/** A copy of the hook with `list` as the pipeline.json beside it; `null` writes none. */
+function hookCopy(scratch, list) {
+  const hooks = join(scratch, 'copy/.claude/hooks')
+  mkdirSync(hooks, { recursive: true })
+  const hook = join(hooks, 'run-security-auditor.sh')
+  copyFileSync(HOOK, hook)
+  if (list !== null) writeFileSync(join(hooks, '../pipeline.json'), list)
+  return hook
+}
+
+// CONTROL: green
+// GROUP: run-security-auditor-always-blocks
+test('a copy of the hook with a readable path list audits a large diff', () => {
+  const built = bigDiffRepo('sec-aud-list-ok-', (realGit) => `#!/bin/sh\nexec "${realGit}" "$@"\n`)
+  const hook = hookCopy(built.scratch, '{"securityPaths":["lib/**"]}')
+  const r = runHookAndCleanup(built, {}, { hook })
+  assert.equal(r.status, 0, r.stderr)
+})
+
+// GROUP: run-security-auditor-always-passes, run-security-auditor-unreadable-list-passes
+test('exits 1 on a large diff when the security path list is unreadable or empty', () => {
+  for (const list of [null, 'not json', '{}', '{"securityPaths":[]}', '{"securityPaths":[""]}']) {
+    const built = bigDiffRepo('sec-aud-list-', (realGit) => `#!/bin/sh\nexec "${realGit}" "$@"\n`)
+    const hook = hookCopy(built.scratch, list)
+    const r = runHookAndCleanup(built, {}, { hook })
+    assert.equal(r.status, 1, `list ${list}`)
+    assert.match(r.stderr, /securityPaths/, `list ${list}`)
+  }
+})
+
+// GROUP: run-security-auditor-always-passes, run-security-auditor-added-diff-fail-passes
+test('exits 1 when adding the server action files to a large diff fails', () => {
+  const built = bigDiffRepo(
+    'sec-aud-addfail-',
+    (realGit) =>
+      `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in ':(exclude)*.test.*') exit 1;; esac; done\nexec "${realGit}" "$@"\n`,
+  )
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /adding .* failed/)
 })

@@ -46,6 +46,8 @@
         "exits 1 when the diff stat fails",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
+        "exits 1 on a large diff when the security path list is unreadable or empty",
+        "exits 1 when adding the server action files to a large diff fails",
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
         "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
         "exits 1 and never calls the auditor when reading the pushed commit history fails",
@@ -83,6 +85,9 @@
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
         "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "keeps a migration in full when a big server action file fills a large diff",
+        "a copy of the hook with a readable path list audits a large diff",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -505,6 +510,11 @@
         "exits 0 when the diff succeeds and is empty",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "keeps a migration in full when a big server action file fills a large diff",
+        "a copy of the hook with a readable path list audits a large diff",
+        "exits 1 on a large diff when the security path list is unreadable or empty",
+        "exits 1 when adding the server action files to a large diff fails",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -660,6 +670,10 @@
         "exits 1 when the diff stat fails",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "keeps a migration in full when a big server action file fills a large diff",
+        "exits 1 on a large diff when the security path list is unreadable or empty",
+        "exits 1 when adding the server action files to a large diff fails",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -746,6 +760,8 @@
       "replace": "      PART=\"\"\n",
       "expectRed": [
         "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "a copy of the hook with a readable path list audits a large diff",
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "truncates the stat of an over-cap ref with no security path to its share of the cap",
@@ -1122,6 +1138,46 @@
       "replace": "  --tools \"Read,Grep,Glob\" \\\n  --add-dir / \\\n",
       "expectRed": ["passes exactly the locked argument list to the claude CLI"],
       "note": "--restricted confines the file tools to the working directories; --add-dir / widens them to the whole disk."
+    },
+    {
+      "id": "run-security-auditor-added-files-dropped",
+      "find": "    if [ -n \"$ADDED\" ]; then\n",
+      "replace": "    if false; then\n",
+      "expectRed": [
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "keeps a migration in full when a big server action file fills a large diff"
+      ],
+      "note": "A large diff no longer shows the server action files."
+    },
+    {
+      "id": "run-security-auditor-added-files-first",
+      "find": "      PART=\"${PART:+$PART\n}$ADDED\"\n",
+      "replace": "      PART=\"$ADDED${PART:+\n$PART}\"\n",
+      "expectRed": ["keeps a migration in full when a big server action file fills a large diff"],
+      "note": "The added files come first, so the cut drops the migration."
+    },
+    {
+      "id": "run-security-auditor-unreadable-list-passes",
+      "find": "(exit $LIST_RC) — BLOCKING.\" >&2\n    exit 1\n",
+      "replace": "(exit $LIST_RC) — BLOCKING.\" >&2\n    exit 0\n",
+      "expectRed": ["exits 1 on a large diff when the security path list is unreadable or empty"],
+      "note": "An unreadable or empty securityPaths list no longer blocks the push."
+    },
+    {
+      "id": "run-security-auditor-added-diff-fail-passes",
+      "find": "(exit $ADDED_RC) — BLOCKING.\" >&2\n      exit 1\n",
+      "replace": "(exit $ADDED_RC) — BLOCKING.\" >&2\n      exit 0\n",
+      "expectRed": ["exits 1 when adding the server action files to a large diff fails"],
+      "note": "A failed second diff no longer blocks the push."
+    },
+    {
+      "id": "run-security-auditor-stat-replaced-by-added",
+      "find": "if [ -z \"$PART\" ]; then\n      STAT_ONLY=1",
+      "replace": "if [ -z \"$PART$ADDED\" ]; then\n      STAT_ONLY=1",
+      "expectRed": [
+        "shows the LLM a changed server action file of a large diff, without its test file"
+      ],
+      "note": "The added files replace the stat of the pushed files."
     }
   ]
 }

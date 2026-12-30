@@ -155,8 +155,5 @@ Sources: https://www.nngroup.com/articles/empty-state-interface-design/ ("Do not
 Rule: Before the app does something by itself that interrupts a person, it says what will happen, when and why, what happens to their work, and how to stop it if that's possible.
 Why: A sudden action surprises a person and can cost work.
 Check: not mechanisable: only a reader can tell that an action interrupts a person and can judge the words.
-Derive: `git grep -nE "setTimeout\(|setInterval\(|location\.(reload|assign|replace)\(|location\.href *=" -- apps/web/app apps/web/components ':!*.test.*' ':!*/lab/*'`
+Derive: `git grep -nE "setTimeout\(|setInterval\(|location\.(reload|assign|replace)\(|location\.href *=|router\.(push|replace|refresh)\(" -- apps/web/app apps/web/components apps/web/lib ':!*.test.*' ':!*/lab/*'`
 Sources: https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html ("The user is warned before time expires and given at least 20 seconds to extend the time limit with a simple action" is one of the options; "The time limit is essential and extending it would invalidate the activity" is an exception)
-- Example (planned, not built): before a screen lock, a warning says when the screen locks, what happens to the work and how to stop the lock.
-- Example: before the time of an exam ends, a warning comes. It offers no extension.
-- Example (planned, not built): a sign-in that ends the one on another device tells the person who signs in, before it ends the other one.

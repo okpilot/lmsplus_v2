@@ -16,6 +16,7 @@
         "a skill agent whose tools omit Skill blocks",
         "a security path glob matching no tracked file blocks",
         "a server action file outside the security paths blocks and is named",
+        "a server action check that cannot read a tracked file blocks",
         "a declared glob git ls-files rejects blocks",
         "a workflow supabase/setup-cli version differing from supabaseCli blocks",
         "a package.json supabase script pinning the CLI only in a comment blocks",
@@ -36,6 +37,13 @@
       "replace": "true",
       "expectRed": ["a server action file outside the security paths blocks and is named"],
       "note": "A server action file outside securityPaths would no longer fail the check."
+    },
+    {
+      "id": "pipeline-server-action-check-error-passes",
+      "find": "fail(`server action check could not run",
+      "replace": "pass(`server action check could not run",
+      "expectRed": ["a server action check that cannot read a tracked file blocks"],
+      "note": "A server action check that cannot run would no longer fail the check."
     },
     {
       "id": "pipeline-always-blocks",

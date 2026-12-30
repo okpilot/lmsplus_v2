@@ -193,33 +193,49 @@ MAX_DIFF_LINES=3000
 
 echo "[security-auditor] Auditing changes before push ($DIFF_LINES lines)..."
 
-# For large diffs, filter to security-sensitive files only
+# For large diffs, filter to security-sensitive files only; a large diff also shows the server action files
 if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
   echo "[security-auditor] Diff too large ($DIFF_LINES lines). Filtering to security-sensitive files..."
   DIFF=""
   SHARE=$((MAX_DIFF_LINES / ${#RANGES[@]}))
+  PRESENT_PATHS=(
+    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'
+    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'
+    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'
+    '**/*.sql' '**/fsrs.*' '**/.env*'
+  )
+  # The files that only securityPaths selects: its globs, minus PRESENT_PATHS, minus test files.
+  LIST_RC=0
+  SEC_PATHS=$(node -e '
+const list = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).securityPaths
+if (!Array.isArray(list) || !list.every((p) => typeof p === "string" && p)) process.exit(1)
+process.stdout.write(list.join("\n"))
+' "$(dirname "${BASH_SOURCE[0]}")/../pipeline.json") || LIST_RC=$?
+  if [ "$LIST_RC" -ne 0 ] || [ -z "$SEC_PATHS" ]; then
+    echo "[security-auditor] reading securityPaths from pipeline.json failed (exit $LIST_RC) — BLOCKING." >&2
+    exit 1
+  fi
+  ADDED_SPEC=()
+  while IFS= read -r p; do ADDED_SPEC+=(":(glob)$p"); done <<<"$SEC_PATHS"
+  for p in "${PRESENT_PATHS[@]}" '*.test.*'; do ADDED_SPEC+=(":(exclude)$p"); done
   for i in "${!RANGES[@]}"; do
     r="${RANGES[$i]}"
     FILTER_RC=0
     PART=$(git diff "${DIFF_FLAGS[@]}" "$r" -- \
-      '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**' \
-      '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts' \
-      '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*' \
-      '**/*.sql' '**/fsrs.*' '**/.env*' 2>/dev/null) || FILTER_RC=$?
+      "${PRESENT_PATHS[@]}" 2>/dev/null) || FILTER_RC=$?
     if [ "$FILTER_RC" -ne 0 ]; then
       echo "[security-auditor] filtering '$r' to security-sensitive files failed (exit $FILTER_RC) — BLOCKING." >&2
       exit 1
     fi
-    if [ -n "$PART" ]; then
-      PART_LINES=$(printf '%s\n' "$PART" | wc -l)
-      if [ "$PART_LINES" -gt "$SHARE" ]; then
-        echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
-        # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
-        PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
-        PART="$PART
-... (truncated ${RANGE_REFS[$i]} — $PART_LINES total lines, showing first $SHARE)"
-      fi
-    else
+    ADDED_RC=0
+    ADDED=$(git diff "${DIFF_FLAGS[@]}" "$r" -- "${ADDED_SPEC[@]}" 2>/dev/null) || ADDED_RC=$?
+    if [ "$ADDED_RC" -ne 0 ]; then
+      echo "[security-auditor] adding the server action files of '$r' failed (exit $ADDED_RC) — BLOCKING." >&2
+      exit 1
+    fi
+    STAT_ONLY=0
+    if [ -z "$PART" ]; then
+      STAT_ONLY=1
       STAT_RC=0
       PART=$(git diff --no-textconv --no-ext-diff --no-color "$r" --stat 2>/dev/null) || STAT_RC=$?
       if [ "$STAT_RC" -ne 0 ]; then
@@ -234,6 +250,22 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
           PART="$PART
 ... (truncated ${RANGE_REFS[$i]} stat — $STAT_LINES total lines, showing first $SHARE)"
         fi
+      fi
+    fi
+    # The added files come after the present selection, so the cut drops them first.
+    if [ -n "$ADDED" ]; then
+      PART="${PART:+$PART
+}$ADDED"
+      STAT_ONLY=0
+    fi
+    if [ "$STAT_ONLY" -eq 0 ] && [ -n "$PART" ]; then
+      PART_LINES=$(printf '%s\n' "$PART" | wc -l)
+      if [ "$PART_LINES" -gt "$SHARE" ]; then
+        echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
+        # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
+        PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
+        PART="$PART
+... (truncated ${RANGE_REFS[$i]} — $PART_LINES total lines, showing first $SHARE)"
       fi
     fi
     if [ -n "$PART" ]; then
