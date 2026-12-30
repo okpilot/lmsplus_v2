@@ -1283,7 +1283,7 @@ ORDER BY deleted_at DESC;
 
 > **Admin question management (migrations 052–055):** The `questions` table has admin INSERT and UPDATE policies with org scoping — `(select is_admin()) AND organization_id = (SELECT organization_id FROM users WHERE id = (select auth.uid()))`. No admin DELETE policy exists; questions use soft-delete via UPDATE to `deleted_at`. Students access questions only through the `get_quiz_questions()` RPC, which strips the `correct` field from options.
 
-> **Storage (R-ORG-03 and its time-bound exception, `docs/security.md` §13): `question-images` bucket (policy migrations 053, 055; bucket-ensure 20260410000009 — fresh environments only):** Admin INSERT/UPDATE/DELETE policies check that the first path segment (`(storage.foldername(name))[1]`) matches the admin's org. Not every writer produces that shape — derive them before relying on it: `grep -rl "question-images" apps/web`. Authenticated SELECT (`question_images_public_read`) is **intentionally unscoped**: the bucket is `public = true` (verified on prod 2026-09-15 by probe — `20260410000009` is `ON CONFLICT DO NOTHING`, so it sets the flag only where the bucket did not already exist), so GET-by-path bypasses RLS and scoping that policy alone would change nothing. Cross-org image visibility is an accepted risk for the single-org deployment (`docs/decisions.md` Decision 69). **Org-private images are a P1 gate (#814) before a second org is onboarded** — it must migrate every non-org-prefixed path, not just add policies.
+> **Storage (R-ORG-03 and its time-bound exception, `docs/security.md` §13): `question-images` bucket (policy migrations 053, 055, `20261230000100`; bucket-ensure 20260410000009 — fresh environments only):** Each policy needs a live sign-in (`private.sign_in_is_live()`). Admin INSERT/UPDATE/DELETE policies check that the first path segment (`(storage.foldername(name))[1]`) matches the admin's org. Not every writer produces that shape — derive them before relying on it: `grep -rl "question-images" apps/web`. Authenticated SELECT (`question_images_public_read`) is **intentionally unscoped**: the bucket is `public = true` (verified on prod 2026-09-15 by probe — `20260410000009` is `ON CONFLICT DO NOTHING`, so it sets the flag only where the bucket did not already exist), so GET-by-path bypasses RLS and scoping that policy alone would change nothing. Cross-org image visibility is an accepted risk for the single-org deployment (`docs/decisions.md` Decision 69). **Org-private images are a P1 gate (#814) before a second org is onboarded** — it must migrate every non-org-prefixed path, not just add policies.
 
 > **Admin cross-row reads on `users` (binding pattern):** When an admin Server Action reads or *embeds* the `users` table to fetch peer rows (not just the calling admin's own row), never use the user-scoped supabase client. A new file calls a database function (R-ORG-02, `.claude/skills/security/organisation-rules.md`); a file from before that rule (#2305) uses `adminClient` from `@repo/db/admin`. `users` has no `tenant_isolation` policy — it was created in mig 001 and dropped TWICE (`20260311000004:6`, `20260312000012:11`) because its self-referential subquery raised `infinite recursion detected in policy for relation users`. The live SELECT policy is `users_select` (`id = (select auth.uid()) AND deleted_at IS NULL`, `20260312000012:14`, wrapped by `20261017000100`); the only other is `users_update_own` (`20260326000056`). So the mechanism is stricter and more deterministic than a planner quirk: the policy matches ONLY the caller's own row, so a cross-row read returns no rows every time, not intermittently. Self-row reads work; cross-row reads come back `null` / empty (the exact shape depends on whether the query is a top-level select or an embedded resource). PostgREST applies RLS to embedded resources too, so even joining `users(...)` from another table triggers the same failure mode. Defense in depth: gate the path with `requireAdmin()` first, then apply `.eq('organization_id', organizationId)` on every adminClient query. Files from before R-ORG-02 (#2305): the Derive command of R-ORG-02, without the sign-in account files.
 
@@ -1326,6 +1326,7 @@ verb_noun pattern:
   soft_delete_syllabus_item  ← write, admin-only: soft-delete an easa_subjects/topics/subtopics row, refused while in use, audit syllabus.item_deleted (mig 20261107000100)
   record_login_instructions_sent   ← write, admin-only: stamp `users.login_instructions_sent_at = now()` + `temp_password_expires_at = now() + 7 days` (marker, see `users` columns) on a student/instructor row in the admin's org + audit `user.login_instructions_sent` (SECURITY DEFINER, mig 20260925000100, login-instructions-email feature); guard set mirrors record_internal_exam_code_emailed per security.md rule 11c
   set_user_identity          ← write, admin-only: name and date of birth, each when given, of one live same-org user; the triggers on `users` check and record the change (caller-rights wrapper of `private.set_user_identity`, migs 20261223000100, 20261223000300 #2319)
+  end_sign_ins               ← write, admin-only: ends each sign-in of one live same-org user (caller-rights wrapper of `private.end_sign_ins`, mig 20261230000100 #2397)
   get_identity_step          ← read, any signed-in user: 'step' | 'exam' | 'done' | NULL for the identity step (SECURITY INVOKER, mig 20261223000100 #2319)
   set_user_enrolments        ← write, admin-only: replace one same-org user's active course enrolments with `p_course_ids` (soft-deletes the rest, inserts missing; `NULL` keeps the current set), audit `user.enrolments_changed`; for a non-admin/instructor target, on every call soft-deletes (`deleted_at`, `active_device_id` NULL) its open `quiz_sessions` and clears `saved_at` of its saved quizzes whose `subject_id` or `config.question_ids` fall outside the final enrolment set (SECURITY DEFINER, mig 20261027000100 #1635, mig 20261028000500 #1637)
   create_student_group       ← write, admin-only: insert an org-scoped group (trimmed name 1-80, description ≤500), audit `student_group.created`; `group_name_taken` on a case-insensitive active-name clash (SECURITY DEFINER, mig 20261115000200 #1776)
@@ -1773,6 +1774,12 @@ Admin-only write of the name and the date of birth, each when given, of one user
 **Tokens:** `not_authenticated`; `not_admin`; `admin_not_found`; `user_not_found` (unknown, deactivated or other organisation); `invalid_input` and `live_exam_in_progress` (an administrator who changes the own row during an own internal exam) from `trg_users_guard_identity`. A date before 1900 raises the CHECK error.
 
 **Record:** `user_identity_changes`, no `audit_events` row: the metadata of an event holds no name (R-LOG-01).
+
+##### `end_sign_ins(p_user_id)` (migration `20261230000100`, #2397)
+
+Admin-only. Deletes the rows of one user in `auth.sessions`, so `api_guard.check_request()` refuses the tokens of that user at the next request. `public.end_sign_ins` is SECURITY INVOKER and calls `private.end_sign_ins` (SECURITY DEFINER). Returns `void`. Caller: `toggleStudentStatus`, after the ban.
+
+**Tokens:** `not_authenticated`; `not_admin`; `admin_not_found`; `user_not_found` (unknown, deactivated or other organisation).
 
 ##### `get_identity_step()` (migration `20261223000100`, #2319)
 
@@ -2568,7 +2575,7 @@ $$;
 
 Returns `boolean`. `LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''` (migration `20261025000100`, #1607). True when `public.users` holds a row with `id = (select auth.uid())` and `deleted_at IS NULL`. The explicit `deleted_at IS NULL` filter makes it false for a deactivated caller in every context, including inside a SECURITY DEFINER caller, which runs as owner `postgres` (BYPASSRLS); `auth.uid()` still reads the JWT claim. EXECUTE: `authenticated` only (revoked from PUBLIC, `anon`).
 
-Lives in schema `private`, the only schema this repo creates besides `public`: USAGE granted to `authenticated` only, not in `supabase/config.toml` `schemas`, so PostgREST does not expose it. Used by the `<table>_select_active_caller` RESTRICTIVE policies; derive the set: `select tablename, policyname from pg_policies where permissive = 'RESTRICTIVE'`. New policies and functions call `(select private.is_active_user())` (`private.accessible_subject_ids()` checks `u.deleted_at IS NULL` inline); a SECURITY DEFINER caller still RAISEs its family's active-user token when it is false; existing inline `EXISTS` / `PERFORM` gates stay (Decision 151).
+Lives in schema `private`: USAGE granted to `authenticated` only, not in `supabase/config.toml` `schemas`, so PostgREST does not expose it. Used by the `<table>_select_active_caller` RESTRICTIVE policies; derive the set: `select tablename, policyname from pg_policies where permissive = 'RESTRICTIVE'`. New policies and functions call `(select private.is_active_user())` (`private.accessible_subject_ids()` checks `u.deleted_at IS NULL` inline); a SECURITY DEFINER caller still RAISEs its family's active-user token when it is false; existing inline `EXISTS` / `PERFORM` gates stay (Decision 151).
 
 ```sql
 CREATE OR REPLACE FUNCTION private.is_active_user()
@@ -2576,6 +2583,16 @@ RETURNS boolean
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
 AS $$ SELECT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (SELECT auth.uid()) AND u.deleted_at IS NULL) $$;
 ```
+
+#### `private.sign_in_is_live()` — Live sign-in check helper
+
+Returns `boolean`. `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp` (migration `20261230000100`, #2397). True when `auth.sessions` holds the row of the claim `session_id` for `auth.uid()` and its `not_after` is NULL or later than now. A missing or malformed claim gives false. EXECUTE: `authenticated` only. Callers: `api_guard.check_request()` and the four `question_images_*` policies on `storage.objects`, because storage does not run the request check.
+
+#### `api_guard.check_request()` — the check before each API request
+
+`SECURITY INVOKER`, `STABLE` (migration `20261230000100`, #2397). PostgREST runs it before each request (`pgrst.db_pre_request` of the role `authenticator`). For the role `authenticated` without a live sign-in it raises `PGRST`: status 401, code `sign_in_ended`, message `not_authenticated`. Other roles pass. The schema `api_guard` holds only this function; `anon`, `authenticated` and `service_role` have USAGE and EXECUTE.
+
+To switch it off: `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';`
 
 #### `record_login` — audit login events (CAA compliance)
 

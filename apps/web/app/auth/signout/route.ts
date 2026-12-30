@@ -2,6 +2,7 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { getCallerProfile } from '@/lib/auth/get-caller-profile'
+import { isSignInEnded } from '@/lib/auth/sign-in-ended'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 
 function redirectTo(request: NextRequest, path: string, error?: string) {
@@ -12,7 +13,7 @@ function redirectTo(request: NextRequest, path: string, error?: string) {
   return response
 }
 
-/** Ends the session of a deactivated caller only; an active caller is sent back to the app. */
+/** Signs out a deactivated caller and a caller with an ended sign-in; each other caller goes back to the app. */
 export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient()
   const sessionUser = await verifySessionUser(supabase)
@@ -20,7 +21,8 @@ export async function GET(request: NextRequest) {
 
   const { data: profile, error } = await getCallerProfile(sessionUser.id)
 
-  if (error) {
+  const hasEnded = isSignInEnded(error)
+  if (error && !hasEnded) {
     console.error('[auth/signout] profile lookup failed:', error.message)
     return redirectTo(request, '/', 'profile_lookup_failed')
   }
@@ -28,5 +30,5 @@ export async function GET(request: NextRequest) {
 
   const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
   if (signOutError) console.error('[auth/signout] signOut failed:', signOutError.message)
-  return redirectTo(request, '/', 'account_inactive')
+  return redirectTo(request, '/', hasEnded ? undefined : 'account_inactive')
 }

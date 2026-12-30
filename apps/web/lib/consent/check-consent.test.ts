@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURRENT_PRIVACY_VERSION, CURRENT_TOS_VERSION } from '@/lib/consent/versions'
 import { buildConsentCookieValue, checkConsentStatus } from './check-consent'
 
-function makeClient(opts: { rpcData?: unknown; rpcError?: { message: string } | null }) {
+function makeClient(opts: {
+  rpcData?: unknown
+  rpcError?: { message: string; code?: string } | null
+}) {
   const rpcFn = vi.fn().mockResolvedValue({
     data: opts.rpcData ?? null,
     error: opts.rpcError ?? null,
@@ -44,6 +47,14 @@ describe('checkConsentStatus', () => {
     const client = makeClient({ rpcData: null, rpcError: { message: 'DB error' } })
     const result = await checkConsentStatus(client as unknown as never)
     expect(result).toBe('required')
+  })
+
+  it('redirects to the sign-out address when the sign-in has ended', async () => {
+    const client = makeClient({ rpcError: { code: 'sign_in_ended', message: 'not_authenticated' } })
+
+    await expect(checkConsentStatus(client as unknown as never)).rejects.toMatchObject({
+      digest: expect.stringContaining(';/auth/signout;'),
+    })
   })
 
   it('returns required when data is null', async () => {

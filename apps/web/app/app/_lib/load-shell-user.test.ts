@@ -73,6 +73,18 @@ describe('loadShellUser', () => {
     })
   })
 
+  it('redirects to the sign-out address when the sign-in has ended', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockGetCallerProfile.mockResolvedValue({
+      data: null,
+      error: { code: 'sign_in_ended', message: 'not_authenticated' },
+    })
+
+    await expect(loadShellUser({ id: 'u1', email: 'ada@example.com' })).rejects.toMatchObject({
+      digest: expect.stringContaining(';/auth/signout;'),
+    })
+  })
+
   it('does not redirect on a DB error and keeps the session email fallback', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     mockGetCallerProfile.mockResolvedValue({ data: null, error: { message: 'x' } })

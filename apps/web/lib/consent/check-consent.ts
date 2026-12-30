@@ -1,4 +1,5 @@
 import type { createServerSupabaseClient } from '@repo/db/server'
+import { redirectIfSignInEnded } from '@/lib/auth/sign-in-ended'
 import {
   CONSENT_VERSION_PAIRS,
   type ConsentVersions,
@@ -10,6 +11,7 @@ type ServerSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient
 
 const CURRENT: ConsentVersions = { tos: CURRENT_TOS_VERSION, privacy: CURRENT_PRIVACY_VERSION }
 
+/** Redirects when the sign-in has ended. */
 export async function checkConsentStatus(
   supabase: ServerSupabaseClient,
   versions: ConsentVersions = CURRENT,
@@ -20,6 +22,7 @@ export async function checkConsentStatus(
     p_privacy_version: versions.privacy,
   })
 
+  redirectIfSignInEnded(error)
   if (error || !data) return 'required'
   const row = Array.isArray(data) ? data[0] : undefined
   if (row?.has_tos && row?.has_privacy) return 'satisfied'

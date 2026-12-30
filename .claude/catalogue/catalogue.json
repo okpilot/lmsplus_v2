@@ -685,7 +685,7 @@
       "title": "A deactivated user gets nothing",
       "rule": "A deactivated user reads no person-owned record and passes no role check. Every client read path to a person-owned record tests for a live caller, and every client write path refuses a deactivated caller. The read test is a restrictive row rule, a live-caller test in each permitting read rule, or the caller check of the reading definer function. Every client-runnable definer function refuses a deactivated caller.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 70,
+      "line": 71,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["security"]
@@ -695,7 +695,7 @@
       "title": "Users change only their own safe profile fields",
       "rule": "A user edits only the own user record, and only fields on the user-editable allow-list. No client connection can change role, organisation or deleted state; a wider edit goes through a function that accepts only allow-listed fields. No row rule and no function reads role or organisation from data that the user can edit, such as `user_metadata`.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 86,
+      "line": 87,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["security"]
@@ -705,7 +705,7 @@
       "title": "Enrolment decides what a student sees and starts",
       "rule": "A student sees and starts only content of courses the student is enrolled in. Before any scoped read, a start refuses an item id that is not a live item of the caller's organisation and enrolment. A change of enrolment ends the student's open attempts and saved work outside the new set. Staff reach content by role, not by enrolment.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 96,
+      "line": 97,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]
@@ -715,7 +715,7 @@
       "title": "A deleted record is hidden by default",
       "rule": "A soft-deleted record is hidden by default. Every read filters it out through the table's read rule, its live view or an explicit filter on a column the table has. A read may return it only when its purpose needs the history. The Check lists those purposes.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 111,
+      "line": 112,
       "checkStatus": "existing",
       "checks": ["CHK-DB-01", "CHK-DB-03"],
       "tags": ["security"]
@@ -725,7 +725,7 @@
       "title": "Expose only listed fields",
       "rule": "A table with a column that some of its readers must not see grants its columns by name, and a new column of that table gets no grant until a migration adds one. A response returns only the fields the caller may see. A bulk update accepts only listed fields.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 122,
+      "line": 123,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03", "CHK-TEST-05"],
       "tags": ["security"]

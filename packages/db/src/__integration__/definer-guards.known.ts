@@ -89,6 +89,7 @@ export const GUARD_GROUPS: GuardGroup[] = [
     guards: ['public.is_admin'],
     refusal: { nobody: 'not_authenticated', deactivated: 'not_admin' },
     members: [
+      'private.end_sign_ins',
       'private.set_user_identity',
       'public.add_student_group_members',
       'public.create_student_group',
@@ -304,7 +305,12 @@ export const GUARD_GROUPS: GuardGroup[] = [
   {
     guards: [],
     refusal: null,
-    members: ['private.accessible_subject_ids', 'private.live_exam_mode', 'public.is_admin'],
+    members: [
+      'private.accessible_subject_ids',
+      'private.live_exam_mode',
+      'private.sign_in_is_live',
+      'public.is_admin',
+    ],
   },
 ]
 
@@ -347,6 +353,7 @@ export const READ_BY_HAND = [
   'private.accessible_subject_ids',
   'private.is_active_user',
   'private.live_exam_mode',
+  'private.sign_in_is_live',
   'public.is_admin',
 ]
 

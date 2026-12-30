@@ -1,9 +1,12 @@
 import { adminClient } from '@repo/db/admin'
 import { revalidatePath } from 'next/cache'
 import type { ActionResult } from '@/lib/action-result'
+import type { requireAdmin } from '@/lib/auth/require-admin'
 
 const PERMANENT_BAN = '876600h'
 const NO_BAN = 'none'
+
+type AdminAuth = Awaited<ReturnType<typeof requireAdmin>>
 
 type StatusChange = {
   id: string
@@ -12,53 +15,59 @@ type StatusChange = {
   context: 'deactivateStudent' | 'reactivateStudent'
   /** ban_duration applied first (the desired end state). */
   ban: string
-  /** ban_duration restored if the DB update fails afterwards. */
+  /** Set for a deactivation: the client of the admin, who ends the sign-ins of the person. */
+  endSignInsWith?: AdminAuth['supabase']
+  /** ban_duration restored if a later step fails. */
   rollbackBan: string
   /** users-row patch (soft-delete set on deactivate, cleared on reactivate). */
   update: { deleted_at: string | null; deleted_by: string | null }
   failureMessage: string
 }
 
+async function endSignIns({ id, context, endSignInsWith }: StatusChange): Promise<boolean> {
+  if (!endSignInsWith) return true
+  const { error } = await endSignInsWith.rpc('end_sign_ins', { p_user_id: id })
+  if (error) console.error(`[${context}] End sign-ins error:`, error.message)
+  return !error
+}
+
+async function updateRow({ id, orgId, context, update }: StatusChange): Promise<boolean> {
+  const { data, error } = await adminClient
+    .from('users')
+    .update(update)
+    .eq('id', id)
+    .eq('organization_id', orgId)
+    .select('id')
+  if (error) console.error(`[${context}] Update error:`, error.message)
+  return !error && !!data?.length
+}
+
+async function rollBackBan({ id, context, rollbackBan }: StatusChange): Promise<void> {
+  const { error } = await adminClient.auth.admin.updateUserById(id, { ban_duration: rollbackBan })
+  if (!error) return
+  console.error(
+    `[${context}] Rollback failed — user may be in inconsistent state:`,
+    id,
+    error.message,
+  )
+}
+
 /**
- * Shared two-step status flip: set the auth ban, then write the soft-delete
- * column. If the DB write fails (error or zero rows), the ban is rolled back so
- * auth state and the profile row do not diverge. Best-effort rollback failures
- * are logged. deactivate/reactivate are mirror images of this flow.
+ * Shared status flip: set the auth ban, end the sign-ins on a deactivation, then write the
+ * soft-delete column. The ban comes first, so no new sign-in can start in between. If a later step
+ * fails (error or zero rows), the ban is rolled back so auth state and the profile row do not
+ * diverge; ended sign-ins stay ended. Best-effort rollback failures are logged.
  */
-async function applyStatusChange({
-  id,
-  orgId,
-  context,
-  ban,
-  rollbackBan,
-  update,
-  failureMessage,
-}: StatusChange): Promise<ActionResult> {
+async function applyStatusChange(change: StatusChange): Promise<ActionResult> {
+  const { id, context, ban, failureMessage } = change
   const { error: banErr } = await adminClient.auth.admin.updateUserById(id, { ban_duration: ban })
   if (banErr) {
     console.error(`[${context}] Ban toggle error:`, banErr.message)
     return { success: false, error: failureMessage }
   }
 
-  const { data, error: updateErr } = await adminClient
-    .from('users')
-    .update(update)
-    .eq('id', id)
-    .eq('organization_id', orgId)
-    .select('id')
-
-  if (updateErr || !data?.length) {
-    if (updateErr) console.error(`[${context}] Update error:`, updateErr.message)
-    const { error: rollbackErr } = await adminClient.auth.admin.updateUserById(id, {
-      ban_duration: rollbackBan,
-    })
-    if (rollbackErr) {
-      console.error(
-        `[${context}] Rollback failed — user may be in inconsistent state:`,
-        id,
-        rollbackErr.message,
-      )
-    }
+  if (!(await endSignIns(change)) || !(await updateRow(change))) {
+    await rollBackBan(change)
     return { success: false, error: failureMessage }
   }
 
@@ -66,18 +75,15 @@ async function applyStatusChange({
   return { success: true }
 }
 
-export function deactivateStudent(
-  id: string,
-  adminId: string,
-  orgId: string,
-): Promise<ActionResult> {
+export function deactivateStudent(id: string, admin: AdminAuth): Promise<ActionResult> {
   return applyStatusChange({
     id,
-    orgId,
+    orgId: admin.organizationId,
     context: 'deactivateStudent',
     ban: PERMANENT_BAN,
+    endSignInsWith: admin.supabase,
     rollbackBan: NO_BAN,
-    update: { deleted_at: new Date().toISOString(), deleted_by: adminId },
+    update: { deleted_at: new Date().toISOString(), deleted_by: admin.userId },
     failureMessage: 'Failed to deactivate student',
   })
 }

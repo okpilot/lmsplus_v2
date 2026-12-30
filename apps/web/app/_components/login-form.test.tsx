@@ -141,6 +141,22 @@ describe('LoginForm', () => {
     expect(await screen.findByText(/invalid email or password/i)).toBeInTheDocument()
   })
 
+  it('tells a blocked person that the account is inactive', async () => {
+    mockSignInWithPassword.mockResolvedValue({ error: { message: 'User is banned' } })
+    const user = userEvent.setup()
+    render(<LoginForm />)
+
+    await user.type(screen.getByLabelText(/email address/i), 'pilot@example.com')
+    await user.type(screen.getByLabelText(/^password$/i), 'secret123')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(
+      await screen.findByText(
+        'Your account has been deactivated. Please contact your flight school administrator.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('shows a generic fallback for unknown auth errors', async () => {
     mockSignInWithPassword.mockResolvedValue({ error: { message: 'Something unexpected' } })
     const user = userEvent.setup()

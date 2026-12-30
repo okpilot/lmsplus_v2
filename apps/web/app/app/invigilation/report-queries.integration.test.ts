@@ -313,7 +313,8 @@ describe('invigilation attempt report (app-layer integration)', () => {
     it('refuses anon', async () => {
       const sc = await scene()
       const anon = await getAuthenticatedClient({ email: email('insA'), password })
-      await anon.auth.signOut()
+      // Only this session: the other tests use another sign-in of the same person.
+      await anon.auth.signOut({ scope: 'local' })
       const r = await summaryOf(anon, sc.sess)
       expect(r.error).not.toBeNull()
     })

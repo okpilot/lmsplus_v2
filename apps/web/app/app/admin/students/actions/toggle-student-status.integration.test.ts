@@ -28,6 +28,7 @@ import {
   createTestUser,
   fixtureSuffix,
   getAdminClient,
+  getAuthenticatedClient,
   signInAs,
 } from '@/lib/integration-support/harness'
 import { toggleStudentStatus } from './toggle-student-status'
@@ -45,10 +46,17 @@ let adminAId: string | undefined
 let adminBId: string | undefined
 /** The student whose lifecycle the tests exercise. */
 let studentId: string
+/** A sign-in of the student from before the deactivation. */
+let oldSignIn: Awaited<ReturnType<typeof getAuthenticatedClient>>
 
 const adminAEmail = `int-tss-admin-a-${suffix}@test.local`
 const adminBEmail = `int-tss-admin-b-${suffix}@test.local`
 const studentEmail = `int-tss-student-${suffix}@test.local`
+
+const ENDED = { status: 401, error: { code: 'sign_in_ended', message: 'not_authenticated' } }
+
+const readOwnRow = (client: Awaited<ReturnType<typeof getAuthenticatedClient>>) =>
+  client.from('users').select('id').eq('id', studentId)
 
 /**
  * Service-role read for post-action assertions.
@@ -138,11 +146,14 @@ describe('toggleStudentStatus (app-layer integration)', () => {
     // only this tier can catch it.
     const before = await readUser(studentId)
     expect(before.deleted_at).toBeNull()
+    oldSignIn = await getAuthenticatedClient({ email: studentEmail, password })
+    expect((await readOwnRow(oldSignIn)).data).toEqual([{ id: studentId }])
 
     await signInAs(adminAEmail, password)
     const result = await toggleStudentStatus({ id: studentId })
 
     expect(result.success).toBe(true)
+    expect(await readOwnRow(oldSignIn)).toMatchObject(ENDED)
 
     const after = await readUser(studentId)
     expect(after.deleted_at).not.toBeNull()
@@ -152,7 +163,7 @@ describe('toggleStudentStatus (app-layer integration)', () => {
     expect(await readAuthBan(studentId)).not.toBeNull()
     // …and prove the ban has the effect the title claims, rather than trusting
     // banned_until to mean gotrue will reject the credentials.
-    await expect(signInAs(studentEmail, password)).rejects.toThrow()
+    await expect(signInAs(studentEmail, password)).rejects.toThrow('User is banned')
   })
 
   it('reactivates the student and restores their access when the same admin requests it', async () => {
@@ -175,6 +186,8 @@ describe('toggleStudentStatus (app-layer integration)', () => {
     // The round-trip is only complete if the student can actually authenticate
     // again — clearing banned_until is the mechanism, not the outcome.
     await expect(signInAs(studentEmail, password)).resolves.toBeUndefined()
+    // The sign-in from before the deactivation stays ended.
+    expect(await readOwnRow(oldSignIn)).toMatchObject(ENDED)
   })
 
   it('leaves the student untouched when an admin from another organisation tries to deactivate them', async () => {

@@ -30,6 +30,13 @@ const ARGS: Record<string, Record<string, string>> = {
 const ANSWERS_FALSE = ['public.is_admin']
 
 /**
+ * It answers false and does not raise for a caller with no sign-in session. The probe gives each
+ * caller with an id a session. It answers true for the deactivated caller, whose sign-ins nobody
+ * ended: a true answer opens nothing by itself.
+ */
+const SIGN_IN_CHECK = 'private.sign_in_is_live'
+
+/**
  * Check functions that answer no row or an empty text and do not raise. The active caller gets a
  * row: the probe has a subject, and an open exam during the calls of `LIVE_EXAM`.
  */
@@ -131,6 +138,10 @@ INSERT INTO probe_caller
 VALUES ('nobody', NULL), ('deactivated', gen_random_uuid()), ('active', gen_random_uuid());
 INSERT INTO auth.users (id, email)
 SELECT id, id || '@${MARKER}.invalid' FROM probe_caller WHERE id IS NOT NULL;
+ALTER TABLE probe_caller ADD COLUMN session_id uuid;
+UPDATE probe_caller SET session_id = gen_random_uuid() WHERE id IS NOT NULL;
+INSERT INTO auth.sessions (id, user_id)
+SELECT session_id, id FROM probe_caller WHERE id IS NOT NULL;
 WITH org AS (
   INSERT INTO public.organizations (name, slug)
   VALUES ('${MARKER}', '${MARKER}-' || gen_random_uuid()) RETURNING id)
@@ -161,7 +172,7 @@ DO $probe$
 DECLARE r record; v_state text; v_text text;
 BEGIN
   FOR r IN
-    SELECT f.sig, f.schema, f.name, c.caller, c.id,
+    SELECT f.sig, f.schema, f.name, c.caller, c.id, c.session_id,
       format('SELECT format(''%%s'', r) FROM %I.%I(%s) r', f.schema, f.name, (
         SELECT string_agg(format('%L::%s', CASE v.value WHEN '$caller' THEN c.id::text ELSE v.value END,
                                  format_type(a.t, NULL)), ', ' ORDER BY a.n)
@@ -176,7 +187,8 @@ BEGIN
         SELECT u.organization_id, u.id, 'mock_exam' FROM public.users u JOIN probe_caller c ON c.id = u.id;
       END IF;
       PERFORM set_config('request.jwt.claims', jsonb_strip_nulls(
-        jsonb_build_object('role', 'authenticated', 'sub', r.id))::text, true);
+        jsonb_build_object('role', 'authenticated', 'sub', r.id, 'session_id', r.session_id))::text,
+        true);
       SET LOCAL ROLE authenticated;
       EXECUTE r.call INTO v_text;
       RAISE EXCEPTION USING ERRCODE = 'ZZ001', MESSAGE = coalesce(v_text, 'no row');
@@ -220,11 +232,18 @@ function admitted(fn: Fn, refusals = REFUSALS): Caller[] {
   const { outcomes } = fn
   const key = keyOf(fn)
   const { nobody, deactivated, active } = outcomes
+  const answers = (o: Outcome, value: string) => !o.raised && o.text === value
   if (ANSWERS_FALSE.includes(key)) {
-    const answers = (o: Outcome, value: string) => !o.raised && o.text === value
     const callers: Caller[] = []
     if (!answers(nobody, 'f')) callers.push('nobody')
     if (!answers(deactivated, 'f')) callers.push('deactivated')
+    if (!answers(active, 't')) callers.push('active')
+    return callers
+  }
+  if (key === SIGN_IN_CHECK) {
+    const callers: Caller[] = []
+    if (!answers(nobody, 'f')) callers.push('nobody')
+    if (!answers(deactivated, 't')) callers.push('deactivated')
     if (!answers(active, 't')) callers.push('active')
     return callers
   }
@@ -295,6 +314,7 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
     const listed = [
       ...Object.keys(ARGS),
       ...ANSWERS_FALSE,
+      SIGN_IN_CHECK,
       ...ANSWERS_NOTHING,
       ...ANSWERS_DEACTIVATED,
       ...REFUSALS.keys(),

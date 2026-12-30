@@ -13,7 +13,8 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
     return { success: false, error: 'Invalid input' }
   }
 
-  const { userId, organizationId, supabase } = await requireAdmin()
+  const admin = await requireAdmin()
+  const { userId, organizationId, supabase } = admin
   const { id } = parsed.data
 
   if (id === userId) {
@@ -36,7 +37,7 @@ export async function toggleStudentStatus(input: unknown): Promise<ActionResult>
   }
 
   if (target.deleted_at === null) {
-    const result = await deactivateStudent(id, userId, organizationId)
+    const result = await deactivateStudent(id, admin)
     if (result.success) {
       // Audit via the admin's user-context client (auth.uid() = admin). Best-effort:
       // the student is deactivated, so a failed audit write is logged, not surfaced.

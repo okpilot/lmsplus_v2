@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import { cookies, headers } from 'next/headers'
 import { z } from 'zod'
 import type { ActionResult } from '@/lib/action-result'
+import { redirectIfSignInEnded } from '@/lib/auth/sign-in-ended'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { setConsentCookie } from '@/lib/consent/consent-cookie'
 import { CURRENT_PRIVACY_VERSION, CURRENT_TOS_VERSION } from '@/lib/consent/versions'
@@ -39,6 +40,8 @@ export async function recordConsent(raw: unknown): Promise<ActionResult> {
       p_document_version: CURRENT_PRIVACY_VERSION,
     }),
   ])
+  redirectIfSignInEnded(tosError)
+  redirectIfSignInEnded(privacyError)
   if (tosError) console.error('[recordConsent] TOS record error:', tosError.message)
   if (privacyError) console.error('[recordConsent] Privacy record error:', privacyError.message)
   if (tosError || privacyError) return { success: false, error: 'Failed to record consent' }

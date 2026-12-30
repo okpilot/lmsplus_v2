@@ -144,6 +144,9 @@ describe('toggleStudentStatus', () => {
 
       expect(result.success).toBe(true)
       expect(mockUpdateUserById).toHaveBeenCalledWith(STUDENT_ID, { ban_duration: '876600h' })
+      expect(mockRpc).toHaveBeenCalledWith('end_sign_ins', { p_user_id: STUDENT_ID })
+      // The ban comes first, so no new sign-in can start in between.
+      expect(mockUpdateUserById).toHaveBeenCalledBefore(mockRpc)
       expect(mockRevalidatePath).toHaveBeenCalledWith('/app/admin/students')
     })
 
@@ -174,7 +177,9 @@ describe('toggleStudentStatus', () => {
       mockAdmin()
       buildFetchChain({ deletedAt: null })
       mockUpdateUserById.mockResolvedValue({ error: null })
-      mockRpc.mockResolvedValue({ error: { message: 'audit insert failed' } })
+      mockRpc.mockImplementation(async (name) => ({
+        error: name === 'record_auth_event' ? { message: 'audit insert failed' } : null,
+      }))
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await toggleStudentStatus(VALID_INPUT)
@@ -198,6 +203,20 @@ describe('toggleStudentStatus', () => {
       if (result.success) return
       expect(result.error).toBe('Failed to deactivate student')
       expect(mockRevalidatePath).not.toHaveBeenCalled()
+    })
+
+    it('keeps the student active and reports the failure when the sign-ins cannot be ended', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockAdmin()
+      const chain = buildFetchChain({ deletedAt: null })
+      mockUpdateUserById.mockResolvedValue({ error: null })
+      mockRpc.mockResolvedValue({ error: { message: 'connection lost' } })
+
+      const result = await toggleStudentStatus(VALID_INPUT)
+
+      expect(result).toEqual({ success: false, error: 'Failed to deactivate student' })
+      expect(mockUpdateUserById).toHaveBeenLastCalledWith(STUDENT_ID, { ban_duration: 'none' })
+      expect(chain.update).not.toHaveBeenCalled()
     })
 
     it('returns failure and rolls back ban when the soft-delete update fails', async () => {

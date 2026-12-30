@@ -92,6 +92,21 @@ describe('GET /auth/signout', () => {
     expect(res.headers.get('cache-control')).toContain('no-store')
   })
 
+  it('signs out locally and shows the start page without an error when the sign-in has ended', async () => {
+    profileResult({
+      data: null,
+      error: { code: 'sign_in_ended', message: 'not_authenticated' },
+    })
+
+    const res = await GET(req())
+
+    expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+    const loc = new URL(res.headers.get('location') ?? '')
+    expect(loc.pathname).toBe('/')
+    expect(loc.searchParams.get('error')).toBeNull()
+    expect(res.headers.get('cache-control')).toContain('no-store')
+  })
+
   it('redirects to / without signing out when there is no session', async () => {
     mockGetUser.mockResolvedValue({ data: { user: null }, error: null })
     mockGetClaims.mockResolvedValue({ data: null, error: { message: 'no session' } })
