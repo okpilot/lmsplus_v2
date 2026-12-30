@@ -73,6 +73,12 @@ test.describe('The exam countdown and a device whose clock is wrong', () => {
       await page.clock.setSystemTime(Date.now() - wrong * 12)
       await expectServerTimeLeft(page, times)
       await expect(page.getByText('Time expired!')).toHaveCount(0)
+
+      // After a reload the page knows only what the server tells it.
+      await page.reload()
+      await expect(page).toHaveURL(SESSION_ID_URL)
+      await expectServerTimeLeft(page, times)
+      await expect(page.getByText('Time expired!')).toHaveCount(0)
     })
   }
 })

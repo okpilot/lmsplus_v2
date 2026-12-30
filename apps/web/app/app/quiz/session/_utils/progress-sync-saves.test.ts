@@ -176,6 +176,18 @@ describe('buildRunnerSaves', () => {
     )
   })
 
+  it('sends the time spent on an answer that was recorded earlier', () => {
+    void buildRunnerSaves(deps(true)).saveAnswer(
+      { selectedOptionId: 'b' },
+      { questionId: QID2, responseTimeMs: 1_200 },
+    )
+    expect(mockFire).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ questionId: QID2, timeSpentMs: 1_200 }),
+      }),
+    )
+  })
+
   it('saves nothing when saving is disabled', async () => {
     const saves = buildRunnerSaves(deps(false, { id: QID }))
     saves.savePosition(1, new Set(), true)

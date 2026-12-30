@@ -202,6 +202,8 @@ test.describe('New version prompt during a live quiz', () => {
     await page.reload()
     await rebaselined
     await expect(page).toHaveURL(SESSION_ID_URL)
+    // A newer version again: a check that runs after the reload would now show the prompt.
+    current.value = 'dpl_c'
     await quizShowsNoPrompt(page)
   })
 })

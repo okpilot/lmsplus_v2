@@ -177,6 +177,17 @@ describe('the end of the exam time', () => {
     expect(onExpired).toHaveBeenCalledTimes(1)
     await pass(20_000)
     expect(onExpired).toHaveBeenCalledTimes(1)
+
+    // A later answer puts the end ahead again: the same end does not expire twice.
+    net.jump = -60_000
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await pass(500)
+    expect(screen.queryByText('00:00')).not.toBeInTheDocument()
+    await pass(40_000)
+    expect(screen.getByText('00:00')).toBeInTheDocument()
+    expect(onExpired).toHaveBeenCalledTimes(1)
   })
 
   it('lets an extension that arrives while the server is asked win', async () => {

@@ -146,7 +146,8 @@ describe('the time of the server', () => {
 
   it('is asked for once at a time, and a request with no answer ends after 8 s', async () => {
     hangs()
-    await use()
+    const { clock } = await use()
+    clock.askServerNow().catch(() => {})
     await pass(7_999)
     expect(mockFetch).toHaveBeenCalledTimes(1)
     const signal = mockFetch.mock.calls[0]?.[1].signal as AbortSignal
