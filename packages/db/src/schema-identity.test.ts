@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import * as schema from './schema'
 import { CreateStudentSchema, UpdateStudentSchema } from './schema'
 
 // #2319: the date of birth of a new student.
@@ -66,5 +67,22 @@ describe('date of birth on edit', () => {
       const result = UpdateStudentSchema.safeParse({ ...edit, role })
       expect(result.error?.issues.map((issue) => issue.path[0])).toEqual(['date_of_birth'])
     }
+  })
+})
+
+describe('the rule for a date of birth against a given day', () => {
+  it.each([
+    ['the first day of 1900', '1900-01-01', '2026-10-01', true],
+    ['the last day of 1899', '1899-12-31', '2026-10-01', false],
+    ['the given day', '2026-10-01', '2026-10-01', true],
+    ['the day after the given day', '2026-10-02', '2026-10-01', false],
+    ['a late date while the day is unknown', '2999-01-01', null, true],
+    ['a date before 1900 while the day is unknown', '1899-12-31', null, false],
+    ['an empty text while the day is unknown', '', null, false],
+    ['a text that is no date while the day is unknown', 'yesterday', null, false],
+    ['no calendar day while the day is unknown', '1990-02-30', null, false],
+  ])('judges %s', (_what, date, today, expected) => {
+    expect(schema.isDateOfBirth).toBeTypeOf('function')
+    expect(schema.isDateOfBirth(date, today)).toBe(expected)
   })
 })

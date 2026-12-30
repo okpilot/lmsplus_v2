@@ -60,7 +60,7 @@ describe('own name saved without a date of birth', () => {
 
     const result = await updateOwnIdentity({ fullName: 'Name Only' })
 
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ success: true, savedAt: expect.any(Number) })
     expect(await stored(confirmedId)).toEqual({ ...before, full_name: 'Name Only' })
     const changes = await admin
       .from('user_identity_changes')
@@ -74,7 +74,7 @@ describe('own name saved without a date of birth', () => {
 
     const result = await updateOwnIdentity({ fullName: 'Still Open' })
 
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ success: true, savedAt: expect.any(Number) })
     expect(await stored(openId)).toEqual({
       full_name: 'Still Open',
       date_of_birth: '1990-05-04',
@@ -94,7 +94,7 @@ describe('own date of birth saved without a name', () => {
 
     const result = await updateOwnIdentity({ dateOfBirth: '1991-06-07' })
 
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ success: true, savedAt: expect.any(Number) })
     expect(await stored(renamedId)).toMatchObject({
       full_name: 'Staff Corrected',
       date_of_birth: '1991-06-07',

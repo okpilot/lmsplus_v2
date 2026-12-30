@@ -18,7 +18,7 @@ const SendCodeEmailSchema = z.object({ codeId: z.uuid() })
 // e.g. via toast). Keeping it a literal union — not `string` — prevents a future
 // change from silently leaking an internal/third-party message to the client.
 export type SendCodeEmailResult =
-  | { success: true }
+  | { success: true; emailedAt: string }
   | {
       success: false
       error:
@@ -63,6 +63,7 @@ export async function sendInternalExamCodeEmail(input: unknown): Promise<SendCod
     console.error('[sendInternalExamCodeEmail] send failed:', sent.error)
     return { success: false, error: 'Failed to send email' }
   }
+  const emailedAt = new Date().toISOString()
 
   // Best-effort audit via the admin's user-context client (auth.uid() = admin),
   // not adminClient. The email is already sent, so a failed audit is logged, not surfaced.
@@ -73,15 +74,15 @@ export async function sendInternalExamCodeEmail(input: unknown): Promise<SendCod
     // Best-effort: the email is already sent, so this stays a success. The RPC is
     // the only emailed_at writer; on its failure we deliberately SKIP the
     // revalidate below — revalidating would re-render the row from a DB where
-    // emailed_at is still NULL, flashing "Send email" over the client's optimistic
-    // "Sent" indicator and inviting a duplicate send. The client keeps its
-    // optimistic indicator; emailed_at simply under-reports until the next send
+    // emailed_at is still NULL, flashing "Send email" over the client's "Sent"
+    // indicator and inviting a duplicate send. The client keeps the time in this
+    // answer; emailed_at simply under-reports until the next send
     // (never over-reports — the RPC is the sole writer).
     console.error('[sendInternalExamCodeEmail] Audit event failed:', auditErr.message)
-    return { success: true }
+    return { success: true, emailedAt }
   }
 
   if (payload.sittingId) revalidateSitting(payload.sittingId)
   else revalidatePath('/app/admin/internal-exams')
-  return { success: true }
+  return { success: true, emailedAt }
 }

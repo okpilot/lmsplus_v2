@@ -42,7 +42,7 @@ export function ExportStudentDialog({ student, open, onOpenChange }: Readonly<Pr
         )
         downloadJsonFile(
           result.data,
-          `student-export-${safePrefix}-${new Date().toISOString().slice(0, 10)}.json`,
+          `student-export-${safePrefix}-${result.data.exported_at.slice(0, 10)}.json`,
         )
 
         // Download still proceeds on a partial failure, but flag incompleteness rather

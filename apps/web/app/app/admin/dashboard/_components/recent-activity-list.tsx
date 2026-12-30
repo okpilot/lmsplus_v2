@@ -54,7 +54,7 @@ function ActivityRow({ session }: Readonly<{ session: RecentSession }>) {
           endedBy={toEndInfo(session.endReason, session.endActor)}
         />
         <span className="text-caption text-muted-foreground whitespace-nowrap">
-          {formatRelativeTime(session.endedAt)}
+          {formatRelativeTime(session.endedAt, Date.now())}
         </span>
       </div>
     </CardListRow>

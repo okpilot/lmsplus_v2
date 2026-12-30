@@ -104,6 +104,14 @@ describe('ExportStudentDialog', () => {
 
   describe('happy path', () => {
     it('shows a success toast and closes the dialog when export succeeds', async () => {
+      // The browser's clock is one day after the export that the server made.
+      vi.useFakeTimers({ now: new Date('2026-03-28T10:00:00Z'), toFake: ['Date'] })
+      const downloads: string[] = []
+      const append = vi.spyOn(document.body, 'appendChild')
+      append.mockImplementation(<T extends Node>(node: T): T => {
+        if (node instanceof HTMLAnchorElement) downloads.push(node.download)
+        return Element.prototype.appendChild.call(document.body, node) as T
+      })
       mockExportStudentData.mockResolvedValue({ success: true, data: MOCK_PAYLOAD })
       const mockOnOpenChange = vi.fn()
 
@@ -118,6 +126,9 @@ describe('ExportStudentDialog', () => {
         expect(mockToastSuccess).toHaveBeenCalledWith('Student data exported')
         expect(mockOnOpenChange).toHaveBeenCalledWith(false)
       })
+      expect(downloads).toEqual(['student-export-jane-2026-03-27.json'])
+      append.mockRestore()
+      vi.useRealTimers()
     })
 
     it('shows a warning toast (not success) but still closes when the export is incomplete', async () => {

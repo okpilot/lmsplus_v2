@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 
 async function create() {
-  const { result } = renderHook(() => useSittingForm(undefined))
+  const { result } = renderHook(() => useSittingForm(undefined, '2026-11-21T09:00'))
   act(() => result.current.fields.setInvigilatorId(INV))
   act(() => result.current.submit())
   await waitFor(() => expect(result.current.created).toBe(true))
@@ -57,7 +57,7 @@ describe('useSittingForm create path', () => {
 
   it('shows a service error when persist throws', async () => {
     m.persist.mockRejectedValue(new Error('x'))
-    const { result } = renderHook(() => useSittingForm(undefined))
+    const { result } = renderHook(() => useSittingForm(undefined, '2026-11-21T09:00'))
     act(() => result.current.fields.setInvigilatorId(INV))
     act(() => result.current.submit())
     await waitFor(() => expect(result.current.error).toBe('Service error. Please try again.'))

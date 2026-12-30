@@ -113,29 +113,29 @@ beforeEach(() => {
 
 describe('StudentTableShell — empty state (totalCount is 0)', () => {
   it('renders the "No students found" message', () => {
-    render(<StudentTableShell students={[]} totalCount={0} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={0} filters={BASE_FILTERS} />)
     expect(screen.getByText('No students found.')).toBeInTheDocument()
   })
 
   it('renders the empty message in the shared empty part', () => {
     const { container } = render(
-      <StudentTableShell students={[]} totalCount={0} filters={BASE_FILTERS} />,
+      <StudentTableShell now={0} students={[]} totalCount={0} filters={BASE_FILTERS} />,
     )
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('No students found.')
   })
 
   it('renders the status filter in the empty state', () => {
-    render(<StudentTableShell students={[]} totalCount={0} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={0} filters={BASE_FILTERS} />)
     expect(screen.getByTestId('status-filter')).toBeInTheDocument()
   })
 
   it('does not render the table in the empty state', () => {
-    render(<StudentTableShell students={[]} totalCount={0} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={0} filters={BASE_FILTERS} />)
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('does not render pagination in the empty state', () => {
-    render(<StudentTableShell students={[]} totalCount={0} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={0} filters={BASE_FILTERS} />)
     expect(screen.queryByTestId('pagination')).not.toBeInTheDocument()
   })
 })
@@ -146,25 +146,25 @@ describe('StudentTableShell — empty state (totalCount is 0)', () => {
 
 describe('StudentTableShell — stale-page guard (students empty, totalCount > 0)', () => {
   it('renders the stale-page prompt', () => {
-    render(<StudentTableShell students={[]} totalCount={5} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={5} filters={BASE_FILTERS} />)
     expect(screen.getByText(/No students on this page/)).toBeInTheDocument()
     expect(screen.getByText(/Try going back to page 1/)).toBeInTheDocument()
   })
 
   it('renders the status filter in the stale-page state', () => {
-    render(<StudentTableShell students={[]} totalCount={5} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={5} filters={BASE_FILTERS} />)
     expect(screen.getByTestId('status-filter')).toBeInTheDocument()
   })
 
   it('renders pagination in the stale-page state so the user can navigate back', () => {
-    render(<StudentTableShell students={[]} totalCount={5} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={5} filters={BASE_FILTERS} />)
     const pagination = screen.getByTestId('pagination')
     expect(pagination).toBeInTheDocument()
     expect(pagination).toHaveAttribute('data-total', '5')
   })
 
   it('does not render a table in the stale-page state', () => {
-    render(<StudentTableShell students={[]} totalCount={5} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[]} totalCount={5} filters={BASE_FILTERS} />)
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })
@@ -180,18 +180,18 @@ describe('StudentTableShell — normal state (students present)', () => {
   ]
 
   it('renders a row for each student', () => {
-    render(<StudentTableShell students={students} totalCount={2} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={students} totalCount={2} filters={BASE_FILTERS} />)
     expect(screen.getByTestId('student-row-student-1')).toBeInTheDocument()
     expect(screen.getByTestId('student-row-student-2')).toBeInTheDocument()
   })
 
   it('renders the status filter', () => {
-    render(<StudentTableShell students={students} totalCount={2} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={students} totalCount={2} filters={BASE_FILTERS} />)
     expect(screen.getByTestId('status-filter')).toBeInTheDocument()
   })
 
   it('renders pagination', () => {
-    render(<StudentTableShell students={students} totalCount={2} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={students} totalCount={2} filters={BASE_FILTERS} />)
     expect(screen.getByTestId('pagination')).toBeInTheDocument()
   })
 })
@@ -208,7 +208,7 @@ describe('StudentTableShell — handleStatusChange', () => {
       value: { search: '?page=2&status=active' },
       writable: true,
     })
-    render(<StudentTableShell students={students} totalCount={1} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={students} totalCount={1} filters={BASE_FILTERS} />)
     fireEvent.change(screen.getByTestId('status-filter'), { target: { value: 'all' } })
     expect(mockReplace).toHaveBeenCalledTimes(1)
     const [url] = mockReplace.mock.calls[0] as [string]
@@ -222,7 +222,7 @@ describe('StudentTableShell — handleStatusChange', () => {
       value: { search: '?page=3' },
       writable: true,
     })
-    render(<StudentTableShell students={students} totalCount={1} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={students} totalCount={1} filters={BASE_FILTERS} />)
     fireEvent.change(screen.getByTestId('status-filter'), { target: { value: 'inactive' } })
     expect(mockReplace).toHaveBeenCalledTimes(1)
     const [url] = mockReplace.mock.calls[0] as [string]
@@ -236,7 +236,7 @@ describe('StudentTableShell — handleStatusChange', () => {
       value: { search: '?sort=name&dir=asc' },
       writable: true,
     })
-    render(<StudentTableShell students={students} totalCount={1} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={students} totalCount={1} filters={BASE_FILTERS} />)
     fireEvent.change(screen.getByTestId('status-filter'), { target: { value: 'active' } })
     const [url] = mockReplace.mock.calls[0] as [string]
     const result = new URL(url, 'http://x').searchParams
@@ -259,6 +259,7 @@ describe('StudentTableShell — handleSort', () => {
     })
     render(
       <StudentTableShell
+        now={0}
         students={students}
         totalCount={1}
         filters={{ ...BASE_FILTERS, sort: 'sessions', dir: 'asc' }}
@@ -276,6 +277,7 @@ describe('StudentTableShell — handleSort', () => {
   it('toggles direction to desc when clicking the currently active sort column in asc order', () => {
     render(
       <StudentTableShell
+        now={0}
         students={students}
         totalCount={1}
         filters={{ ...BASE_FILTERS, sort: 'name', dir: 'asc' }}
@@ -291,6 +293,7 @@ describe('StudentTableShell — handleSort', () => {
   it('toggles direction back to asc when clicking the currently active sort column in desc order', () => {
     render(
       <StudentTableShell
+        now={0}
         students={students}
         totalCount={1}
         filters={{ ...BASE_FILTERS, sort: 'name', dir: 'desc' }}
@@ -311,7 +314,7 @@ describe('StudentTableShell — handleSort', () => {
 describe('StudentTableShell — row navigation', () => {
   it('navigates to the student detail page when a row is clicked', () => {
     const student = makeStudent({ id: 'student-42' })
-    render(<StudentTableShell students={[student]} totalCount={1} filters={BASE_FILTERS} />)
+    render(<StudentTableShell now={0} students={[student]} totalCount={1} filters={BASE_FILTERS} />)
     fireEvent.click(screen.getByTestId('student-row-student-42'))
     expect(mockPush).toHaveBeenCalledTimes(1)
     expect(mockPush).toHaveBeenCalledWith('/app/admin/dashboard/students/student-42')

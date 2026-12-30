@@ -50,7 +50,13 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('SittingFormDialog', () => {
   it('disables Save in create mode until the form is valid', () => {
-    render(<SittingFormDialog mode="new" invigilators={invigilators as never} />)
+    render(
+      <SittingFormDialog
+        mode="new"
+        startWhen="2026-11-21T09:00"
+        invigilators={invigilators as never}
+      />,
+    )
     expect(screen.getByLabelText('Date and time (UTC)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
@@ -60,7 +66,13 @@ describe('SittingFormDialog', () => {
     const replaceState = vi.spyOn(window.history, 'replaceState')
     m.create.mockResolvedValue({ success: true, sittingId: SID })
     const user = userEvent.setup()
-    render(<SittingFormDialog mode="new" invigilators={invigilators as never} />)
+    render(
+      <SittingFormDialog
+        mode="new"
+        startWhen="2026-11-21T09:00"
+        invigilators={invigilators as never}
+      />,
+    )
     await user.click(screen.getByRole('combobox', { name: 'Invigilator' }))
     await user.click(await screen.findByRole('option', { name: 'Ann Instructor' }))
     const save = screen.getByRole('button', { name: 'Save' })
@@ -94,7 +106,11 @@ describe('SittingFormDialog', () => {
     render(
       <SittingUiProvider>
         <Opener />
-        <SittingFormDialog mode="new" invigilators={invigilators as never} />
+        <SittingFormDialog
+          mode="new"
+          startWhen="2026-11-21T09:00"
+          invigilators={invigilators as never}
+        />
       </SittingUiProvider>,
     )
     await user.click(screen.getByRole('button', { name: 'opener', hidden: true }))

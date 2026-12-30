@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StudentRow } from '../types'
 import {
   buildStudentPayload,
@@ -96,7 +96,17 @@ describe('hasDateOfBirthField', () => {
 })
 
 describe('canSubmitStudent', () => {
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  // The day of the server. The browser's clock is one day ahead.
+  const TODAY = '2026-10-01'
+  const tomorrow = '2026-10-02'
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-10-02T12:00:00Z'), toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it.each([
     ['an empty email', { email: '' }],
@@ -105,28 +115,41 @@ describe('canSubmitStudent', () => {
     ['a date before 1900', { dateOfBirth: '1899-12-31' }],
     ['a date after today', { dateOfBirth: tomorrow }],
   ])('rejects create with %s', (_what, over) => {
-    expect(canSubmitStudent(create(over), false)).toBe(false)
+    expect(canSubmitStudent(create(over), false, TODAY)).toBe(false)
+  })
+
+  it("accepts the server's today", () => {
+    expect(canSubmitStudent(create({ dateOfBirth: TODAY }), false, TODAY)).toBe(true)
+  })
+
+  it('leaves the upper limit to the server while its day is unknown', () => {
+    expect(canSubmitStudent(create({ dateOfBirth: '2026-10-03' }), false, null)).toBe(true)
+    expect(canSubmitStudent(create({ dateOfBirth: '1899-12-31' }), false, null)).toBe(false)
   })
 
   it('accepts create with an email, a name and a date', () => {
-    expect(canSubmitStudent(create(), false)).toBe(true)
+    expect(canSubmitStudent(create(), false, TODAY)).toBe(true)
   })
 
   it('accepts a new instructor without a date', () => {
-    expect(canSubmitStudent(create({ role: 'instructor', dateOfBirth: '' }), false)).toBe(true)
+    expect(canSubmitStudent(create({ role: 'instructor', dateOfBirth: '' }), false, TODAY)).toBe(
+      true,
+    )
   })
 
   it('rejects edit with a cleared full name', () => {
-    expect(canSubmitStudent(edit({ fullName: '' }), true)).toBe(false)
+    expect(canSubmitStudent(edit({ fullName: '' }), true, TODAY)).toBe(false)
   })
 
   it('rejects edit with a cleared stored date', () => {
-    expect(canSubmitStudent(edit({ dateOfBirth: '', dateOfBirthEdited: true }), true)).toBe(false)
+    expect(canSubmitStudent(edit({ dateOfBirth: '', dateOfBirthEdited: true }), true, TODAY)).toBe(
+      false,
+    )
   })
 
   it('accepts edit with a name, and with no date for a student who has none', () => {
-    expect(canSubmitStudent(edit(), true)).toBe(true)
-    expect(canSubmitStudent(edit({ student: NO_DATE, dateOfBirth: '' }), true)).toBe(true)
+    expect(canSubmitStudent(edit(), true, TODAY)).toBe(true)
+    expect(canSubmitStudent(edit({ student: NO_DATE, dateOfBirth: '' }), true, TODAY)).toBe(true)
   })
 })
 
@@ -145,7 +168,7 @@ describe('an edit from the loaded row', () => {
     const payload = edit({ fullName: 'Alice' })
 
     expect(payload.full_name).toBeUndefined()
-    expect(canSubmitStudent(payload, true)).toBe(true)
+    expect(canSubmitStudent(payload, true, null)).toBe(true)
   })
 
   it.each([
@@ -164,7 +187,7 @@ describe('an edit from the loaded row', () => {
     const student = { ...STUDENT, full_name: storedName } as StudentRow
 
     expect(edit({ student, fullName: 'Typed' }).full_name).toBe('Typed')
-    expect(canSubmitStudent(edit({ student, fullName: '' }), true)).toBe(false)
+    expect(canSubmitStudent(edit({ student, fullName: '' }), true, null)).toBe(false)
   })
 
   it('leaves out a date that was changed and then changed back', () => {

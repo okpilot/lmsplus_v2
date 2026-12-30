@@ -1,4 +1,5 @@
-// Reads the app code for `results-and-errors.test.ts`, which names the rules and what is not covered.
+// Reads the app code for `results-and-errors.test.ts` and `browser-clock.test.ts`, which name the rules
+// and what is not covered.
 import ts from 'typescript'
 import {
   EndpointReader,
@@ -14,7 +15,7 @@ type Files = Map<string, ts.SourceFile>
 
 // ---- Server files ----
 
-const isClientFile = (file: ts.SourceFile) =>
+export const isClientFile = (file: ts.SourceFile) =>
   /^(['"])use client\1/.test(file.statements[0]?.getText() ?? '')
 
 const isTypeList = (names: ts.NamedImportBindings | ts.NamedExportBindings | undefined) =>
@@ -33,8 +34,12 @@ function isLoaded({ parent }: ts.StringLiteral): boolean {
   return ts.isCallExpression(parent) && parent.expression.kind === ts.SyntaxKind.ImportKeyword
 }
 
-/** The files without those that the browser gets: `'use client'` files and all that they import. */
-export function serverFiles(program: ts.Program, files: Files): Files {
+/** `roots` and all of `files` that they import, but no server action. */
+export function loadedFrom(
+  roots: ts.SourceFile[],
+  program: ts.Program,
+  files: Files,
+): Set<ts.SourceFile> {
   const checker = program.getTypeChecker()
   const appFiles = new Set(files.values())
   const client = new Set<ts.SourceFile>()
@@ -47,14 +52,20 @@ export function serverFiles(program: ts.Program, files: Files): Files {
       if (target && ts.isSourceFile(target)) visit(target)
     }
   }
-  for (const file of appFiles) if (isClientFile(file)) visit(file)
+  for (const file of roots) visit(file)
+  return client
+}
+
+/** The files without those that the browser gets: `'use client'` files and all that they import. */
+export function serverFiles(program: ts.Program, files: Files): Files {
+  const client = loadedFrom([...files.values()].filter(isClientFile), program, files)
   return new Map([...files].filter(([, file]) => !client.has(file)))
 }
 
 // ---- Nodes ----
 
 /** `<path>:<name of the function around the node> <text>` */
-function problem(node: ts.Node, text: string): string {
+export function problem(node: ts.Node, text: string): string {
   let around: ts.Node | undefined = node
   let name: string | undefined
   while (around && !name) {

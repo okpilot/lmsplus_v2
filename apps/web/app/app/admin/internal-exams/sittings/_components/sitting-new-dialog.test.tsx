@@ -17,19 +17,23 @@ beforeEach(() => {
 
 describe('SittingNewDialog', () => {
   it('renders nothing when the client URL has no dialog, even if the server rendered one', () => {
-    const { container } = render(<SittingNewDialog invigilators={[]} />)
+    const { container } = render(
+      <SittingNewDialog startWhen="2026-11-21T09:00" invigilators={[]} />,
+    )
     expect(container).toBeEmptyDOMElement()
   })
 
   it('renders nothing while the Edit dialog is named', () => {
     m.dlg = 'edit'
-    const { container } = render(<SittingNewDialog invigilators={[]} />)
+    const { container } = render(
+      <SittingNewDialog startWhen="2026-11-21T09:00" invigilators={[]} />,
+    )
     expect(container).toBeEmptyDOMElement()
   })
 
   it('shows the New form while the URL names the New dialog', () => {
     m.dlg = 'new'
-    render(<SittingNewDialog invigilators={[]} />)
+    render(<SittingNewDialog startWhen="2026-11-21T09:00" invigilators={[]} />)
     expect(screen.getByText('form:new')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import type { StudentRow } from '../types'
 import { useStudentForm } from './use-student-form'
 
@@ -127,5 +128,26 @@ describe('a staff correction after a save that did not succeed', () => {
     await submit(result)
 
     expect(sent(0)).toEqual(expect.objectContaining({ id: STUDENT.id, full_name: undefined }))
+  })
+})
+
+describe('a date of birth in the staff form', () => {
+  it("is refused after the server's today, also when the browser's clock is ahead", async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-01T12:00:00Z') })
+    try {
+      let down = false
+      await startServerClock(undefined, () => down)
+      down = true
+      vi.setSystemTime(new Date('2026-10-02T12:00:00Z'))
+      const { result } = openForm()
+
+      type(result, { dateOfBirth: '2026-10-01', dateOfBirthEdited: true })
+      expect(result.current.canSubmit).toBe(true)
+      type(result, { dateOfBirth: '2026-10-02', dateOfBirthEdited: true })
+      expect(result.current.canSubmit).toBe(false)
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 })

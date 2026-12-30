@@ -148,6 +148,15 @@ export function useServerTimeReached(ms: number | null): boolean {
 
 const subscribeNothing = () => () => {}
 
+/** The day of the server in UTC, as an ISO date; null before its first answer. */
+export function useServerToday(enabled = true): string | null {
+  return useSyncExternalStore(
+    enabled ? subscribe : subscribeNothing,
+    () => (shown === null ? null : new Date(shown).toISOString().slice(0, 10)),
+    () => null,
+  )
+}
+
 /** An answer of the server: a new object, and a render, with each good answer, not each second. */
 export function useServerAnswer(enabled = true): ServerAnswer | null {
   return useSyncExternalStore(

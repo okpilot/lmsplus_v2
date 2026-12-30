@@ -4,7 +4,7 @@ import { DateOfBirthSchema } from '@repo/db/schema'
 import { createServerSupabaseClient } from '@repo/db/server'
 import { z } from 'zod'
 import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
-import type { ActionResult } from '@/lib/action-result'
+import type { TimedSaveResult } from '@/lib/action-result'
 import { getCallerProfile } from '@/lib/auth/get-caller-profile'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { checkConsentStatus } from '@/lib/consent/check-consent'
@@ -38,7 +38,7 @@ async function nameUpdate(userId: string, typed: string | undefined): Promise<Na
  * Stores the date of birth that the student typed; the database stamps the confirmation.
  * No `revalidatePath`: it renders `/identity` again, which redirects before the form can compare.
  */
-export async function confirmIdentity(raw: unknown): Promise<ActionResult> {
+export async function confirmIdentity(raw: unknown): Promise<TimedSaveResult> {
   const parsed = ConfirmIdentitySchema.safeParse(raw)
   if (!parsed.success)
     return { success: false, error: parsed.error.issues[0]?.message ?? NOT_SAVED }
@@ -69,5 +69,5 @@ export async function confirmIdentity(raw: unknown): Promise<ActionResult> {
     return { success: false, error: SAVE_FAULT }
   }
 
-  return { success: true }
+  return { success: true, savedAt: Date.now() }
 }

@@ -104,16 +104,27 @@ export const BulkUpdateCalculationsSchema = z.object({
 export const MIN_DATE_OF_BIRTH = '1900-01-01'
 
 /** Today in UTC as an ISO date, the latest date of birth that the database accepts. */
-export function maxDateOfBirth(): string {
+function maxDateOfBirth(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-const DATE_OF_BIRTH_RULE = 'Enter a date from 1 January 1900 to today.'
+export const DATE_OF_BIRTH_RULE = 'Enter a date from 1 January 1900 to today.'
 
-/** ISO calendar date. ISO dates compare as text. */
-export const DateOfBirthSchema = z.iso
-  .date(DATE_OF_BIRTH_RULE)
-  .refine((date) => date >= MIN_DATE_OF_BIRTH && date <= maxDateOfBirth(), DATE_OF_BIRTH_RULE)
+const IsoDateSchema = z.iso.date()
+
+/**
+ * `today` is the day of the server in UTC; null while a form does not know it, and then there is no
+ * upper limit. ISO dates compare as text.
+ */
+export function isDateOfBirth(date: string, today: string | null): boolean {
+  if (!IsoDateSchema.safeParse(date).success || date < MIN_DATE_OF_BIRTH) return false
+  return today === null || date <= today
+}
+
+/** Only for the server: the upper limit is the day of the machine that runs it. */
+export const DateOfBirthSchema = z
+  .string(DATE_OF_BIRTH_RULE)
+  .refine((date) => isDateOfBirth(date, maxDateOfBirth()), DATE_OF_BIRTH_RULE)
 
 export const CreateStudentSchema = z
   .object({

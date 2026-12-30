@@ -278,3 +278,34 @@ describe('a new answer of the server while the clock runs', () => {
     expect(await slowAnswer(off)).toBe(SERVER + 1_000 + off)
   })
 })
+
+describe('today of the server', () => {
+  it('is null before the first answer, then the UTC day, and renders again only for a new day', async () => {
+    const startedAt = performance.now()
+    let asked = false
+    mockFetch.mockImplementation(() => {
+      if (asked) return new Promise(() => {})
+      asked = true
+      const now = Date.parse('2026-10-01T23:59:55.000Z') + (performance.now() - startedAt)
+      return new Promise((resolve) => setTimeout(() => resolve(answer({ now })), 100))
+    })
+    vi.setSystemTime(SERVER + 24 * 60 * 60_000)
+    const clock = await loadClock()
+    expect(clock.useServerToday).toBeTypeOf('function')
+    let renders = 0
+    const { result } = renderHook(() => {
+      renders += 1
+      return clock.useServerToday()
+    })
+    expect(result.current).toBeNull()
+
+    await pass(200)
+    expect(result.current).toBe('2026-10-01')
+    const rendersAfterAnswer = renders
+    await pass(3_000)
+    expect(renders).toBe(rendersAfterAnswer)
+
+    await pass(3_000)
+    expect(result.current).toBe('2026-10-02')
+  })
+})

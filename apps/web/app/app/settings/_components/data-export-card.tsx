@@ -22,7 +22,7 @@ export function DataExportCard() {
 
         downloadJsonFile(
           result.data,
-          `lmsplus-data-export-${new Date().toISOString().slice(0, 10)}.json`,
+          `lmsplus-data-export-${result.data.exported_at.slice(0, 10)}.json`,
         )
 
         // The export still downloads on a partial failure (right of access is never denied),

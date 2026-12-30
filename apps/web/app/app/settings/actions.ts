@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import { revalidatePath } from 'next/cache'
 import type { z } from 'zod'
 import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
-import type { ActionResult } from '@/lib/action-result'
+import type { TimedSaveResult } from '@/lib/action-result'
 import { getCallerProfile } from '@/lib/auth/get-caller-profile'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { NOT_SAVED, OwnIdentitySchema, ownIdentityError } from '@/lib/identity/own-identity'
@@ -19,7 +19,7 @@ function ownColumns({ fullName, dateOfBirth }: z.infer<typeof OwnIdentitySchema>
 }
 
 /** Changes the sent fields of the own identity: the name, and for a student the date of birth. */
-export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
+export async function updateOwnIdentity(raw: unknown): Promise<TimedSaveResult> {
   const parsed = OwnIdentitySchema.safeParse(raw)
   if (!parsed.success)
     return { success: false, error: parsed.error.issues[0]?.message ?? NOT_SAVED }
@@ -55,5 +55,5 @@ export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
   }
 
   revalidatePath('/app')
-  return { success: true }
+  return { success: true, savedAt: Date.now() }
 }

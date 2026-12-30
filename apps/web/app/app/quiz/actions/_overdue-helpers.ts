@@ -25,5 +25,5 @@ export function isExamOverdue(
   timeLimitSeconds: number,
   extraSeconds = 0,
 ): boolean {
-  return isSessionOverdue(startedAt, timeLimitSeconds, extraSeconds)
+  return isSessionOverdue({ startedAt, limit: timeLimitSeconds, extra: extraSeconds }, Date.now())
 }

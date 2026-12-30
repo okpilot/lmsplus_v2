@@ -4,6 +4,7 @@ import { listInternalExamAttempts } from '../attempts-queries'
 import { PAGE_SIZE } from '../pagination'
 import { listInternalExamCodes } from '../queries'
 import { SittingNewDialog } from '../sittings/_components/sitting-new-dialog'
+import { defaultWhen } from '../sittings/_utils/sitting-form'
 import { listInvigilatorOptions, listSittings } from '../sittings/queries'
 import { InternalExamsTabs } from './internal-exams-tabs'
 
@@ -60,7 +61,12 @@ export async function InternalExamsContent(params: Readonly<InternalExamsSearchP
           }
         }
       />
-      {sittings && dlg === 'new' && <SittingNewDialog invigilators={sittings.invigilators} />}
+      {sittings && dlg === 'new' && (
+        <SittingNewDialog
+          startWhen={defaultWhen(Date.now())}
+          invigilators={sittings.invigilators}
+        />
+      )}
     </>
   )
 }

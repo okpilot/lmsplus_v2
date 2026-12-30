@@ -9,7 +9,7 @@ import {
   wakeRetryWaiters,
 } from '@/app/app/quiz/session/_utils/retry-wait'
 import { ATTEMPT_TIMEOUT_MS } from '@/app/app/quiz/session/_utils/with-reconnect'
-import type { ActionResult } from '@/lib/action-result'
+import type { TimedSaveResult } from '@/lib/action-result'
 import { SAVE_FAULT } from '@/lib/save-fault'
 
 export type SaveState =
@@ -21,7 +21,7 @@ export type SaveState =
   | { kind: 'saved'; at: number }
   | { kind: 'refused'; error: string }
 
-type Save<T> = (values: T) => Promise<ActionResult>
+type Save<T> = (values: T) => Promise<TimedSaveResult>
 
 /**
  * A failed `fetch` throws a TypeError; a server error reaches the browser as a plain Error.
@@ -145,7 +145,7 @@ export function useRetryingSave<T>(save: Save<T>, onSaved: (values: T) => void) 
       setState({ kind: 'refused', error: answer.result.error })
       return
     }
-    setState({ kind: 'saved', at: Date.now() })
+    setState({ kind: 'saved', at: answer.result.savedAt })
     onSaved(answer.values)
   }
 

@@ -581,7 +581,8 @@
         "R-INPUT-03",
         "R-INPUT-06",
         "R-PRIV-03",
-        "R-SECRET-02"
+        "R-SECRET-02",
+        "R-UI-07"
       ]
     },
     {
@@ -2092,11 +2093,11 @@
     {
       "id": "R-UI-07",
       "title": "One situation, one text",
-      "rule": "The same situation has the same text and the same action on every new or changed screen. Reuse the text that exists; do not write a second one. Every date and time on the screen comes from the shared formatter, in UTC.",
+      "rule": "The same situation has the same text and the same action on every new or changed screen. Reuse the text that exists; do not write a second one. Every time in the app comes from the server and is shown in UTC, with the shared formatter. The browser's clock is never used.",
       "file": ".claude/skills/ui-ux/SKILL.md",
       "line": 95,
       "checkStatus": "existing",
-      "checks": ["CHK-SEC-03"],
+      "checks": ["CHK-SEC-03", "CHK-TEST-05"],
       "tags": ["ui"]
     },
     {

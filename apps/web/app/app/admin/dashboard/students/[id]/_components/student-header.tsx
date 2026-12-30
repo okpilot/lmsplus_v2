@@ -39,7 +39,7 @@ export function StudentHeader({ student }: Readonly<Props>) {
 
       {birthDate !== null && <p className="text-caption text-muted-foreground">{birthDate}</p>}
       <p className="text-caption text-muted-foreground">
-        Last active: {formatRelativeTime(student.lastActiveAt)}
+        Last active: {formatRelativeTime(student.lastActiveAt, Date.now())}
       </p>
     </div>
   )

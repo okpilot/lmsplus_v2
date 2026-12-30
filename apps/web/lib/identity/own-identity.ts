@@ -1,4 +1,4 @@
-import { DateOfBirthSchema } from '@repo/db/schema'
+import { DATE_OF_BIRTH_RULE, DateOfBirthSchema, isDateOfBirth } from '@repo/db/schema'
 import { z } from 'zod'
 import { matchRpcError } from '@/lib/rpc-error-match'
 import { SAVE_FAULT } from '@/lib/save-fault'
@@ -13,11 +13,18 @@ export const FullNameSchema = z
   .max(200, 'Name is too long')
 
 /** The changed fields of the own identity: at least one. */
-export const OwnIdentitySchema = z
-  .object({ fullName: FullNameSchema.optional(), dateOfBirth: DateOfBirthSchema.optional() })
-  .refine((own) => own.fullName !== undefined || own.dateOfBirth !== undefined, {
-    message: NOT_SAVED,
-  })
+const ownIdentity = (dateOfBirth: z.ZodType<string>) =>
+  z
+    .object({ fullName: FullNameSchema.optional(), dateOfBirth: dateOfBirth.optional() })
+    .refine((own) => own.fullName !== undefined || own.dateOfBirth !== undefined, {
+      message: NOT_SAVED,
+    })
+
+export const OwnIdentitySchema = ownIdentity(DateOfBirthSchema)
+
+/** The same for the form; `today` is the day of the server, null while it is not known. */
+export const ownIdentityFormSchema = (today: string | null) =>
+  ownIdentity(z.string().refine((date) => isDateOfBirth(date, today), DATE_OF_BIRTH_RULE))
 
 /** User text for a failed update of the own `users` row. `duringExam` names what waits for the exam. */
 export function ownIdentityError(message: string, duringExam: string): string {
