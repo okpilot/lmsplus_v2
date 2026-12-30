@@ -141,6 +141,24 @@ test('a security path glob matching no tracked file blocks', () =>
     assert.match(stderr, /no-such-file\.ts/)
   }))
 
+// GROUP: pipeline-unlisted-server-action-allowed
+// GROUP: pipeline-always-passes
+test('a server action file outside the security paths blocks and is named', () =>
+  withWorktree(({ wt }) => {
+    const dir = join(wt, 'apps/web/lib/unlisted')
+    mkdirSync(dir, { recursive: true })
+    const action = join(dir, 'save-note.ts')
+    writeFileSync(action, '// Saves a note.\n"use server"\n\nexport async function saveNote() {}\n')
+    // A test file is excluded, so it must not be named.
+    const excluded = join(dir, 'save-note.test.ts')
+    writeFileSync(excluded, "'use server'\n")
+    git(['add', '-f', action, excluded], wt)
+    const { status, stderr } = run(wt)
+    assert.equal(status, 1)
+    assert.match(stderr, /apps\/web\/lib\/unlisted\/save-note\.ts/)
+    assert.doesNotMatch(stderr, /save-note\.test\.ts/)
+  }))
+
 // GROUP: pipeline-ls-files-error-swallowed
 // GROUP: pipeline-ls-files-error-counts-as-match
 test('a declared glob git ls-files rejects blocks', () =>

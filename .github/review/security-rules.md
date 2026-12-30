@@ -80,6 +80,7 @@ Screens and the texts that they show. Enforce:
 - R-UF-10, way out (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
 - R-UF-11, try again or refuse (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
 - R-UF-12, empty and partial screens (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-13, the app speaks first (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
 - R-UI-01, tokens and shared parts (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
 - R-UI-02, control states (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-03, accessibility (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.

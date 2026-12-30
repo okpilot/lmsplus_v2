@@ -61,7 +61,10 @@
   "securityPaths": [
     "supabase/migrations/**",
     "packages/db/src/**",
-    "apps/web/app/app/quiz/actions/**",
+    "apps/web/app/**/actions/**",
+    "apps/web/app/**/actions.ts",
+    "apps/web/app/app/settings/*-actions.ts",
+    "apps/web/lib/queries/load-session-questions.ts",
     "apps/web/app/auth/**",
     "apps/web/app/**/route.ts",
     "apps/web/proxy.ts",

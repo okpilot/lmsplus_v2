@@ -10,7 +10,7 @@ RULE 00 comes first. If two rules conflict and no rule says which wins, stop and
 2. **Verify.** Check each claim in the code or a source. If you cannot, write "not verified".
 3. **Fix the cause.** Change only what the task needs. Fix every instance in the files you edit. Show the rest to the product owner: do or drop. A security fault is always recorded.
 4. **Prevent with machines.** A rule that must always hold has a machine check. Never bypass a check.
-5. **Security first.** A security bug blocks feature work. Personal and health data get the strongest protection.
+5. **Security first.** Treat every browser and every part of the app as already hacked: each part checks for itself and trusts no other part. A security bug blocks feature work. Personal and health data get the strongest protection.
 6. **Independent review.** At least two independent agents check every plan and every pushed change.
 7. **Decide from what is known.** Decide what the rules and facts already decide. Ask the product owner only for an approval, a product decision or an unresolved rule conflict. Ask one question at a time.
 

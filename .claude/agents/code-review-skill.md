@@ -110,7 +110,7 @@ Read each rule that this file names, with its bullets and "Review:" bullets, on 
 
 #### 10. Screens
 Read each rule with its bullets and "Review:" bullets on the branch first.
-- **Messages and feedback:** R-UF-01 to R-UF-12, `.claude/skills/user-feedback/SKILL.md`: SUGGESTION.
+- **Messages and feedback:** R-UF-01 to R-UF-13, `.claude/skills/user-feedback/SKILL.md`: SUGGESTION.
 - **Look, controls, access, place, words:** `.claude/skills/ui-ux/SKILL.md`. R-UI-01, R-UI-04, R-UI-08: CRITICAL; the other rules of R-UI-01 to R-UI-13: SUGGESTION.
 
 #### 11. Comments and rule text
