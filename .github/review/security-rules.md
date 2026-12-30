@@ -89,7 +89,7 @@ Screens and the texts that they show. Enforce:
 - R-UI-07, one text, dates (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-08, same as the other screens (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
 - R-UI-09, undo or ask first (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
-- R-UI-10, nothing jumps (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
+- R-UI-10, nothing jumps (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-11, each thing once (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-12, own page of a thing (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-13, page change (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.

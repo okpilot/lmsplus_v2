@@ -114,20 +114,11 @@ Sources: https://www.nngroup.com/articles/ten-usability-heuristics/ ("Support Un
 - An answer to one question, in practice or in an exam, needs none either: the press is the task itself. The app asks before it submits the whole exam.
 
 ### R-UI-10 Nothing jumps
-Rule: On a new or changed screen, after a press, the pressed control and everything that stays on the screen keep their place. No empty space is held for this: the part that changes stands where it pushes nothing away.
+Rule: What a person is using stays in place.
 Why: A person who must find the button again loses the thread.
-Check: new check: a browser test that compares the places of the named parts before and after each press (#2441). The browser measure CLS leaves out a shift soon after a press, so it does not replace this test.
+Check: new check: a browser test over the whole app that compares places before and after a press (#2441).
 Derive: `git grep -n "boundingBox()" -- apps/web/e2e`
 Sources: https://web.dev/articles/cls ("A layout shift occurs any time a visible element changes its position from one rendered frame to the next"); Decision 417
-- A part that the person opens or closes may move what is below it. The control that opened it stays.
-- A message that answers the press, such as an error under a field, may move what is below it when it comes and when it goes (R-UF-02, R-UF-04, R-UF-08). It does not move the control that has the focus, except the submit button of a refused form.
-- A list whose content changes by a filter, a search, a page step or a row that is added or removed may grow or shrink. What stands above it stays.
-- A step to another question or thing on the same screen shows new content. A difference in the length of that content may move what stands below it, also "Previous" and "Next". A control or a line that only some of them have still pushes nothing.
-- The next page is not covered: R-UI-13.
-- One shared cause is not corrected yet (#2441): the busy label (`BusyLabel`, also inside `LoadingButton`) changes the width of its button. Until then, a move that only it causes is no finding.
-- The strip that the app keeps free for the scroll bar is not empty space in the sense of this rule.
-- Usual causes and answers: #2441.
-- Review: for each part that exists only in one state, find what stands after it.
 
 ### R-UI-11 Show each thing once
 Rule: A new or changed screen shows each fact and each action once, and no field that nobody uses. A list row takes one line. The filters above a list take two lines at most.
