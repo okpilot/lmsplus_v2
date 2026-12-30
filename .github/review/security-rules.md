@@ -1,6 +1,6 @@
 # Security rules
 
-Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL, unless its line says SUGGESTION. SUGGESTION is for the breach of the rule alone. Data loss, a security gap or a concrete misbehaviour keeps its normal severity. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
+Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL, unless its line says SUGGESTION. SUGGESTION is for the breach of the rule alone. Data loss, a security gap or a concrete misbehaviour keeps its normal severity. A CRITICAL of this file stays CRITICAL, also without a concrete scenario. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
 
 Where a line names a rule id, read that rule, its bullets and its "Review:" bullets in the named file before you check it. A breach that the diff adds, changes or causes is a violation, unless the rule or one of its bullets exempts it.
 
@@ -65,7 +65,7 @@ App code. Enforce:
 - R-ENTRY-06, redirect in a try block (`.claude/skills/security/entry-rules.md`): CRITICAL.
 - R-LOG-03, server log (`.claude/skills/security/SKILL.md`): SUGGESTION.
 
-## `apps/web/app/**/*.ts`, `apps/web/app/**/*.tsx`, `apps/web/components/**/*.tsx`, `apps/web/lib/**/*.ts` (excluding tests)
+## `apps/web/app/**/*.ts`, `apps/web/app/**/*.tsx`, `apps/web/app/**/*.css`, `apps/web/components/**/*.ts`, `apps/web/components/**/*.tsx`, `apps/web/lib/**/*.ts` (excluding tests)
 
 Screens and the texts that they show. Enforce:
 - R-UF-01, level of a message (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
@@ -80,13 +80,19 @@ Screens and the texts that they show. Enforce:
 - R-UF-10, way out (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
 - R-UF-11, try again or refuse (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
 - R-UF-12, empty and partial screens (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
-- R-UI-01, tokens and shared parts (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-01, tokens and shared parts (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
 - R-UI-02, control states (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-03, accessibility (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
-- R-UI-04, screen width and touch size (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
-- R-UI-05, place in the app (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-04, screen width and touch size (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
+- R-UI-05, place in the app and on the screen (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-06, one word (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 - R-UI-07, one text, dates (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-08, same as the other screens (`.claude/skills/ui-ux/SKILL.md`): CRITICAL.
+- R-UI-09, undo or ask first (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-10, nothing jumps (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-11, each thing once (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-12, own page of a thing (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-13, page change (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
 
 ## `apps/web/content/docs/**/*.md`
 

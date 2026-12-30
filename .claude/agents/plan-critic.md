@@ -50,7 +50,7 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
    - Plan adds error handling that conflicts with the existing error contract
 
 4. **Pattern violations vs codebase conventions**
-   - Plan introduces a new pattern when 3+ existing files use a different one
+   - Plan introduces a new pattern when 3+ existing files use a different one, unless a written rule asks for the new pattern
    - Plan uses a different error return shape than sibling functions
    - Plan introduces a non-standard runtime or error contract without justification
    - Plan adds a helper, query or external-API call but neither names an existing implementation of the same operation nor cites `git grep` evidence that none exists
@@ -77,7 +77,8 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
 7. **Screens**
    - Read each rule that a line below names, with its "Review:" bullets, before you judge the plan by it.
    - Plan adds or changes a screen in breach of R-UF-03, R-UF-08, R-UF-10 or R-UF-11 (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION
-   - Plan adds a screen in breach of R-UI-05 (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION
+   - Plan adds, changes or causes a breach of R-UI-01, R-UI-04 or R-UI-08 (`.claude/skills/ui-ux/SKILL.md`): ISSUE
+   - Plan adds, changes or causes a breach of R-UI-05 or R-UI-09 to R-UI-13 (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION
 
 8. **Operations and workarounds**
    - Read each rule that a line below names before you judge the plan by it.
