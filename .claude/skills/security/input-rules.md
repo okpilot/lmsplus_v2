@@ -93,7 +93,7 @@ Sources: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Pre
 return `<text x="10" y="20">${question.prompt}</text>`
 
 // ✅ CORRECT — escape at the interpolation site. esc() is an HTML-entity escaper —
-// apps/web/lib/email/templates/internal-exam-code.ts exports `esc`; apps/web/scripts/seed-quiz-setup-eval.ts defines a local `esc`.
+// apps/web/lib/email/templates/internal-exam-code.ts exports `esc`.
 return `<text x="10" y="20">${esc(question.prompt)}</text>`
 ```
 
