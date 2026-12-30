@@ -4,8 +4,15 @@ import { createPart3Org, type Part3Org } from '@repo/db/test-helpers'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { SessionQuestion } from '@/app/app/_types/session'
 import { finishQuizSession } from '@/app/app/quiz/actions/finish'
+import { getActiveExamSession } from '@/app/app/quiz/actions/get-active-exam-session'
 import { claimQuizSession, saveQuizAnswer } from '@/app/app/quiz/actions/quiz-progress'
-import { fixtureSuffix, getAdminClient, signInAs } from '@/lib/integration-support/harness'
+import { startQuizSession } from '@/app/app/quiz/actions/start'
+import {
+  clearActiveSessions,
+  fixtureSuffix,
+  getAdminClient,
+  signInAs,
+} from '@/lib/integration-support/harness'
 import { loadVfrRtExamQuestions } from '@/lib/queries/load-vfr-rt-exam-questions'
 import { startVfrRtExam } from './start'
 
@@ -107,5 +114,40 @@ describe('VFR RT mock exam lifecycle (app-layer integration)', () => {
 
     expect(await finishQuizSession({ sessionId, deviceId: DEVICE })).toEqual({ success: true })
     expect(await endedAt(sessionId)).not.toBeNull()
+  })
+
+  it('lets the student start a practice quiz once an overdue exam has been ended', async () => {
+    const practice = { subjectId: org.rtSubjectId, count: 1 }
+    const clear = () => clearActiveSessions({ admin, studentIds: [org.studentId] })
+    await signInAs(org.studentEmail, org.studentPassword)
+    try {
+      expect(await startQuizSession(practice)).toMatchObject({ success: true })
+      await clear()
+      const exam = await startVfrRtExam({ subjectId: org.rtSubjectId })
+      if (!exam.success) throw new Error(exam.error)
+      const { data: backdated, error } = await admin
+        .from('quiz_sessions')
+        .update({ started_at: new Date(Date.now() - 86_400_000).toISOString() })
+        .eq('id', exam.sessionId)
+        .select('id')
+      if (error) throw new Error(error.message)
+      expect(backdated).toHaveLength(1)
+      expect(await startQuizSession(practice)).toMatchObject({ success: false, blocked: true })
+      expect(await endedAt(exam.sessionId)).toBeNull()
+
+      const opened = await getActiveExamSession()
+
+      expect(opened).toMatchObject({ success: true, expiredSessionIds: [exam.sessionId] })
+      expect(await endedAt(exam.sessionId)).not.toBeNull()
+      const graded = await admin
+        .from('quiz_sessions')
+        .select('score_percentage, passed')
+        .eq('id', exam.sessionId)
+        .single()
+      expect(graded.data).toEqual({ score_percentage: 0, passed: false })
+      expect(await startQuizSession(practice)).toMatchObject({ success: true })
+    } finally {
+      await clear()
+    }
   })
 })

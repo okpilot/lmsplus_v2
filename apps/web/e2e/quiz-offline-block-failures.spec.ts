@@ -177,10 +177,10 @@ test.describe('A quiz: sign-in expiry, finishing and leaving', () => {
     // Twice: a disarmed guard lets the second Back leave the session page.
     await page.goBack()
     await expect(overlay.getByText('Your sign-in has expired')).toBeVisible()
-    expect(page.url()).toBe(urlBefore)
+    await expect(page).toHaveURL(urlBefore)
     await page.goBack()
     await expect(overlay.getByText('Your sign-in has expired')).toBeVisible()
-    expect(page.url()).toBe(urlBefore)
+    await expect(page).toHaveURL(urlBefore)
     await expect(page.getByRole('dialog', { name: 'Finish Quiz' })).toHaveCount(0)
 
     await overlay.getByRole('button', { name: 'Sign in' }).click()

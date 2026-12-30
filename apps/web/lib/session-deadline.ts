@@ -1,7 +1,7 @@
 /**
  * Mirrors `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`
  * (`grep -rln session_deadline supabase/migrations`): started_at + (limit + extra + 30) s.
- * A TS check that fires sooner than SQL routes the row to the orphaned banner.
+ * A TS check that fires sooner than SQL makes the ending fail; the caller decides what the page shows.
  */
 export const SESSION_GRACE_SECONDS = 30
 
