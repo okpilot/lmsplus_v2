@@ -17,6 +17,9 @@ const net = {
   /** `null`: the version address does not answer. Otherwise the server is this far ahead. */
   time: null as (() => number) | null,
   statusAt: [] as number[],
+  extraSeconds: 0,
+  /** Set: the version address answers only when the test lets it. */
+  held: null as (() => void)[] | null,
 }
 let mountedAt = 0
 const elapsed = () => performance.now() - mountedAt
@@ -25,10 +28,12 @@ const respond = (body: unknown) => ({ ok: true, status: 200, json: async () => b
 async function fakeFetch(url: string) {
   if (url.startsWith('/api/version')) {
     if (net.time === null) throw new TypeError('Failed to fetch')
-    return respond({ version: null, now: net.time() })
+    const answer = respond({ version: null, now: net.time() })
+    const { held } = net
+    return held ? new Promise((resolve) => held.push(() => resolve(answer))) : answer
   }
   net.statusAt.push(elapsed())
-  return respond({ extraSeconds: 0, ended: false })
+  return respond({ extraSeconds: net.extraSeconds, ended: false })
 }
 const serverOnTime = () => SERVER + elapsed()
 
@@ -58,6 +63,8 @@ beforeEach(() => {
   sessionStorage.clear()
   net.time = serverOnTime
   net.statusAt = []
+  net.extraSeconds = 0
+  net.held = null
   vi.stubGlobal('fetch', fakeFetch)
   Object.defineProperty(document, 'hidden', { configurable: true, value: false })
 })
@@ -145,6 +152,32 @@ describe('the check that the time of an exam is over', () => {
       answer = await result.current.confirmTimeOver?.(token())
     })
     expect(answer).toBe(expected)
+  })
+
+  it('counts extra time that arrives while the server is asked for its time', async () => {
+    vi.setSystemTime(SERVER)
+    // 60 s have passed at the server, the limit is 50 s.
+    net.time = () => SERVER + 60_000 + elapsed()
+    const { result, token } = await mount(50)
+    await pass(100)
+    const held: (() => void)[] = []
+    net.held = held
+    let answer: string | undefined
+    let check: Promise<void> | undefined
+    await act(async () => {
+      check = result.current.confirmTimeOver?.(token()).then((a) => {
+        answer = a
+      })
+    })
+    // The next status read brings 100 s of extra time.
+    net.extraSeconds = 100
+    await pass(2_100)
+    expect(result.current.extraSeconds).toBe(100)
+    await act(async () => {
+      for (const release of held) release()
+      await check
+    })
+    expect(answer).toBe('running')
   })
 
   it('fails when the time of the server cannot be read', async () => {
