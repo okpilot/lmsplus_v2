@@ -1921,7 +1921,7 @@
     {
       "id": "R-UF-03",
       "title": "The save state is always visible",
-      "rule": "A new or changed screen that saves data has a fixed line with the save state. The line says that all is saved, that the app is saving, or how many items are not saved. It follows each change and is never hidden. A confirmation after a problem is part of this line.",
+      "rule": "A new or changed screen on which a person can change data has a fixed line with the save state. The line says that all is saved, that the app is saving, or how many items are not saved. It follows each change and is never hidden. A confirmation after a problem is part of this line.",
       "file": ".claude/skills/user-feedback/SKILL.md",
       "line": 37,
       "checkStatus": "new",
@@ -1933,7 +1933,7 @@
       "title": "Success shows where it happened",
       "rule": "On a new or changed screen, a success shows at the place where it happened, with its time. It is part of the screen, or the person closes it.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 47,
+      "line": 48,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -1943,7 +1943,7 @@
       "title": "Say what happened and what to do",
       "rule": "A new or changed message says what happened and what the person can do. It names the thing, for example \"Answer C\". If the person entered data, it says if the data is kept. A Notice or a Status may leave out the action.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 57,
+      "line": 58,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -1953,7 +1953,7 @@
       "title": "Plain, short words",
       "rule": "Write a new or changed message in short sentences with common words, active voice and one instruction in each sentence. Use no error codes and no internal names. Do not use blame, apology or vague words. A button label says the action that the button does.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 68,
+      "line": 69,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -1963,7 +1963,7 @@
       "title": "Keep what the person typed",
       "rule": "On a new or changed form, an error never clears a field. Every value that the person typed stays, right and wrong ones.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 78,
+      "line": 79,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -1971,9 +1971,9 @@
     {
       "id": "R-UF-08",
       "title": "A control that is not available says why",
-      "rule": "A new or changed control that a rule makes unavailable shows the reason in visible text next to it. The text is linked to the control for screen readers. Dimming alone is not enough. Where a press is safe and no decision says otherwise, prefer a control that stays on and explains after the press.",
+      "rule": "A new or changed control that can do nothing now is left out, or the screen shows the fact in its place. A control that stays but is not available shows the reason in visible text next to it. The text is linked to the control for screen readers. Dimming alone is not enough. For a control that stays, where a press is safe and no decision says otherwise, prefer one that stays on and explains after the press.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 87,
+      "line": 88,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -1983,7 +1983,7 @@
       "title": "Slow work shows that it runs",
       "rule": "On a new or changed screen, work that takes more than a moment shows a busy state on the control that started it. The busy label is a verb with \"…\". Long work also says what is happening and how to stop it or leave.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 102,
+      "line": 106,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -1993,7 +1993,7 @@
       "title": "Never block or trap the person",
       "rule": "On a new or changed screen a save never blocks the whole screen. A dialog without a way out is only for a state in which no work is possible. Every other dialog closes with Escape and has Cancel or Close. Every error screen offers \"Try again\" and a link to a safe page.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 112,
+      "line": 117,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2003,7 +2003,7 @@
       "title": "Try again after a network fault, never after a refusal",
       "rule": "In new or changed code, a save that meets a network fault or a timeout is sent again in the background, with growing waits. The data stays on the device until it is saved. A refusal by the server is never sent again: its reason and the next step show at the control. The app never asks a person to drop data in order to go on.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 123,
+      "line": 128,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2013,7 +2013,7 @@
       "title": "Empty and partial screens say so",
       "rule": "On a new or changed screen, an empty area says what is missing and the next step, if there is one. A screen that cannot load one part shows the other parts. A Problem message stands in the place of the missing part.",
       "file": ".claude/skills/user-feedback/SKILL.md",
-      "line": 138,
+      "line": 143,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2021,9 +2021,9 @@
     {
       "id": "R-UI-01",
       "title": "Build screens from tokens and shared parts",
-      "rule": "A new or changed screen uses only the tokens and the shared parts. A new look is a new token or a new shared part, never a style on one screen. A new token, or a change to a decided look, needs a yes from the product owner first.",
+      "rule": "A new or changed screen uses only the tokens and the shared parts. A new look is a new token or a new shared part, never a style on one screen. One job has one shared part, without an option for a second version. A fault is corrected in the shared part, for every screen. A new token, or a change to a decided look, needs a yes from the product owner first.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 12,
+      "line": 24,
       "checkStatus": "existing",
       "checks": ["CHK-SEC-03", "CHK-UI-01"],
       "tags": ["ui"]
@@ -2033,7 +2033,7 @@
       "title": "Every control shows its state",
       "rule": "Every control on a new or changed screen looks different when it has the focus and when it is not available. A button also looks different when it is pointed at and pressed. The shared parts give these states; a screen does not build its own.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 23,
+      "line": 36,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2043,7 +2043,7 @@
       "title": "Everybody can use the screen",
       "rule": "A new or changed screen meets WCAG 2.2 level AA.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 34,
+      "line": 47,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2051,19 +2051,19 @@
     {
       "id": "R-UI-04",
       "title": "Fit every device and finger",
-      "rule": "A new or changed screen works at a width of 320 pixels, upright and on its side, without scrolling sideways. A touch target is at least 24 by 24 pixels. Shared buttons and fields have a touch height of 44 pixels when the screen is narrower than 1024 pixels.",
+      "rule": "A new or changed screen works at a width of 320 pixels, upright and on its side, without scrolling sideways. A touch target is at least 24 by 24 pixels. Shared buttons and fields are 44 pixels high for a finger and 36 pixels high for a mouse. The screen also works in half a computer window. Something is hidden only when there is no space left, the least important first.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 45,
+      "line": 58,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
     },
     {
       "id": "R-UI-05",
-      "title": "A new screen has its place in the app",
-      "rule": "A person reaches a new screen from the app menu, in one or more steps. The menu and repeated controls keep the same order on every screen. A new screen uses the flow of an existing screen that does the same kind of work, if there is one.",
+      "title": "Everything has its place",
+      "rule": "A person reaches a new screen from the app menu, in one or more steps. The menu and repeated controls keep the same order on every screen. The main thing on a page stands out. The actions of the page stand in one bar, and the actions for ticked rows stand at the table.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 56,
+      "line": 72,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["ui"]
@@ -2071,9 +2071,9 @@
     {
       "id": "R-UI-06",
       "title": "One thing, one word",
-      "rule": "New or changed text uses the one word that the app already has for a thing. It never adds a second word for it. The spelling is British English.",
+      "rule": "New or changed text uses the one word that the app already has for a thing. It never adds a second word for it. The spelling is British English. A word says what really happens, and it is clear where it stands.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 67,
+      "line": 84,
       "checkStatus": "new",
       "checks": [],
       "tags": ["ui"]
@@ -2083,9 +2083,89 @@
       "title": "One situation, one text",
       "rule": "The same situation has the same text and the same action on every new or changed screen. Reuse the text that exists; do not write a second one. Every date and time on the screen comes from the shared formatter, in UTC.",
       "file": ".claude/skills/ui-ux/SKILL.md",
-      "line": 77,
+      "line": 95,
       "checkStatus": "existing",
       "checks": ["CHK-SEC-03"],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-08",
+      "title": "Learn one page, know them all",
+      "rule": "The same thing looks the same, stands in the same place and works the same way on every screen. A new screen starts from a page type that exists: a list, one thing, a form or an overview. It differs only where the task of the person needs it, and the plan names the reason.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 13,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-09",
+      "title": "Trying is safe",
+      "rule": "On a new or changed screen a person can undo an action or bring back what it changed. Where that is not possible, the app asks first and says what will happen.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 106,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-10",
+      "title": "Nothing jumps",
+      "rule": "What a person is using stays in place.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 116,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-11",
+      "title": "Show each thing once",
+      "rule": "A new or changed screen shows each fact and each action once, and no field that nobody uses. A list row takes one line. The filters above a list take two lines at most.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 123,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-12",
+      "title": "A thing has its own page",
+      "rule": "On a new or changed list, a press anywhere on a row opens the thing. The thing is read and changed on its own page, not in a dialog. Back leads to the list as it was.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 133,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-13",
+      "title": "A page changes once",
+      "rule": "On a new or changed screen, the old page stays until the new one is ready. The menu and the header stand still. A thin line under the header shows a wait. A grey shell is only for a page that needs more than 1 second.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 144,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-14",
+      "title": "Look at the whole page",
+      "rule": "Before a screen is shown to the product owner, the builder looks at the whole page with realistic content: full and half window, light and dark, empty and full, first and last item.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 153,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
+      "id": "R-UI-15",
+      "title": "Design again, do not patch",
+      "rule": "After the second remark on the same part of a screen, the builder stops the repair and designs that area again.",
+      "file": ".claude/skills/ui-ux/SKILL.md",
+      "line": 162,
+      "checkStatus": "not mechanisable",
+      "checks": [],
       "tags": ["ui"]
     }
   ]

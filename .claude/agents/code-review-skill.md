@@ -19,7 +19,7 @@ tools: Read, Glob, Grep, Bash, Skill
 
 ## Report
 - **Open with provenance:** `pwd`, `git rev-parse --abbrev-ref HEAD`, `git rev-parse HEAD`, and that the skill ran in an isolated worktree.
-- Every finding carries file:line, a concrete scenario in which the code misbehaves, and evidence.
+- Every finding carries file:line, a concrete scenario in which the code misbehaves (unless `.github/review/security-rules.md` marks the breach CRITICAL), and evidence.
 - Where `ReportFindings` is unavailable, report findings as prose in your terminal message.
 - Security rules: `git show <branch>:.claude/rules/security.md`, `git show <branch>:docs/security.md`.
 - `gh` is available: resolve a finding resting on issue/PR state with `gh issue view <N>` / `gh pr view <N>`.
@@ -111,7 +111,7 @@ Read each rule that this file names, with its bullets and "Review:" bullets, on 
 #### 10. Screens
 Read each rule with its bullets and "Review:" bullets on the branch first.
 - **Messages and feedback:** R-UF-01 to R-UF-12, `.claude/skills/user-feedback/SKILL.md`: SUGGESTION.
-- **Look, controls, access, place, words:** R-UI-01 to R-UI-07, `.claude/skills/ui-ux/SKILL.md`: SUGGESTION.
+- **Look, controls, access, place, words:** `.claude/skills/ui-ux/SKILL.md`. R-UI-01, R-UI-04, R-UI-08: CRITICAL; the other rules of R-UI-01 to R-UI-13: SUGGESTION.
 
 #### 11. Comments and rule text
 Read each rule with its bullets and "Review:" bullets on the branch first.

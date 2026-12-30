@@ -3,7 +3,7 @@
 > `github-actions[bot]` reviewer on the pushed PR (`claude-review.yml`) | Trigger: every push to an open PR | A standing `CHANGES_REQUESTED` blocks the merge
 
 ## Purpose
-The CI reviewer reviews the PR diff on GitHub against `.claude/skills/code-style/*.md`, `docs/security.md` and `.github/review/security-rules.md`. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
+The CI reviewer reviews the PR diff on GitHub against `.claude/skills/code-style/*.md`, the `ui-ux` and `user-feedback` skills, `docs/security.md` and `.github/review/security-rules.md`. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
 
 Triage runtime: `/reviewtriage`. Reply runtime: `/replyreview`. This file is binding.
 
@@ -47,10 +47,10 @@ Severity labels (`trivial`, `minor`, `major`, `critical`, `nitpick`, `potential_
 | Class | What it looks like | Verdict |
 |---|---|---|
 | **Real safety** | Missing error path, missing runtime guard on `as unknown as T` cast, unhandled rejection, race condition, leak, silent zero-row no-op | **APPLY** |
-| **Project rule alignment** | Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md` (e.g. R-ENTRY-04 mutation `{ error }` destructure, R-INPUT-03 cast guard pairing, §10 audit-event subquery soft-delete filter) | **APPLY** |
+| **Project rule alignment** | Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md` (e.g. R-ENTRY-04 mutation `{ error }` destructure, R-INPUT-03 cast guard pairing, §10 audit-event subquery soft-delete filter), or a screen rule that `.github/review/security-rules.md` marks CRITICAL | **APPLY** |
 | **Readability that aids a future reader** | Helper hoisted out of a loop, name clarifies a non-obvious branch, comment explains a hidden invariant | **APPLY if < 10 lines** |
 | **Aesthetic preference** | Pure style choice with no observable behaviour change; prefers a different but equivalent shape | **SKIP with reason** |
-| **Contradicts the codebase pattern** | Suggestion would diverge from how 5+ similar files do the same thing (codebase consistency wins) | **SKIP with reason** |
+| **Contradicts the codebase pattern** | Suggestion would diverge from how 5+ similar files do the same thing (codebase consistency wins). Not for a breach of a written rule: a screen rule wins over older screens (R-UI-08) | **SKIP with reason** |
 | **Scope expansion** | "While you're here, also rewrite X" — outside the PR's purpose | **DEFER to GitHub Issue** |
 
 ## Where the Loop Stops

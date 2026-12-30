@@ -205,7 +205,7 @@ If, while writing the deferral, you realize you wouldn't pick this up in the nex
 Before push, every reviewer finding must be in one of these terminal states:
 - **APPLIED** in a commit on this branch.
 - **DEFERRED** with a filed GitHub issue carrying effort + priority + acceptance (open security gap: the linked advisory holds the acceptance criteria).
-- **SKIPPED** with a written reason that establishes the finding is wrong on the merits (false positive, contradicts codebase pattern, etc.). "I don't want to do this" is not a skip reason.
+- **SKIPPED** with a written reason that establishes the finding is wrong on the merits (false positive, contradicts codebase pattern and no written rule asks for it, etc.). "I don't want to do this" is not a skip reason.
 No in-flight findings at push time.
 ### DO
 - Lean APPLY by default. Treat DEFER as the suspicious choice that needs justification.
