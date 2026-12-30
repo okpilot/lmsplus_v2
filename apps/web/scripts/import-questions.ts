@@ -11,12 +11,13 @@
  * Env vars, read from apps/web/.env.local: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
  */
 
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { ImportQuestion } from '@repo/db/import-schema'
 import { ImportFileSchema } from '@repo/db/import-schema'
 import type { Database, Json } from '@repo/db/types'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { checkQuestionPictures, pictureType } from './check-question-pictures'
 import { findAuthUserIdByEmail } from './find-auth-user'
 import { createLocalClient } from './local-client'
 import { parseImportArgs } from './parse-import-args'
@@ -276,18 +277,6 @@ async function resolveSubtopic(
 // Image upload
 // ---------------------------------------------------------------------------
 
-async function ensureBucket(db: AdminClient) {
-  const { data: buckets } = await db.storage.listBuckets()
-  const exists = buckets?.some((b) => b.name === STORAGE_BUCKET)
-  if (!exists) {
-    const { error } = await db.storage.createBucket(STORAGE_BUCKET, { public: true })
-    if (error && !error.message.includes('already exists')) {
-      throw new Error(`Failed to create bucket: ${error.message}`)
-    }
-    console.log(`  Storage bucket created: ${STORAGE_BUCKET}`)
-  }
-}
-
 async function uploadImage(
   db: AdminClient,
   baseDir: string,
@@ -295,16 +284,11 @@ async function uploadImage(
   subjectCode: string,
 ): Promise<string> {
   const localPath = join(baseDir, filename)
-  if (!existsSync(localPath)) {
-    console.warn(`  WARNING: Image not found: ${localPath}`)
-    return filename // Return original filename as fallback
-  }
-
   const fileBuffer = readFileSync(localPath)
   const storagePath = `${subjectCode}/${filename}`
 
   const { error } = await db.storage.from(STORAGE_BUCKET).upload(storagePath, fileBuffer, {
-    contentType: guessContentType(filename),
+    contentType: pictureType(filename) ?? undefined,
     upsert: true,
   })
 
@@ -312,19 +296,6 @@ async function uploadImage(
 
   const { data } = db.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath)
   return data.publicUrl
-}
-
-function guessContentType(filename: string): string {
-  const ext = filename.split('.').pop()?.toLowerCase()
-  const types: Record<string, string> = {
-    png: 'image/png',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    gif: 'image/gif',
-    webp: 'image/webp',
-    svg: 'image/svg+xml',
-  }
-  return types[ext ?? ''] ?? 'application/octet-stream'
 }
 
 // ---------------------------------------------------------------------------
@@ -483,6 +454,11 @@ async function main() {
     console.error(`Subtopic resolution failed, nothing written:\n  ${refErrors.join('\n  ')}`)
     process.exit(1)
   }
+  const pictureErrors = checkQuestionPictures(questions, baseDir)
+  if (pictureErrors.length > 0) {
+    console.error(`Picture check failed, nothing written:\n  ${pictureErrors.join('\n  ')}`)
+    process.exit(1)
+  }
   console.log()
 
   // Bootstrap
@@ -490,7 +466,6 @@ async function main() {
   const orgId = await bootstrapOrg(db)
   const userId = await bootstrapUser(db, orgId)
   const bankId = await bootstrapBank(db, orgId, userId)
-  await ensureBucket(db)
   console.log()
 
   // Import questions
