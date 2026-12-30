@@ -43,7 +43,7 @@ export async function submitAnswer(input: unknown) {
 Push `'use client'` as deep as possible. Default to Server Components.
 
 ## Screens
-Messages, save state, errors and empty areas: R-UF-01 to R-UF-12, `.claude/skills/user-feedback/SKILL.md`. Shared parts, tokens, accessibility, small screens and words: R-UI-01 to R-UI-07, `.claude/skills/ui-ux/SKILL.md`.
+Messages, save state, errors and empty areas: R-UF-01 to R-UF-12, `.claude/skills/user-feedback/SKILL.md`. Shared parts, tokens, accessibility, small screens and words: R-UI-01 to R-UI-15, `.claude/skills/ui-ux/SKILL.md`.
 
 ## Client state
 No client state library (redux, @reduxjs/toolkit, zustand, jotai, mobx, recoil, valtio).

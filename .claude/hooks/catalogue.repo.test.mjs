@@ -359,12 +359,12 @@ test('the build lists R-REC-01 to 07 and R-PRIV-01 to 08 with their home file an
 
 const UI_AREAS = [
   { ids: ruleIds('UF', 12), file: '.claude/skills/user-feedback/SKILL.md' },
-  { ids: ruleIds('UI', 7), file: '.claude/skills/ui-ux/SKILL.md' },
+  { ids: ruleIds('UI', 15), file: '.claude/skills/ui-ux/SKILL.md' },
 ]
 
 // MUTATION: the build blocks on every input
 // GROUP: catalogue-always-blocks
-test('the build lists R-UF-01 to 12 and R-UI-01 to 07 with their home file and tag', () => {
+test('the build lists R-UF-01 to 12 and R-UI-01 to 15 with their home file and tag', () => {
   const cat = buildRepo()
   for (const area of UI_AREAS) {
     for (const id of area.ids) {

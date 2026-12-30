@@ -189,15 +189,18 @@ jobs:
 
             - The rule or behaviour at stake.
             - A concrete scenario: the input or state, and the wrong output, crash or exposure
-              that follows. A finding with no scenario is a suggestion, and should be labelled one.
-            - Severity: **CRITICAL** for a security gap or data-loss path, **ISSUE** for a concrete
+              that follows. A finding with no scenario is a suggestion, and should be labelled one,
+              unless `.github/review/security-rules.md` marks the breach CRITICAL.
+            - Severity: **CRITICAL** for a security gap or data-loss path, or a breach that
+              `.github/review/security-rules.md` marks CRITICAL, **ISSUE** for a concrete
               misbehaviour, **SUGGESTION** otherwise.
 
             Prefer few well-founded findings to many speculative ones. Report nothing rather than pad.
 
             ## Out of scope
 
-            Formatting. Preferences with no behavioural difference. Rewrites of code the diff did
+            Formatting. Preferences with no behavioural difference, unless
+            `.github/review/security-rules.md` marks the breach CRITICAL. Rewrites of code the diff did
             not touch. Pre-existing conditions the PR neither introduced nor worsened.
 
             ## Verdict
