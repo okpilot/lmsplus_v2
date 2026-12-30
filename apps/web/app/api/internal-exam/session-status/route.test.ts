@@ -123,16 +123,19 @@ describe('GET /api/internal-exam/session-status', () => {
   })
 
   // AC 4, 27a
-  it('returns exactly extraSeconds and ended, selecting only the caller own live row', async () => {
+  it('returns exactly extraSeconds, ended and the time of the server, selecting only the caller own live row', async () => {
     m.maybeSingle.mockResolvedValue({
       data: row({ extra_seconds: 600, ended_at: null }),
       error: null,
     })
+    const before = Date.now()
     const res = await GET(request())
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, unknown>
-    expect(body).toEqual({ extraSeconds: 600, ended: false })
-    expect(Object.keys(body).sort()).toEqual(['ended', 'extraSeconds'])
+    expect(body).toEqual({ extraSeconds: 600, ended: false, now: expect.any(Number) })
+    expect(body.now).toBeGreaterThanOrEqual(before)
+    expect(body.now).toBeLessThanOrEqual(Date.now())
+    expect(Object.keys(body).sort()).toEqual(['ended', 'extraSeconds', 'now'])
     expect(m.from).toHaveBeenCalledWith('quiz_sessions')
     expect(m.select).toHaveBeenCalledWith('id, extra_seconds, ended_at, mode')
     expect(m.eq).toHaveBeenCalledWith('id', SESSION)
@@ -146,7 +149,11 @@ describe('GET /api/internal-exam/session-status', () => {
       data: row({ ended_at: '2026-12-03T10:00:00.000Z' }),
       error: null,
     })
-    expect(await (await GET(request())).json()).toEqual({ extraSeconds: 0, ended: true })
+    expect(await (await GET(request())).json()).toEqual({
+      extraSeconds: 0,
+      ended: true,
+      now: expect.any(Number),
+    })
   })
 
   // AC 4, 27a

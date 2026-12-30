@@ -11,6 +11,7 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: m.add }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: m.edit }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: m.del }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { rosterRow } from '../_test/roster-row-fixture'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
@@ -94,9 +95,9 @@ const json = (body: unknown, status = 200) =>
 const notesBody = (notes: NoteJson[], totalCount = notes.length) => json({ notes, totalCount })
 
 const fetchMock = vi.fn()
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks()
-  vi.stubGlobal('fetch', fetchMock)
+  await startServerClock(fetchMock)
   fetchMock.mockResolvedValue(notesBody([note()]))
 })
 afterEach(() => vi.unstubAllGlobals())

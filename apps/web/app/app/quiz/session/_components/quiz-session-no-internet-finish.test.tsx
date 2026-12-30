@@ -57,6 +57,7 @@ vi.mock('../_utils/classify-failure', () => ({
 }))
 
 import { installHistoryGuard } from '@/lib/history-guard'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -141,8 +142,10 @@ const texts = (role: 'alert' | 'status') =>
   screen.queryAllByRole(role).map((el) => el.textContent?.trim() ?? '')
 const bodyText = () => document.body.textContent ?? ''
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
+  net.down = false
+  await startServerClock(undefined, () => net.down)
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: false,
     media: q,

@@ -71,6 +71,20 @@ describe('SaveLine', () => {
     expect(screen.queryByText(/Reloading loses/)).not.toBeInTheDocument()
   })
 
+  it('does not offer the reload early when the clock of the device jumps during the wait', () => {
+    setConnectionStatus('slow')
+    vi.setSystemTime(Date.now() + 3_600_000)
+    render(
+      <SaveLine
+        s={{ isExam: false, answerSaves: { unsaved: 1, refusedNumbers: [], hasAnswers: true } }}
+      />,
+    )
+    act(() => vi.advanceTimersByTime(STALL_ESCAPE_MS - 1))
+    expect(screen.queryByRole('button', { name: 'Reload page' })).not.toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
+  })
+
   it('reloads the page when the student presses Reload page, and offers it no more once the calls go out', () => {
     render(
       <SaveLine

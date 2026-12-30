@@ -50,7 +50,7 @@ type HeaderTimerProps = {
   isExam: boolean
   timeLimitSeconds?: number
   extraSeconds?: number
-  timerStart: number
+  timerStart: number | null
   onTimeExpired: () => void
 }
 

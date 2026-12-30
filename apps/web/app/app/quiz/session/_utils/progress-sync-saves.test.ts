@@ -20,7 +20,9 @@ beforeEach(() => {
   vi.resetAllMocks()
   mockFire.mockResolvedValue({ outcome: 'saved' })
   _resetQuizDeviceId()
-  vi.spyOn(Date, 'now').mockReturnValue(1_005_000)
+  // The stopwatch of the page. The device clock says something else.
+  vi.spyOn(performance, 'now').mockReturnValue(1_005_000)
+  vi.spyOn(Date, 'now').mockReturnValue(9_000_000)
 })
 
 describe('sendPositionSave', () => {
@@ -170,6 +172,18 @@ describe('buildRunnerSaves', () => {
       expect.objectContaining({
         kind: 'answer',
         input: expect.objectContaining({ questionId: QID }),
+      }),
+    )
+  })
+
+  it('sends the time spent on an answer that was recorded earlier', () => {
+    void buildRunnerSaves(deps(true)).saveAnswer(
+      { selectedOptionId: 'b' },
+      { questionId: QID2, responseTimeMs: 1_200 },
+    )
+    expect(mockFire).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ questionId: QID2, timeSpentMs: 1_200 }),
       }),
     )
   })

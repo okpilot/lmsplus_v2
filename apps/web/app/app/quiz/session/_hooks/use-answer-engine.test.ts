@@ -476,7 +476,9 @@ describe('exam answers', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
     const { result } = exam()
-    vi.setSystemTime(Date.now() + 3_000)
+    vi.advanceTimersByTime(3_000)
+    // The device clock jumps a minute during the visit; it does not count.
+    vi.setSystemTime(Date.now() + 60_000)
     await act(async () => {
       await result.current.handleSelectAnswer('opt-a')
     })
@@ -611,13 +613,14 @@ describe('a check call', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
     mockCheckNonMc.mockResolvedValue(TYPES[1]!.checked)
+    const stopwatch = vi.spyOn(performance, 'now').mockReturnValue(1_000)
     const { result } = mount()
-    vi.setSystemTime(Date.now() + visit)
+    stopwatch.mockReturnValue(1_000 + visit)
     await act(async () => {
       await result.current.handleSelectAnswer('opt-a')
     })
     act(() => result.current.navigateTo(1))
-    vi.setSystemTime(Date.now() + visit)
+    stopwatch.mockReturnValue(1_000 + 2 * visit)
     await act(async () => {
       await result.current.handleTextAnswer('roger')
     })

@@ -5,7 +5,7 @@ import { ExamCountdownTimer } from '../../../../_components/exam-countdown-timer
 export type ViewerTimerProps = {
   timeLimitSeconds: number
   extraSeconds?: number
-  startedAt: number
+  startedAt: number | null
 }
 
 const noop = () => {}

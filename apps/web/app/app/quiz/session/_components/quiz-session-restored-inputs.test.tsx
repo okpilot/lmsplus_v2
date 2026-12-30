@@ -40,6 +40,7 @@ vi.mock('../_utils/classify-failure', () => ({
   linkIsDown: () => Promise.resolve(false),
 }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -139,6 +140,7 @@ const sentAnswers = () => net.check.mock.calls.map(([i]) => i)
 
 beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
+  await startServerClock()
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: false,
     media: q,

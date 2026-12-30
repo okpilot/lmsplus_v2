@@ -1,16 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useServerTimeReached } from '@/lib/server-clock'
 
-/** True once `Date.now()` reaches `deadlineMs`; a null deadline counts as passed. */
+/**
+ * True once the clock of the server reaches `deadlineMs`; a null deadline counts as passed.
+ * False before the first answer of the server: the database refuses a late extension.
+ */
 export function useDeadlinePassed(deadlineMs: number | null): boolean {
-  const [passed, setPassed] = useState(false)
-  useEffect(() => {
-    if (deadlineMs === null || Date.now() >= deadlineMs) {
-      setPassed(true)
-      return
-    }
-    setPassed(false)
-    const id = setTimeout(() => setPassed(true), Math.max(0, deadlineMs - Date.now()))
-    return () => clearTimeout(id)
-  }, [deadlineMs])
-  return passed
+  const reached = useServerTimeReached(deadlineMs)
+  return deadlineMs === null || reached
 }

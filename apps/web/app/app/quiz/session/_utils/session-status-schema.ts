@@ -4,4 +4,6 @@ import { z } from 'zod'
 export const sessionStatusSchema = z.object({
   extraSeconds: z.number().int().nonnegative(),
   ended: z.boolean(),
+  /** The time of the server; missing when the address is older than the page (a release). */
+  now: z.number().optional(),
 })

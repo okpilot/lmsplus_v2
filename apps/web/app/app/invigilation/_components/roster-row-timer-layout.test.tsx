@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../actions/extend-attempt', () => ({ extendAttempt: vi.fn() }))
 vi.mock('../actions/end-attempt', () => ({ endAttempt: vi.fn() }))
@@ -8,6 +8,7 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: vi.fn() }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: vi.fn() }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: vi.fn() }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
@@ -40,6 +41,9 @@ const row: RosterRow = {
 }
 
 describe('roster time-left cell (F1)', () => {
+  beforeEach(() => startServerClock())
+  afterEach(() => vi.unstubAllGlobals())
+
   it('stacks the clock and "+10 min granted" in a flex-col wrapper', () => {
     render(
       <RosterTable

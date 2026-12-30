@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('@/app/app/_components/theme-toggle', () => ({ ThemeToggle: () => null }))
@@ -7,9 +7,13 @@ vi.mock('../../_components/exam-countdown-timer', () => ({ ExamCountdownTimer: (
 vi.mock('../../_components/question-tabs', () => ({ QuestionTabs: () => null }))
 vi.mock('./keyboard-legend', () => ({ KeyboardLegend: () => null }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { QuizSessionHeader } from './quiz-session-header'
 
 describe('untimed quiz clock', () => {
+  beforeEach(() => startServerClock())
+  afterEach(() => vi.unstubAllGlobals())
+
   it('header counts from the session start time', () => {
     render(
       <QuizSessionHeader

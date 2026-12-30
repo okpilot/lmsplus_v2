@@ -1,16 +1,22 @@
 import { act, renderHook } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { useFinishQuizDialog } from '../../_components/finish-quiz-dialog/use-finish-quiz-dialog'
 import { useQuizTimer } from './use-quiz-timer'
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks()
+  await startServerClock()
 })
+afterEach(() => vi.unstubAllGlobals())
 
 type Props = { limit: number; submitting: boolean }
 
-function setup(initial: Props = { limit: 600, submitting: false }, startedAt?: string) {
+function setup(
+  initial: Props = { limit: 600, submitting: false },
+  startedAt = new Date().toISOString(),
+) {
   const setShow = vi.fn()
   const hook = renderHook((p: Props) => useQuizTimer(startedAt, setShow, p.limit, p.submitting), {
     initialProps: initial,
@@ -109,7 +115,10 @@ describe('useQuizTimer', () => {
 })
 
 describe('useQuizTimer with the finish dialog auto-submit countdown', () => {
-  beforeEach(() => vi.useFakeTimers())
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    await startServerClock()
+  })
   afterEach(() => vi.useRealTimers())
 
   // AC 24

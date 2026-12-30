@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetRunnerExit } from '../_utils/runner-exit'
 
 vi.mock('next/navigation', () => ({
@@ -45,13 +46,13 @@ function setHidden(hidden: boolean) {
   Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetAllMocks()
   vi.setSystemTime(NOW)
   _resetRunnerExit()
   sessionStorage.clear()
-  vi.stubGlobal('fetch', mockFetch)
+  await startServerClock(mockFetch)
   mockFetch.mockResolvedValue(OK())
   setHidden(false)
   Object.defineProperty(window, 'location', {

@@ -173,4 +173,15 @@ describe('useQuizNavigation — answerStartTime', () => {
     expect(result.current.answerStartTime.current).toBe(timeBefore)
     vi.useRealTimers()
   })
+
+  it('times a visit with a stopwatch, not with the device clock', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(5_000)
+
+    const { result } = renderHook(() => useQuizNavigation({ totalQuestions: 3 }))
+    expect(result.current.answerStartTime.current).toBe(5_000)
+
+    vi.spyOn(performance, 'now').mockReturnValue(7_000.6)
+    act(() => result.current.navigateTo(1))
+    expect(result.current.answerStartTime.current).toBe(7_001)
+  })
 })

@@ -15,7 +15,7 @@ type QuizSessionHeaderProps = {
   submitting: boolean
   timeLimitSeconds?: number
   extraSeconds?: number
-  timerStart: number
+  timerStart: number | null
   activeTab: QuestionTab
   onTabChange: (tab: QuestionTab) => void
   onTimeExpired: () => void

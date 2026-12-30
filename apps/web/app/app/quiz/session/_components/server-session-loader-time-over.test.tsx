@@ -64,6 +64,7 @@ vi.mock('../_utils/classify-failure', () => ({
 }))
 
 import { reportUrl } from '@/lib/constants/report-paths'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import type { SessionRunnerData } from '../_loaders/load-session-entry'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
@@ -96,7 +97,7 @@ const QUESTIONS = [question(1), question(2), question(3), question(4)]
 
 let sessions = 0
 
-/** `GET /api/internal-exam/session-status`, the only request the browser sends with `fetch`. */
+/** `GET /api/internal-exam/session-status`; the time of the server has its own answer. */
 const server = {
   reads: 0,
   answer: (_signal: AbortSignal): Promise<unknown> => Promise.resolve(),
@@ -155,7 +156,7 @@ async function answer(n: number) {
   await press(/^(Submit|Confirm) Answer$/)
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: false,
@@ -173,11 +174,6 @@ beforeEach(() => {
   )
   server.reads = 0
   server.answer = running()
-  vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
-    server.reads += 1
-    if (net.down) return Promise.reject(new TypeError('Failed to fetch'))
-    return server.answer(init.signal as AbortSignal)
-  })
   sessionStorage.clear()
   localStorage.clear()
   net.down = false
@@ -194,6 +190,14 @@ beforeEach(() => {
   _resetSessionTakeover()
   _resetRefusedSave()
   _resetRunnerExit()
+  await startServerClock(
+    (_url, init) => {
+      server.reads += 1
+      if (net.down) return Promise.reject(new TypeError('Failed to fetch'))
+      return server.answer(init.signal as AbortSignal)
+    },
+    () => net.down,
+  )
 })
 
 // The send queue outlives a test: let what still waits go out before the next test.

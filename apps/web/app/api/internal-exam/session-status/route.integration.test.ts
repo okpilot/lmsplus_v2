@@ -176,7 +176,7 @@ describe('GET /api/internal-exam/session-status (app-layer integration)', () => 
   it('returns extraSeconds 0 and ended false for the owner of a running attempt', async () => {
     const { status, body } = await call('own', sessions.own as string)
     expect(status).toBe(200)
-    expect(body).toEqual({ extraSeconds: 0, ended: false })
+    expect(body).toEqual({ extraSeconds: 0, ended: false, now: expect.any(Number) })
   })
 
   it('returns extraSeconds 600 after the stored extra_seconds is 600', async () => {
@@ -188,7 +188,7 @@ describe('GET /api/internal-exam/session-status (app-layer integration)', () => 
     expect(up.data).toHaveLength(1)
     const { status, body } = await call('own', sessions.own as string)
     expect(status).toBe(200)
-    expect(body).toEqual({ extraSeconds: 600, ended: false })
+    expect(body).toEqual({ extraSeconds: 600, ended: false, now: expect.any(Number) })
   })
 
   it('returns 404 for another student session id in the same org', async () => {
@@ -294,6 +294,6 @@ describe('GET /api/internal-exam/session-status (app-layer integration)', () => 
     expect(error).toBeNull()
     const { status, body } = await call('own', sessions.own as string)
     expect(status).toBe(200)
-    expect(body).toEqual({ extraSeconds: 600, ended: true })
+    expect(body).toEqual({ extraSeconds: 600, ended: true, now: expect.any(Number) })
   })
 })

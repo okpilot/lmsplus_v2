@@ -86,9 +86,11 @@ async function expectGivenUp(hold: Hold, outcome: Parameters<Hold>[0] = THROWN) 
   expect(answer.verdict).toBe('done')
 }
 
+const advanceTo = (time: number) => vi.advanceTimersByTimeAsync(time - performance.now())
+
 /** Fails a call at `ms` after the first failure of its fault. */
 async function failAt(hold: Hold, start: number, ms: number) {
-  vi.setSystemTime(start + ms)
+  await advanceTo(start + ms)
   const answer = ask(hold)
   await vi.advanceTimersByTimeAsync(0)
   return answer
@@ -129,20 +131,35 @@ describe('a resend of a failed call', () => {
 
   it('gives up on a save when the fault is one minute old', async () => {
     const hold = saveHold()
-    const start = Date.now()
+    const start = performance.now()
     await failAt(hold, start, 0)
     await vi.advanceTimersByTimeAsync(10_000)
     const inside = await failAt(hold, start, 59_999)
+    const outside = await failAt(hold, start, 60_000)
+    expect(outside.verdict).toBe('done')
+
     await vi.advanceTimersByTimeAsync(10_000)
     expect(inside.verdict).toBe('retry')
+  })
 
+  it.each([
+    ['ahead', 3_600_000],
+    ['back', -3_600_000],
+  ])('keeps the minute of a fault when the clock of the device is set %s', async (_name, jump) => {
+    const hold = saveHold()
+    const start = performance.now()
+    await failAt(hold, start, 0)
+    vi.setSystemTime(Date.now() + jump)
+
+    const inside = await failAt(hold, start, 10_000)
     const outside = await failAt(hold, start, 60_000)
 
+    expect(inside.verdict).toBe('retry')
     expect(outside.verdict).toBe('done')
   })
 
   it('gives a later save only what is left of the minute of the same fault', async () => {
-    const start = Date.now()
+    const start = performance.now()
     const first = saveHold()
     await failAt(first, start, 0)
     await failAt(first, start, 30_000)
@@ -156,7 +173,7 @@ describe('a resend of a failed call', () => {
     ['a save went through', () => ask(saveHold(), SAVED)],
     ['a session page was opened', () => clearSaveFault()],
   ])('gives a new minute after %s', async (_name, end) => {
-    const start = Date.now()
+    const start = performance.now()
     await failAt(saveHold(), start, 0)
     await failAt(saveHold(), start, 30_000)
     end()
@@ -168,28 +185,28 @@ describe('a resend of a failed call', () => {
   })
 
   it('gives the automatic submit its own minute after the saves used theirs', async () => {
-    const start = Date.now()
+    const start = performance.now()
     await failAt(saveHold(), start, 0)
     await failAt(saveHold(), start, 30_000)
-    vi.setSystemTime(start + 60_000)
+    await advanceTo(start + 60_000)
 
     await expectResendAfter(submitHold(), 2000)
   })
 
   it('sends an answer again that is given after the minute of an earlier answer ended', async () => {
-    const start = Date.now()
+    const start = performance.now()
     const refused = saveHold()
     await failAt(refused, start, 0)
     await vi.advanceTimersByTimeAsync(2000)
     expect((await failAt(refused, start, 60_000)).verdict).toBe('done')
 
-    vi.setSystemTime(start + 90_000)
+    await advanceTo(start + 90_000)
 
     await expectResendAfter(saveHold(), 2000)
   })
 
   it('gives up on a save of an earlier page when its own minute ends', async () => {
-    const start = Date.now()
+    const start = performance.now()
     const earlier = saveHold()
     await failAt(earlier, start, 0)
     await vi.advanceTimersByTimeAsync(2000)
@@ -211,28 +228,27 @@ describe('the last send before an automatic submit', () => {
   afterEach(() => vi.useRealTimers())
 
   it('is tried again inside 6 s of its fault and gives up at 6 s, with the other last sends', async () => {
-    const start = Date.now()
+    const start = performance.now()
     const first = saveHold(true)
     const other = saveHold(true)
     await failAt(first, start, 0)
     await vi.advanceTimersByTimeAsync(2000)
     const inside = await failAt(first, start, 5_999)
+    const outside = await failAt(other, start, 6_000)
+    expect(outside.verdict).toBe('done')
+
     await vi.advanceTimersByTimeAsync(4000)
     expect(inside.verdict).toBe('retry')
-
-    const outside = await failAt(other, start, 6_000)
-
-    expect(outside.verdict).toBe('done')
   })
 
   it.each([
     ['the earlier saves are in a fault', () => saveHold(), () => {}],
     ['a session page was opened after a last send failed', () => saveHold(true), clearSaveFault],
   ])('has its own 6 s when %s', async (_name, createEarlier, openPage) => {
-    const start = Date.now()
+    const start = performance.now()
     await failAt(createEarlier(), start, 0)
     openPage()
-    vi.setSystemTime(start + 5_000)
+    await advanceTo(start + 5_000)
     const last = saveHold(true)
 
     const later = await failAt(last, start, 6_000)

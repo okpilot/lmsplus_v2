@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import * as mod from './use-deadline-passed'
 
 const use = (): ((d: number | null) => boolean) =>
@@ -7,11 +8,15 @@ const use = (): ((d: number | null) => boolean) =>
     d: number | null,
   ) => boolean
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-12-03T10:00:00Z'))
+  await startServerClock()
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('useDeadlinePassed (AC 5)', () => {
   it('is exported', () => {
@@ -75,9 +80,10 @@ describe('useDeadlinePassed (AC 5)', () => {
     expect(result.current).toBe(true)
   })
 
-  it('clears its timer on unmount', () => {
+  it('clears its timer on unmount', async () => {
     const deadline = Date.now() + 5000
     const { unmount } = renderHook(() => use()(deadline))
+    await act(() => vi.advanceTimersByTimeAsync(0))
     expect(vi.getTimerCount()).toBeGreaterThan(0)
     unmount()
     expect(vi.getTimerCount()).toBe(0)

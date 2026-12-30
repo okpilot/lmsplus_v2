@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportUrl } from '@/lib/constants/report-paths'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetRunnerExit, resetRunnerExit } from '../_utils/runner-exit'
 
 const { mockReplace, mockClearActive } = vi.hoisted(() => ({
@@ -57,13 +58,13 @@ function abortable() {
     })
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetAllMocks()
   vi.setSystemTime(NOW)
   _resetRunnerExit()
   sessionStorage.clear()
-  vi.stubGlobal('fetch', mockFetch)
+  await startServerClock(mockFetch)
   mockFetch.mockResolvedValue(OK())
   Object.defineProperty(document, 'hidden', { configurable: true, value: false })
   Object.defineProperty(window, 'location', {

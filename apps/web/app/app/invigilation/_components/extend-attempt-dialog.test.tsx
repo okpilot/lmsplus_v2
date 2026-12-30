@@ -13,6 +13,7 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: vi.fn() }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: vi.fn() }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: vi.fn() }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
@@ -51,6 +52,7 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
 
 type Admit = Parameters<typeof RosterTable>[0]['admit']
 const OPEN: Admit = { status: 'open', mode: 'in_person' }
+const fetchMock = vi.fn()
 
 const tableEl = (rows: RosterRow[]) => (
   <RosterTable
@@ -67,16 +69,14 @@ function renderTable(rows: RosterRow[] = [row()]) {
   return render(tableEl(rows))
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ notes: [], totalCount: 0 }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
-    ),
+  await startServerClock(fetchMock)
+  fetchMock.mockResolvedValue(
+    new Response(JSON.stringify({ notes: [], totalCount: 0 }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }),
   )
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -247,7 +247,6 @@ describe('Extend time dialog (AC 6)', () => {
 
   it('on success closes, resets and fires onDone once (expanded row reloads its notes)', async () => {
     m.extend.mockResolvedValue({ success: true })
-    const fetchMock = vi.mocked(fetch)
     renderTable([row({ noteCount: 1 })])
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /details for Run Candidate/i }))

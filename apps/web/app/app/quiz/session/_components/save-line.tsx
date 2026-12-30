@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useConnectionState, useUnsentAreStored } from '../_hooks/use-connection-state'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { saveLineText } from '../_utils/save-line-text'
+import { stopwatchMs } from '../_utils/stopwatch'
 
 export const STALL_ESCAPE_MS = 60_000
 
@@ -15,7 +16,7 @@ function useStalled(waitingSince: number | null): boolean {
   const [stalledSince, setStalledSince] = useState<number | null>(null)
   useEffect(() => {
     if (waitingSince === null) return
-    const left = waitingSince + STALL_ESCAPE_MS - Date.now()
+    const left = waitingSince + STALL_ESCAPE_MS - stopwatchMs()
     const timer = setTimeout(() => setStalledSince(waitingSince), left)
     return () => clearTimeout(timer)
   }, [waitingSince])

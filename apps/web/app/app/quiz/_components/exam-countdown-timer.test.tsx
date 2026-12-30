@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import { hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { ExamCountdownTimer } from './exam-countdown-timer'
 
 // ---- Helpers --------------------------------------------------------------
@@ -11,18 +12,20 @@ import { ExamCountdownTimer } from './exam-countdown-timer'
  */
 async function advanceTimers(ms: number) {
   await act(async () => {
-    vi.advanceTimersByTime(ms)
+    await vi.advanceTimersByTimeAsync(ms)
   })
 }
 
 // ---- Lifecycle ------------------------------------------------------------
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
+  await startServerClock()
 })
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 // ---- Formatting -----------------------------------------------------------

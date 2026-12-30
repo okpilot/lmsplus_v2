@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportUrl } from '@/lib/constants/report-paths'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import {
   _resetRunnerExit,
   isRunnerExiting,
@@ -62,12 +63,12 @@ function mountPoll(over: Partial<Parameters<typeof useSessionStatusPoll>[0]> = {
   })
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetAllMocks()
   _resetRunnerExit()
   sessionStorage.clear()
-  vi.stubGlobal('fetch', mockFetch)
+  await startServerClock(mockFetch)
   mockFetch.mockResolvedValue(OK())
   setHidden(false)
   Object.defineProperty(window, 'location', {
@@ -157,6 +158,15 @@ describe('useSessionStatusPoll', () => {
     const { result } = mountPoll({ initialExtraSeconds: 300 })
     expect(result.current.extraSeconds).toBe(300)
     await tick()
+    expect(result.current.extraSeconds).toBe(600)
+  })
+
+  it('keeps the extra time when an older answer gives less', async () => {
+    mockFetch.mockResolvedValueOnce(OK(600)).mockResolvedValue(OK(300))
+    const { result } = mountPoll()
+    await tick()
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(2)
     expect(result.current.extraSeconds).toBe(600)
   })
 
@@ -303,7 +313,10 @@ describe('useSessionStatusPoll', () => {
     const NOW = new Date('2026-10-01T10:00:00.000Z').getTime()
     const startedAt = (agoMs: number) => new Date(NOW - agoMs).toISOString()
 
-    beforeEach(() => vi.setSystemTime(NOW))
+    beforeEach(async () => {
+      vi.setSystemTime(NOW)
+      await startServerClock(mockFetch)
+    })
 
     it('fetches once at the deadline, not 1 ms before it', async () => {
       mountPoll({ startedAt: startedAt(0), timeLimitSeconds: 4 })
@@ -594,7 +607,10 @@ describe('useSessionStatusPoll', () => {
   // P1
   describe('deadline tick while hidden', () => {
     const NOW = new Date('2026-10-01T10:00:00.000Z').getTime()
-    beforeEach(() => vi.setSystemTime(NOW))
+    beforeEach(async () => {
+      vi.setSystemTime(NOW)
+      await startServerClock(mockFetch)
+    })
 
     it('fetches at the deadline while the tab is hidden', async () => {
       setHidden(true)
@@ -646,6 +662,27 @@ describe('the stored answers when the attempt has ended', () => {
 })
 
 describe('the check that the time of an exam is over', () => {
+  it('counts the extra time that another read got while its own answer was on the way', async () => {
+    const { result } = mountPoll({
+      startedAt: new Date(Date.now() - 100_000).toISOString(),
+      timeLimitSeconds: 60,
+    })
+    let answerOld: (response: unknown) => void = () => {}
+    mockFetch.mockReturnValueOnce(new Promise((resolve) => (answerOld = resolve)))
+    mockFetch.mockResolvedValue(OK(600))
+    const check = result.current.confirmTimeOver?.(runnerToken())
+    await tick(5_000)
+    await tick(5_000)
+    expect(result.current.extraSeconds).toBe(600)
+
+    let over: string | undefined
+    await act(async () => {
+      answerOld(OK(0))
+      over = await check
+    })
+    expect(over).toBe('running')
+  })
+
   it('is not offered to an exam that is not polled', () => {
     const { result } = mountPoll({ enabled: false })
 

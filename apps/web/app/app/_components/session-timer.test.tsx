@@ -1,23 +1,26 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { SessionTimer } from './session-timer'
 
 describe('SessionTimer', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers()
+    await startServerClock()
   })
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('renders 0:00 initially', () => {
-    render(<SessionTimer />)
+    render(<SessionTimer startedAtMs={Date.now()} />)
     expect(screen.getByText('00:00')).toBeInTheDocument()
   })
 
   it('increments after 1 second', () => {
-    render(<SessionTimer />)
+    render(<SessionTimer startedAtMs={Date.now()} />)
     act(() => {
       vi.advanceTimersByTime(1000)
     })
@@ -25,7 +28,7 @@ describe('SessionTimer', () => {
   })
 
   it('shows minutes after 60 seconds', () => {
-    render(<SessionTimer />)
+    render(<SessionTimer startedAtMs={Date.now()} />)
     act(() => {
       vi.advanceTimersByTime(65000)
     })
@@ -33,7 +36,7 @@ describe('SessionTimer', () => {
   })
 
   it('applies custom className', () => {
-    const { container } = render(<SessionTimer className="text-red-500" />)
+    const { container } = render(<SessionTimer startedAtMs={Date.now()} className="text-red-500" />)
     const el = container.firstElementChild
     expect(el?.className).toContain('text-red-500')
   })

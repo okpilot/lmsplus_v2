@@ -37,5 +37,5 @@ export async function GET(request: Request) {
     return json({ error: 'server_error' }, 500)
   }
   if (data?.mode !== 'internal_exam') return json({ error: 'not_found' }, 404)
-  return json({ extraSeconds: data.extra_seconds, ended: data.ended_at !== null })
+  return json({ extraSeconds: data.extra_seconds, ended: data.ended_at !== null, now: Date.now() })
 }

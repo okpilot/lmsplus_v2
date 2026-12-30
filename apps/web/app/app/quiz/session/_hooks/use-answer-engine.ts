@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
+import { stopwatchMs } from '../_utils/stopwatch'
 import {
   putUnsent,
   readUnsent,
@@ -161,7 +162,7 @@ export function useAnswerEngine({ questionId, visitStartedAt, sender, ...start }
   /** Resolves true when the answer is accepted: after the check, or at once without a wait. */
   async function recordAnswer(questionType: AnswerToSend['questionType'], answer: Answer) {
     if (state.storeRef.current.answers.has(questionId)) return false
-    const responseTimeMs = Date.now() - visitStartedAt.current
+    const responseTimeMs = stopwatchMs() - visitStartedAt.current
     const unsent = { questionType, answer, responseTimeMs }
     store(questionId, unsent)
     const accepted = sendAnswer({ ...unsent, questionId })

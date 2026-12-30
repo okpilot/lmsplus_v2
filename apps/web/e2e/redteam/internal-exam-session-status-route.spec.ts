@@ -5,7 +5,7 @@
  * cookie bound to another user, no consent cookie, a missing / malformed / repeated sessionId and a
  * POST. Expected: 401 / 403 / 403 / 403 / 400 / 405, no session state in any body,
  * `Cache-Control: private, no-store` on every response.
- * CONTROL: the owner with its own cookies gets 200 `{extraSeconds, ended}`.
+ * CONTROL: the owner with its own cookies gets 200 `{extraSeconds, ended, now}`.
  *
  * QF: a peer student and the same-org admin (whose `instructors_read_sessions` RLS policy admits
  * the row) call the route with the victim's live session id. Expected: 404 `not_found`, the same
@@ -74,7 +74,7 @@ async function ok(res: APIResponse, extraSeconds: number): Promise<void> {
   const text = await res.text()
   expect(res.status(), text).toBe(200)
   expect(res.headers()['cache-control']).toBe(NO_STORE)
-  expect(JSON.parse(text)).toEqual({ extraSeconds, ended: false })
+  expect(JSON.parse(text)).toEqual({ extraSeconds, ended: false, now: expect.any(Number) })
 }
 
 async function denied(res: APIResponse, status: number, error: string): Promise<void> {

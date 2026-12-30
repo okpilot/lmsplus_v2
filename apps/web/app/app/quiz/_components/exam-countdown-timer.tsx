@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
+import { useServerNow } from '@/lib/server-clock'
 import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import { formatClock } from '../../_components/format-clock'
 
@@ -8,7 +9,7 @@ type ExamCountdownTimerProps = {
   timeLimitSeconds: number
   extraSeconds?: number
   extraCaption?: 'student' | 'staff'
-  startedAt: number
+  startedAt: number | null
   onExpired: () => void
   className?: string
 }
@@ -27,31 +28,23 @@ function remainingClass(remaining: number | null): string {
 
 function useCountdownRemaining(
   effectiveLimit: number,
-  startedAt: number,
+  startedAt: number | null,
   onExpired: () => void,
 ): number | null {
   // Effective limit onExpired last fired for; an extension changes it and re-arms the expiry.
   const firedForLimitRef = useRef<number | null>(null)
-  const calcRemaining = useEffectEvent(() =>
-    Math.max(0, effectiveLimit - Math.floor((Date.now() - startedAt) / 1000)),
-  )
+  const now = useServerNow()
+  const remaining =
+    now === null || startedAt === null
+      ? null
+      : Math.max(0, effectiveLimit - Math.floor((now - startedAt) / 1000))
+  const over = remaining === 0
   const expire = useEffectEvent(onExpired)
-  const [remaining, setRemaining] = useState<number | null>(null)
-  const tick = useEffectEvent(() => {
-    const r = calcRemaining()
-    setRemaining(r)
-    if (r <= 0 && firedForLimitRef.current !== effectiveLimit) {
-      firedForLimitRef.current = effectiveLimit
-      expire()
-    }
-  })
-  useLayoutEffect(() => {
-    setRemaining(calcRemaining())
-  }, [])
   useEffect(() => {
-    const id = setInterval(() => tick(), 1000)
-    return () => clearInterval(id)
-  }, [])
+    if (!over || firedForLimitRef.current === effectiveLimit) return
+    firedForLimitRef.current = effectiveLimit
+    expire()
+  }, [over, effectiveLimit])
   return remaining
 }
 

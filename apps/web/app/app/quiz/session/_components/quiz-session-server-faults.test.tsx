@@ -56,6 +56,7 @@ vi.mock('../_utils/classify-failure', () => ({
   linkIsDown: () => Promise.resolve(net.down),
 }))
 
+import { startServerClock } from '@/lib/server-clock.testkit'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetRunnerExit } from '../_utils/runner-exit'
@@ -145,8 +146,10 @@ const texts = (role: 'alert' | 'status') =>
   screen.queryAllByRole(role).map((el) => el.textContent?.trim() ?? '')
 const bodyText = () => document.body.textContent ?? ''
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
+  net.down = false
+  await startServerClock(undefined, () => net.down)
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: false,
     media: q,
@@ -398,6 +401,26 @@ describe('an exam whose time is over', () => {
     await seconds(30)
     expect(net.finish).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    ['slow', -5 * 60_000],
+    ['fast', 5 * 60_000],
+  ])(
+    'opens the window at the end on the server when the device is 5 minutes %s',
+    async (_name, wrong) => {
+      const opened = { server: Date.now(), stopwatch: performance.now() }
+      const serverTime = () => opened.server + performance.now() - opened.stopwatch
+      vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ now: serverTime() }) }))
+      const exam = examEndingIn(10)
+      vi.setSystemTime(opened.server + wrong)
+      mount(exam)
+
+      await seconds(8)
+      expect(bodyText()).not.toContain('Time expired!')
+      await seconds(4)
+      expect(bodyText()).toContain('Time expired!')
+    },
+  )
 
   it('sends the waiting answers before the submit, also when the connection drops between them', async () => {
     const order: string[] = []
