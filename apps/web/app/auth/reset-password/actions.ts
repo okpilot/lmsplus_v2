@@ -6,11 +6,11 @@ import { recordOwnPasswordSet } from '@/lib/auth/finish-self-password-change'
 import { isRecoverySignIn } from '@/lib/auth/is-recovery-sign-in'
 import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
-import { clearRecoveryPendingCookie } from '@/lib/auth/recovery-pending-cookie'
+import { signOutAllSessions } from '@/lib/auth/sign-out-all-sessions'
 import { readVerifiedClaims } from '@/lib/auth/verify-session-user'
 
-export type ResetOwnPasswordResult =
-  { ok: true } | { ok: false; isSessionMissing: boolean; message: string }
+/** A successful reset redirects, so only a failure returns. */
+export type ResetOwnPasswordResult = { ok: false; isSessionMissing: boolean; message: string }
 
 const SESSION_EXPIRED_MESSAGE = 'Your reset session has expired. Please request a new code.'
 const UPDATE_FAILED_MESSAGE = 'Unable to update password. Please try again.'
@@ -46,8 +46,6 @@ export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordRe
 async function endRefusedReset(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
 ): Promise<never> {
-  // With the cookie, the next sign-in goes to the reset page and gets no login record.
-  await clearRecoveryPendingCookie()
   const { error } = await supabase.auth.signOut({ scope: 'local' })
   if (error) console.error('[resetOwnPassword] sign-out failed:', error.code ?? error.name)
   redirect('/?error=reset_expired')
@@ -71,14 +69,6 @@ async function finishPasswordReset(
   // The audit runs before signOut() because it uses the caller's own session.
   await recordOwnPasswordSet(supabase, { userId, context: 'resetOwnPassword' })
 
-  const { error: signOutError } = await supabase.auth.signOut()
-  if (signOutError) {
-    console.error('[resetOwnPassword] sign-out failed:', signOutError.code ?? signOutError.name)
-    // The library removes the session of this device only with this scope when the request fails.
-    const { error: localError } = await supabase.auth.signOut({ scope: 'local' })
-    if (localError)
-      console.error('[resetOwnPassword] sign-out failed:', localError.code ?? localError.name)
-  }
-
-  return { ok: true }
+  await signOutAllSessions(supabase, 'resetOwnPassword')
+  redirect('/auth/reset-password/changed')
 }

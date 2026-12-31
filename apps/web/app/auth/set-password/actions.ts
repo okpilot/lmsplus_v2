@@ -36,7 +36,7 @@ function isDefinitiveRejection(error: { status?: number } | null): boolean {
 /**
  * Consumes the emailed one-time link and sets the student's first own password.
  * Order: validate (password before token) → `verifyOtp` (consumes the token,
- * opens a recovery session) → live-account check → pin + `updateUser`.
+ * opens a recovery session) → live-account check → `updateUser` → password sign-in.
  * The token hash is never logged.
  */
 export async function setPasswordFromLink(raw: unknown): Promise<SetPasswordFromLinkResult> {
@@ -63,6 +63,7 @@ export async function setPasswordFromLink(raw: unknown): Promise<SetPasswordFrom
   return completeLinkPasswordSet(supabase, {
     userId: data.user.id,
     password: parsed.data.password,
+    email: data.user.email,
   })
 }
 

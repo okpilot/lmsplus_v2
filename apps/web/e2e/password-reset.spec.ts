@@ -60,7 +60,8 @@ test.describe('password reset flow', () => {
     await page.getByLabel('Confirm password').fill(newPassword)
     await page.getByRole('button', { name: /update password/i }).click()
 
-    // 7. Should show success confirmation with login link
+    // 7. Should show success confirmation with login link, on its own page
+    await expect(page).toHaveURL('/auth/reset-password/changed', { timeout: 10_000 })
     await expect(page.getByText(/password has been updated successfully/i)).toBeVisible({
       timeout: 10_000,
     })
@@ -80,7 +81,7 @@ test.describe('password reset flow', () => {
     await expect(page.getByRole('link', { name: /back to login/i })).toBeVisible()
   })
 
-  test('reset-password page redirects to login without recovery cookie', async ({ page }) => {
+  test('reset-password page redirects to login without a sign-in', async ({ page }) => {
     await page.goto('/auth/reset-password')
     await expect(page).toHaveURL('/')
     await expect(page.getByRole('heading', { name: 'LMS Plus' })).toBeVisible()

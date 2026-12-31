@@ -1,8 +1,8 @@
 /**
  * Red Team Spec: GET /api/quiz/comments route gates (Vectors RS, RT, RU, RV, #1527)
  *
- * RS: the route sits outside the proxy.ts matcher. Anonymous, `__recovery_pending=1`, a foreign,
- * unbound or missing consent cookie, a bad query and a POST. Expected: 401 / 403 / 403 / 400 / 405.
+ * RS: the route sits outside the proxy.ts matcher. Anonymous, a sign-in by mailed code, a foreign,
+ * unbound or missing consent cookie, a bad query and a POST. Expected: 401 / 401 / 403 / 400 / 405.
  * CONTROL: the same student with its own cookies gets 200 and the comment.
  *
  * RT: a student of another org and a student enrolled in VFR_RT only request a PPL question's
@@ -27,6 +27,7 @@ import {
 } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
 import { clearOpenSessions } from './helpers/clear-open-sessions'
+import { signInByCode } from './helpers/code-sign-in'
 import {
   cleanupLiveExamFixtures,
   insertOpenSession,
@@ -200,7 +201,7 @@ test.describe('Red Team: quiz comments route gates (RS, RT, RU, RV)', () => {
     if (errors.length > 0) throw new Error(`comment-route afterEach: ${errors.join('; ')}`)
   })
 
-  test('RS: anonymous, recovery-pending, foreign or missing consent, bad query and POST are refused', async ({
+  test('RS: anonymous, mailed-code sign-in, foreign or missing consent, bad query and POST are refused', async ({
     browser,
     playwright,
   }) => {
@@ -218,9 +219,12 @@ test.describe('Red Team: quiz comments route gates (RS, RT, RU, RV)', () => {
     try {
       expect(await okIds(await ctx.request.get(url))).toEqual([id])
 
-      await setCookie(ctx, '__recovery_pending', '1')
-      await denied(await ctx.request.get(url), 403, 'recovery_pending')
-      await setCookie(ctx, '__recovery_pending', '0')
+      const byCode = await signInByCode(browser, READER)
+      try {
+        await denied(await byCode.request.get(url), 401, 'unauthenticated')
+      } finally {
+        await byCode.close()
+      }
       expect(await okIds(await ctx.request.get(url))).toEqual([id])
 
       await setCookie(ctx, CONSENT_COOKIE, buildConsentCookieValue(AUTHOR.id))

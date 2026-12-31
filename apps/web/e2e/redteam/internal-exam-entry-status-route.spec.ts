@@ -1,8 +1,8 @@
 /**
  * Red Team Spec: GET /api/internal-exam/entry-status route gates (Vectors OI, OJ, OK, #1778)
  *
- * OI: the route sits outside the proxy.ts matcher. Anonymous, `__recovery_pending=1`, a consent
- * cookie bound to another user, no consent cookie, and a POST. Expected: 401 / 403 / 403 / 403 /
+ * OI: the route sits outside the proxy.ts matcher. Anonymous, a sign-in by mailed code, a consent
+ * cookie bound to another user, no consent cookie, and a POST. Expected: 401 / 401 / 403 / 403 /
  * 405, no row in any body, `Cache-Control: private, no-store` on every gate response.
  * CONTROL: the same signed-in context with its own cookies gets 200 and its own row.
  *
@@ -27,6 +27,7 @@ import {
 } from '../../lib/consent/versions'
 import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
+import { signInByCode } from './helpers/code-sign-in'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -174,7 +175,7 @@ test.describe('Red Team: entry-status route gates (OI, OJ, OK)', () => {
     if (errors.length > 0) throw new Error(`entry-status afterEach: ${errors.join('; ')}`)
   })
 
-  test('OI: anonymous, recovery-pending, foreign or missing consent cookie and POST are refused', async ({
+  test('OI: anonymous, mailed-code sign-in, foreign or missing consent cookie and POST are refused', async ({
     browser,
     playwright,
   }) => {
@@ -198,9 +199,12 @@ test.describe('Red Team: entry-status route gates (OI, OJ, OK)', () => {
         sittingStatus: 'scheduled',
       })
 
-      await setCookie(ctx, '__recovery_pending', '1')
-      await denied(await ctx.request.get(URL), 403, 'recovery_pending')
-      await setCookie(ctx, '__recovery_pending', '0')
+      const byCode = await signInByCode(browser, VICTIM)
+      try {
+        await denied(await byCode.request.get(URL), 401, 'unauthenticated')
+      } finally {
+        await byCode.close()
+      }
       expect((await okRows(await ctx.request.get(URL))).map((r) => r.id)).toContain(own.codeId)
 
       await setCookie(ctx, CONSENT_COOKIE, buildConsentCookieValue(PEER.id))

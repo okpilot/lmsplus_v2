@@ -63,26 +63,6 @@ describe('ResetPasswordForm', () => {
     expect(mockResetOwnPassword).not.toHaveBeenCalled()
   })
 
-  it('shows success confirmation with login link after password update', async () => {
-    mockResetOwnPassword.mockResolvedValue({ ok: true })
-    const user = userEvent.setup()
-    render(<ResetPasswordForm minutes={10} />)
-
-    await user.type(screen.getByLabelText(/new password/i), 'newpassword123')
-    await user.type(screen.getByLabelText(/confirm password/i), 'newpassword123')
-    await user.click(screen.getByRole('button', { name: /update password/i }))
-
-    await waitFor(() => {
-      expect(mockResetOwnPassword).toHaveBeenCalledWith({
-        password: 'newpassword123',
-        confirmPassword: 'newpassword123',
-      })
-    })
-    expect(screen.getByText(/password has been updated successfully/i)).toBeInTheDocument()
-    const loginLink = screen.getByRole('link', { name: /sign in with your new password/i })
-    expect(loginLink).toHaveAttribute('href', '/auth/reset-password/done')
-  })
-
   it('shows a generic error when the action reports failure', async () => {
     mockResetOwnPassword.mockResolvedValue({
       ok: false,
@@ -153,6 +133,10 @@ describe('ResetPasswordForm', () => {
         expect(settled).toBe(true)
       })
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(mockResetOwnPassword).toHaveBeenCalledWith({
+        password: 'newpassword123',
+        confirmPassword: 'newpassword123',
+      })
       expect(rejections).toEqual([
         expect.objectContaining({ digest: expect.stringContaining('NEXT_REDIRECT') }),
       ])

@@ -6,14 +6,16 @@ import { guardRouteRequest, isUnauthenticatedError } from './guard-route-request
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 
-function supabaseFor(sub: string | null) {
+function supabaseFor(sub: string | null, method = 'password') {
   return {
     auth: {
       getClaims: vi.fn().mockResolvedValue(
         sub === null
           ? { data: null, error: null }
           : {
-              data: { claims: { sub, email: 'a@b.c', role: 'authenticated' } },
+              data: {
+                claims: { sub, email: 'a@b.c', role: 'authenticated', amr: [{ method }] },
+              },
               error: null,
             },
       ),
@@ -46,12 +48,13 @@ describe('guardRouteRequest', () => {
     expect(res.headers.get('Cache-Control')).toBe('private, no-store')
   })
 
-  it('returns 403 recovery_pending when __recovery_pending is 1', async () => {
-    const res = await denied(
-      await guardRouteRequest(supabaseFor(USER_ID), jar({ ...GOOD, __recovery_pending: '1' })),
-    )
-    expect(res.status).toBe(403)
-    expect(res.body).toEqual({ error: 'recovery_pending' })
+  it.each([
+    ['with consent', GOOD],
+    ['without consent, before any 403', {}],
+  ])('returns 401 for a sign-in by mailed code %s', async (_n, cookies) => {
+    const res = await denied(await guardRouteRequest(supabaseFor(USER_ID, 'otp'), jar(cookies)))
+    expect(res.status).toBe(401)
+    expect(res.body).toEqual({ error: 'unauthenticated' })
     expect(res.headers.get('Cache-Control')).toBe('private, no-store')
   })
 
@@ -69,22 +72,11 @@ describe('guardRouteRequest', () => {
     expect(res.headers.get('Cache-Control')).toBe('private, no-store')
   })
 
-  it('answers 401 before any 403 when unauthenticated with a recovery cookie and no consent', async () => {
-    const res = await denied(
-      await guardRouteRequest(supabaseFor(null), jar({ __recovery_pending: '1' })),
+  it('returns ok for a password sign-in with consent, also with a leftover reset cookie', async () => {
+    const res = await guardRouteRequest(
+      supabaseFor(USER_ID),
+      jar({ ...GOOD, __recovery_pending: '1' }),
     )
-    expect(res.status).toBe(401)
-  })
-
-  it('answers recovery_pending before consent_required', async () => {
-    const res = await denied(
-      await guardRouteRequest(supabaseFor(USER_ID), jar({ __recovery_pending: '1' })),
-    )
-    expect(res.body).toEqual({ error: 'recovery_pending' })
-  })
-
-  it('returns ok with the session user for a valid session and consent cookie', async () => {
-    const res = await guardRouteRequest(supabaseFor(USER_ID), jar(GOOD))
     expect(res.ok).toBe(true)
     if (res.ok) expect(res.user.id).toBe(USER_ID)
   })

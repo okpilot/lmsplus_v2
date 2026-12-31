@@ -224,18 +224,14 @@ describe('verifyRecoveryCode', () => {
     expect(mockVerifyOtp).not.toHaveBeenCalled()
   })
 
-  it('sets the recovery-pending cookie and reports ok on a valid code', async () => {
+  it('reports ok on a valid code and writes no cookie of its own', async () => {
     mockVerifyOtp.mockResolvedValue({ error: null })
 
     const result = await verifyRecoveryCode({ email: EMAIL, code: CODE })
 
     expect(result).toEqual({ ok: true })
     expect(mockVerifyOtp).toHaveBeenCalledWith({ email: EMAIL, token: CODE, type: 'recovery' })
-    expect(mockCookiesSet).toHaveBeenCalledWith(
-      '__recovery_pending',
-      '1',
-      expect.objectContaining({ httpOnly: true, path: '/', maxAge: 600 }),
-    )
+    expect(mockCookiesSet).not.toHaveBeenCalled()
   })
 
   it('verifies against the lowercased email when the email is typed with capitals', async () => {

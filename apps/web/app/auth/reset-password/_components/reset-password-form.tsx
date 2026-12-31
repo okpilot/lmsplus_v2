@@ -8,14 +8,12 @@ import { Link } from '@/components/ui/link'
 import { LoadingButton } from '@/components/ui/loading-button'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
 import { resetOwnPassword } from '../actions'
-import { ResetSuccess } from './reset-success'
 
 export function ResetPasswordForm({ minutes }: Readonly<{ minutes: number }>) {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [showRequestLink, setShowRequestLink] = useState(false)
-  const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -30,24 +28,16 @@ export function ResetPasswordForm({ minutes }: Readonly<{ minutes: number }>) {
 
     setLoading(true)
     try {
-      const result2 = await resetOwnPassword(result.data)
-      if (!result2.ok) {
-        setError(result2.message)
-        setShowRequestLink(result2.isSessionMissing)
-        return
-      }
+      const failure = await resetOwnPassword(result.data)
+      setError(failure.message)
+      setShowRequestLink(failure.isSessionMissing)
     } catch (error) {
       unstable_rethrow(error)
       setError('Unable to update password. Please try again.')
-      return
     } finally {
       setLoading(false)
     }
-
-    setSuccess(true)
   }
-
-  if (success) return <ResetSuccess />
 
   return (
     <form noValidate onSubmit={handleSubmit} className="w-full space-y-4">

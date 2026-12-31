@@ -15,7 +15,6 @@ const {
   mockSignOut,
   mockClearMarker,
   mockRecordAuthEvent,
-  mockDeleteCookie,
 } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockGetClaims: vi.fn(),
@@ -23,11 +22,10 @@ const {
   mockSignOut: vi.fn(),
   mockClearMarker: vi.fn(),
   mockRecordAuthEvent: vi.fn(),
-  mockDeleteCookie: vi.fn(),
 }))
 
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: mockDeleteCookie }),
+  cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -64,6 +62,8 @@ import { resetOwnPassword } from './actions'
 
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000002'
 const validInput = { password: 'newpassword123', confirmPassword: 'newpassword123' }
+
+const CHANGED = 'redirect:/auth/reset-password/changed'
 
 function mockSignInMethod(method: 'otp' | 'password', ageSeconds = 0) {
   mockGetClaims.mockResolvedValue({
@@ -150,7 +150,6 @@ describe('resetOwnPassword', () => {
         await expect(resetOwnPassword(validInput)).rejects.toThrow('redirect:/?error=reset_expired')
 
         expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
-        expect(mockDeleteCookie).toHaveBeenCalledWith('__recovery_pending')
         expect(mockUpdateUser).not.toHaveBeenCalled()
         expect(mockClearMarker).not.toHaveBeenCalled()
       },
@@ -171,7 +170,6 @@ describe('resetOwnPassword', () => {
 
       await expect(resetOwnPassword(validInput)).rejects.toThrow('redirect:/?error=reset_expired')
 
-      expect(mockDeleteCookie).toHaveBeenCalledWith('__recovery_pending')
       expect(consoleSpy).toHaveBeenCalledTimes(1)
       const line = format(...(consoleSpy.mock.calls[0] ?? []))
       expect(line).toContain(logged)
@@ -257,13 +255,12 @@ describe('resetOwnPassword', () => {
   })
 
   describe('happy path', () => {
-    it('clears the pending-password marker then signs out on success', async () => {
+    it('clears the pending-password marker, signs out and opens the confirmation page', async () => {
       mockAuthenticatedUser()
       mockUpdateUser.mockResolvedValue({ error: null })
 
-      const result = await resetOwnPassword(validInput)
+      await expect(resetOwnPassword(validInput)).rejects.toThrow(CHANGED)
 
-      expect(result).toEqual({ ok: true })
       expect(mockUpdateUser).toHaveBeenCalledWith({ password: 'newpassword123' })
       expect(mockClearMarker).toHaveBeenCalledWith(USER_ID)
       expect(mockSignOut).toHaveBeenCalledTimes(1)
@@ -273,7 +270,7 @@ describe('resetOwnPassword', () => {
       mockAuthenticatedUser()
       mockUpdateUser.mockResolvedValue({ error: null })
 
-      await resetOwnPassword(validInput)
+      await expect(resetOwnPassword(validInput)).rejects.toThrow(CHANGED)
 
       expect(mockRecordAuthEvent).toHaveBeenCalledWith(
         expect.anything(),
@@ -285,9 +282,8 @@ describe('resetOwnPassword', () => {
       mockAuthenticatedUser()
       mockUpdateUser.mockResolvedValue({ error: null })
 
-      const result = await resetOwnPassword(validInput)
+      await expect(resetOwnPassword(validInput)).rejects.toThrow(CHANGED)
 
-      expect(result).toEqual({ ok: true })
       expect(mockSignOut).toHaveBeenCalled()
     })
 
@@ -314,9 +310,8 @@ describe('resetOwnPassword', () => {
         mockUpdateUser.mockResolvedValue({ error: null })
         mockSignOut.mockResolvedValueOnce({ error: first }).mockResolvedValueOnce({ error: second })
 
-        const result = await resetOwnPassword(validInput)
+        await expect(resetOwnPassword(validInput)).rejects.toThrow(CHANGED)
 
-        expect(result).toEqual({ ok: true })
         expect(mockSignOut).toHaveBeenCalledTimes(2)
         expect(mockSignOut).toHaveBeenLastCalledWith({ scope: 'local' })
         expect(consoleSpy).toHaveBeenCalledTimes(2)

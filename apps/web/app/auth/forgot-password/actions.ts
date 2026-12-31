@@ -8,7 +8,6 @@ import {
   findActiveUserIdByEmail,
   issueRecoveryCode,
 } from '@/lib/auth/recovery-code'
-import { setRecoveryPendingCookie } from '@/lib/auth/recovery-pending-cookie'
 import { isEmailConfigured, sendEmail } from '@/lib/email/resend'
 import { recoveryCodeEmail } from '@/lib/email/templates/recovery-code'
 import { withMinimumDuration } from '@/lib/utils/with-minimum-duration'
@@ -63,7 +62,7 @@ const VERIFY_MIN_DURATION_MS = 1500
 
 export type VerifyRecoveryCodeResult = { ok: true } | { ok: false; error: string }
 
-/** Step 2. Verifies the code, sets the `__recovery_pending` cookie. Timing-floored — see `verify`. */
+/** Step 2. Verifies the code, which opens a recovery session. Timing-floored — see `verify`. */
 export async function verifyRecoveryCode(input: unknown): Promise<VerifyRecoveryCodeResult> {
   return withMinimumDuration(verify(input), VERIFY_MIN_DURATION_MS)
 }
@@ -94,6 +93,5 @@ async function verify(input: unknown): Promise<VerifyRecoveryCodeResult> {
     return { ok: false, error: INVALID_CODE_MESSAGE }
   }
 
-  await setRecoveryPendingCookie()
   return { ok: true }
 }

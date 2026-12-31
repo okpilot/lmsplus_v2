@@ -17,7 +17,15 @@ vi.mock('@/lib/consent/versions', () => ({
 }))
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: 'user-1' } } }),
+      getClaims: async () => ({
+        data: {
+          claims: { sub: 'user-1', role: 'authenticated', amr: [{ method: 'password' }] },
+        },
+        error: null,
+      }),
+    },
     rpc: async (fn: string, args?: { p_tos_version: string; p_privacy_version: string }) => {
       if (fn !== 'check_consent_status') return { data: null, error: null }
       const accepted = `${args?.p_tos_version}:${args?.p_privacy_version}` === db.accepted

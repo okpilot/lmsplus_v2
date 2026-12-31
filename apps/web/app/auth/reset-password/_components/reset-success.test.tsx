@@ -6,27 +6,26 @@ vi.mock('next/link', () => ({
   default: ({
     href,
     children,
-    prefetch,
+    prefetch: _prefetch,
     ...props
   }: {
     href: string
     children: React.ReactNode
     prefetch?: boolean
   }) => (
-    <a href={href} data-prefetch={String(prefetch)} {...props}>
+    <a href={href} {...props}>
       {children}
     </a>
   ),
 }))
 
 describe('ResetSuccess', () => {
-  // The route behind the link ends the pending reset. Next.js prefetches only in a production
-  // build, so the setting of the link is what a test can see.
-  it('does not load the address that ends the reset before the person opens it', () => {
+  it('links to the sign-in page', () => {
     render(<ResetSuccess />)
-    const link = screen.getByRole('link', { name: /sign in with your new password/i })
-    expect(link).toHaveAttribute('href', '/auth/reset-password/done')
-    expect(link).toHaveAttribute('data-prefetch', 'false')
+    expect(screen.getByRole('link', { name: /sign in with your new password/i })).toHaveAttribute(
+      'href',
+      '/',
+    )
   })
 
   it('underlines the sign-in link', () => {

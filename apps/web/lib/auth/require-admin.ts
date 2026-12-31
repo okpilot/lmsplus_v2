@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { cache } from 'react'
 import { getCallerProfile } from './get-caller-profile'
 import { redirectIfSignInEnded } from './sign-in-ended'
+import { verifySessionUser } from './verify-session-user'
 
 type AdminAuth = {
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>
@@ -26,7 +27,7 @@ export const requireAdmin = cache(async (): Promise<AdminAuth> => {
     error: authError,
   } = await supabase.auth.getUser()
 
-  if (authError || !user) {
+  if (authError || !user || !(await verifySessionUser(supabase))) {
     // `/` is the login page.
     redirect('/')
   }

@@ -69,15 +69,6 @@ type GateInput = {
   redirectWithCookies: Redirect
 }
 
-/** Recovery sessions can only access /auth/reset-password — block everything else. */
-function recoveryGate({ request, user, redirectWithCookies }: GateInput): Response | null {
-  const recoveryPending = request.cookies.get('__recovery_pending')?.value === '1'
-  if (recoveryPending && user) {
-    return redirectWithCookies(new URL('/auth/reset-password', request.url))
-  }
-  return null
-}
-
 /** Protect /app/* routes — redirect to login, carrying the requested path so login can return to it. */
 function authGate({ request, user, redirectWithCookies }: GateInput): Response | null {
   if (!request.nextUrl.pathname.startsWith('/app') || user) return null
@@ -168,14 +159,8 @@ export async function proxy(request: NextRequest): Promise<Response> {
     redirectWithCookies: makeRedirectWithCookies(response),
   }
 
-  // Order matters: recovery, auth, consent, exam block, login page.
-  return (
-    recoveryGate(input) ??
-    authGate(input) ??
-    (await consentAndExamGate(input)) ??
-    loginPageGate(input) ??
-    response
-  )
+  // Order matters: auth, consent, exam block, login page.
+  return authGate(input) ?? (await consentAndExamGate(input)) ?? loginPageGate(input) ?? response
 }
 
 export const config = {

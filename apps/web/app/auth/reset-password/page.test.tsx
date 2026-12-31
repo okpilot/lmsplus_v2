@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { mockGetClaims } = vi.hoisted(() => ({ mockGetClaims: vi.fn() }))
 
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ get: () => ({ value: '1' }) }),
+  cookies: async () => ({ get: () => undefined }),
 }))
 vi.mock('next/navigation', () => ({
   // The real redirect() throws, so nothing after it runs.
@@ -24,13 +24,13 @@ vi.mock('./_components/reset-password-form', () => ({
 
 import ResetPasswordPage from './page'
 
-function signedInWith(method: 'otp' | 'password') {
+function signedInWith(method: 'otp' | 'password', ageSeconds = 0) {
   mockGetClaims.mockResolvedValue({
     data: {
       claims: {
         sub: 'u1',
         role: 'authenticated',
-        amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }],
+        amr: [{ method, timestamp: Math.floor(Date.now() / 1000) - ageSeconds }],
       },
     },
     error: null,
@@ -62,9 +62,12 @@ describe('ResetPasswordPage', () => {
     expect(screen.getByTestId('reset-form')).toHaveAttribute('data-minutes', '10')
   })
 
-  it('sends a person without a recovery sign-in to the page that ends the reset', async () => {
-    signedInAndReadableOnce('password')
-    await expect(ResetPasswordPage()).rejects.toThrow('redirect:/auth/reset-password/done')
+  it.each([
+    ['a password sign-in', 'password', 0],
+    ['a code used more than 10 minutes ago', 'otp', 601],
+  ] as const)('tells a person with %s that the reset has expired', async (_, method, age) => {
+    signedInWith(method, age)
+    await expect(ResetPasswordPage()).rejects.toThrow('redirect:/?error=reset_expired')
   })
 
   it('keeps the form for a valid code when the sign-in can be read only once', async () => {
@@ -76,9 +79,8 @@ describe('ResetPasswordPage', () => {
     expect(screen.getByTestId('reset-form')).toBeInTheDocument()
   })
 
-  it('keeps the form on screen after a successful reset signs the person out', async () => {
+  it('sends a person who is not signed in to the sign-in page', async () => {
     mockGetClaims.mockResolvedValue({ data: null, error: null })
-    render(await ResetPasswordPage())
-    expect(screen.getByTestId('reset-form')).toBeInTheDocument()
+    await expect(ResetPasswordPage()).rejects.toThrow(/^redirect:\/$/)
   })
 })

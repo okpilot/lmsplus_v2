@@ -1,7 +1,6 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
-import { setRecoveryPendingCookie } from '@/lib/auth/recovery-pending-cookie'
 import { isSignInEnded } from '@/lib/auth/sign-in-ended'
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1619)
@@ -67,7 +66,6 @@ export async function GET(request: NextRequest) {
   const isRecoveryRedirect = isSafePath && ALLOWED_NEXT_PATHS.includes(extractedNext)
 
   if (isRecoveryRedirect) {
-    await setRecoveryPendingCookie()
     redirectTo.pathname = extractedNext
   } else {
     redirectTo.pathname = '/app/dashboard'

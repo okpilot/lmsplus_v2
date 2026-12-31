@@ -149,7 +149,7 @@ describe('GET /auth/callback', () => {
     consoleSpy.mockRestore()
   })
 
-  it('redirects to /auth/reset-password and sets recovery cookie when next param is a recovery path', async () => {
+  it('redirects to /auth/reset-password without a cookie when next param is a recovery path', async () => {
     mockExchangeCodeForSession.mockResolvedValue({ error: null })
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
     mockFrom.mockReturnValue({
@@ -167,11 +167,7 @@ describe('GET /auth/callback', () => {
     expect(response.status).toBe(307)
     const location = new URL(response.headers.get('location') ?? '')
     expect(location.pathname).toBe('/auth/reset-password')
-    expect(mockCookieSet).toHaveBeenCalledWith(
-      '__recovery_pending',
-      '1',
-      expect.objectContaining({ httpOnly: true, path: '/', maxAge: 600 }),
-    )
+    expect(mockCookieSet).not.toHaveBeenCalled()
   })
 
   it('extracts pathname from a full URL next param for recovery redirect', async () => {
@@ -193,11 +189,7 @@ describe('GET /auth/callback', () => {
     expect(response.status).toBe(307)
     const location = new URL(response.headers.get('location') ?? '')
     expect(location.pathname).toBe('/auth/reset-password')
-    expect(mockCookieSet).toHaveBeenCalledWith(
-      '__recovery_pending',
-      '1',
-      expect.objectContaining({ httpOnly: true, path: '/', maxAge: 600 }),
-    )
+    expect(mockCookieSet).not.toHaveBeenCalled()
   })
 
   it('falls back to dashboard when next param is a malformed URL', async () => {

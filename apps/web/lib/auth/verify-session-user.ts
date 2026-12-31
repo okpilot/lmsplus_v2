@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BUILD_JWKS } from './build-jwks'
+import { isPasswordSignIn } from './is-recovery-sign-in'
 
 export type SessionUser = { id: string; email: string | null }
 
@@ -36,10 +37,10 @@ export async function readVerifiedClaims(supabase: AuthClient) {
   }
 }
 
-/** The caller's identity, or null without a valid session. */
+/** The caller's identity, or null without a valid session of a password sign-in. */
 export async function verifySessionUser(supabase: AuthClient): Promise<SessionUser | null> {
   const claims = await readVerifiedClaims(supabase)
-  if (!claims) return null
+  if (!claims || !isPasswordSignIn(claims)) return null
   const { sub, email, role, is_anonymous } = claims
   if (role !== 'authenticated' || is_anonymous === true) return null
   if (typeof sub !== 'string' || sub === '') return null

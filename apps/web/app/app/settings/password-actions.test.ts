@@ -3,17 +3,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
-const { mockGetUser, mockUpdateUser, mockSignIn, mockRpc, mockClearMarker } = vi.hoisted(() => ({
-  mockGetUser: vi.fn(),
-  mockUpdateUser: vi.fn(),
-  mockSignIn: vi.fn(),
-  mockRpc: vi.fn(),
-  mockClearMarker: vi.fn(),
-}))
+const { mockGetUser, mockGetClaims, mockUpdateUser, mockSignIn, mockRpc, mockClearMarker } =
+  vi.hoisted(() => ({
+    mockGetUser: vi.fn(),
+    mockGetClaims: vi.fn(),
+    mockUpdateUser: vi.fn(),
+    mockSignIn: vi.fn(),
+    mockRpc: vi.fn(),
+    mockClearMarker: vi.fn(),
+  }))
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
-    auth: { getUser: mockGetUser, updateUser: mockUpdateUser, signInWithPassword: mockSignIn },
+    auth: {
+      getUser: mockGetUser,
+      getClaims: mockGetClaims,
+      updateUser: mockUpdateUser,
+      signInWithPassword: mockSignIn,
+    },
     rpc: mockRpc,
   }),
 }))
@@ -37,12 +44,20 @@ function mockAuthenticatedUser() {
   })
 }
 
+function signedInBy(method: 'otp' | 'password') {
+  mockGetClaims.mockResolvedValue({
+    data: { claims: { sub: USER_ID, role: 'authenticated', amr: [{ method }] } },
+    error: null,
+  })
+}
+
 // ---- Tests ----------------------------------------------------------------
 
 beforeEach(() => {
   vi.resetAllMocks()
   mockRpc.mockResolvedValue({ error: null })
   mockClearMarker.mockResolvedValue(undefined)
+  signedInBy('password')
 })
 
 describe('changePassword', () => {
@@ -79,6 +94,21 @@ describe('changePassword', () => {
       expect(result.success).toBe(false)
       if (result.success) return
       expect(result.error).toBe('Not authenticated')
+    })
+  })
+
+  describe('sign-in by mailed code', () => {
+    it('refuses before the current password is tried', async () => {
+      mockAuthenticatedUser()
+      signedInBy('otp')
+      mockSignIn.mockResolvedValue({ error: null })
+      mockUpdateUser.mockResolvedValue({ error: null })
+
+      const result = await changePassword(validInput)
+
+      expect(result).toEqual({ success: false, error: 'Not authenticated' })
+      expect(mockSignIn).not.toHaveBeenCalled()
+      expect(mockUpdateUser).not.toHaveBeenCalled()
     })
   })
 

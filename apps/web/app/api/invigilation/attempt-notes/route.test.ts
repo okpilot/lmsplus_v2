@@ -52,7 +52,14 @@ const request = (qs = `?sessionId=${SESSION}`) =>
 
 function signedIn() {
   m.getClaims.mockResolvedValue({
-    data: { claims: { sub: USER_ID, email: 'a@b.c', role: 'authenticated' } },
+    data: {
+      claims: {
+        sub: USER_ID,
+        email: 'a@b.c',
+        role: 'authenticated',
+        amr: [{ method: 'password' }],
+      },
+    },
     error: null,
   })
   m.cookies = { [CONSENT_COOKIE]: buildConsentCookieValue(USER_ID) }
@@ -79,11 +86,16 @@ describe('GET /api/invigilation/attempt-notes (A17)', () => {
     expect(m.rpc).not.toHaveBeenCalled()
   })
 
-  it('returns 403 recovery_pending with __recovery_pending=1', async () => {
-    m.cookies.__recovery_pending = '1'
+  it('returns 401 for a sign-in by mailed code, before any read', async () => {
+    m.getClaims.mockResolvedValue({
+      data: {
+        claims: { sub: USER_ID, role: 'authenticated', amr: [{ method: 'otp' }] },
+      },
+      error: null,
+    })
     const res = await GET(request())
-    expect(res.status).toBe(403)
-    expect(await res.json()).toEqual({ error: 'recovery_pending' })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthenticated' })
     expect(m.rpc).not.toHaveBeenCalled()
   })
 

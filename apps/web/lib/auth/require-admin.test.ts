@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGetUser = vi.hoisted(() => vi.fn())
 const mockFrom = vi.hoisted(() => vi.fn())
+const mockGetClaims = vi.hoisted(() => vi.fn())
 const mockRedirect = vi.hoisted(() => vi.fn())
 const mockCreateServerSupabaseClient = vi.hoisted(() =>
   vi.fn().mockResolvedValue({
-    auth: { getUser: mockGetUser },
+    auth: { getUser: mockGetUser, getClaims: mockGetClaims },
     from: mockFrom,
   }),
 )
@@ -20,16 +21,24 @@ vi.mock('next/navigation', () => ({
 
 import { requireAdmin } from './require-admin'
 
+function signedInBy(method: 'otp' | 'password') {
+  mockGetClaims.mockResolvedValue({
+    data: { claims: { sub: 'user-1', role: 'authenticated', amr: [{ method }] } },
+    error: null,
+  })
+}
+
 describe('requireAdmin', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mockCreateServerSupabaseClient.mockResolvedValue({
-      auth: { getUser: mockGetUser },
+      auth: { getUser: mockGetUser, getClaims: mockGetClaims },
       from: mockFrom,
     })
     mockRedirect.mockImplementation((path: string) => {
       throw new Error(`NEXT_REDIRECT:${path}`)
     })
+    signedInBy('password')
   })
 
   it('returns supabase and userId for admin users', async () => {
@@ -59,6 +68,27 @@ describe('requireAdmin', () => {
     // service-role callers bypass RLS entirely. Without this, dropping it would
     // surface only as an opaque "maybeSingle is not a function".
     expect(isMock).toHaveBeenCalledWith('deleted_at', null)
+  })
+
+  it('redirects a sign-in by mailed code to the login page before any read', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null })
+    signedInBy('otp')
+    mockFrom.mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          is: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({
+              data: { role: 'admin', organization_id: 'org-1' },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    })
+
+    await expect(requireAdmin()).rejects.toThrow('NEXT_REDIRECT:/')
+    expect(mockRedirect).toHaveBeenCalledWith('/')
+    expect(mockFrom).not.toHaveBeenCalled()
   })
 
   it('reads the profile of the user getUser returned', async () => {

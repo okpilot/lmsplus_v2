@@ -1,6 +1,8 @@
 import { z } from 'zod'
-import { RECOVERY_PENDING_SECONDS } from './recovery-pending-cookie'
 import type { readVerifiedClaims } from './verify-session-user'
+
+/** The maximum age of a sign-in by a mailed code or link on the "Set a new password" page. */
+export const RECOVERY_SIGN_IN_SECONDS = 600
 
 const CLOCK_SKEW_SECONDS = 60
 
@@ -18,7 +20,7 @@ export function isRecoverySignIn(claims: Awaited<ReturnType<typeof readVerifiedC
   const now = Date.now() / 1000
   return amr.data.every(({ timestamp }) => {
     const age = now - timestamp
-    return age <= RECOVERY_PENDING_SECONDS && age >= -CLOCK_SKEW_SECONDS
+    return age <= RECOVERY_SIGN_IN_SECONDS && age >= -CLOCK_SKEW_SECONDS
   })
 }
 

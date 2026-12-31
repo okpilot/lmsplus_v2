@@ -28,6 +28,7 @@ import { LINK_INVALID_MESSAGE } from '@/lib/auth/set-password-link'
 import { setPasswordFromLink } from './actions'
 
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000003'
+const EMAIL = 'student@example.com'
 const TOKEN_HASH = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90'
 const validInput = {
   password: 'newpassword123',
@@ -43,7 +44,7 @@ beforeEach(() => {
   chain.eq.mockReturnValue(chain)
   chain.is.mockReturnValue(chain)
   chain.maybeSingle.mockResolvedValue({ data: { id: USER_ID }, error: null })
-  mockVerifyOtp.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null })
+  mockVerifyOtp.mockResolvedValue({ data: { user: { id: USER_ID, email: EMAIL } }, error: null })
   mockSignOut.mockResolvedValue({ error: null })
   mockComplete.mockResolvedValue({ success: true, redirectTo: '/auth/login-complete' })
 })
@@ -192,12 +193,13 @@ describe('setPasswordFromLink', () => {
   })
 
   describe('completion', () => {
-    it('hands the verified user id and password to the completion step', async () => {
+    it('hands the verified user id, email and password to the completion step', async () => {
       const result = await setPasswordFromLink(validInput)
 
       expect(mockComplete).toHaveBeenCalledWith(expect.anything(), {
         userId: USER_ID,
         password: 'newpassword123',
+        email: EMAIL,
       })
       expect(result).toEqual({ success: true, redirectTo: '/auth/login-complete' })
     })

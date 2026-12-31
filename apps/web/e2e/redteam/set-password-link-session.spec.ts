@@ -17,7 +17,7 @@ import { getAdminClient } from '../helpers/supabase'
  * IJ: a valid link for a deactivated account must leave no session in the
  *     browser.
  * IK: a link spent on a FAILED password write leaves a live recovery session;
- *     it must stay pinned to `/auth/reset-password` (`__recovery_pending`).
+ *     it opens `/auth/reset-password` and counts as signed out everywhere else.
  */
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -29,7 +29,6 @@ if (!ANON_KEY) throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is required')
 const OLD_PASSWORD = 'rt-old-credential-2026!'
 const NEW_PASSWORD = 'rt-new-own-password-2026!'
 const FORGOT_PASSWORD_PATH = '/auth/forgot-password'
-const RECOVERY_PENDING_COOKIE = '__recovery_pending'
 
 function anonClient() {
   return createClient(SUPABASE_URL, ANON_KEY as string, {
@@ -143,9 +142,8 @@ test.describe('Red team — set-password link sessions', () => {
     }
   })
 
-  test('(Vector IK) a link spent on a failed password write keeps the session pinned to reset-password', async ({
+  test('(Vector IK) a link spent on a failed password write opens only reset-password', async ({
     page,
-    browser,
   }) => {
     const { userId, email } = await createLinkStudent({ slot: 'rt-ik-same-password' })
     await setKnownPassword(userId, OLD_PASSWORD)
@@ -155,25 +153,27 @@ test.describe('Red team — set-password link sessions', () => {
     // Auth rejects the write (same_password) AFTER verifyOtp has spent the token.
     await submitNewPassword(page, OLD_PASSWORD)
     await expect(page.getByRole('link', { name: 'Continue' })).toBeVisible({ timeout: 15_000 })
-
-    const cookies = await page.context().cookies()
-    expect(cookies.some((c) => c.name === RECOVERY_PENDING_COOKIE && c.value === '1')).toBe(true)
     expect((await authCookieNames(page.context())).length).toBeGreaterThan(0)
 
     await page.goto('/app/dashboard')
-    await page.waitForURL('**/auth/reset-password', { timeout: 15_000 })
-    expect(new URL(page.url()).pathname).toBe('/auth/reset-password')
+    // The gate adds no `next` for the default page.
+    await expect(page).toHaveURL('/')
 
-    // CONTROL: the same session without the pin cookie reaches /app — the pin is what blocks.
-    const unpinned = await freshContext(browser)
-    try {
-      await unpinned.addCookies(cookies.filter((c) => c.name !== RECOVERY_PENDING_COOKIE))
-      const unpinnedPage = await unpinned.newPage()
-      await unpinnedPage.goto('/app/dashboard')
-      await unpinnedPage.waitForURL('**/app/dashboard', { timeout: 15_000 })
-      expect(new URL(unpinnedPage.url()).pathname).toBe('/app/dashboard')
-    } finally {
-      await unpinned.close()
-    }
+    const api = await page
+      .context()
+      .request.get(`/api/quiz/topics?subjectId=${crypto.randomUUID()}`)
+    expect(api.status()).toBe(401)
+
+    // A server action of a page that the gate lets through: its own check refuses.
+    await page.goto('/consent')
+    await page.getByRole('checkbox', { name: /terms of service/i }).click()
+    await page.getByRole('checkbox', { name: /privacy policy/i }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByText('Not authenticated')).toBeVisible({ timeout: 15_000 })
+
+    // CONTROL: the same session is live and opens the one page it is for.
+    await page.goto('/auth/reset-password')
+    await expect(page).toHaveURL('/auth/reset-password')
+    await expect(page.getByLabel('New password', { exact: true })).toBeVisible()
   })
 })
