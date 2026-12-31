@@ -34,6 +34,7 @@ describe('isRecoverySignIn', () => {
     ['another sign-in method', [entry('magiclink')]],
     ['a code together with a password', [entry('otp'), entry('password')]],
     ['a code used more than 10 minutes ago', [entry('otp', 601)]],
+    ['a recent code next to an old one', [entry('otp'), entry('otp', 601)]],
     ['a code stamped more than 60 seconds ahead', [entry('otp', -61)]],
     ['a code without a time', [{ method: 'otp' }]],
     ['method names without entries', ['otp']],
