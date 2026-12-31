@@ -2586,7 +2586,7 @@ Returns `boolean`. `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = publi
 
 `SECURITY INVOKER`, `STABLE` (migration `20261230000100`, #2397). PostgREST runs it before each request (`pgrst.db_pre_request` of the role `authenticator`). For the role `authenticated` without a live sign-in with the method `password` it raises `PGRST`: status 401, code `sign_in_ended`, message `not_authenticated`. Other roles pass. The schema `api_guard` holds only this function; `anon`, `authenticated` and `service_role` have USAGE and EXECUTE.
 
-To switch it off: `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';` While it is off, a deactivated person can sign in and read what has no active check of its own. Ban each deactivated person for that time. A reactivation lifts the ban.
+To switch it off: `ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';` While it is off, a deactivated person can sign in and read what has no active check of its own. A sign-in by a mailed code or link then reads and writes through the API as a password sign-in does (Decision 430). The picture store still refuses it. Ban each deactivated person for that time. A reactivation lifts the ban.
 
 #### `record_login` — audit login events (CAA compliance)
 
