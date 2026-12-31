@@ -72,6 +72,12 @@ test.describe('password reset flow', () => {
     await loginLink.click()
     await expect(page).toHaveURL('/')
     await expect(page.getByRole('heading', { name: 'LMS Plus' })).toBeVisible()
+
+    // 9. The new password signs in and opens the app
+    await page.getByLabel('Email address').fill(LOGIN_TEST_EMAIL)
+    await page.getByLabel('Password', { exact: true }).fill(newPassword)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL('/app/dashboard', { timeout: 15_000 })
   })
 
   test('forgot-password page renders correctly', async ({ page }) => {

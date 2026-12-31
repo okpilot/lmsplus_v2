@@ -13,8 +13,9 @@ export default async function ResetPasswordPage() {
   const supabase = await createServerSupabaseClient()
   const claims = await readVerifiedClaims(supabase)
   if (!isRecoverySignIn(claims)) {
+    // A page cannot delete cookies, so the sign-out route ends the old sign-in.
     // The login page sends a password sign-in on to the app.
-    redirect(claims && !isPasswordSignIn(claims) ? '/?error=reset_expired' : '/')
+    redirect(claims && !isPasswordSignIn(claims) ? '/auth/signout' : '/')
   }
 
   return (

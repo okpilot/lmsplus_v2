@@ -62,9 +62,9 @@ describe('ResetPasswordPage', () => {
     expect(screen.getByTestId('reset-form')).toHaveAttribute('data-minutes', '10')
   })
 
-  it('tells a person with a code used more than 10 minutes ago that the reset has expired', async () => {
+  it('sends a person with a code used more than 10 minutes ago to be signed out', async () => {
     signedInWith('otp', 601)
-    await expect(ResetPasswordPage()).rejects.toThrow('redirect:/?error=reset_expired')
+    await expect(ResetPasswordPage()).rejects.toThrow(/^redirect:\/auth\/signout$/)
   })
 
   it('sends a person with a password sign-in to the sign-in page without an error', async () => {
