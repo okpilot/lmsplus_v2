@@ -586,6 +586,14 @@
     },
     {
       "file": "apps/web/lib/auth/recovery-code.ts",
+      "function": "isLiveUser",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('id', userId)", "is('deleted_at', null)"],
+      "scope": "sign-in"
+    },
+    {
+      "file": "apps/web/lib/auth/recovery-code.ts",
       "function": "claimRecoverySlot",
       "call": "auth.admin.getUserById",
       "args": "userId"

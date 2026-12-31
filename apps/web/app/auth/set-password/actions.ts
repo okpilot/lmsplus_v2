@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from '@repo/db/server'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
+import { isLiveUser } from '@/lib/auth/recovery-code'
 import { LINK_INVALID_MESSAGE, SetPasswordLinkSchema } from '@/lib/auth/set-password-link'
 import {
   completeLinkPasswordSet,
@@ -75,15 +76,8 @@ async function confirmLiveAccount(
   supabase: Supabase,
   userId: string,
 ): Promise<SetPasswordFromLinkResult | null> {
-  const { data, error } = await supabase
-    .from('users')
-    .select('id')
-    .eq('id', userId)
-    .is('deleted_at', null)
-    .maybeSingle<{ id: string }>()
-  if (error || !data) {
-    if (error) console.error('[setPasswordFromLink] account read failed:', error.message)
-    else console.error('[setPasswordFromLink] no live account for user:', userId)
+  if (!(await isLiveUser(userId))) {
+    console.error('[setPasswordFromLink] no live account for user:', userId)
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
     if (signOutError) {
       console.error('[setPasswordFromLink] local sign-out failed:', signOutError.message)

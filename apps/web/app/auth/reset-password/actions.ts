@@ -6,6 +6,7 @@ import { recordOwnPasswordSet } from '@/lib/auth/finish-self-password-change'
 import { isRecoverySignIn } from '@/lib/auth/is-recovery-sign-in'
 import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
+import { signInWithNewPassword } from '@/lib/auth/sign-in-with-new-password'
 import { signOutAllSessions } from '@/lib/auth/sign-out-all-sessions'
 import { readVerifiedClaims } from '@/lib/auth/verify-session-user'
 
@@ -39,7 +40,11 @@ export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordRe
   }
   if (!isRecoverySignIn(claims)) return endRefusedReset(supabase)
 
-  return finishPasswordReset(supabase, { userId: user.id, password: parsed.data.password })
+  return finishPasswordReset(supabase, {
+    userId: user.id,
+    email: user.email,
+    password: parsed.data.password,
+  })
 }
 
 /** Signs this device out, so that a refused person does not stay signed in. */
@@ -51,10 +56,10 @@ async function endRefusedReset(
   redirect('/?error=reset_expired')
 }
 
-/** Applies the new password, audits, clears the pending-password marker, then signs out. */
+/** Applies the new password, signs in with it, audits, clears the marker, then signs out. */
 async function finishPasswordReset(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
-  { userId, password }: { userId: string; password: string },
+  { userId, email, password }: { userId: string; email: string | undefined; password: string },
 ): Promise<ResetOwnPasswordResult> {
   const { error } = await supabase.auth.updateUser({ password })
   if (error) {
@@ -66,6 +71,8 @@ async function finishPasswordReset(
     }
   }
 
+  // A failed sign-in is logged and does not stop the rest: the password is already saved.
+  await signInWithNewPassword(supabase, { email, password, context: 'resetOwnPassword' })
   // The audit runs before signOut() because it uses the caller's own session.
   await recordOwnPasswordSet(supabase, { userId, context: 'resetOwnPassword' })
 

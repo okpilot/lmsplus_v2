@@ -815,6 +815,7 @@
         "apps/web/lib/auth/is-session-expired-error.ts",
         "apps/web/lib/auth/is-recovery-sign-in.ts",
         "apps/web/lib/auth/sign-out-all-sessions.ts",
+        "apps/web/lib/auth/sign-in-with-new-password.ts",
         "apps/web/lib/auth/password-pending-marker.ts",
         "apps/web/lib/email/templates/recovery-code.ts",
         "apps/web/lib/design/email-colours.ts",

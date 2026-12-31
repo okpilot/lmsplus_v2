@@ -27,6 +27,7 @@ vi.mock('@repo/db/admin', () => ({
 import {
   claimRecoverySlot,
   findActiveUserIdByEmail,
+  isLiveUser,
   issueRecoveryCode,
   issueSetPasswordToken,
   MAX_RECOVERY_CODES_PER_HOUR,
@@ -144,6 +145,54 @@ describe('findActiveUserIdByEmail', () => {
 
     await expect(findActiveUserIdByEmail('john.doe@example.com')).resolves.toBe(USER_ID)
     expect(ilikeCalls).toEqual([['email', 'john.doe@example.com']])
+  })
+})
+
+describe('isLiveUser', () => {
+  const check = async () => isLiveUser(USER_ID)
+
+  function usersTable(answer: { data: unknown; error: unknown }) {
+    const calls: unknown[][] = []
+    const chain: Record<string, unknown> = {
+      maybeSingle: () => Promise.resolve(answer),
+    }
+    for (const name of ['select', 'eq', 'is']) {
+      chain[name] = (...args: unknown[]) => {
+        calls.push([name, ...args])
+        return chain
+      }
+    }
+    mockAdminFrom.mockReturnValue(chain)
+    return calls
+  }
+
+  it('finds a live account, reading only the id of the row that is not deleted', async () => {
+    const calls = usersTable({ data: { id: USER_ID }, error: null })
+
+    await expect(check()).resolves.toBe(true)
+
+    expect(mockAdminFrom).toHaveBeenCalledWith('users')
+    expect(calls).toEqual([
+      ['select', 'id'],
+      ['eq', 'id', USER_ID],
+      ['is', 'deleted_at', null],
+    ])
+  })
+
+  it('refuses a deleted or unknown account', async () => {
+    usersTable({ data: null, error: null })
+
+    await expect(check()).resolves.toBe(false)
+  })
+
+  it('refuses the account and logs when the read fails', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    usersTable({ data: null, error: { message: 'db unreachable' } })
+
+    await expect(check()).resolves.toBe(false)
+
+    expect(consoleSpy).toHaveBeenCalled()
+    consoleSpy.mockRestore()
   })
 })
 

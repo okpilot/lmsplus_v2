@@ -12,6 +12,7 @@ const {
   mockGetUser,
   mockGetClaims,
   mockUpdateUser,
+  mockSignIn,
   mockSignOut,
   mockClearMarker,
   mockRecordAuthEvent,
@@ -19,6 +20,7 @@ const {
   mockGetUser: vi.fn(),
   mockGetClaims: vi.fn(),
   mockUpdateUser: vi.fn(),
+  mockSignIn: vi.fn(),
   mockSignOut: vi.fn(),
   mockClearMarker: vi.fn(),
   mockRecordAuthEvent: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock('@repo/db/server', () => ({
       getUser: mockGetUser,
       getClaims: mockGetClaims,
       updateUser: mockUpdateUser,
+      signInWithPassword: mockSignIn,
       signOut: mockSignOut,
     },
   }),
@@ -61,6 +64,7 @@ import { resetOwnPassword } from './actions'
 // ---- Helpers ------------------------------------------------------------------
 
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000002'
+const EMAIL = 'student@example.com'
 const validInput = { password: 'newpassword123', confirmPassword: 'newpassword123' }
 
 const CHANGED = 'redirect:/auth/reset-password/changed'
@@ -79,12 +83,13 @@ function mockSignInMethod(method: 'otp' | 'password', ageSeconds = 0) {
 }
 
 function mockAuthenticatedUser() {
-  mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null })
+  mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: EMAIL } }, error: null })
 }
 
 beforeEach(() => {
   vi.resetAllMocks()
   mockSignOut.mockResolvedValue({})
+  mockSignIn.mockResolvedValue({ error: null })
   mockRecordAuthEvent.mockResolvedValue(undefined)
   mockClearMarker.mockResolvedValue(undefined)
   mockSignInMethod('otp')
@@ -251,10 +256,61 @@ describe('resetOwnPassword', () => {
       if (result.ok) return
       expect(result.isSessionMissing).toBe(false)
       expect(result.message).toBe('Unable to update password. Please try again.')
+      expect(mockSignIn).not.toHaveBeenCalled()
     })
   })
 
   describe('happy path', () => {
+    it('saves the password, signs in with it before the records, then signs out everywhere', async () => {
+      const order: string[] = []
+      mockAuthenticatedUser()
+      mockUpdateUser.mockImplementation(async () => {
+        order.push('update')
+        return { error: null }
+      })
+      mockSignIn.mockImplementation(async () => {
+        order.push('sign in')
+        return { error: null }
+      })
+      mockRecordAuthEvent.mockImplementation(async () => {
+        order.push('record')
+      })
+      mockClearMarker.mockImplementation(async () => {
+        order.push('record')
+      })
+      mockSignOut.mockImplementation(async () => {
+        order.push('sign out')
+        return {}
+      })
+
+      await expect(resetOwnPassword(validInput)).rejects.toThrow(CHANGED)
+
+      expect(order).toEqual(['update', 'sign in', 'record', 'record', 'sign out'])
+      expect(mockSignIn).toHaveBeenCalledWith({ email: EMAIL, password: 'newpassword123' })
+    })
+
+    it.each([
+      ['is refused', async () => ({ error: { message: 'rate limit', code: 'over_request' } })],
+      ['throws', async () => Promise.reject(new Error('network down'))],
+    ])(
+      'still records the change and signs out everywhere when the new sign-in %s',
+      async (_, signIn) => {
+        const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+        mockAuthenticatedUser()
+        mockUpdateUser.mockResolvedValue({ error: null })
+        mockSignIn.mockImplementation(signIn)
+
+        await expect(resetOwnPassword(validInput)).rejects.toThrow(CHANGED)
+
+        expect(mockSignIn).toHaveBeenCalledTimes(1)
+        expect(mockRecordAuthEvent).toHaveBeenCalledTimes(1)
+        expect(mockClearMarker).toHaveBeenCalledWith(USER_ID)
+        expect(mockSignOut).toHaveBeenCalledTimes(1)
+        expect(consoleSpy).toHaveBeenCalled()
+        consoleSpy.mockRestore()
+      },
+    )
+
     it('clears the pending-password marker, signs out and opens the confirmation page', async () => {
       mockAuthenticatedUser()
       mockUpdateUser.mockResolvedValue({ error: null })

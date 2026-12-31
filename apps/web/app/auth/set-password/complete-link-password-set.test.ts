@@ -40,7 +40,7 @@ beforeEach(() => {
 })
 
 describe('completeLinkPasswordSet', () => {
-  it('saves and audits the password, signs in with it, ends other sessions and goes on', async () => {
+  it('saves the password, signs in with it, audits, ends other sessions and goes on', async () => {
     const order: string[] = []
     mockUpdateUser.mockImplementation(async () => {
       order.push('update')
@@ -60,7 +60,7 @@ describe('completeLinkPasswordSet', () => {
 
     const result = await run()
 
-    expect(order).toEqual(['update', 'record', 'sign in', 'sign out'])
+    expect(order).toEqual(['update', 'sign in', 'record', 'sign out'])
     expect(mockUpdateUser).toHaveBeenCalledWith({ password: 'newpassword123' })
     expect(mockRecordSet).toHaveBeenCalledWith(supabase, {
       userId: USER_ID,

@@ -1,23 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockVerifyOtp, mockSignOut, mockFrom, mockComplete, chain } = vi.hoisted(() => ({
-  mockVerifyOtp: vi.fn(),
-  mockSignOut: vi.fn(),
-  mockFrom: vi.fn(),
-  mockComplete: vi.fn(),
-  chain: {
-    select: vi.fn(),
-    eq: vi.fn(),
-    is: vi.fn(),
-    maybeSingle: vi.fn(),
-  },
-}))
+const { mockVerifyOtp, mockSignOut, mockFrom, mockComplete, mockIsLive, chain } = vi.hoisted(
+  () => ({
+    mockIsLive: vi.fn(),
+    mockVerifyOtp: vi.fn(),
+    mockSignOut: vi.fn(),
+    mockFrom: vi.fn(),
+    mockComplete: vi.fn(),
+    chain: {
+      select: vi.fn(),
+      eq: vi.fn(),
+      is: vi.fn(),
+      maybeSingle: vi.fn(),
+    },
+  }),
+)
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
     auth: { verifyOtp: mockVerifyOtp, signOut: mockSignOut },
     from: mockFrom,
   }),
+}))
+
+vi.mock('@/lib/auth/recovery-code', () => ({
+  isLiveUser: (...args: unknown[]) => mockIsLive(...args),
 }))
 
 vi.mock('./complete-link-password-set', () => ({
@@ -43,7 +50,9 @@ beforeEach(() => {
   chain.select.mockReturnValue(chain)
   chain.eq.mockReturnValue(chain)
   chain.is.mockReturnValue(chain)
+  // The person's own client would still find a live row: only isLiveUser may decide.
   chain.maybeSingle.mockResolvedValue({ data: { id: USER_ID }, error: null })
+  mockIsLive.mockResolvedValue(true)
   mockVerifyOtp.mockResolvedValue({ data: { user: { id: USER_ID, email: EMAIL } }, error: null })
   mockSignOut.mockResolvedValue({ error: null })
   mockComplete.mockResolvedValue({ success: true, redirectTo: '/auth/login-complete' })
@@ -145,17 +154,16 @@ describe('setPasswordFromLink', () => {
   })
 
   describe('active-user gate', () => {
-    it('reads only a live users row for the verified user', async () => {
+    it('checks the verified user without a read by the sign-in from the link', async () => {
       await setPasswordFromLink(validInput)
 
-      expect(mockFrom).toHaveBeenCalledWith('users')
-      expect(chain.eq).toHaveBeenCalledWith('id', USER_ID)
-      expect(chain.is).toHaveBeenCalledWith('deleted_at', null)
+      expect(mockIsLive).toHaveBeenCalledWith(USER_ID)
+      expect(mockFrom).not.toHaveBeenCalled()
     })
 
-    it('signs out locally, logs the refusal and reports an unusable link when the account is gone', async () => {
+    it('signs out locally, logs the refusal and reports an unusable link when the account is not live', async () => {
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-      chain.maybeSingle.mockResolvedValue({ data: null, error: null })
+      mockIsLive.mockResolvedValue(false)
 
       const result = await setPasswordFromLink(validInput)
 
@@ -165,21 +173,9 @@ describe('setPasswordFromLink', () => {
       expect(spy).toHaveBeenCalledWith('[setPasswordFromLink] no live account for user:', USER_ID)
     })
 
-    it('signs out locally and reports an unusable link when the account read errors after the token was spent', async () => {
-      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-      chain.maybeSingle.mockResolvedValue({ data: null, error: { message: 'db down' } })
-
-      const result = await setPasswordFromLink(validInput)
-
-      expect(result).toEqual({ success: false, error: LINK_INVALID_MESSAGE, linkInvalid: true })
-      expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
-      expect(mockComplete).not.toHaveBeenCalled()
-      expect(spy).toHaveBeenCalledWith('[setPasswordFromLink] account read failed:', 'db down')
-    })
-
     it('logs a failed local sign-out and still refuses the link', async () => {
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-      chain.maybeSingle.mockResolvedValue({ data: null, error: null })
+      mockIsLive.mockResolvedValue(false)
       mockSignOut.mockResolvedValue({ error: { message: 'signout boom' } })
 
       const result = await setPasswordFromLink(validInput)
