@@ -1259,15 +1259,16 @@
     },
     {
       "id": "run-security-auditor-uncut-without-present",
-      "find": "      [ -n \"$ADDED\" ] || WHAT=\" stat\"\n",
-      "replace": "      [ -n \"$ADDED\" ] || WHAT=\" stat\"\n      SHARE=1000000\n",
+      "find": "      [ -n \"$ADDED$TESTS\" ] || WHAT=\" stat\"\n",
+      "replace": "      [ -n \"$ADDED$TESTS\" ] || WHAT=\" stat\"\n      SHARE=1000000\n",
       "expectRed": [
+        "shows the stat, then the test file, when a large diff has no production security file",
         "notes the cut of a server action file longer than the cap when no other path is selected",
-        "truncates the stat of an over-cap ref with no security path to its share of the cap",
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
+        "names a file that two cut refs change in the list of each ref",
         "exits 1 when listing the changed files of a cut ref fails",
-        "names a file that two cut refs change in the list of each ref"
+        "truncates the stat of an over-cap ref with no security path to its share of the cap"
       ],
       "note": "A ref without a present selection is not cut."
     },
@@ -1827,6 +1828,66 @@
         "truncates the stat of an over-cap ref with no security path to its share of the cap"
       ],
       "note": "A ref with no test file shows every file again as its test files."
+    },
+    {
+      "id": "run-security-auditor-tests-cut-as-stat",
+      "find": "[ -n \"$ADDED$TESTS\" ] || WHAT=\" stat\"",
+      "replace": "[ -n \"$ADDED\" ] || WHAT=\" stat\"",
+      "expectRed": [
+        "shows the stat, then the test file, when a large diff has no production security file"
+      ],
+      "note": "A cut of test code alone is noted as a cut of the stat."
+    },
+    {
+      "id": "run-security-auditor-textconv-tests-large-diff",
+      "find": "TESTS=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "TESTS=$(git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ]
+    },
+    {
+      "id": "run-security-auditor-extdiff-tests-large-diff",
+      "find": "TESTS=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "TESTS=$(git diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "An external diff driver replaces the test files."
+    },
+    {
+      "id": "run-security-auditor-color-tests-large-diff",
+      "find": "TESTS=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "TESTS=$(git diff --no-textconv --no-ext-diff --src-prefix=a/ --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "color.ui=always puts escapes into the test files."
+    },
+    {
+      "id": "run-security-auditor-src-prefix-tests-large-diff",
+      "find": "TESTS=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "TESTS=$(git diff --no-textconv --no-ext-diff --no-color --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "diff.noprefix=true strips a/ from the test files."
+    },
+    {
+      "id": "run-security-auditor-dst-prefix-tests-large-diff",
+      "find": "TESTS=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "TESTS=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "diff.noprefix=true strips b/ from the test files."
+    },
+    {
+      "id": "run-security-auditor-test-names-renamed",
+      "find": "git diff --no-color --name-only --no-renames -z \"$r\"",
+      "replace": "git diff --no-color --name-only -z \"$r\"",
+      "expectRed": ["shows the removed lines of a renamed test file after the production files"],
+      "note": "The listing of the test files shows a moved file by its new name only, so its removed lines stay before the production files."
     }
   ]
 }

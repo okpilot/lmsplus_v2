@@ -268,7 +268,7 @@ process.stdout.write(list.join("\n"))
         echo "[security-auditor] stat of '$r' failed (exit $STAT_RC) — BLOCKING." >&2
         exit 1
       fi
-      [ -n "$ADDED" ] || WHAT=" stat"
+      [ -n "$ADDED$TESTS" ] || WHAT=" stat"
       # No present selection: the added files come first, so the cut drops the stat before them.
       PART="${ADDED:+$ADDED
 }$PART"

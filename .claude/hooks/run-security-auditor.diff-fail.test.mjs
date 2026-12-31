@@ -305,7 +305,7 @@ test('cuts a big test file and keeps the production files of a large diff whole'
   assert.match(prompt, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
 })
 
-// GROUP: run-security-auditor-always-blocks
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-cut-as-stat
 test('shows the stat, then the test file, when a large diff has no production security file', () => {
   const prompt = capturedPrompt('sec-aud-teststat-', {
     'a/auth/x.test.ts': 'marker test\n',
@@ -314,6 +314,33 @@ test('shows the stat, then the test file, when a large diff has no production se
   assert.match(prompt, /^ big\.ts +\| +3500 /m)
   const stat = prompt.split('\n').find((l) => /^ big\.ts +\|/.test(l))
   assertInOrder(prompt, [stat, '+marker test'])
+  // The cut of a long test file drops test code, so its note does not name the stat alone.
+  const cut = capturedPrompt('sec-aud-testcut-', { 'a/auth/x.test.ts': BIG_TEXT })
+  assert.match(cut, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-test-names-renamed
+test('shows the removed lines of a renamed test file after the production files', () => {
+  const lines = Array.from({ length: 10 }, (_, i) => `marker kept ${i}`)
+  // The old file is on origin/master; the pushed branch moves it and changes one line.
+  const built = upstreamRepo('sec-aud-testmove-', CAPTURE_SHIM, {
+    'a/auth/old.test.ts': `${[...lines, 'marker old line'].join('\n')}\n`,
+  })
+  const git = gitFactory(built.repoDir)
+  git(['push', '-q', 'origin', 'master'])
+  git(['mv', 'a/auth/old.test.ts', 'a/auth/new.test.ts'])
+  writeFileSync(
+    join(built.repoDir, 'a/auth/new.test.ts'),
+    `${[...lines, 'marker new line'].join('\n')}\n`,
+  )
+  writeFileSync(join(built.repoDir, 'a/proxy.ts'), 'marker proxy\n')
+  writeFileSync(join(built.repoDir, 'big.ts'), BIG_TEXT)
+  git(['add', '-A'])
+  git(['commit', '-qm', 'move'])
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  assertInOrder(prompt, ['+marker proxy', '-marker old line'])
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-stat-first
