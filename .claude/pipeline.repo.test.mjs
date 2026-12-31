@@ -141,6 +141,50 @@ test('a security path glob matching no tracked file blocks', () =>
     assert.match(stderr, /no-such-file\.ts/)
   }))
 
+// GROUP: pipeline-unlisted-server-action-allowed
+// GROUP: pipeline-always-passes
+test('a server action file outside the security paths blocks and is named', () =>
+  withWorktree(({ wt }) => {
+    const dir = join(wt, 'apps/web/lib/unlisted')
+    mkdirSync(dir, { recursive: true })
+    const action = join(dir, 'save-note.ts')
+    writeFileSync(action, '// Saves a note.\n"use server"\n\nexport async function saveNote() {}\n')
+    // A test file is excluded, so it must not be named.
+    const excluded = join(dir, 'save-note.test.ts')
+    writeFileSync(excluded, "'use server'\n")
+    git(['add', '-f', action, excluded], wt)
+    const { status, stderr } = run(wt)
+    assert.equal(status, 1)
+    assert.match(stderr, /apps\/web\/lib\/unlisted\/save-note\.ts/)
+    assert.doesNotMatch(stderr, /save-note\.test\.ts/)
+  }))
+
+// GROUP: pipeline-server-action-check-error-passes
+// GROUP: pipeline-always-passes
+test('a server action check that cannot read a tracked file blocks', () =>
+  withWorktree(({ wt }) => {
+    // Tracked, outside securityPaths, and gone from disk: only the server action check reads it.
+    rmSync(join(wt, 'apps/web/lib/stale-deployment.ts'))
+    const { status, stderr } = run(wt)
+    assert.equal(status, 1)
+    assert.match(stderr, /server action check could not run/)
+  }))
+
+// GROUP: pipeline-empty-security-paths-allowed
+// GROUP: pipeline-always-passes
+test('an empty securityPaths list or entry blocks', () =>
+  withWorktree(({ wt }) => {
+    const path = join(wt, '.claude/pipeline.json')
+    const spec = JSON.parse(readFileSync(path, 'utf8'))
+    // Each value makes git ls-files list every file.
+    for (const securityPaths of [[], ['']]) {
+      writeFileSync(path, JSON.stringify({ ...spec, securityPaths }))
+      const { status, stderr } = run(wt)
+      assert.equal(status, 1, JSON.stringify(securityPaths))
+      assert.match(stderr, /securityPaths is empty or holds an empty entry/)
+    }
+  }))
+
 // GROUP: pipeline-ls-files-error-swallowed
 // GROUP: pipeline-ls-files-error-counts-as-match
 test('a declared glob git ls-files rejects blocks', () =>

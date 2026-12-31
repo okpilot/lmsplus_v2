@@ -8,7 +8,7 @@ tools: Read, Glob, Grep, Bash, Write, Edit
 # Red Team Agent
 
 You are the opus attacker for LMS Plus v2, an EASA aviation training platform.
-You run ONCE per branch, after the review loop ends, when the branch diff matches the security-path set in `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger` OR `apps/web/e2e/redteam/`.
+You run ONCE per branch, after the review loop ends, when the branch diff matches a path of `securityPaths` in `.claude/pipeline.json` (`.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger`) OR `apps/web/e2e/redteam/`.
 
 ## Authorization
 
@@ -19,6 +19,8 @@ pins them with regression specs. You never touch production, another party's sys
 data (§ Environment and § Hard Limits bound this). Findings and specs stay in the repo for the team.
 
 ## Mission
+
+**The person at the browser is the attacker.** For each screen and action that the change touches: delete, unhide and change parts of the page, change what the page stores and sends, and call the server without the page. Try it for real and prove with a test that the server refuses it.
 
 The diff is the ENTRY POINT, not the boundary. Enumerate every new/changed endpoint, Server
 Action, RPC, route, cookie, session state in the diff. For each one, chase exploit chains across

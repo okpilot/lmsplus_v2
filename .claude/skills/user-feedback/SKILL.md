@@ -150,3 +150,10 @@ Sources: https://www.nngroup.com/articles/empty-state-interface-design/ ("Do not
 - "Nothing found" and "could not load" are two different messages. A failed read never shows as an empty list (R-ENTRY-04).
 - An empty list during loading shows the loading state, not the empty text.
 - A page that has no meaning without the part shows the error screen. Example: an exam without all its questions.
+
+### R-UF-13 The app speaks first
+Rule: Before the app does something by itself that interrupts a person, it says what will happen, when and why, what happens to their work, and how to stop it if that's possible.
+Why: A sudden action surprises a person and can cost work.
+Check: not mechanisable: only a reader can tell that an action interrupts a person and can judge the words.
+Derive: `git grep -nE "setTimeout\(|setInterval\(|location\.(reload|assign|replace)\(|location\.href *=|router\.(push|replace|refresh)\(" -- apps/web/app apps/web/components apps/web/lib ':!*.test.*' ':!*/lab/*'`
+Sources: https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html ("The user is warned before time expires and given at least 20 seconds to extend the time limit with a simple action" is one of the options; "The time limit is essential and extending it would invalidate the activity" is an exception)

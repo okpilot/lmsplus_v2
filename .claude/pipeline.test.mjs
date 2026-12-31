@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { declaresUseServer } from './hooks/check-file-size-guard.mjs'
 
 const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const ROOT = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -257,6 +258,32 @@ for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
   if (p.includes('*') && matches === null) continue
   const found = p.includes('*') ? matches > 0 : existsSync(join(ROOT, p))
   found ? pass(`declared path exists: ${p}`) : fail(`declared path does not exist: ${p}`)
+}
+
+// An empty list or entry makes `git ls-files` list every file.
+if (spec.securityPaths.length === 0 || spec.securityPaths.includes('')) {
+  fail('securityPaths is empty or holds an empty entry')
+}
+
+// A server action file outside securityPaths never starts the red team.
+try {
+  const tracked = (...paths) =>
+    execFileSync('git', ['-C', ROOT, 'ls-files', '-z', '--', ...paths], { encoding: 'utf8' })
+      .split('\0')
+      .filter(Boolean)
+  const covered = new Set(tracked(...spec.securityPaths.map((p) => `:(glob)${p}`)))
+  const unlisted = tracked('apps/web').filter(
+    (f) =>
+      /\.[cm]?[jt]sx?$/.test(f) &&
+      !/\.test\.[^/]+$/.test(f) &&
+      !covered.has(f) &&
+      declaresUseServer(readFileSync(join(ROOT, f), 'utf8')),
+  )
+  unlisted.length === 0
+    ? pass('every server action file matches securityPaths')
+    : fail(`server action file(s) outside securityPaths: ${unlisted.join(', ')}`)
+} catch (err) {
+  fail(`server action check could not run: ${err.message}`)
 }
 
 const REQUIRED_ORDER = ['gate-round', 'fix-loop', 'conditional']

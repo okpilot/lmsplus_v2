@@ -108,7 +108,7 @@ export function buildReport(entries, { runUrl, headSha, cap = 50 } = {}) {
     MARKER,
     `head: ${headSha || 'unknown'}`,
     '',
-    '## Mutation report (changed security-path lines)',
+    '## Mutation report (changed lines in the mutation scope)',
     '',
     '| Package | Killed | Survived | NoCoverage | Timeout | Score % |',
     '|---|---|---|---|---|---|',

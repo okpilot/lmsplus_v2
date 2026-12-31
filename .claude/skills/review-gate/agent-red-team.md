@@ -7,20 +7,7 @@ writing and running a failing red-team Playwright spec, maps changes to existing
 
 ## Trigger Conditions
 The CI specs and this agent: R-REV-01, `.claude/skills/review-gate/review-rules.md`.
-Run when the branch diff includes changes to either: the canonical security-path set (`agent-workflow.md § Red-Team Agent Trigger`) OR `apps/web/e2e/redteam/` (spec changes trigger this agent specifically). The full path list:
-- `supabase/migrations/**` — any migration file
-- `packages/db/src/**` — database client, types, or schema changes
-- `apps/web/app/app/quiz/actions/**` — Server Actions
-- `apps/web/app/auth/**` — auth callback
-- `apps/web/app/**/route.ts` — Route Handlers
-- `apps/web/proxy.ts` — middleware/proxy
-- `docs/security.md` — security rules
-- `.github/review/security-rules.md` — CI reviewer per-path security rules
-- `.github/workflows/secret-scan.yml` — secret-scan / reviewer workflow or config
-- `.gitleaks.toml` — secret-scan / reviewer workflow or config
-- `.gitleaksignore` — secret-scan / reviewer workflow or config
-- `.github/workflows/claude-review.yml` — secret-scan / reviewer workflow or config
-- `apps/web/e2e/redteam/` — red-team specs themselves (this agent's extra path — not part of the canonical set)
+Run when the branch diff includes changes to either: a path of `securityPaths` in `.claude/pipeline.json` (`agent-workflow.md § Red-Team Agent Trigger`) OR `apps/web/e2e/redteam/` (spec changes trigger this agent specifically; this agent's extra path).
 
 Runs ONCE per branch, after the review loop ends — and only when the above paths are in the branch diff.
 

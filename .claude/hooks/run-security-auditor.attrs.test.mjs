@@ -134,3 +134,25 @@ test('shows the LLM a migration secret a local textconv driver would hide on the
   const filtered = candidates >= 0 ? prompt.slice(0, candidates) : prompt
   assert.match(filtered, /^\+const k = "sk_live_attrs2003"$/m)
 })
+
+// GROUP: run-security-auditor-textconv-added-large-diff, run-security-auditor-extdiff-added-large-diff
+// GROUP: run-security-auditor-color-added-large-diff, run-security-auditor-src-prefix-added-large-diff
+// GROUP: run-security-auditor-dst-prefix-added-large-diff
+test('shows the LLM a server action line a local textconv driver would hide on a large diff', () => {
+  const { built, git, capture, repoDir } = attrsRepo('sec-aud-a7-')
+  bindLocalHidingDriver(git, repoDir, 'save-note.ts')
+  const filler = `${Array.from({ length: 3500 }, (_, i) => `dummy line ${i}`).join('\n')}\n`
+  const sha = commitBranch(git, repoDir, {
+    'big.txt': filler,
+    'apps/web/app/app/notes/actions/save-note.ts': 'export const fromAction = 1\n',
+  })
+  // The other local settings that change a diff: an external driver, color and no prefixes.
+  git(['config', 'color.ui', 'always'])
+  git(['config', 'diff.noprefix', 'true'])
+  const input = pushLine('refs/heads/B', sha)
+  const r = runHookAndCleanup(built, { GIT_EXTERNAL_DIFF: 'true' }, { input })
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(capture, 'utf8')
+  assert.match(prompt, /^\+export const fromAction = 1$/m)
+  assert.match(prompt, /^diff --git a\/apps\/\S+\/save-note\.ts b\/apps\/\S+\/save-note\.ts$/m)
+})

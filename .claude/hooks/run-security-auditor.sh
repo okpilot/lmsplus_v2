@@ -118,7 +118,7 @@ ANY_DIFF=0
 DIFF_FULL=""
 HIST_FILE=$(mktemp)
 ENV_FILE=$(mktemp)
-trap 'rm -f "${HIST_FILE:-}" "${ENV_FILE:-}" "${NET_FILE:-}" "${TMPFILE:-}"' EXIT
+trap 'rm -f "${HIST_FILE:-}" "${ENV_FILE:-}" "${NET_FILE:-}" "${TMPFILE:-}" "${NAMES_FILE:-}"' EXIT
 while IFS= read -r line; do
   [ -z "${line//[[:space:]]/}" ] && continue
   read -r lref lsha rref rsha extra <<<"$line"
@@ -193,48 +193,94 @@ MAX_DIFF_LINES=3000
 
 echo "[security-auditor] Auditing changes before push ($DIFF_LINES lines)..."
 
-# For large diffs, filter to security-sensitive files only
+# For large diffs, filter to security-sensitive files only; a large diff also shows the other files of securityPaths
 if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
   echo "[security-auditor] Diff too large ($DIFF_LINES lines). Filtering to security-sensitive files..."
   DIFF=""
   SHARE=$((MAX_DIFF_LINES / ${#RANGES[@]}))
+  PRESENT_PATHS=(
+    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'
+    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'
+    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'
+    '**/*.sql' '**/fsrs.*'
+  )
+  # The files that only securityPaths selects: its globs, minus PRESENT_PATHS, minus test files.
+  LIST_RC=0
+  SEC_PATHS=$(node -e '
+const list = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).securityPaths
+if (!list.every((p) => typeof p === "string" && p)) process.exit(1)
+process.stdout.write(list.join("\n"))
+' "$(dirname "${BASH_SOURCE[0]}")/../pipeline.json") || LIST_RC=$?
+  if [ "$LIST_RC" -ne 0 ] || [ -z "$SEC_PATHS" ]; then
+    echo "[security-auditor] reading securityPaths from pipeline.json failed (exit $LIST_RC) — BLOCKING." >&2
+    exit 1
+  fi
+  ADDED_SPEC=()
+  while IFS= read -r p; do ADDED_SPEC+=(":(glob)$p"); done <<<"$SEC_PATHS"
+  for p in "${PRESENT_PATHS[@]}" '*.test.*'; do ADDED_SPEC+=(":(exclude)$p"); done
+  NAMES_FILE=$(mktemp)
   for i in "${!RANGES[@]}"; do
     r="${RANGES[$i]}"
     FILTER_RC=0
     PART=$(git diff "${DIFF_FLAGS[@]}" "$r" -- \
-      '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**' \
-      '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts' \
-      '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*' \
-      '**/*.sql' '**/fsrs.*' '**/.env*' 2>/dev/null) || FILTER_RC=$?
+      "${PRESENT_PATHS[@]}" 2>/dev/null) || FILTER_RC=$?
     if [ "$FILTER_RC" -ne 0 ]; then
       echo "[security-auditor] filtering '$r' to security-sensitive files failed (exit $FILTER_RC) — BLOCKING." >&2
       exit 1
     fi
-    if [ -n "$PART" ]; then
-      PART_LINES=$(printf '%s\n' "$PART" | wc -l)
-      if [ "$PART_LINES" -gt "$SHARE" ]; then
-        echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
-        # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
-        PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
-        PART="$PART
-... (truncated ${RANGE_REFS[$i]} — $PART_LINES total lines, showing first $SHARE)"
-      fi
-    else
+    ADDED_RC=0
+    ADDED=$(git diff "${DIFF_FLAGS[@]}" "$r" -- "${ADDED_SPEC[@]}" 2>/dev/null) || ADDED_RC=$?
+    if [ "$ADDED_RC" -ne 0 ]; then
+      echo "[security-auditor] adding the other files of securityPaths of '$r' failed (exit $ADDED_RC) — BLOCKING." >&2
+      exit 1
+    fi
+    WHAT=""
+    if [ -z "$PART" ]; then
       STAT_RC=0
       PART=$(git diff --no-textconv --no-ext-diff --no-color "$r" --stat 2>/dev/null) || STAT_RC=$?
       if [ "$STAT_RC" -ne 0 ]; then
         echo "[security-auditor] stat of '$r' failed (exit $STAT_RC) — BLOCKING." >&2
         exit 1
       fi
-      if [ -n "$PART" ]; then
-        STAT_LINES=$(printf '%s\n' "$PART" | wc -l)
-        if [ "$STAT_LINES" -gt "$SHARE" ]; then
-          echo "[security-auditor] Stat of ${RANGE_REFS[$i]} still large ($STAT_LINES lines). Truncating to $SHARE lines."
-          PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
-          PART="$PART
-... (truncated ${RANGE_REFS[$i]} stat — $STAT_LINES total lines, showing first $SHARE)"
-        fi
+      [ -n "$ADDED" ] || WHAT=" stat"
+      # No present selection: the added files come first, so the cut drops the stat first.
+      PART="${ADDED:+$ADDED
+}$PART"
+    elif [ -n "$ADDED" ]; then
+      # The added files come after the present selection, so the cut drops them first.
+      PART="$PART
+$ADDED"
+    fi
+    PART_LINES=$(printf '%s\n' "$PART" | wc -l)
+    if [ "$PART_LINES" -gt "$SHARE" ]; then
+      echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
+      # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
+      PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
+      PART="$PART
+... (truncated ${RANGE_REFS[$i]}$WHAT — $PART_LINES total lines, showing first $SHARE)"
+      # The names of the changed files stay after a cut: the two security selections first, then the others.
+      NAMES_RC=0
+      {
+        git diff --name-only --no-renames -z "$r" -- "${PRESENT_PATHS[@]}" &&
+          git diff --name-only --no-renames -z "$r" -- "${ADDED_SPEC[@]}" &&
+          git diff --name-only --no-renames -z "$r"
+      } >"$NAMES_FILE" 2>/dev/null || NAMES_RC=$?
+      if [ "$NAMES_RC" -ne 0 ]; then
+        echo "[security-auditor] listing the changed files of '$r' failed (exit $NAMES_RC) — BLOCKING." >&2
+        exit 1
       fi
+      declare -A NAMED=()
+      NAME_COUNT=0
+      NAMES="changed files of ${RANGE_REFS[$i]}:"
+      while IFS= read -r -d '' p; do
+        [ -z "${NAMED["$p"]:-}" ] || continue
+        NAMED["$p"]=1
+        NAME_COUNT=$((NAME_COUNT + 1))
+        [ "$NAME_COUNT" -gt 500 ] || NAMES+=$'\n'"- ${p//[[:cntrl:]]/?}"
+      done <"$NAMES_FILE"
+      [ "$NAME_COUNT" -le 500 ] || NAMES+=$'\n'"... and $((NAME_COUNT - 500)) more"
+      PART="$PART
+$NAMES"
     fi
     if [ -n "$PART" ]; then
       DIFF+="# ref ${RANGE_REFS[$i]} $r

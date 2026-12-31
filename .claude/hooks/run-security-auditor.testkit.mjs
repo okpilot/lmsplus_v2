@@ -110,16 +110,20 @@ export function masterBase(git) {
  *
  * @param {{scratch: string, shimDir: string, repoDir: string}} built  a setup*Repo() result
  * @param {Record<string, string>} [extraEnv]  additional env vars for the hook's own process
- * @param {{input?: string}} [opts]  git's pre-push stdin
+ * @param {{input?: string, hook?: string}} [opts]  git's pre-push stdin; a copy of the hook to run
  */
-export function runHookAndCleanup({ scratch, shimDir, repoDir }, extraEnv = {}, { input } = {}) {
+export function runHookAndCleanup(
+  { scratch, shimDir, repoDir },
+  extraEnv = {},
+  { input, hook = HOOK } = {},
+) {
   try {
     let stdin = input
     if (stdin === undefined) {
       const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoDir, encoding: 'utf8' })
       stdin = head.status === 0 ? pushLine('refs/heads/HEAD', head.stdout.trim()) : ''
     }
-    const r = spawnSync('bash', [HOOK], {
+    const r = spawnSync('bash', [hook], {
       cwd: repoDir,
       encoding: 'utf8',
       timeout: TIMEOUT_MS,

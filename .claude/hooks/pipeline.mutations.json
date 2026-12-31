@@ -15,6 +15,9 @@
         "a non-boolean skill flag in pipeline.json blocks",
         "a skill agent whose tools omit Skill blocks",
         "a security path glob matching no tracked file blocks",
+        "a server action file outside the security paths blocks and is named",
+        "a server action check that cannot read a tracked file blocks",
+        "an empty securityPaths list or entry blocks",
         "a declared glob git ls-files rejects blocks",
         "a workflow supabase/setup-cli version differing from supabaseCli blocks",
         "a package.json supabase script pinning the CLI only in a comment blocks",
@@ -28,6 +31,27 @@
       "replace": "const found = true",
       "expectRed": ["a security path glob matching no tracked file blocks"],
       "note": "Every declared path counts as found — a securityPaths glob matching no tracked file would no longer fail the check."
+    },
+    {
+      "id": "pipeline-unlisted-server-action-allowed",
+      "find": "unlisted.length === 0",
+      "replace": "true",
+      "expectRed": ["a server action file outside the security paths blocks and is named"],
+      "note": "A server action file outside securityPaths would no longer fail the check."
+    },
+    {
+      "id": "pipeline-server-action-check-error-passes",
+      "find": "fail(`server action check could not run",
+      "replace": "pass(`server action check could not run",
+      "expectRed": ["a server action check that cannot read a tracked file blocks"],
+      "note": "A server action check that cannot run would no longer fail the check."
+    },
+    {
+      "id": "pipeline-empty-security-paths-allowed",
+      "find": "spec.securityPaths.length === 0 || spec.securityPaths.includes('')",
+      "replace": "false",
+      "expectRed": ["an empty securityPaths list or entry blocks"],
+      "note": "An empty securityPaths list or entry would count every server action file as covered."
     },
     {
       "id": "pipeline-always-blocks",

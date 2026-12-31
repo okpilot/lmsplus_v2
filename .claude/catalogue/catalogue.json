@@ -2031,6 +2031,16 @@
       "tags": ["ui"]
     },
     {
+      "id": "R-UF-13",
+      "title": "The app speaks first",
+      "rule": "Before the app does something by itself that interrupts a person, it says what will happen, when and why, what happens to their work, and how to stop it if that's possible.",
+      "file": ".claude/skills/user-feedback/SKILL.md",
+      "line": 154,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["ui"]
+    },
+    {
       "id": "R-UI-01",
       "title": "Build screens from tokens and shared parts",
       "rule": "A new or changed screen uses only the tokens and the shared parts. A new look is a new token or a new shared part, never a style on one screen. One job has one shared part, without an option for a second version. A fault is corrected in the shared part, for every screen. A new token, or a change to a decided look, needs a yes from the product owner first.",
