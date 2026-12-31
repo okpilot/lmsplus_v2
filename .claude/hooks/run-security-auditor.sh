@@ -261,25 +261,25 @@ process.stdout.write(list.join("\n"))
       fi
     fi
     WHAT=""
-    if [ -z "$PART" ]; then
+    if [ -z "$PART$TESTS" ]; then
       STAT_RC=0
       PART=$(git diff --no-textconv --no-ext-diff --no-color "$r" --stat 2>/dev/null) || STAT_RC=$?
       if [ "$STAT_RC" -ne 0 ]; then
         echo "[security-auditor] stat of '$r' failed (exit $STAT_RC) — BLOCKING." >&2
         exit 1
       fi
-      [ -n "$ADDED$TESTS" ] || WHAT=" stat"
+      [ -n "$ADDED" ] || WHAT=" stat"
       # No present selection: the added files come first, so the cut drops the stat before them.
       PART="${ADDED:+$ADDED
 }$PART"
     elif [ -n "$ADDED" ]; then
       # The added files come after the present selection, so the cut drops them before it.
-      PART="$PART
-$ADDED"
+      PART="${PART:+$PART
+}$ADDED"
     fi
     # The test files come last, so the cut drops them first.
-    [ -z "$TESTS" ] || PART="$PART
-$TESTS"
+    [ -z "$TESTS" ] || PART="${PART:+$PART
+}$TESTS"
     PART_LINES=$(printf '%s\n' "$PART" | wc -l)
     if [ "$PART_LINES" -gt "$SHARE" ]; then
       echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."

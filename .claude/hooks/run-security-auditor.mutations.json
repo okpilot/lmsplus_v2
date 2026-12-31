@@ -93,7 +93,6 @@
         "shows every kind of test file, and no look-alike name, after the production files",
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
         "shows the removed lines of a renamed test file after the production files",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
@@ -152,7 +151,8 @@
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
-        "passes exactly the locked argument list to the claude CLI"
+        "passes exactly the locked argument list to the claude CLI",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens every refs-suite test that requires exit 0 on an approving shim."
     },
@@ -537,7 +537,6 @@
         "shows every kind of test file, and no look-alike name, after the production files",
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
         "shows the removed lines of a renamed test file after the production files",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
@@ -607,7 +606,8 @@
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
-        "passes exactly the locked argument list to the claude CLI"
+        "passes exactly the locked argument list to the claude CLI",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
@@ -712,7 +712,6 @@
         "shows every kind of test file, and no look-alike name, after the production files",
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
         "shows the removed lines of a renamed test file after the production files",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
@@ -795,7 +794,8 @@
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
-        "passes exactly the locked argument list to the claude CLI"
+        "passes exactly the locked argument list to the claude CLI",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     },
@@ -813,7 +813,6 @@
       "expectRed": [
         "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
         "shows the LLM a changed server action file of a large diff, without its test file",
-        "shows the stat, then the test file, when a large diff has no production security file",
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "truncates the stat of an over-cap ref with no security path to its share of the cap",
@@ -1211,14 +1210,15 @@
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
         "names a file that two cut refs change in the list of each ref",
-        "exits 1 when listing the changed files of a cut ref fails"
+        "exits 1 when listing the changed files of a cut ref fails",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "A large diff no longer shows the other files of securityPaths."
     },
     {
       "id": "run-security-auditor-added-files-first",
-      "find": "      PART=\"$PART\n$ADDED\"\n",
-      "replace": "      PART=\"$ADDED\n$PART\"\n",
+      "find": "      PART=\"${PART:+$PART\n}$ADDED\"\n",
+      "replace": "      PART=\"$ADDED${PART:+\n$PART}\"\n",
       "expectRed": [
         "keeps a migration in full when a big server action file fills a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
@@ -1242,11 +1242,10 @@
     },
     {
       "id": "run-security-auditor-stat-replaced-by-added",
-      "find": "if [ -z \"$PART\" ]; then\n      STAT_RC=0",
-      "replace": "if [ -z \"$PART$ADDED\" ]; then\n      STAT_RC=0",
+      "find": "if [ -z \"$PART$TESTS\" ]; then\n      STAT_RC=0",
+      "replace": "if [ -z \"$PART$TESTS$ADDED\" ]; then\n      STAT_RC=0",
       "expectRed": [
-        "shows the LLM a changed server action file of a large diff, without its test file",
-        "notes the cut of a server action file longer than the cap when no other path is selected"
+        "shows the LLM a changed server action file of a large diff, without its test file"
       ],
       "note": "The added files replace the stat of the pushed files."
     },
@@ -1262,10 +1261,9 @@
     },
     {
       "id": "run-security-auditor-uncut-without-present",
-      "find": "      [ -n \"$ADDED$TESTS\" ] || WHAT=\" stat\"\n",
-      "replace": "      [ -n \"$ADDED$TESTS\" ] || WHAT=\" stat\"\n      SHARE=1000000\n",
+      "find": "      [ -n \"$ADDED\" ] || WHAT=\" stat\"\n",
+      "replace": "      [ -n \"$ADDED\" ] || WHAT=\" stat\"\n      SHARE=1000000\n",
       "expectRed": [
-        "shows the stat, then the test file, when a large diff has no production security file",
         "notes the cut of a server action file longer than the cap when no other path is selected",
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
@@ -1413,10 +1411,10 @@
         "shows every kind of test file, and no look-alike name, after the production files",
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
         "shows the removed lines of a renamed test file after the production files",
         "shows a migration once when a large diff also has a server action file",
-        "exits 1 and says which read of the test files of a large diff failed"
+        "exits 1 and says which read of the test files of a large diff failed",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "A large diff no longer selects `**/auth/**`."
     },
@@ -1619,6 +1617,15 @@
       "note": "An empty set of added files adds a line to the part."
     },
     {
+      "id": "run-security-auditor-added-leading-blank",
+      "find": "PART=\"${PART:+$PART\n}$ADDED\"",
+      "replace": "PART=\"$PART\n$ADDED\"",
+      "expectRed": [
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
+      ],
+      "note": "The added files start with an empty line when no present production file changed."
+    },
+    {
       "id": "run-security-auditor-names-first-fail-masked",
       "find": "git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n",
       "replace": "git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\";\n",
@@ -1676,29 +1683,38 @@
     },
     {
       "id": "run-security-auditor-tests-first",
-      "find": "    [ -z \"$TESTS\" ] || PART=\"$PART\n$TESTS\"\n",
-      "replace": "    [ -z \"$TESTS\" ] || PART=\"$TESTS\n$PART\"\n",
+      "find": "    [ -z \"$TESTS\" ] || PART=\"${PART:+$PART\n}$TESTS\"\n",
+      "replace": "    [ -z \"$TESTS\" ] || PART=\"$TESTS${PART:+\n$PART}\"\n",
       "expectRed": [
         "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
-        "shows the removed lines of a renamed test file after the production files"
+        "shows the removed lines of a renamed test file after the production files",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "The test files come first, so the cut drops the production files."
     },
     {
       "id": "run-security-auditor-tests-dropped",
-      "find": "    [ -z \"$TESTS\" ] || PART=\"$PART\n$TESTS\"\n",
+      "find": "    [ -z \"$TESTS\" ] || PART=\"${PART:+$PART\n}$TESTS\"\n",
       "replace": "",
       "expectRed": [
         "shows the LLM a server action line a local textconv driver would hide on a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
-        "shows the removed lines of a renamed test file after the production files"
+        "shows the removed lines of a renamed test file after the production files",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "A large diff no longer shows the changed test files."
+    },
+    {
+      "id": "run-security-auditor-tests-leading-blank",
+      "find": "PART=\"${PART:+$PART\n}$TESTS\"",
+      "replace": "PART=\"$PART\n$TESTS\"",
+      "expectRed": [
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
+      ],
+      "note": "The test files start with an empty line when nothing comes before them."
     },
     {
       "id": "run-security-auditor-tests-not-excluded",
@@ -1708,8 +1724,8 @@
         "shows every kind of test file, and no look-alike name, after the production files",
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
-        "shows the removed lines of a renamed test file after the production files"
+        "shows the removed lines of a renamed test file after the production files",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "The test files stay in the present selection, before the production files."
     },
@@ -1744,9 +1760,9 @@
       "expectRed": [
         "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows the stat, then the test file, when a large diff has no production security file",
         "shows the removed lines of a renamed test file after the production files",
-        "exits 1 and says which read of the test files of a large diff failed"
+        "exits 1 and says which read of the test files of a large diff failed",
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
       "note": "A changed `*.test.*` file stays among the production files of a large diff and takes their space."
     },
@@ -1836,18 +1852,20 @@
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
         "notes the cut of a server action file longer than the cap when no other path is selected",
         "shows the LLM a changed server action file of a large diff, without its test file",
-        "truncates the stat of an over-cap ref with no security path to its share of the cap"
+        "truncates the stat of an over-cap ref with no security path to its share of the cap",
+        "exits 1 when the diff stat fails",
+        "audits an over-cap ref with no security file by its stat while another ref has a security diff"
       ],
       "note": "A ref with no test file shows every file again as its test files."
     },
     {
       "id": "run-security-auditor-tests-cut-as-stat",
-      "find": "[ -n \"$ADDED$TESTS\" ] || WHAT=\" stat\"",
-      "replace": "[ -n \"$ADDED\" ] || WHAT=\" stat\"",
+      "find": "if [ -z \"$PART$TESTS\" ]; then",
+      "replace": "if [ -z \"$PART\" ]; then",
       "expectRed": [
-        "shows the stat, then the test file, when a large diff has no production security file"
+        "shows the other security files, then the test file, and no stat when a selected file is a test"
       ],
-      "note": "A cut of test code alone is noted as a cut of the stat."
+      "note": "A ref of test files alone gets the stat, which can push the test code past the cut."
     },
     {
       "id": "run-security-auditor-textconv-tests-large-diff",

@@ -217,6 +217,12 @@ function capturedPrompt(prefix, files) {
   return readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
 }
 
+/** The first line that the auditor gets for the pushed ref `refs/heads/HEAD`. */
+function lineAfterRefHeader(prompt) {
+  const all = prompt.split('\n')
+  return all[all.findIndex((l) => l.startsWith('# ref refs/heads/HEAD ')) + 1]
+}
+
 // One changed test file of each kind, in a folder of the present selection that sorts before
 // the production file of that selection. The last one is in a top folder with a leading `:`.
 const TEST_FILES = [
@@ -306,17 +312,20 @@ test('cuts a big test file and keeps the production files of a large diff whole'
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-cut-as-stat
-test('shows the stat, then the test file, when a large diff has no production security file', () => {
+// GROUP: run-security-auditor-added-leading-blank, run-security-auditor-tests-leading-blank
+test('shows the other security files, then the test file, and no stat when a selected file is a test', () => {
   const prompt = capturedPrompt('sec-aud-teststat-', {
     'a/auth/x.test.ts': 'marker test\n',
     'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
   })
-  assert.match(prompt, /^ big\.ts +\| +3500 /m)
-  const stat = prompt.split('\n').find((l) => /^ big\.ts +\|/.test(l))
-  assertInOrder(prompt, [stat, '+marker test'])
+  assertInOrder(prompt, ['+export const fromAction = 1', '+marker test'])
+  assert.doesNotMatch(prompt, /^ big\.ts +\|/m)
+  assert.match(lineAfterRefHeader(prompt), /^diff --git /)
   // The cut of a long test file drops test code, so its note does not name the stat alone.
   const cut = capturedPrompt('sec-aud-testcut-', { 'a/auth/x.test.ts': BIG_TEXT })
   assert.match(cut, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
+  assert.match(lineAfterRefHeader(cut), /^diff --git /)
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-test-names-renamed
