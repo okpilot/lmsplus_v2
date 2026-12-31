@@ -41,7 +41,9 @@ export async function GET(request: NextRequest) {
     .single()
 
   if (isSignInEnded(profileError)) {
-    redirectTo.pathname = '/auth/signout'
+    // Not /auth/signout: that address needs a password sign-in.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+    if (signOutError) console.error('[auth/callback] Sign-out failed:', signOutError.message)
     return NextResponse.redirect(redirectTo)
   }
   if (profileError) {

@@ -74,7 +74,7 @@ describe('GET /auth/callback', () => {
     expect(location.pathname).toBe('/app/dashboard')
   })
 
-  it('sends a person whose sign-in has ended to the sign-out address', async () => {
+  it('signs out a person whose sign-in has ended, in this browser only, and opens /', async () => {
     mockExchangeCodeForSession.mockResolvedValue({ error: null })
     mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
     mockFrom.mockReturnValue({
@@ -91,8 +91,33 @@ describe('GET /auth/callback', () => {
 
     const response = await GET(makeRequest('http://localhost:3000/auth/callback?code=valid-code'))
 
+    expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: 'local' })
     const location = new URL(response.headers.get('location') ?? '')
-    expect(location.pathname).toBe('/auth/signout')
+    expect(location.pathname).toBe('/')
+    expect(location.search).toBe('')
+  })
+
+  it('logs a failed sign-out of an ended sign-in and still opens /', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockExchangeCodeForSession.mockResolvedValue({ error: null })
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    mockFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          single: async () => ({
+            data: null,
+            error: { code: 'sign_in_ended', message: 'not_authenticated' },
+          }),
+        }),
+      }),
+    })
+    mockSignOut.mockResolvedValue({ error: { message: 'network down' } })
+
+    const response = await GET(makeRequest('http://localhost:3000/auth/callback?code=valid-code'))
+
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/')
+    expect(consoleSpy).toHaveBeenCalledWith('[auth/callback] Sign-out failed:', 'network down')
+    consoleSpy.mockRestore()
   })
 
   it('signs out and redirects with auth_failed when getUser returns no user', async () => {

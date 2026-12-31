@@ -1,18 +1,28 @@
 import { AuthRetryableFetchError } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetUser, mockAfterPageLoad } = vi.hoisted(() => ({
+const { mockGetUser, mockGetClaims, mockAfterPageLoad } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
+  mockGetClaims: vi.fn(),
   mockAfterPageLoad: vi.fn(),
 }))
 
 vi.mock('@/lib/utils/after-page-load', () => ({ afterPageLoad: mockAfterPageLoad }))
 
 vi.mock('@repo/db/client', () => ({
-  createClient: () => ({ auth: { getUser: (...a: unknown[]) => mockGetUser(...a) } }),
+  createClient: () => ({
+    auth: {
+      getUser: (...a: unknown[]) => mockGetUser(...a),
+      getClaims: (...a: unknown[]) => mockGetClaims(...a),
+    },
+  }),
 }))
 
 import { classifyFailure, linkIsDown, PROBE_TIMEOUT_MS } from './classify-failure'
+
+function claimsOf(method: string) {
+  return { data: { claims: { amr: [{ method, timestamp: 1 }] } }, error: null }
+}
 
 function setOnLine(value: boolean) {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value)
@@ -21,6 +31,7 @@ function setOnLine(value: boolean) {
 beforeEach(() => {
   vi.resetAllMocks()
   setOnLine(true)
+  mockGetClaims.mockResolvedValue(claimsOf('password'))
 })
 
 afterEach(() => {
@@ -126,6 +137,18 @@ describe('classifyFailure', () => {
     await expect(classifyFailure()).resolves.toBe('server')
   })
 
+  it('reports signed-out when the session is not from a password sign-in', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u' } }, error: null })
+    mockGetClaims.mockResolvedValue(claimsOf('otp'))
+    await expect(classifyFailure()).resolves.toBe('signed-out')
+  })
+
+  it('reports server when the claims of a good session cannot be read', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u' } }, error: null })
+    mockGetClaims.mockResolvedValue({ data: null, error: { name: 'AuthError' } })
+    await expect(classifyFailure()).resolves.toBe('server')
+  })
+
   it('reports server when the auth probe itself throws', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockGetUser.mockRejectedValue(new Error('unexpected'))
@@ -207,7 +230,12 @@ describe('classifyFailure when the auth client chunk cannot be loaded', () => {
 
   afterEach(() => {
     vi.doMock('@repo/db/client', () => ({
-      createClient: () => ({ auth: { getUser: (...a: unknown[]) => mockGetUser(...a) } }),
+      createClient: () => ({
+        auth: {
+          getUser: (...a: unknown[]) => mockGetUser(...a),
+          getClaims: (...a: unknown[]) => mockGetClaims(...a),
+        },
+      }),
     }))
     vi.resetModules()
   })

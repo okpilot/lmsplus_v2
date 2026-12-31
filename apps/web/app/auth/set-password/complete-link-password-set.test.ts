@@ -72,17 +72,23 @@ describe('completeLinkPasswordSet', () => {
     expect(result).toEqual({ success: true, redirectTo: '/auth/login-complete' })
   })
 
-  it('signs out all devices and reports the saved password when the new sign-in fails', async () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockSignIn.mockResolvedValue({ error: { message: 'rate limit', status: 429 } })
+  it.each([
+    ['is refused', async () => ({ error: { message: 'rate limit', status: 429 } })],
+    ['throws', async () => Promise.reject(new Error('network down'))],
+  ])(
+    'signs out all devices and reports the saved password when the new sign-in %s',
+    async (_, signIn) => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockSignIn.mockImplementation(signIn)
 
-    const result = await run()
+      const result = await run()
 
-    expect(result).toEqual(CHANGED)
-    expect(mockSignOut.mock.calls).toEqual([[]])
-    expect(mockRecordSet).toHaveBeenCalledTimes(1)
-    expect(spy).toHaveBeenCalled()
-  })
+      expect(result).toEqual(CHANGED)
+      expect(mockSignOut.mock.calls).toEqual([[]])
+      expect(mockRecordSet).toHaveBeenCalledTimes(1)
+      expect(spy).toHaveBeenCalled()
+    },
+  )
 
   it('signs out all devices and reports the saved password when there is no email', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})

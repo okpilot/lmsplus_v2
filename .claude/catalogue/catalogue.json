@@ -903,7 +903,7 @@
     {
       "id": "R-AUTH-03",
       "title": "Verify identity from signed claims",
-      "rule": "Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.",
+      "rule": "Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. Only a sign-in with a password counts as signed in. A sign-in by a mailed code or link opens only the page \"Set a new password\". A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.",
       "file": ".claude/skills/security/sign-in-rules.md",
       "line": 35,
       "checkStatus": "existing",

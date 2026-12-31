@@ -22,10 +22,14 @@ function isSignedOutError(error: AuthError): boolean {
 }
 
 // Kept out of the first-load bundle; warmed after page load so a failure can be probed offline.
-let auth: Promise<typeof import('@repo/db/client')> | null = null
+let auth: ReturnType<typeof importAuth> | null = null
+
+function importAuth() {
+  return Promise.all([import('@repo/db/client'), import('@/lib/auth/is-recovery-sign-in')])
+}
 
 function loadAuth() {
-  auth ??= import('@repo/db/client').catch((error: unknown) => {
+  auth ??= importAuth().catch((error: unknown) => {
     auth = null
     throw error
   })
@@ -39,19 +43,24 @@ if (typeof window !== 'undefined') {
 }
 
 async function probe(): Promise<Decision> {
-  const mod = await loadAuth().catch((error: unknown) => {
+  const mods = await loadAuth().catch((error: unknown) => {
     console.warn('[classify-failure] auth client failed to load (best-effort):', error)
     return null
   })
-  if (!mod) return 'unknown'
-  const { data, error } = await mod.createClient().auth.getUser()
+  if (!mods) return 'unknown'
+  const [client, signIn] = mods
+  const supabase = client.createClient()
+  const { data, error } = await supabase.auth.getUser()
   if (error) {
     if (error.status === 0) return 'offline'
     // The Auth server answered with a 5xx: the link is up, so this is undecided, not offline.
     if (error.name === 'AuthRetryableFetchError') return 'unknown'
     return isSignedOutError(error) ? 'signed-out' : 'server'
   }
-  return data.user ? 'server' : 'signed-out'
+  if (!data.user) return 'signed-out'
+  const claims = await supabase.auth.getClaims()
+  if (claims.error) return 'server'
+  return signIn.isPasswordSignIn(claims.data?.claims ?? null) ? 'server' : 'signed-out'
 }
 
 /**
