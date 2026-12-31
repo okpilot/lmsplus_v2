@@ -282,7 +282,7 @@ test('a copy of the hook with a readable path list audits a large diff', () => {
   // A leading space, a backslash escape, and a `**/` that matches no directory.
   const list = [' pad/**', 'q\\[1]/**', 'lib/**/zz.ts']
   const files = [' pad/x.ts', 'q[1]/y.ts', 'lib/zz.ts']
-  // The second file is the one that `q[1]` without its backslash selects.
+  // The extra marker file is the one that `q[1]` without its backslash selects.
   const built = upstreamRepo('sec-aud-list-ok-', CAPTURE_SHIM, {
     ...Object.fromEntries([...files, 'q1/z.ts'].map((p) => [p, `marker ${p}\n`])),
     'big.ts': BIG_TEXT,
