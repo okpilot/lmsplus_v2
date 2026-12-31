@@ -175,11 +175,10 @@ GOOD: [count]      — positive patterns worth noting
 (Illustrative shape only — paths, line numbers and command output below are
 fictitious. Do not run them; they describe the FORM a finding takes.)
 
-[CRITICAL] apps/web/proxy.ts:23 — PKCE redirect drops session cookies
-The new redirect branch returns `NextResponse.redirect(callbackUrl)` without
-copying cookies from the Supabase auth response. The two other redirect branches
-(lines 28-32, 37-41) both copy cookies. This will drop any token refresh that
-happened during `getUser()`.
+[CRITICAL] apps/web/proxy.ts:23 — new redirect drops session cookies
+The new branch returns `NextResponse.redirect(url)` without copying the cookies
+of the Supabase auth response. The two other redirect branches (lines 28-32,
+37-41) copy them. A renewed sign-in is then lost.
 Fix: Add the same `for (const cookie of response.cookies.getAll())` loop.
 
 [ISSUE] apps/web/app/app/<feature>/actions/<action>.ts:<line> — no auth check before RPC call
@@ -188,11 +187,6 @@ verifying `auth.uid()` is non-null. The RPC has its own auth check, but R-AUTH-0
 asks for a sign-in check before the call.
 EVIDENCE: `git show <branch>:<the file> | sed -n '<range>p'` -> no `verifySessionUser` before the `.rpc(` call.
 Fix: Add `if (!(await verifySessionUser(supabase))) return { success: false, error: SIGN_IN }` before the RPC call.
-
-[SUGGESTION] apps/web/proxy.ts:21 — forward only expected params
-`callbackUrl.search = searchParams.toString()` forwards all query params to
-/auth/callback. Only `code` is expected. Forward just what's needed.
-Fix: `callbackUrl.searchParams.set('code', searchParams.get('code')!)`
 
 [GOOD] apps/web/app/app/quiz/actions/check-answer.ts — consistent error handling
 The Server Action follows the same try/catch pattern with structured

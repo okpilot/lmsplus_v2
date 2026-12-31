@@ -47,12 +47,12 @@ export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordRe
   })
 }
 
-/** A password sign-in stays. Another refused sign-in leaves this device. */
+/** A password sign-in stays, and the page says so. Another refused sign-in leaves this device. */
 async function endRefusedReset(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   claims: Awaited<ReturnType<typeof readVerifiedClaims>>,
 ): Promise<never> {
-  if (isPasswordSignIn(claims)) redirect('/')
+  if (isPasswordSignIn(claims)) redirect('/auth/reset-password')
   const { error } = await supabase.auth.signOut({ scope: 'local' })
   if (error) console.error('[resetOwnPassword] sign-out failed:', error.code ?? error.name)
   redirect('/?error=reset_expired')

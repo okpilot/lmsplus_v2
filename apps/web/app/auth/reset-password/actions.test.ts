@@ -171,7 +171,7 @@ describe('resetOwnPassword', () => {
         ],
       ],
     ] as const)(
-      'sends a password sign-in %s to the app, with no sign-out and no password change',
+      'sends a password sign-in %s back to the reset page, with no sign-out and no password change',
       async (_, methods) => {
         const now = Math.floor(Date.now() / 1000)
         const amr = methods.map(([method, age]) => ({ method, timestamp: now - age }))
@@ -179,7 +179,9 @@ describe('resetOwnPassword', () => {
         mockGetClaims.mockResolvedValue({ data: { claims: { sub: USER_ID, amr } }, error: null })
         mockUpdateUser.mockResolvedValue({ error: null })
 
-        await expect(resetOwnPassword(validInput)).rejects.toThrow(/^redirect:\/$/)
+        await expect(resetOwnPassword(validInput)).rejects.toThrow(
+          /^redirect:\/auth\/reset-password$/,
+        )
 
         expect(mockSignOut).not.toHaveBeenCalled()
         expect(mockUpdateUser).not.toHaveBeenCalled()

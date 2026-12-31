@@ -67,9 +67,19 @@ describe('ResetPasswordPage', () => {
     await expect(ResetPasswordPage()).rejects.toThrow(/^redirect:\/auth\/signout$/)
   })
 
-  it('sends a person with a password sign-in to the sign-in page without an error', async () => {
+  it('tells a person with a password sign-in that the password was not changed', async () => {
     signedInWith('password')
-    await expect(ResetPasswordPage()).rejects.toThrow(/^redirect:\/$/)
+    render(await ResetPasswordPage())
+    expect(
+      screen.getByText(
+        'You are already signed in. Your password was not changed here. You can change it in Settings.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to Settings' })).toHaveAttribute(
+      'href',
+      '/app/settings',
+    )
+    expect(screen.queryByTestId('reset-form')).not.toBeInTheDocument()
   })
 
   it('keeps the form for a valid code when the sign-in can be read only once', async () => {
