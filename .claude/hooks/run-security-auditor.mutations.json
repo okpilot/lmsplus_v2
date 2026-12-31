@@ -91,6 +91,7 @@
         "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
         "shows the LLM a server action file when the stat alone is longer than the cap",
@@ -463,6 +464,9 @@
       "find": "  RANGE=\"origin/master...$lsha\"\n",
       "replace": "  RANGE=\"origin/master...HEAD\"\n",
       "expectRed": [
+        "keeps the test files of one pushed ref out of the part of the next ref",
+        "lists 500 names of a cut ref and counts the other names",
+        "names a file that two cut refs change in the list of each ref",
         "keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history",
         "audits only the non-delete ref of a mixed delete and update push",
         "exits 1 with \"push scope\" when git diff fails",
@@ -484,9 +488,7 @@
         "adds no secret-pattern section for a filtered diff without key-like lines",
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
-        "a real git push through lefthook audits the pushed branch, not HEAD",
-        "lists 500 names of a cut ref and counts the other names",
-        "names a file that two cut refs change in the list of each ref"
+        "a real git push through lefthook audits the pushed branch, not HEAD"
       ],
       "note": "The pushed shas on stdin are ignored: every ref is audited as HEAD, so a pushed branch that is not checked out is never audited."
     },
@@ -532,6 +534,7 @@
         "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
         "shows the LLM a server action file when the stat alone is longer than the cap",
@@ -705,6 +708,7 @@
         "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
         "shows the LLM a server action file when the stat alone is longer than the cap",
@@ -1195,6 +1199,7 @@
         "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
@@ -1213,7 +1218,8 @@
       "replace": "      PART=\"$ADDED\n$PART\"\n",
       "expectRed": [
         "keeps a migration in full when a big server action file fills a large diff",
-        "shows every kind of test file, and no look-alike name, after the production files"
+        "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref"
       ],
       "note": "The added files come first, so the cut drops the migration."
     },
@@ -1398,7 +1404,14 @@
       "id": "run-security-auditor-glob-auth",
       "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "replace": "    '*.env*' '**/migrations/**' '**/admin.*' \n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
-      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref",
+        "cuts a big test file and keeps the production files of a large diff whole",
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "shows a migration once when a large diff also has a server action file",
+        "exits 1 and says which read of the test files of a large diff failed"
+      ],
       "note": "A large diff no longer selects `**/auth/**`."
     },
     {
@@ -1413,7 +1426,6 @@
       "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*'  '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "expectRed": [
-        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows a migration once when a large diff also has a server action file"
       ],
