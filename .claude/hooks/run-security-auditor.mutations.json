@@ -1,5 +1,6 @@
 {
   "_": "Planted red/green controls linked by GROUP marker to the two spawned tests that already drove run-security-auditor.sh's exit code before this file existed.",
+  "ciShards": 4,
   "target": ".claude/hooks/run-security-auditor.sh",
   "suites": [
     ".claude/hooks/run-security-auditor.controls.test.mjs",
