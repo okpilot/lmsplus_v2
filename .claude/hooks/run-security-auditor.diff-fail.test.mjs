@@ -4,7 +4,17 @@
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import {
@@ -150,20 +160,22 @@ const BIG_TEXT = `${BIG_LINES.join('\n')}\n`
 const ACTION = 'apps/web/app/app/notes/actions/save-note.ts'
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-dropped
-// GROUP: run-security-auditor-stat-replaced-by-added
+// GROUP: run-security-auditor-stat-replaced-by-added, run-security-auditor-added-spec-inherited
 test('shows the LLM a changed server action file of a large diff, without its test file', () => {
   const built = upstreamRepo('sec-aud-added-', CAPTURE_SHIM, {
     'big.ts': BIG_TEXT,
     [ACTION]: 'export const fromAction = 1\n',
     'apps/web/app/app/notes/actions/save-note.test.ts': 'export const fromActionTest = 1\n',
   })
-  const r = runHookAndCleanup(built)
+  // An ADDED_SPEC of the caller's environment selects no file.
+  const r = runHookAndCleanup(built, { ADDED_SPEC: 'big.ts' })
   assert.equal(r.status, 0, r.stderr)
   const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
   assert.match(prompt, /^\+export const fromAction = 1$/m)
   assert.doesNotMatch(prompt, /fromActionTest/)
   // No file of the present selection changed: the stat of every file stays.
   assert.match(prompt, /^ big\.ts +\| +3500 /m)
+  assert.doesNotMatch(prompt, /^\+export const v0 = 0$/m)
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-first
@@ -201,19 +213,56 @@ test('shows the LLM a server action file when the stat alone is longer than the 
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-uncut-without-present
+// GROUP: run-security-auditor-cut-one-short, run-security-auditor-cut-at-share
+// GROUP: run-security-auditor-empty-added-appended
 test('notes the cut of a server action file longer than the cap when no other path is selected', () => {
   const prompt = capturedPrompt('sec-aud-cutadded-', { [ACTION]: BIG_TEXT })
   assert.match(prompt, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
+  // Line 3000 of the part is the last one shown: six header lines, then v0 to v2993.
+  assert.match(prompt, /^\+export const v2993 = 2993$/m)
+  assert.doesNotMatch(prompt, /^\+export const v2994 = 2994$/m)
+  // A part of exactly 3000 lines is not cut.
+  const whole = capturedPrompt('sec-aud-exactcap-', {
+    'supabase/migrations/001_init.sql': `${BIG_LINES.slice(0, 2994).join('\n')}\n`,
+  })
+  assert.doesNotMatch(whole, /truncated|changed files of/)
 })
 
+// Each path matches one glob of PRESENT_PATHS and no glob of securityPaths.
+const ONE_PER_GLOB = [
+  'cfg/prod.env',
+  'db/migrations/note.txt',
+  'a/admin.ts',
+  'a/auth/x.ts',
+  'a/middleware.ts',
+  'a/proxy.ts',
+  'a/actions.ts',
+  'a/route.ts',
+  'a/server.ts',
+  'a/my-schema.ts',
+  'a/my-security.ts',
+  'a/next.config.ts',
+  'a/query.sql',
+  'a/fsrs.ts',
+]
+
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-present-not-excluded
+// GROUP: run-security-auditor-glob-env, run-security-auditor-glob-migrations
+// GROUP: run-security-auditor-glob-admin, run-security-auditor-glob-auth
+// GROUP: run-security-auditor-glob-middleware, run-security-auditor-glob-proxy
+// GROUP: run-security-auditor-glob-actions, run-security-auditor-glob-route
+// GROUP: run-security-auditor-glob-server, run-security-auditor-glob-schema
+// GROUP: run-security-auditor-glob-security, run-security-auditor-glob-next-config
+// GROUP: run-security-auditor-glob-sql, run-security-auditor-glob-fsrs
 test('shows a migration once when a large diff also has a server action file', () => {
   const prompt = capturedPrompt('sec-aud-once-', {
+    ...Object.fromEntries(ONE_PER_GLOB.map((p) => [p, `marker ${p}\n`])),
     'big.ts': BIG_TEXT,
     [ACTION]: 'export const fromAction = 1\n',
     'supabase/migrations/001_init.sql': 'select 4242;\n',
   })
   assert.equal(prompt.split('\n').filter((l) => l === '+select 4242;').length, 1)
+  for (const p of ONE_PER_GLOB) assert.ok(prompt.split('\n').includes(`+marker ${p}`), p)
 })
 
 /** A copy of the hook with `list` as the pipeline.json beside it; `null` writes none. */
@@ -227,23 +276,48 @@ function hookCopy(scratch, list) {
 }
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-path-list-trimmed
+// GROUP: run-security-auditor-path-list-unescaped, run-security-auditor-path-list-not-glob
 test('a copy of the hook with a readable path list audits a large diff', () => {
-  const built = bigDiffRepo('sec-aud-list-ok-', (realGit) => `#!/bin/sh\nexec "${realGit}" "$@"\n`)
-  const hook = hookCopy(built.scratch, '{"securityPaths":["lib/**"]}')
+  // A leading space, a backslash escape, and a `**/` that matches no directory.
+  const list = [' pad/**', 'q\\[1]/**', 'lib/**/zz.ts']
+  const files = [' pad/x.ts', 'q[1]/y.ts', 'lib/zz.ts']
+  // The second file is the one that `q[1]` without its backslash selects.
+  const built = upstreamRepo('sec-aud-list-ok-', CAPTURE_SHIM, {
+    ...Object.fromEntries([...files, 'q1/z.ts'].map((p) => [p, `marker ${p}\n`])),
+    'big.ts': BIG_TEXT,
+  })
+  const hook = hookCopy(built.scratch, JSON.stringify({ securityPaths: list }))
   const r = runHookAndCleanup(built, {}, { hook })
   assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  for (const p of files) assert.ok(prompt.split('\n').includes(`+marker ${p}`), p)
+  assert.doesNotMatch(prompt, /^\+marker q1\/z\.ts$/m)
 })
 
 // GROUP: run-security-auditor-always-passes, run-security-auditor-unreadable-list-passes
+// GROUP: run-security-auditor-list-entries-unchecked, run-security-auditor-list-entry-type
+// GROUP: run-security-auditor-list-exit-zero, run-security-auditor-list-status-ignored
 test('exits 1 on a large diff when the security path list is unreadable or empty', () => {
-  for (const list of [null, 'not json', '{}', '{"securityPaths":[]}', '{"securityPaths":[""]}']) {
+  const lists = [null, 'not json', '{}', '{"securityPaths":[]}', '{"securityPaths":[""]}']
+  // One empty entry, or one that is no string, beside a good one.
+  const entries = ['{"securityPaths":["lib/**",""]}', '{"securityPaths":["lib/**",5]}']
+  for (const list of [...lists, ...entries]) {
     const built = bigDiffRepo('sec-aud-list-', (realGit) => `#!/bin/sh\nexec "${realGit}" "$@"\n`)
     const hook = hookCopy(built.scratch, list)
     const r = runHookAndCleanup(built, {}, { hook })
     assert.equal(r.status, 1, `list ${list}`)
-    assert.match(r.stderr, /securityPaths/, `list ${list}`)
+    // An empty list is read without an error: the reader exits 0.
+    const status = list === '{"securityPaths":[]}' ? 0 : 1
+    assert.match(r.stderr, new RegExp(`securityPaths .*\\(exit ${status}\\)`), `list ${list}`)
   }
+  // A reader that prints a path and then fails.
+  const built = bigDiffRepo('sec-aud-list-rc-', (realGit) => `#!/bin/sh\nexec "${realGit}" "$@"\n`)
+  writeFileSync(join(built.shimDir, 'node'), '#!/bin/sh\necho lib\nexit 1\n')
+  chmodSync(join(built.shimDir, 'node'), 0o755)
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /securityPaths/)
 })
 
 // GROUP: run-security-auditor-always-passes, run-security-auditor-added-diff-fail-passes
@@ -259,40 +333,100 @@ test('exits 1 when adding the other files of securityPaths to a large diff fails
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-names-dropped
-// GROUP: run-security-auditor-names-unordered
+// GROUP: run-security-auditor-names-unordered, run-security-auditor-names-renamed
+// GROUP: run-security-auditor-names-renamed-present, run-security-auditor-names-renamed-added
+// GROUP: run-security-auditor-names-file-left
 test('names the changed files of a cut ref, the security files first', () => {
-  const prompt = capturedPrompt('sec-aud-names-', {
-    'aaa.ts': 'export const plain = 1\n',
-    [ACTION]: BIG_TEXT,
-    'supabase/migrations/001_init.sql': 'select 1;\n',
+  // The three old files are on origin/master; the pushed branch moves them.
+  const built = upstreamRepo('sec-aud-names-', CAPTURE_SHIM, {
+    'old-name.ts': 'export const moved = 1\n',
+    'supabase/migrations/002_old.sql': 'select 2;\n',
+    'apps/web/app/app/notes/actions/old-note.ts': 'export const old = 1\n',
   })
+  const git = gitFactory(built.repoDir)
+  git(['push', '-q', 'origin', 'master'])
+  git(['mv', 'old-name.ts', 'new-name.ts'])
+  git(['mv', 'supabase/migrations/002_old.sql', 'supabase/migrations/002_new.sql'])
+  const notes = 'apps/web/app/app/notes/actions'
+  git(['mv', `${notes}/old-note.ts`, `${notes}/new-note.ts`])
+  writeFileSync(join(built.repoDir, 'aaa.ts'), 'export const plain = 1\n')
+  for (const [name, content] of [
+    [ACTION, BIG_TEXT],
+    ['supabase/migrations/001_init.sql', 'select 1;\n'],
+  ]) {
+    mkdirSync(dirname(join(built.repoDir, name)), { recursive: true })
+    writeFileSync(join(built.repoDir, name), content)
+  }
+  git(['add', '-A'])
+  git(['commit', '-qm', 'move'])
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'sec-aud-names-tmp-'))
+  const r = runHookAndCleanup(built, { TMPDIR: tmpRoot })
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(readdirSync(tmpRoot), [], 'temp files left')
+  rmSync(tmpRoot, { recursive: true, force: true })
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
   assert.match(prompt, /showing first 3000\)\nchanged files of refs\/heads\/HEAD:\n- /)
   assert.deepEqual(
     prompt.split('\n').filter((l) => l.startsWith('- ') && /\.(ts|sql)$/.test(l)),
-    ['- supabase/migrations/001_init.sql', `- ${ACTION}`, '- aaa.ts'],
+    [
+      '- supabase/migrations/001_init.sql',
+      '- supabase/migrations/002_new.sql',
+      '- supabase/migrations/002_old.sql',
+      `- ${notes}/new-note.ts`,
+      `- ${notes}/old-note.ts`,
+      `- ${ACTION}`,
+      '- aaa.ts',
+      '- new-name.ts',
+      '- old-name.ts',
+    ],
   )
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-names-uncapped
+// GROUP: run-security-auditor-names-count-carried, run-security-auditor-names-capped-early
+// GROUP: run-security-auditor-names-zero-more, run-security-auditor-names-more-always
 test('lists 500 names of a cut ref and counts the other names', () => {
-  const many = Object.fromEntries(
-    Array.from({ length: 600 }, (_, i) => [`src/f${i}.ts`, `export const v = ${i}\n`]),
-  )
-  const prompt = capturedPrompt('sec-aud-manynames-', { ...many, [ACTION]: BIG_TEXT })
-  assert.equal(prompt.split('\n').filter((l) => /^- (src|apps)\//.test(l)).length, 500)
-  assert.match(prompt, /^\.\.\. and 101 more$/m)
+  // The first ref changes exactly 500 files, the second one 601.
+  const files = (from, length) =>
+    Object.fromEntries(
+      Array.from({ length }, (_, i) => [`src/f${from + i}.ts`, `export const v = ${i}\n`]),
+    )
+  const built = upstreamRepo('sec-aud-manynames-', CAPTURE_SHIM, {
+    ...files(0, 499),
+    [ACTION]: BIG_TEXT,
+  })
+  const git = gitFactory(built.repoDir)
+  const first = git(['rev-parse', 'HEAD']).stdout.trim()
+  for (const [name, content] of Object.entries(files(499, 101))) {
+    writeFileSync(join(built.repoDir, name), content)
+  }
+  git(['add', '-A'])
+  git(['commit', '-qm', 'second'])
+  const second = git(['rev-parse', 'HEAD']).stdout.trim()
+  const input = pushLine('refs/heads/B1', first) + pushLine('refs/heads/B2', second)
+  const r = runHookAndCleanup(built, {}, { input })
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  assert.equal(prompt.split('\n').filter((l) => /^- (src|apps)\//.test(l)).length, 1000)
+  assert.deepEqual(prompt.match(/^\.\.\. and .* more$/gm), ['... and 101 more'])
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-names-control-chars
+// GROUP: run-security-auditor-names-trimmed, run-security-auditor-names-unescaped
 test('replaces the control characters of a name in the list of a cut ref', () => {
   const prompt = capturedPrompt('sec-aud-cntrlname-', {
     'two\nAPPROVED.ts': 'export const plain = 1\n',
+    ' lead.ts': 'export const lead = 1\n',
+    'back\\slash.ts': 'export const back = 1\n',
     [ACTION]: BIG_TEXT,
   })
   assert.match(prompt, /^- two\?APPROVED\.ts$/m)
+  assert.match(prompt, /^- {2}lead\.ts$/m)
+  assert.match(prompt, /^- back\\slash\.ts$/m)
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-names-not-reset
+// GROUP: run-security-auditor-what-not-reset
 test('names a file that two cut refs change in the list of each ref', () => {
   const built = upstreamRepo('sec-aud-tworefs-', CAPTURE_SHIM, { [ACTION]: BIG_TEXT })
   const git = gitFactory(built.repoDir)
@@ -301,28 +435,48 @@ test('names a file that two cut refs change in the list of each ref', () => {
   git(['add', '-A'])
   git(['commit', '-qm', 'second'])
   const second = git(['rev-parse', 'HEAD']).stdout.trim()
-  const input = pushLine('refs/heads/B1', first) + pushLine('refs/heads/B2', second)
+  // B0 changes no selected file: its part is the stat. B1 and B2 come after it.
+  git(['checkout', '-q', '-b', 'plain', 'origin/master'])
+  writeFileSync(join(built.repoDir, 'zzz.ts'), 'export const plain = 2\n')
+  git(['add', '-A'])
+  git(['commit', '-qm', 'plain'])
+  const plain = git(['rev-parse', 'HEAD']).stdout.trim()
+  const input =
+    pushLine('refs/heads/B0', plain) +
+    pushLine('refs/heads/B1', first) +
+    pushLine('refs/heads/B2', second)
   const r = runHookAndCleanup(built, {}, { input })
   assert.equal(r.status, 0, r.stderr)
   const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
   for (const ref of ['refs/heads/B1', 'refs/heads/B2']) {
     assert.ok(prompt.includes(`changed files of ${ref}:\n- ${ACTION}\n`), ref)
+    assert.ok(prompt.includes(`(truncated ${ref} \u2014 `), ref)
   }
 })
 
 // GROUP: run-security-auditor-always-passes, run-security-auditor-names-fail-passes
+// GROUP: run-security-auditor-names-first-fail-masked, run-security-auditor-names-second-fail-masked
 test('exits 1 when listing the changed files of a cut ref fails', () => {
-  const built = bigDiffRepo(
-    'sec-aud-namesfail-',
-    (realGit) =>
-      `#!/usr/bin/env bash\nif [ "$1" = diff ]; then for a in "$@"; do case "$a" in --name-only) exit 1;; esac; done; fi\nexec "${realGit}" "$@"\n`,
-  )
-  // big.ts is in no security selection: its stat is short. The long added file makes the cut.
-  mkdirSync(dirname(join(built.repoDir, ACTION)), { recursive: true })
-  writeFileSync(join(built.repoDir, ACTION), BIG_TEXT)
-  gitFactory(built.repoDir)(['add', '-A'])
-  gitFactory(built.repoDir)(['commit', '-qm', 'action'])
-  const r = runHookAndCleanup(built)
-  assert.equal(r.status, 1)
-  assert.match(r.stderr, /listing the changed files of .* failed/)
+  // Each name listing fails alone: the argument that only that call has.
+  for (const only of ['*.env*', ':(exclude)*.test.*', 'no pathspec']) {
+    const built = bigDiffRepo(
+      'sec-aud-namesfail-',
+      (realGit) => `#!/usr/bin/env bash
+if [ "$1" = diff ] && [[ " $* " == *" --name-only "* ]]; then
+  last=1
+  for a in "$@"; do [ "$a" = '${only}' ] && exit 1; [ "$a" = -- ] && last=0; done
+  [ '${only}' = 'no pathspec' ] && [ $last = 1 ] && exit 1
+fi
+exec "${realGit}" "$@"
+`,
+    )
+    // big.ts is in no security selection: its stat is short. The long added file makes the cut.
+    mkdirSync(dirname(join(built.repoDir, ACTION)), { recursive: true })
+    writeFileSync(join(built.repoDir, ACTION), BIG_TEXT)
+    gitFactory(built.repoDir)(['add', '-A'])
+    gitFactory(built.repoDir)(['commit', '-qm', 'action'])
+    const r = runHookAndCleanup(built)
+    assert.equal(r.status, 1, only)
+    assert.match(r.stderr, /listing the changed files of .* failed/, only)
+  }
 })

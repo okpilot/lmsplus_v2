@@ -202,13 +202,13 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
     '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'
     '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'
     '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'
-    '**/*.sql' '**/fsrs.*' '**/.env*'
+    '**/*.sql' '**/fsrs.*'
   )
   # The files that only securityPaths selects: its globs, minus PRESENT_PATHS, minus test files.
   LIST_RC=0
   SEC_PATHS=$(node -e '
 const list = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).securityPaths
-if (!Array.isArray(list) || !list.every((p) => typeof p === "string" && p)) process.exit(1)
+if (!list.every((p) => typeof p === "string" && p)) process.exit(1)
 process.stdout.write(list.join("\n"))
 ' "$(dirname "${BASH_SOURCE[0]}")/../pipeline.json") || LIST_RC=$?
   if [ "$LIST_RC" -ne 0 ] || [ -z "$SEC_PATHS" ]; then
@@ -253,7 +253,7 @@ $ADDED"
     fi
     PART_LINES=$(printf '%s\n' "$PART" | wc -l)
     if [ "$PART_LINES" -gt "$SHARE" ]; then
-      echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]}$WHAT still large ($PART_LINES lines). Truncating to $SHARE lines."
+      echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
       # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
       PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
       PART="$PART

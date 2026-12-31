@@ -216,7 +216,8 @@
       "find": "DIFF_FLAGS=(--no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/)",
       "replace": "DIFF_FLAGS=(--no-textconv --no-color --src-prefix=a/ --dst-prefix=b/)",
       "expectRed": [
-        "keeps a key line in the net diff under an external diff driver instead of listing it as history"
+        "keeps a key line in the net diff under an external diff driver instead of listing it as history",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ],
       "note": "Drops --no-ext-diff from DIFF_FLAGS — GIT_EXTERNAL_DIFF then drops every added line from the net diff, so the fallback scan finds nothing and the history section lists the key."
     },
@@ -245,7 +246,8 @@
       "replace": "DIFF_FLAGS=(--no-textconv --no-ext-diff --src-prefix=a/ --dst-prefix=b/)",
       "expectRed": [
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
-        "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)"
+        "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ],
       "note": "Drops --no-color from DIFF_FLAGS — a local `color.ui always` then wraps every added line of the net diff and the history log in ANSI escapes, so the `^\\+` secret patterns never match a committed secret."
     },
@@ -478,7 +480,9 @@
         "adds no secret-pattern section for a filtered diff without key-like lines",
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
-        "a real git push through lefthook audits the pushed branch, not HEAD"
+        "a real git push through lefthook audits the pushed branch, not HEAD",
+        "lists 500 names of a cut ref and counts the other names",
+        "names a file that two cut refs change in the list of each ref"
       ],
       "note": "The pushed shas on stdin are ignored: every ref is audited as HEAD, so a pushed branch that is not checked out is never audited."
     },
@@ -771,7 +775,8 @@
         "replaces the control characters of a name in the list of a cut ref",
         "exits 1 when listing the changed files of a cut ref fails",
         "shows the LLM a server action line a local textconv driver would hide on a large diff",
-        "names a file that two cut refs change in the list of each ref"
+        "names a file that two cut refs change in the list of each ref",
+        "a copy of the hook with a readable path list audits a large diff"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     },
@@ -789,7 +794,6 @@
       "expectRed": [
         "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
         "shows the LLM a changed server action file of a large diff, without its test file",
-        "a copy of the hook with a readable path list audits a large diff",
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "truncates the stat of an over-cap ref with no security path to its share of the cap",
@@ -811,7 +815,8 @@
       "expectRed": [
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "keeps the filtered prompt within the line cap across refs",
-        "names a file that two cut refs change in the list of each ref"
+        "names a file that two cut refs change in the list of each ref",
+        "lists 500 names of a cut ref and counts the other names"
       ],
       "note": "One cap shared first-come across refs: a first ref whose security diff fills the cap leaves later refs unaudited."
     },
@@ -1182,7 +1187,8 @@
         "replaces the control characters of a name in the list of a cut ref",
         "exits 1 when listing the changed files of a cut ref fails",
         "shows the LLM a server action line a local textconv driver would hide on a large diff",
-        "names a file that two cut refs change in the list of each ref"
+        "names a file that two cut refs change in the list of each ref",
+        "a copy of the hook with a readable path list audits a large diff"
       ],
       "note": "A large diff no longer shows the other files of securityPaths."
     },
@@ -1212,7 +1218,8 @@
       "find": "if [ -z \"$PART\" ]; then\n      STAT_RC=0",
       "replace": "if [ -z \"$PART$ADDED\" ]; then\n      STAT_RC=0",
       "expectRed": [
-        "shows the LLM a changed server action file of a large diff, without its test file"
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "notes the cut of a server action file longer than the cap when no other path is selected"
       ],
       "note": "The added files replace the stat of the pushed files."
     },
@@ -1221,7 +1228,8 @@
       "find": "      PART=\"${ADDED:+$ADDED\n}$PART\"\n",
       "replace": "      PART=\"$PART${ADDED:+\n$ADDED}\"\n",
       "expectRed": [
-        "shows the LLM a server action file when the stat alone is longer than the cap"
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected"
       ],
       "note": "The stat comes first, so the cut drops the added files."
     },
@@ -1243,7 +1251,10 @@
       "id": "run-security-auditor-present-not-excluded",
       "find": "for p in \"${PRESENT_PATHS[@]}\" '*.test.*'; do",
       "replace": "for p in '*.test.*'; do",
-      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "expectRed": [
+        "shows a migration once when a large diff also has a server action file",
+        "notes the cut of a server action file longer than the cap when no other path is selected"
+      ],
       "note": "The added files repeat the present selection."
     },
     {
@@ -1263,7 +1274,8 @@
       "replace": "",
       "expectRed": [
         "names the changed files of a cut ref, the security files first",
-        "names a file that two cut refs change in the list of each ref"
+        "names a file that two cut refs change in the list of each ref",
+        "exits 1 when listing the changed files of a cut ref fails"
       ]
     },
     {
@@ -1285,7 +1297,10 @@
       "id": "run-security-auditor-names-not-reset",
       "find": "declare -A NAMED=()",
       "replace": "declare -A NAMED",
-      "expectRed": ["names a file that two cut refs change in the list of each ref"]
+      "expectRed": [
+        "names a file that two cut refs change in the list of each ref",
+        "lists 500 names of a cut ref and counts the other names"
+      ]
     },
     {
       "id": "run-security-auditor-names-fail-passes",
@@ -1300,6 +1315,320 @@
       "expectRed": [
         "shows the LLM a server action line a local textconv driver would hide on a large diff"
       ]
+    },
+    {
+      "id": "run-security-auditor-list-entries-unchecked",
+      "find": "if (!list.every((p) => typeof p === \"string\" && p)) process.exit(1)\n",
+      "replace": "",
+      "expectRed": ["exits 1 on a large diff when the security path list is unreadable or empty"],
+      "note": "The entries of the path list are not checked: an empty or non-string entry is accepted."
+    },
+    {
+      "id": "run-security-auditor-names-renamed",
+      "find": "        git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n          git diff --name-only --no-renames -z \"$r\" -- \"${ADDED_SPEC[@]}\" &&\n          git diff --name-only --no-renames -z \"$r\"\n      } >",
+      "replace": "        git diff --name-only -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n          git diff --name-only -z \"$r\" -- \"${ADDED_SPEC[@]}\" &&\n          git diff --name-only -z \"$r\"\n      } >",
+      "expectRed": ["names the changed files of a cut ref, the security files first"],
+      "note": "The name list detects renames, so a moved file loses its old name."
+    },
+    {
+      "id": "run-security-auditor-names-renamed-present",
+      "find": "git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n",
+      "replace": "git diff --name-only -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n",
+      "expectRed": ["names the changed files of a cut ref, the security files first"],
+      "note": "The listing of the present selection shows a moved file by its new name only, out of order."
+    },
+    {
+      "id": "run-security-auditor-names-renamed-added",
+      "find": "git diff --name-only --no-renames -z \"$r\" -- \"${ADDED_SPEC[@]}\" &&\n",
+      "replace": "git diff --name-only -z \"$r\" -- \"${ADDED_SPEC[@]}\" &&\n",
+      "expectRed": ["names the changed files of a cut ref, the security files first"],
+      "note": "The listing of the added files shows a moved file by its new name only, out of order."
+    },
+    {
+      "id": "run-security-auditor-names-file-left",
+      "find": " \"${NAMES_FILE:-}\"' EXIT",
+      "replace": "' EXIT",
+      "expectRed": ["names the changed files of a cut ref, the security files first"],
+      "note": "The temp file of the name list stays after the hook ends."
+    },
+    {
+      "id": "run-security-auditor-glob-env",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "     '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": [
+        "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
+        "shows a migration once when a large diff also has a server action file",
+        "exits 1 when listing the changed files of a cut ref fails"
+      ],
+      "note": "A large diff no longer selects `*.env*`."
+    },
+    {
+      "id": "run-security-auditor-glob-migrations",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*'  '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/migrations/**`."
+    },
+    {
+      "id": "run-security-auditor-glob-admin",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**'  '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/admin.*`."
+    },
+    {
+      "id": "run-security-auditor-glob-auth",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' \n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/auth/**`."
+    },
+    {
+      "id": "run-security-auditor-glob-middleware",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n     '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/middleware.*`."
+    },
+    {
+      "id": "run-security-auditor-glob-proxy",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*'  '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/proxy.*`."
+    },
+    {
+      "id": "run-security-auditor-glob-actions",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*'  '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/actions.*`."
+    },
+    {
+      "id": "run-security-auditor-glob-route",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' \n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/route.ts`."
+    },
+    {
+      "id": "run-security-auditor-glob-server",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n     '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/server.ts`."
+    },
+    {
+      "id": "run-security-auditor-glob-schema",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts'  '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/*schema*`."
+    },
+    {
+      "id": "run-security-auditor-glob-security",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*'  '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/*security*`."
+    },
+    {
+      "id": "run-security-auditor-glob-next-config",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' \n    '**/*.sql' '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/next.config.*`."
+    },
+    {
+      "id": "run-security-auditor-glob-sql",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n     '**/fsrs.*'\n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/*.sql`."
+    },
+    {
+      "id": "run-security-auditor-glob-fsrs",
+      "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
+      "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' \n",
+      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "note": "A large diff no longer selects `**/fsrs.*`."
+    },
+    {
+      "id": "run-security-auditor-list-entry-type",
+      "find": "typeof p === \"string\" && p",
+      "replace": "p",
+      "expectRed": ["exits 1 on a large diff when the security path list is unreadable or empty"],
+      "note": "A non-string entry of the path list becomes a pathspec."
+    },
+    {
+      "id": "run-security-auditor-list-exit-zero",
+      "find": "process.exit(1)",
+      "replace": "process.exit(0)",
+      "expectRed": ["exits 1 on a large diff when the security path list is unreadable or empty"],
+      "note": "The reader of the path list rejects a list with exit 0."
+    },
+    {
+      "id": "run-security-auditor-list-status-ignored",
+      "find": "[ \"$LIST_RC\" -ne 0 ] || ",
+      "replace": "",
+      "expectRed": ["exits 1 on a large diff when the security path list is unreadable or empty"],
+      "note": "A reader of the path list that fails after it prints is accepted."
+    },
+    {
+      "id": "run-security-auditor-added-spec-inherited",
+      "find": "  ADDED_SPEC=()\n",
+      "replace": "",
+      "expectRed": [
+        "shows the LLM a changed server action file of a large diff, without its test file"
+      ],
+      "note": "An ADDED_SPEC of the environment adds its pathspec."
+    },
+    {
+      "id": "run-security-auditor-path-list-trimmed",
+      "find": "while IFS= read -r p; do ADDED",
+      "replace": "while read -r p; do ADDED",
+      "expectRed": ["a copy of the hook with a readable path list audits a large diff"],
+      "note": "A path list entry loses its leading space."
+    },
+    {
+      "id": "run-security-auditor-path-list-unescaped",
+      "find": "while IFS= read -r p; do ADDED",
+      "replace": "while IFS= read p; do ADDED",
+      "expectRed": ["a copy of the hook with a readable path list audits a large diff"],
+      "note": "A path list entry loses its backslash escape."
+    },
+    {
+      "id": "run-security-auditor-path-list-not-glob",
+      "find": "(\":(glob)$p\")",
+      "replace": "(\"$p\")",
+      "expectRed": ["a copy of the hook with a readable path list audits a large diff"],
+      "note": "The path list entries are not glob pathspecs."
+    },
+    {
+      "id": "run-security-auditor-extdiff-added-large-diff",
+      "find": "ADDED=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "ADDED=$(git diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "An external diff driver replaces the added files."
+    },
+    {
+      "id": "run-security-auditor-color-added-large-diff",
+      "find": "ADDED=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "ADDED=$(git diff --no-textconv --no-ext-diff --src-prefix=a/ --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "color.ui=always puts escapes into the added files."
+    },
+    {
+      "id": "run-security-auditor-src-prefix-added-large-diff",
+      "find": "ADDED=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "ADDED=$(git diff --no-textconv --no-ext-diff --no-color --dst-prefix=b/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "diff.noprefix=true strips a/ from the added files."
+    },
+    {
+      "id": "run-security-auditor-dst-prefix-added-large-diff",
+      "find": "ADDED=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\"",
+      "replace": "ADDED=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ \"$r\"",
+      "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff"
+      ],
+      "note": "diff.noprefix=true strips b/ from the added files."
+    },
+    {
+      "id": "run-security-auditor-what-not-reset",
+      "find": "    WHAT=\"\"\n",
+      "replace": "    : \"${WHAT=}\"\n",
+      "expectRed": ["names a file that two cut refs change in the list of each ref"],
+      "note": "The stat label of an earlier ref stays on a later ref."
+    },
+    {
+      "id": "run-security-auditor-cut-one-short",
+      "find": "awk -v max=\"$SHARE\" 'NR <= max'",
+      "replace": "awk -v max=\"$SHARE\" 'NR < max'",
+      "expectRed": [
+        "notes the cut of a server action file longer than the cap when no other path is selected"
+      ],
+      "note": "A cut part shows one line fewer than the share."
+    },
+    {
+      "id": "run-security-auditor-cut-at-share",
+      "find": "[ \"$PART_LINES\" -gt \"$SHARE\" ]",
+      "replace": "[ \"$PART_LINES\" -ge \"$SHARE\" ]",
+      "expectRed": [
+        "notes the cut of a server action file longer than the cap when no other path is selected"
+      ],
+      "note": "A part of exactly the share is cut."
+    },
+    {
+      "id": "run-security-auditor-empty-added-appended",
+      "find": "elif [ -n \"$ADDED\" ]; then",
+      "replace": "else",
+      "expectRed": [
+        "notes the cut of a server action file longer than the cap when no other path is selected"
+      ],
+      "note": "An empty set of added files adds a line to the part."
+    },
+    {
+      "id": "run-security-auditor-names-first-fail-masked",
+      "find": "git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\" &&\n",
+      "replace": "git diff --name-only --no-renames -z \"$r\" -- \"${PRESENT_PATHS[@]}\";\n",
+      "expectRed": ["exits 1 when listing the changed files of a cut ref fails"],
+      "note": "A failed listing of the present selection is not reported."
+    },
+    {
+      "id": "run-security-auditor-names-second-fail-masked",
+      "find": "git diff --name-only --no-renames -z \"$r\" -- \"${ADDED_SPEC[@]}\" &&\n",
+      "replace": "git diff --name-only --no-renames -z \"$r\" -- \"${ADDED_SPEC[@]}\";\n",
+      "expectRed": ["exits 1 when listing the changed files of a cut ref fails"],
+      "note": "A failed listing of the added files is not reported."
+    },
+    {
+      "id": "run-security-auditor-names-count-carried",
+      "find": "      NAME_COUNT=0\n",
+      "replace": "      : \"${NAME_COUNT=0}\"\n",
+      "expectRed": ["lists 500 names of a cut ref and counts the other names"],
+      "note": "The name count of an earlier ref counts against a later ref."
+    },
+    {
+      "id": "run-security-auditor-names-capped-early",
+      "find": "[ \"$NAME_COUNT\" -gt 500 ] ||",
+      "replace": "[ \"$NAME_COUNT\" -ge 500 ] ||",
+      "expectRed": ["lists 500 names of a cut ref and counts the other names"],
+      "note": "The name list holds 499 names."
+    },
+    {
+      "id": "run-security-auditor-names-zero-more",
+      "find": "[ \"$NAME_COUNT\" -le 500 ] ||",
+      "replace": "[ \"$NAME_COUNT\" -lt 500 ] ||",
+      "expectRed": ["lists 500 names of a cut ref and counts the other names"],
+      "note": "A list of exactly 500 names says that there are more."
+    },
+    {
+      "id": "run-security-auditor-names-more-always",
+      "find": "[ \"$NAME_COUNT\" -le 500 ] || ",
+      "replace": "",
+      "expectRed": ["lists 500 names of a cut ref and counts the other names"],
+      "note": "Every name list says that there are more."
+    },
+    {
+      "id": "run-security-auditor-names-trimmed",
+      "find": "while IFS= read -r -d '' p; do\n        [",
+      "replace": "while read -r -d '' p; do\n        [",
+      "expectRed": ["replaces the control characters of a name in the list of a cut ref"],
+      "note": "A name loses its leading space."
+    },
+    {
+      "id": "run-security-auditor-names-unescaped",
+      "find": "while IFS= read -r -d '' p; do\n        [",
+      "replace": "while IFS= read -d '' p; do\n        [",
+      "expectRed": ["replaces the control characters of a name in the list of a cut ref"],
+      "note": "A name loses its backslash."
     }
   ]
 }
