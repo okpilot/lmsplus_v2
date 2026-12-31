@@ -50,6 +50,10 @@ test.describe('password reset flow', () => {
     await page.getByRole('button', { name: 'Verify code' }).click()
     await expect(page).toHaveURL('/auth/reset-password', { timeout: 10_000 })
 
+    // A reload keeps the reset open: the server reads the recovery sign-in again.
+    await page.reload()
+    await expect(page).toHaveURL('/auth/reset-password')
+
     // 6. Fill in a DIFFERENT password (Supabase rejects same-password updates with 422)
     const newPassword = `${LOGIN_TEST_PASSWORD}-reset`
     await page.getByLabel('New password', { exact: true }).fill(newPassword)

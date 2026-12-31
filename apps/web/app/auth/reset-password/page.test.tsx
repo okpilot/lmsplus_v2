@@ -1,3 +1,4 @@
+import { AuthRetryableFetchError } from '@supabase/supabase-js'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -34,6 +35,17 @@ function signedInWith(method: 'otp' | 'password') {
   })
 }
 
+// The sign-in service answers one time and then has a fault.
+function signedInAndReadableOnce(method: 'otp' | 'password') {
+  signedInWith(method)
+  const answer = mockGetClaims.getMockImplementation() as () => Promise<unknown>
+  mockGetClaims.mockResolvedValue({
+    data: null,
+    error: new AuthRetryableFetchError('unreachable', 503),
+  })
+  mockGetClaims.mockImplementationOnce(answer)
+}
+
 describe('ResetPasswordPage', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -48,8 +60,17 @@ describe('ResetPasswordPage', () => {
   })
 
   it('sends a person without a recovery sign-in to the page that ends the reset', async () => {
-    signedInWith('password')
+    signedInAndReadableOnce('password')
     await expect(ResetPasswordPage()).rejects.toThrow('redirect:/auth/reset-password/done')
+  })
+
+  it('keeps the form for a valid code when the sign-in can be read only once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    signedInAndReadableOnce('otp')
+    const page = ResetPasswordPage()
+    await expect(page).resolves.toBeDefined()
+    render(await page)
+    expect(screen.getByTestId('reset-form')).toBeInTheDocument()
   })
 
   it('keeps the form and its success message on screen after the action signs the person out', async () => {

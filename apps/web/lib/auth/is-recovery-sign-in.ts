@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { RECOVERY_PENDING_SECONDS } from './recovery-pending-cookie'
-import { readVerifiedClaims } from './verify-session-user'
+import type { readVerifiedClaims } from './verify-session-user'
 
 const CLOCK_SKEW_SECONDS = 60
 
@@ -10,10 +10,8 @@ const RecoveryMethods = z
   .min(1)
 
 /** True only for a sign-in by a mailed code or link that is recent by the server's clock. */
-export async function isRecoverySignIn(
-  supabase: Parameters<typeof readVerifiedClaims>[0],
-): Promise<boolean> {
-  const amr = RecoveryMethods.safeParse((await readVerifiedClaims(supabase))?.amr)
+export function isRecoverySignIn(claims: Awaited<ReturnType<typeof readVerifiedClaims>>): boolean {
+  const amr = RecoveryMethods.safeParse(claims?.amr)
   if (!amr.success) return false
   const now = Date.now() / 1000
   return amr.data.every(({ timestamp }) => {

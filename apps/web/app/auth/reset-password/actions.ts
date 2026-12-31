@@ -5,9 +5,13 @@ import { recordOwnPasswordSet } from '@/lib/auth/finish-self-password-change'
 import { isRecoverySignIn } from '@/lib/auth/is-recovery-sign-in'
 import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
+import { readVerifiedClaims } from '@/lib/auth/verify-session-user'
 
 export type ResetOwnPasswordResult =
   { ok: true } | { ok: false; isSessionMissing: boolean; message: string }
+
+const SESSION_EXPIRED_MESSAGE = 'Your reset session has expired. Please request a new code.'
+const UPDATE_FAILED_MESSAGE = 'Unable to update password. Please try again.'
 
 export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordResult> {
   const parsed = NewPasswordSchema.safeParse(raw)
@@ -24,12 +28,15 @@ export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordRe
     data: { user },
     error: authError,
   } = await supabase.auth.getUser()
-  if (authError || !user || !(await isRecoverySignIn(supabase))) {
-    return {
-      ok: false,
-      isSessionMissing: true,
-      message: 'Your reset session has expired. Please request a new code.',
-    }
+  if (authError || !user) {
+    return { ok: false, isSessionMissing: true, message: SESSION_EXPIRED_MESSAGE }
+  }
+  const claims = await readVerifiedClaims(supabase)
+  if (!claims) {
+    return { ok: false, isSessionMissing: false, message: UPDATE_FAILED_MESSAGE }
+  }
+  if (!isRecoverySignIn(claims)) {
+    return { ok: false, isSessionMissing: true, message: SESSION_EXPIRED_MESSAGE }
   }
 
   return finishPasswordReset(supabase, { userId: user.id, password: parsed.data.password })
@@ -46,9 +53,7 @@ async function finishPasswordReset(
     return {
       ok: false,
       isSessionMissing,
-      message: isSessionMissing
-        ? 'Your reset session has expired. Please request a new code.'
-        : 'Unable to update password. Please try again.',
+      message: isSessionMissing ? SESSION_EXPIRED_MESSAGE : UPDATE_FAILED_MESSAGE,
     }
   }
 

@@ -1,4 +1,8 @@
-import { AuthApiError, AuthSessionMissingError } from '@supabase/supabase-js'
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+} from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ------------------------------------------------------------------
@@ -133,6 +137,27 @@ describe('resetOwnPassword', () => {
       })
       expect(mockUpdateUser).not.toHaveBeenCalled()
       expect(mockClearMarker).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('sign-in that cannot be read', () => {
+    it('asks the person to try again and leaves the password unchanged', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockAuthenticatedUser()
+      mockGetClaims.mockResolvedValue({
+        data: null,
+        error: new AuthRetryableFetchError('unreachable', 503),
+      })
+      mockUpdateUser.mockResolvedValue({ error: null })
+
+      const result = await resetOwnPassword(validInput)
+
+      expect(result).toEqual({
+        ok: false,
+        isSessionMissing: false,
+        message: 'Unable to update password. Please try again.',
+      })
+      expect(mockUpdateUser).not.toHaveBeenCalled()
     })
   })
 
