@@ -73,7 +73,11 @@ async function finishPasswordReset(
 
   const { error: signOutError } = await supabase.auth.signOut()
   if (signOutError) {
-    console.error('[resetOwnPassword] sign-out failed:', signOutError.message)
+    console.error('[resetOwnPassword] sign-out failed:', signOutError.code ?? signOutError.name)
+    // The library removes the session of this device only with this scope when the request fails.
+    const { error: localError } = await supabase.auth.signOut({ scope: 'local' })
+    if (localError)
+      console.error('[resetOwnPassword] sign-out failed:', localError.code ?? localError.name)
   }
 
   return { ok: true }

@@ -266,7 +266,7 @@ describe('resetOwnPassword', () => {
       expect(result).toEqual({ ok: true })
       expect(mockUpdateUser).toHaveBeenCalledWith({ password: 'newpassword123' })
       expect(mockClearMarker).toHaveBeenCalledWith(USER_ID)
-      expect(mockSignOut).toHaveBeenCalled()
+      expect(mockSignOut).toHaveBeenCalledTimes(1)
     })
 
     it('records a self user.password_changed audit event on success', async () => {
@@ -291,20 +291,41 @@ describe('resetOwnPassword', () => {
       expect(mockSignOut).toHaveBeenCalled()
     })
 
-    it('still succeeds when the sign-out fails, after logging it', async () => {
-      mockAuthenticatedUser()
-      mockUpdateUser.mockResolvedValue({ error: null })
-      mockSignOut.mockResolvedValue({ error: { message: 'gotrue unavailable' } })
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    it.each([
+      [
+        'a code, then a name',
+        new AuthApiError('private detail', 500, 'unexpected_failure'),
+        new AuthRetryableFetchError('private detail', 503),
+        'unexpected_failure',
+        'AuthRetryableFetchError',
+      ],
+      [
+        'a name, then a code',
+        new AuthRetryableFetchError('private detail', 503),
+        new AuthApiError('private detail', 500, 'unexpected_failure'),
+        'AuthRetryableFetchError',
+        'unexpected_failure',
+      ],
+    ])(
+      'still succeeds and signs this device out when the sign-out everywhere fails, logging %s',
+      async (_, first, second, firstLogged, secondLogged) => {
+        const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+        mockAuthenticatedUser()
+        mockUpdateUser.mockResolvedValue({ error: null })
+        mockSignOut.mockResolvedValueOnce({ error: first }).mockResolvedValueOnce({ error: second })
 
-      const result = await resetOwnPassword(validInput)
+        const result = await resetOwnPassword(validInput)
 
-      expect(result).toEqual({ ok: true })
-      expect(consoleSpy).toHaveBeenCalledWith(
-        '[resetOwnPassword] sign-out failed:',
-        'gotrue unavailable',
-      )
-      consoleSpy.mockRestore()
-    })
+        expect(result).toEqual({ ok: true })
+        expect(mockSignOut).toHaveBeenCalledTimes(2)
+        expect(mockSignOut).toHaveBeenLastCalledWith({ scope: 'local' })
+        expect(consoleSpy).toHaveBeenCalledTimes(2)
+        const [firstLine, secondLine] = consoleSpy.mock.calls.map((call) => format(...call))
+        expect(firstLine).toContain(firstLogged)
+        expect(secondLine).toContain(secondLogged)
+        expect(`${firstLine}\n${secondLine}`).not.toContain('private detail')
+        consoleSpy.mockRestore()
+      },
+    )
   })
 })
