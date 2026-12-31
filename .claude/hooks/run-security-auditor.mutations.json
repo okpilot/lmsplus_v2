@@ -48,7 +48,7 @@
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
         "exits 1 on a large diff when the security path list is unreadable or empty",
         "exits 1 when adding the other files of securityPaths to a large diff fails",
-        "exits 1 and names the test files when reading them for a large diff fails",
+        "exits 1 and says which read of the test files of a large diff failed",
         "exits 1 when listing the changed files of a cut ref fails",
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
         "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
@@ -88,9 +88,9 @@
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
         "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
-        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
-        "shows every kind of test file after the production files of a large diff",
+        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
         "shows the LLM a server action file when the stat alone is longer than the cap",
@@ -529,9 +529,9 @@
         "exits 0 when the diff succeeds and is empty",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
-        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
-        "shows every kind of test file after the production files of a large diff",
+        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
         "shows the LLM a server action file when the stat alone is longer than the cap",
@@ -540,7 +540,7 @@
         "a copy of the hook with a readable path list audits a large diff",
         "exits 1 on a large diff when the security path list is unreadable or empty",
         "exits 1 when adding the other files of securityPaths to a large diff fails",
-        "exits 1 and names the test files when reading them for a large diff fails",
+        "exits 1 and says which read of the test files of a large diff failed",
         "names the changed files of a cut ref, the security files first",
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
@@ -702,9 +702,9 @@
         "exits 1 when the diff stat fails",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
-        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
-        "shows every kind of test file after the production files of a large diff",
+        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
         "shows the LLM a server action file when the stat alone is longer than the cap",
@@ -713,7 +713,7 @@
         "a copy of the hook with a readable path list audits a large diff",
         "exits 1 on a large diff when the security path list is unreadable or empty",
         "exits 1 when adding the other files of securityPaths to a large diff fails",
-        "exits 1 and names the test files when reading them for a large diff fails",
+        "exits 1 and says which read of the test files of a large diff failed",
         "names the changed files of a cut ref, the security files first",
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
@@ -805,7 +805,7 @@
       "replace": "      PART=\"\"\n",
       "expectRed": [
         "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
-        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows the LLM a changed server action file of a large diff, without its test file",
         "shows the stat, then the test file, when a large diff has no production security file",
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
@@ -1192,9 +1192,9 @@
       "replace": "    WHAT=\"\"\n    ADDED=\"\"\n",
       "expectRed": [
         "shows the LLM a server action line a local textconv driver would hide on a large diff",
-        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows the LLM a changed server action file of a large diff, without its test file",
         "keeps a migration in full when a big server action file fills a large diff",
-        "shows every kind of test file after the production files of a large diff",
+        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
@@ -1213,7 +1213,7 @@
       "replace": "      PART=\"$ADDED\n$PART\"\n",
       "expectRed": [
         "keeps a migration in full when a big server action file fills a large diff",
-        "shows every kind of test file after the production files of a large diff"
+        "shows every kind of test file, and no look-alike name, after the production files"
       ],
       "note": "The added files come first, so the cut drops the migration."
     },
@@ -1236,7 +1236,7 @@
       "find": "if [ -z \"$PART\" ]; then\n      STAT_RC=0",
       "replace": "if [ -z \"$PART$ADDED\" ]; then\n      STAT_RC=0",
       "expectRed": [
-        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows the LLM a changed server action file of a large diff, without its test file",
         "notes the cut of a server action file longer than the cap when no other path is selected"
       ],
       "note": "The added files replace the stat of the pushed files."
@@ -1267,8 +1267,8 @@
     },
     {
       "id": "run-security-auditor-present-not-excluded",
-      "find": "for p in \"${PRESENT_PATHS[@]}\" \"${TEST_PATHS[@]}\"; do",
-      "replace": "for p in \"${TEST_PATHS[@]}\"; do",
+      "find": "for p in \"${PRESENT_PATHS[@]}\" '*.test.*'; do",
+      "replace": "for p in '*.test.*'; do",
       "expectRed": [
         "shows a migration once when a large diff also has a server action file",
         "notes the cut of a server action file longer than the cap when no other path is selected"
@@ -1413,7 +1413,7 @@
       "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*'  '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "expectRed": [
-        "shows every kind of test file after the production files of a large diff",
+        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows a migration once when a large diff also has a server action file"
       ],
@@ -1501,7 +1501,7 @@
       "find": "  ADDED_SPEC=()\n",
       "replace": "",
       "expectRed": [
-        "shows the LLM a changed server action file of a large diff, its test file last"
+        "shows the LLM a changed server action file of a large diff, without its test file"
       ],
       "note": "An ADDED_SPEC of the environment adds its pathspec."
     },
@@ -1661,8 +1661,7 @@
       "replace": "    [ -z \"$TESTS\" ] || PART=\"$TESTS\n$PART\"\n",
       "expectRed": [
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows every kind of test file after the production files of a large diff",
-        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows every kind of test file, and no look-alike name, after the production files",
         "shows the stat, then the test file, when a large diff has no production security file"
       ],
       "note": "The test files come first, so the cut drops the production files."
@@ -1673,74 +1672,149 @@
       "replace": "",
       "expectRed": [
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows every kind of test file after the production files of a large diff",
-        "shows the LLM a changed server action file of a large diff, its test file last",
-        "shows the stat, then the test file, when a large diff has no production security file"
+        "shows every kind of test file, and no look-alike name, after the production files",
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "keeps the test files of one pushed ref out of the part of the next ref"
       ],
       "note": "A large diff no longer shows the changed test files."
     },
     {
       "id": "run-security-auditor-tests-not-excluded",
-      "find": " \"${TEST_PATHS[@]/#/:(exclude)}\"",
+      "find": "      PART_SPEC+=(\":(exclude,literal)$p\")\n",
       "replace": "",
       "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "shows every kind of test file after the production files of a large diff",
-        "shows the stat, then the test file, when a large diff has no production security file"
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "keeps the test files of one pushed ref out of the part of the next ref"
       ],
       "note": "The test files stay in the present selection, before the production files."
     },
     {
-      "id": "run-security-auditor-tests-shown-twice",
-      "find": "\"${PRESENT_PATHS[@]}\" \"${TEST_PATHS[@]}\"; do",
+      "id": "run-security-auditor-added-tests-kept",
+      "find": "\"${PRESENT_PATHS[@]}\" '*.test.*'; do",
       "replace": "\"${PRESENT_PATHS[@]}\"; do",
       "expectRed": [
-        "exits 1 when listing the changed files of a cut ref fails",
-        "shows the LLM a changed server action file of a large diff, its test file last"
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "exits 1 when listing the changed files of a cut ref fails"
       ],
-      "note": "A test file of securityPaths shows among the added files and again among the test files."
+      "note": "A test file that only securityPaths selects shows among the added files."
     },
     {
       "id": "run-security-auditor-tests-diff-fail-passes",
-      "find": "(exit $TESTS_RC) — BLOCKING.\" >&2\n      exit 1\n",
-      "replace": "(exit $TESTS_RC) — BLOCKING.\" >&2\n      exit 0\n",
-      "expectRed": ["exits 1 and names the test files when reading them for a large diff fails"],
+      "find": "(exit $TESTS_RC) — BLOCKING.\" >&2\n        exit 1\n",
+      "replace": "(exit $TESTS_RC) — BLOCKING.\" >&2\n        exit 0\n",
+      "expectRed": ["exits 1 and says which read of the test files of a large diff failed"],
       "note": "A failed read of the test files no longer blocks the push."
     },
     {
+      "id": "run-security-auditor-test-names-fail-passes",
+      "find": "(exit $TEST_NAMES_RC) — BLOCKING.\" >&2\n      exit 1\n",
+      "replace": "(exit $TEST_NAMES_RC) — BLOCKING.\" >&2\n      exit 0\n",
+      "expectRed": ["exits 1 and says which read of the test files of a large diff failed"],
+      "note": "A failed read of the test file names no longer blocks the push."
+    },
+    {
       "id": "run-security-auditor-test-glob-test",
-      "find": "TEST_PATHS=('*.test.*' '*.spec.*' '*.testkit.*' '*.mutations.json')",
-      "replace": "TEST_PATHS=('*.spec.*' '*.testkit.*' '*.mutations.json')",
+      "find": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "replace": "TEST_RE='\\.(spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
       "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
-        "exits 1 and names the test files when reading them for a large diff fails",
-        "exits 1 when listing the changed files of a cut ref fails",
-        "shows every kind of test file after the production files of a large diff",
-        "shows the LLM a changed server action file of a large diff, its test file last",
-        "shows the stat, then the test file, when a large diff has no production security file"
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "exits 1 and says which read of the test files of a large diff failed"
       ],
       "note": "A changed `*.test.*` file stays among the production files of a large diff and takes their space."
     },
     {
       "id": "run-security-auditor-test-glob-spec",
-      "find": "TEST_PATHS=('*.test.*' '*.spec.*' '*.testkit.*' '*.mutations.json')",
-      "replace": "TEST_PATHS=('*.test.*' '*.testkit.*' '*.mutations.json')",
-      "expectRed": ["shows every kind of test file after the production files of a large diff"],
+      "find": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "replace": "TEST_RE='\\.(test|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files"
+      ],
       "note": "A changed `*.spec.*` file stays among the production files of a large diff and takes their space."
     },
     {
       "id": "run-security-auditor-test-glob-testkit",
-      "find": "TEST_PATHS=('*.test.*' '*.spec.*' '*.testkit.*' '*.mutations.json')",
-      "replace": "TEST_PATHS=('*.test.*' '*.spec.*' '*.mutations.json')",
-      "expectRed": ["shows every kind of test file after the production files of a large diff"],
+      "find": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "replace": "TEST_RE='\\.(test|spec)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files"
+      ],
       "note": "A changed `*.testkit.*` file stays among the production files of a large diff and takes their space."
     },
     {
       "id": "run-security-auditor-test-glob-mutations",
-      "find": "TEST_PATHS=('*.test.*' '*.spec.*' '*.testkit.*' '*.mutations.json')",
-      "replace": "TEST_PATHS=('*.test.*' '*.spec.*' '*.testkit.*')",
-      "expectRed": ["shows every kind of test file after the production files of a large diff"],
+      "find": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "replace": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$'",
+      "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files"
+      ],
       "note": "A changed `*.mutations.json` file stays among the production files of a large diff and takes their space."
+    },
+    {
+      "id": "run-security-auditor-test-name-unanchored",
+      "find": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "replace": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?|\\.mutations\\.json$'",
+      "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref"
+      ],
+      "note": "A migration or a folder with a name like a test file counts as test code."
+    },
+    {
+      "id": "run-security-auditor-test-name-unanchored-mutations",
+      "find": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json$'",
+      "replace": "TEST_RE='\\.(test|spec|testkit)\\.[cm]?[jt]sx?$|\\.mutations\\.json'",
+      "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files"
+      ],
+      "note": "A migration with `.mutations.json` in its name counts as test code."
+    },
+    {
+      "id": "run-security-auditor-tests-not-literal",
+      "find": "TESTS_SPEC+=(\":(literal)$p\")",
+      "replace": "TESTS_SPEC+=(\"$p\")",
+      "expectRed": [
+        "shows every kind of test file, and no look-alike name, after the production files",
+        "exits 1 and says which read of the test files of a large diff failed"
+      ],
+      "note": "A test file name with a leading `:` is read as pathspec magic."
+    },
+    {
+      "id": "run-security-auditor-tests-not-reset",
+      "find": "    TESTS_SPEC=()\n",
+      "replace": "    [ \"$i\" != 0 ] || TESTS_SPEC=()\n",
+      "expectRed": ["keeps the test files of one pushed ref out of the part of the next ref"],
+      "note": "The test file names of one ref select files of the next ref."
+    },
+    {
+      "id": "run-security-auditor-tests-text-not-reset",
+      "find": "    TESTS=\"\"\n",
+      "replace": "    [ \"$i\" != 0 ] || TESTS=\"\"\n",
+      "expectRed": ["keeps the test files of one pushed ref out of the part of the next ref"],
+      "note": "The test files of one ref show again under the next ref."
+    },
+    {
+      "id": "run-security-auditor-part-spec-not-reset",
+      "find": "    PART_SPEC=(\"${PRESENT_PATHS[@]}\")\n",
+      "replace": "    [ \"$i\" != 0 ] || PART_SPEC=(\"${PRESENT_PATHS[@]}\")\n",
+      "expectRed": ["keeps the test files of one pushed ref out of the part of the next ref"],
+      "note": "The exclusions of one ref hide files of the next ref."
+    },
+    {
+      "id": "run-security-auditor-tests-read-without-name",
+      "find": "\"${#TESTS_SPEC[@]}\" -gt 0",
+      "replace": "\"${#TESTS_SPEC[@]}\" -ge 0",
+      "expectRed": [
+        "keeps the test files of one pushed ref out of the part of the next ref",
+        "exits 1 when a large diff has no security-sensitive file and its stat is empty",
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "shows the LLM a changed server action file of a large diff, without its test file",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap"
+      ],
+      "note": "A ref with no test file shows every file again as its test files."
     }
   ]
 }

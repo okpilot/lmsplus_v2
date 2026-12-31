@@ -135,8 +135,12 @@ function bigDiffRepo(prefix, gitShimBody) {
 test('exits 1 and names the filter when filtering a large diff to security-sensitive files fails', () => {
   const built = bigDiffRepo(
     'sec-aud-filterfail-',
-    (realGit) =>
-      `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in *.env*) exit 1;; esac; done\nexec "${realGit}" "$@"\n`,
+    (realGit) => `#!/usr/bin/env bash
+# The read of the test file names passes: this case is about the filter.
+[[ " $* " == *" --no-color "* && " $* " == *" --name-only "* ]] && exec "${realGit}" "$@"
+for a in "$@"; do case "$a" in *.env*) exit 1;; esac; done
+exec "${realGit}" "$@"
+`,
   )
   const r = runHookAndCleanup(built)
   assert.equal(r.status, 1)
@@ -161,8 +165,8 @@ const ACTION = 'apps/web/app/app/notes/actions/save-note.ts'
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-dropped
 // GROUP: run-security-auditor-stat-replaced-by-added, run-security-auditor-added-spec-inherited
-// GROUP: run-security-auditor-tests-shown-twice
-test('shows the LLM a changed server action file of a large diff, its test file last', () => {
+// GROUP: run-security-auditor-added-tests-kept
+test('shows the LLM a changed server action file of a large diff, without its test file', () => {
   const built = upstreamRepo('sec-aud-added-', CAPTURE_SHIM, {
     'big.ts': BIG_TEXT,
     [ACTION]: 'export const fromAction = 1\n',
@@ -173,7 +177,7 @@ test('shows the LLM a changed server action file of a large diff, its test file 
   assert.equal(r.status, 0, r.stderr)
   const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
   assert.match(prompt, /^\+export const fromAction = 1$/m)
-  assertInOrder(prompt, ['+export const fromAction = 1', '+export const fromActionTest = 1'])
+  assert.doesNotMatch(prompt, /fromActionTest/)
   // No file of the present selection changed: the stat of every file stays.
   assert.match(prompt, /^ big\.ts +\| +3500 /m)
   assert.doesNotMatch(prompt, /^\+export const v0 = 0$/m)
@@ -214,23 +218,75 @@ function capturedPrompt(prefix, files) {
 }
 
 // One changed test file of each kind, in a folder of the present selection that sorts before
-// the production file of that selection.
-const TEST_KINDS = ['x.test.ts', 'x.spec.ts', 'x.testkit.mjs', 'x.mutations.json']
+// the production file of that selection. The last one is in a top folder with a leading `:`.
+const TEST_FILES = [
+  'a/auth/x.test.tsx',
+  'a/auth/x.spec.ts',
+  'a/auth/x.testkit.mjs',
+  'a/auth/x.mutations.json',
+  ':a/auth/x.test.ts',
+]
+// Production files of the present selection with a name like a test file.
+const LOOK_ALIKES = [
+  'db/migrations/x.test.ts.sql',
+  'db/migrations/x.mutations.json.sql',
+  'a/auth/y.test.ts/notes.ts',
+]
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-first
 // GROUP: run-security-auditor-tests-dropped, run-security-auditor-test-glob-test
 // GROUP: run-security-auditor-test-glob-spec, run-security-auditor-test-glob-testkit
-// GROUP: run-security-auditor-test-glob-mutations
-test('shows every kind of test file after the production files of a large diff', () => {
+// GROUP: run-security-auditor-test-glob-mutations, run-security-auditor-test-name-unanchored
+// GROUP: run-security-auditor-tests-not-literal, run-security-auditor-test-name-unanchored-mutations
+test('shows every kind of test file, and no look-alike name, after the production files', () => {
   const prompt = capturedPrompt('sec-aud-testsorder-', {
-    ...Object.fromEntries(TEST_KINDS.map((n) => [`a/auth/${n}`, `marker ${n}\n`])),
-    'a/proxy.ts': 'marker proxy\n',
+    ...Object.fromEntries([...TEST_FILES, ...LOOK_ALIKES].map((p) => [p, `marker ${p}\n`])),
     'big.ts': BIG_TEXT,
     [ACTION]: 'export const fromAction = 1\n',
   })
-  for (const n of TEST_KINDS) {
-    assertInOrder(prompt, ['+marker proxy', '+export const fromAction = 1', `+marker ${n}`])
+  for (const production of LOOK_ALIKES) {
+    for (const testFile of TEST_FILES) {
+      assertInOrder(prompt, [
+        `+marker ${production}`,
+        '+export const fromAction = 1',
+        `+marker ${testFile}`,
+      ])
+    }
   }
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-not-reset
+// GROUP: run-security-auditor-tests-text-not-reset, run-security-auditor-part-spec-not-reset
+// GROUP: run-security-auditor-tests-read-without-name
+test('keeps the test files of one pushed ref out of the part of the next ref', () => {
+  const built = upstreamRepo('sec-aud-testsrefs-', CAPTURE_SHIM, {
+    'a/auth/x.test.ts': 'marker first test\n',
+    'big.ts': BIG_TEXT,
+  })
+  const git = gitFactory(built.repoDir)
+  const first = git(['rev-parse', 'HEAD']).stdout.trim()
+  // The second ref has a folder with the name of the test file of the first ref.
+  git(['checkout', '-q', '-b', 'second', 'origin/master'])
+  for (const [name, content] of Object.entries({
+    'a/auth/x.test.ts/notes.ts': 'marker second folder\n',
+    'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
+  })) {
+    mkdirSync(dirname(join(built.repoDir, name)), { recursive: true })
+    writeFileSync(join(built.repoDir, name), content)
+  }
+  git(['add', '-A'])
+  git(['commit', '-qm', 'second'])
+  const second = git(['rev-parse', 'HEAD']).stdout.trim()
+  const input = pushLine('refs/heads/B1', first) + pushLine('refs/heads/B2', second)
+  const r = runHookAndCleanup(built, {}, { input })
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  assertInOrder(prompt, [
+    '+marker first test',
+    '+marker second folder',
+    '+export const fromAction = 1',
+  ])
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-not-excluded
@@ -393,16 +449,35 @@ test('exits 1 when adding the other files of securityPaths to a large diff fails
 })
 
 // GROUP: run-security-auditor-always-passes, run-security-auditor-tests-diff-fail-passes
-test('exits 1 and names the test files when reading them for a large diff fails', () => {
-  // Only the read of the test files has this pattern without an exclusion.
-  const built = bigDiffRepo(
-    'sec-aud-testsfail-',
-    (realGit) =>
-      `#!/usr/bin/env bash\nfor a in "$@"; do [ "$a" = '*.test.*' ] && exit 1; done\nexec "${realGit}" "$@"\n`,
-  )
-  const r = runHookAndCleanup(built)
-  assert.equal(r.status, 1)
-  assert.match(r.stderr, /adding the test files of '.+' failed/)
+// GROUP: run-security-auditor-test-names-fail-passes
+test('exits 1 and says which read of the test files of a large diff failed', () => {
+  const reads = [
+    // The read of the names.
+    [
+      '[[ " $* " == *" --no-color "* && " $* " == *" --name-only "* ]] && exit 1',
+      /listing the test files of '.+' failed/,
+    ],
+    // The read of the text: only it selects a file by its literal name.
+    [
+      `for a in "$@"; do case "$a" in ':(literal)'*) exit 1;; esac; done`,
+      /adding the test files of '.+' failed/,
+    ],
+  ]
+  for (const [fail, message] of reads) {
+    const built = upstreamRepo('sec-aud-testsfail-', APPROVE_SHIM, {
+      'a/auth/x.test.ts': 'marker test\n',
+      'big.ts': BIG_TEXT,
+    })
+    const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()
+    writeFileSync(
+      join(built.shimDir, 'git'),
+      `#!/usr/bin/env bash\n${fail}\nexec "${realGit}" "$@"\n`,
+    )
+    chmodSync(join(built.shimDir, 'git'), 0o755)
+    const r = runHookAndCleanup(built)
+    assert.equal(r.status, 1, String(message))
+    assert.match(r.stderr, message)
+  }
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-names-dropped
@@ -535,7 +610,7 @@ test('exits 1 when listing the changed files of a cut ref fails', () => {
     const built = bigDiffRepo(
       'sec-aud-namesfail-',
       (realGit) => `#!/usr/bin/env bash
-if [ "$1" = diff ] && [[ " $* " == *" --name-only "* ]]; then
+if [ "$1" = diff ] && [[ " $* " == *" --name-only "* && " $* " != *" --no-color "* ]]; then
   last=1
   for a in "$@"; do [ "$a" = '${only}' ] && exit 1; [ "$a" = -- ] && last=0; done
   [ '${only}' = 'no pathspec' ] && [ $last = 1 ] && exit 1
