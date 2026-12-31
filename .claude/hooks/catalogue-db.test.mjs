@@ -877,19 +877,68 @@ test('a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link
   assert.deepEqual(usesOf(out, 'public.writer'), [named('public.log')])
 })
 
-// MUTATION: the build reports no problem, or a problem on every input, or the trigger is not
-// reported, or its condition is not named
+// MUTATION: a function does not show a trigger of another schema that runs it, or it loses its
+// definition or state, or a function with no such trigger gets the key
+// GROUP: outside-run-trigger-refused, outside-trigger-not-shown, outside-trigger-key-on-every-function,
+// outside-definition-dropped, outside-state-dropped
+test('a function shows each trigger of another schema that runs it, and no table changes', async () => {
+  const plain = await build(clean())
+  const parts = clean()
+  parts.functions.push(fn('stamp', 'BEGIN RETURN NEW; END', { result: 'trigger' }))
+  const onUsers = {
+    table: 'auth.users',
+    name: 'trg',
+    definition: 'CREATE TRIGGER trg',
+    state: null,
+  }
+  const onFiles = {
+    table: 'storage.objects',
+    name: 'trg',
+    definition: 'CREATE TRIGGER trg ON storage.objects',
+    state: 'disabled',
+  }
+  parts.outsideTriggers = [
+    { ...onUsers, function: 'public.stamp', uses: null },
+    { ...onFiles, function: 'public.stamp', uses: null },
+  ]
+  const out = await build(parts)
+  assert.deepEqual(out.errors, [])
+  const item = (id) => out.functions.find((f) => f.id === id)
+  assert.deepEqual(item('public.stamp').outsideTriggers, [onUsers, onFiles])
+  assert.equal('outsideTriggers' in item('public.read_orders'), false)
+  assert.deepEqual(out.tables, plain.tables)
+})
+
+// MUTATION: a trigger function that only a trigger of another schema runs gets a table by name
+// GROUP: outside-fired-trigger-read-by-name
+test('a trigger function of another schema gets no table by name', async () => {
+  const out = await build({
+    tables: [table('log'), table('other')],
+    functions: [
+      fn('stamp', 'BEGIN UPDATE public.other SET id = id; RETURN NEW; END', { result: 'trigger' }),
+    ],
+    checked: [{ from: 'public.stamp', to: 'public.log' }],
+    outsideTriggers: [
+      { table: 'auth.users', name: 'trg', function: 'public.stamp', definition: 'x', state: null },
+    ],
+  })
+  assert.deepEqual(usesOf(out, 'public.stamp'), [{ id: 'public.log' }])
+})
+
+// MUTATION: the build reports no problem, or a problem on every input, or a trigger condition is
+// not reported, or its item is not named
 // GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, outside-trigger-accepted,
 // outside-condition-not-named
-test('the build fails when a trigger on a table of another schema runs a listed function', async () => {
+test('the build fails when a trigger on a table of another schema has a condition with an item', async () => {
   const parts = clean()
   parts.outsideTriggers = [
-    { table: 'auth.users', name: 'trg', function: 'public.read_orders' },
-    { table: 'auth.users', name: 'when', function: null, uses: 'public.orders' },
+    { table: 'auth.users', name: 'both', function: 'public.read_orders', uses: null },
+    { table: 'auth.users', name: 'both', function: null, uses: 'public.orders' },
+    { table: 'auth.users', name: 'when', function: null, uses: 'public.read_orders' },
   ]
   assert.deepEqual((await build(parts)).errors, [
-    'auth.users: trigger trg runs public.read_orders; extend the reader in catalogue-db.mjs',
-    'auth.users: trigger when has a condition with public.orders; extend the reader in catalogue-db.mjs',
+    'auth.users: trigger both has a condition with public.orders; extend the reader in catalogue-db.mjs',
+    'auth.users: trigger when has a condition with public.read_orders; extend the reader in catalogue-db.mjs',
   ])
 })
 

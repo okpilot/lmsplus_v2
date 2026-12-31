@@ -7,8 +7,8 @@
 //   migrations = [{ file, sql }], oldest first
 //   checked    = plpgsql_check links [{ from, to }]; a trigger function has the rows of every
 //                (function, trigger table) pair, so a link can appear more than one time
-//   outsideTriggers = [{ table, name, function, uses }], the triggers that no item shows: `function` is the item that
-//                the trigger runs, `uses` an item in its condition
+//   outsideTriggers = [{ table, name, function, uses, definition, state }], the triggers of another schema: `function`
+//                is the item that the trigger runs, `uses` an item in its condition
 //   outsideRowRules = [{ table, name }], the row rules that use an item and that no item shows
 //   tables[]   = items of tables.json; functions[] = items of functions.json
 //   uses       = [{ id }] or [{ id, by: 'name' }]

@@ -197,7 +197,8 @@ BEGIN
         SELECT u.organization_id, u.id, 'mock_exam' FROM public.users u JOIN probe_caller c ON c.id = u.id;
       END IF;
       PERFORM set_config('request.jwt.claims', jsonb_strip_nulls(
-        jsonb_build_object('role', 'authenticated', 'sub', r.id, 'session_id', r.session_id))::text,
+        jsonb_build_object('role', 'authenticated', 'sub', r.id, 'session_id', r.session_id,
+          'amr', '[{"method":"password"}]'::jsonb))::text,
         true);
       SET LOCAL ROLE authenticated;
       EXECUTE r.call INTO v_text;

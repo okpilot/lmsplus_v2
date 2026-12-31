@@ -224,6 +224,13 @@ export const READS_OF_DELETED: ReadGroup[] = [
     },
   },
   {
+    reason: '(o)',
+    table: 'users',
+    reads: {
+      'private.record_password_changed': 1,
+    },
+  },
+  {
     reason: 'view',
     table: 'quiz_sessions',
     reads: {

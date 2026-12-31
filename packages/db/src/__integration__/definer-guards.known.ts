@@ -164,6 +164,7 @@ export const GUARD_GROUPS: GuardGroup[] = [
     members: [
       'private.end_sign_ins_on_status_change',
       'private.record_identity_change',
+      'private.record_password_changed',
       'private.trg_exam_config_sitting_block',
       'public._grade_record_diagram_label',
       'public._grade_record_dialog_fill',

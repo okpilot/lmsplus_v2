@@ -3,14 +3,14 @@
  * Red Team Spec: Audit Auth Event Completeness
  *
  * Asserts the 5 auth-related audit_events.event_type literals are written:
- * student.login (record_login), user.password_changed, user.password_reset,
- * user.created, user.deactivated (record_auth_event — Vector CT, #788).
+ * student.login (record_login), user.password_changed (the database, at a password change),
+ * user.password_reset, user.created, user.deactivated (record_auth_event — Vector CT, #788).
  *
  * The 11 quiz/exam/internal-exam positive-emission tests live in
  * audit-completeness.spec.ts.
  *
- * Called via the RPCs directly, not the Server Actions — the Server Actions
- * fire it best-effort, so their timing is unreliable for an audit assertion.
+ * Called via the RPCs and the sign-in service directly, not the Server Actions — the Server Actions
+ * fire the RPCs best-effort, so their timing is unreliable for an audit assertion.
  */
 
 import { randomUUID } from 'node:crypto'
@@ -40,6 +40,7 @@ test.describe('Red Team: Audit Auth Event Completeness', () => {
   // Fixture tracker: the `users` set holds soft-deleted user ids to be restored
   // in afterEach (only the user.deactivated CT target).
   const tracker = createFixtureTracker()
+  let passwordChanged = false
 
   test.beforeAll(async () => {
     admin = getAdminClient()
@@ -59,6 +60,14 @@ test.describe('Red Team: Audit Auth Event Completeness', () => {
     // Restore any soft-deleted users (user.deactivated test) so seed users
     // survive the run. Uses cleanupFixtures' users restore path.
     await cleanupFixtures(admin, tracker)
+    // The other specs sign in with the seed password.
+    if (passwordChanged) {
+      const { error } = await admin.auth.admin.updateUserById(studentUserId, {
+        password: ATTACKER_PASSWORD,
+      })
+      if (error) throw new Error(`restore attacker password: ${error.message}`)
+      passwordChanged = false
+    }
   })
 
   test('writes student.login when record_login() is invoked', async () => {
@@ -106,22 +115,19 @@ test.describe('Red Team: Audit Auth Event Completeness', () => {
     }
   })
 
-  // Vector CT (#788): positive emission for record_auth_event (mig 093). The 4
-  // whitelisted auth event_types must land in the immutable audit log with the
-  // correct actor (= auth.uid()) and resource_id. Called via the RPC directly,
-  // not the Server Actions — the Server Actions fire it best-effort, so their
-  // timing is unreliable for an audit assertion.
+  // Vector CT (#788): positive emission of the 4 auth event_types. Each must land in the
+  // immutable audit log with the correct actor and resource_id. The database writes
+  // user.password_changed itself; the other 3 come from record_auth_event, called via the RPC
+  // directly because the Server Actions fire it best-effort.
 
   test('records user.password_changed in the audit log for a self-service password change', async () => {
     const testStart = new Date().toISOString()
 
-    // Self-service event: caller is the student, resource MUST equal the actor.
-    const { data, error } = await studentClient.rpc('record_auth_event', {
-      p_event_type: 'user.password_changed',
-      p_resource_id: studentUserId,
-    })
-    expect(error, 'record_auth_event user.password_changed error').toBeNull()
-    expect(data).toBeNull() // record_auth_event RETURNS void → null data on success
+    // An own client: the change can end the other sign-ins of the student.
+    const client = await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD)
+    const { error } = await client.auth.updateUser({ password: `${ATTACKER_PASSWORD}-changed` })
+    expect(error, 'password change error').toBeNull()
+    passwordChanged = true
 
     await expectAuditRow(admin, 'user.password_changed', studentUserId, testStart, studentUserId)
   })

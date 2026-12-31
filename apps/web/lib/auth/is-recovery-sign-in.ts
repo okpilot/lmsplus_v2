@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { readVerifiedClaims } from './verify-session-user'
 
-/** The maximum age of a sign-in by a mailed code or link on the "Set a new password" page. */
+/** The maximum age of a sign-in by a mailed code or link on `/auth/reset-password`. */
 export const RECOVERY_SIGN_IN_SECONDS = 600
 
 const CLOCK_SKEW_SECONDS = 60

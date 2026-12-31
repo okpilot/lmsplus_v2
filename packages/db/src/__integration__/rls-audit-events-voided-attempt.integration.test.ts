@@ -247,7 +247,6 @@ describe('own event log of a voided attempt', () => {
   let keptSession = ''
   let keptResultId = ''
   let startEventId = ''
-  let noSessionEventId = ''
 
   beforeAll(async () => {
     org = await createTestOrg({ admin, name: `ev ${suffix}`, slug: `ev-${suffix}` })
@@ -300,11 +299,9 @@ describe('own event log of a voided attempt', () => {
     // A failed attempt first: the student may sit the same subject again.
     keptSession = await takeExam(s, 'finish', WRONG_MC)
     const voidedSession = await takeExam(s, 'finish')
-    const auth = await s.client.rpc('record_auth_event', {
-      p_event_type: 'user.password_changed',
-      p_resource_id: s.id,
-    })
-    expect(auth.error, 'record_auth_event').toBeNull()
+    // Writes an own event that belongs to no attempt.
+    const changed = await s.client.auth.updateUser({ password: `${PW}-new` })
+    expect(changed.error, 'password change').toBeNull()
     const s2 = await mkStudent()
     const expiredSession = await takeExam(s2, 'complete_overdue')
     const s3 = await mkStudent()
@@ -322,17 +319,6 @@ describe('own event log of a voided attempt', () => {
     )
     expect(start, 'start event of the voided attempt').toHaveLength(1)
     startEventId = (start[0] as EventRow).id
-    const other = must<Array<{ id: string }>>(
-      await s.client
-        .from('audit_events')
-        .select('id')
-        .eq('actor_id', s.id)
-        .eq('event_type', 'user.password_changed'),
-      'event without a session',
-    )
-    expect(other).toHaveLength(1)
-    noSessionEventId = (other[0] as { id: string }).id
-
     await voidAttempt(voidedSession)
     await voidAttempt(expiredSession)
     await voidAttempt(settledSession)
@@ -388,8 +374,12 @@ describe('own event log of a voided attempt', () => {
   })
 
   it('AC3: the student still reads an own event that belongs to no attempt', async () => {
-    const read = await eventById(completed.student.client, noSessionEventId)
-    expect(read.map((e) => e.event_type)).toEqual(['user.password_changed'])
+    const read = await completed.student.client
+      .from('audit_events')
+      .select('event_type')
+      .eq('actor_id', completed.student.id)
+      .eq('event_type', 'user.password_changed')
+    expect(read.data).toEqual([{ event_type: 'user.password_changed' }])
   })
 
   it.each([

@@ -242,7 +242,7 @@ describe('a change of the deactivation of a person', () => {
 })
 
 /** The request check as the Data API runs it: the claims of the token and the role of the caller. */
-function checkRequest(claims: Record<string, string>, setup = '') {
+function checkRequest(claims: Record<string, unknown>, setup = '') {
   return psql(`
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -252,6 +252,8 @@ SET LOCAL ROLE authenticated;
 SELECT api_guard.check_request();
 ROLLBACK;`).err
 }
+
+const BY_PASSWORD = [{ method: 'password' }]
 
 const endsAt = (sessionId: string, offset: string) =>
   `UPDATE auth.sessions SET not_after = now() + interval '${offset}' WHERE id = '${sessionId}';`
@@ -266,18 +268,23 @@ describe('a token that names no live session of its person', () => {
   })
 
   it('passes when it names a live session of its person, also one with a later end', () => {
-    const claims = { sub: own.userId, session_id: own.sessionId }
+    const claims = { sub: own.userId, session_id: own.sessionId, amr: BY_PASSWORD }
 
     expect(checkRequest(claims)).toBe('')
     expect(checkRequest(claims, endsAt(own.sessionId, '1 hour'))).toBe('')
+    // A second factor adds a method, and the password stays in the list.
+    expect(checkRequest({ ...claims, amr: [{ method: 'totp' }, ...BY_PASSWORD] })).toBe('')
   })
 
   it.each([
     ['no session', () => ({})],
     ['the session of another person', () => ({ session_id: foreign.sessionId })],
     ['a session that is not an id', () => ({ session_id: 'not-an-id' })],
+    ['no sign-in method', () => ({ session_id: own.sessionId, amr: undefined })],
   ])('is refused with %s', (_case, claims) => {
-    expect(checkRequest({ sub: own.userId, ...claims() })).toContain('"sign_in_ended"')
+    const sent = { sub: own.userId, amr: BY_PASSWORD, ...claims() }
+
+    expect(checkRequest(sent)).toContain('"sign_in_ended"')
   })
 
   it('is refused when its person has a live session and no users row', () => {
@@ -286,11 +293,13 @@ describe('a token that names no live session of its person', () => {
     const bare = `INSERT INTO auth.users (id, email) VALUES ('${userId}', '${userId}@guard.invalid');
 INSERT INTO auth.sessions (id, user_id) VALUES ('${sessionId}', '${userId}');`
 
-    expect(checkRequest({ sub: userId, session_id: sessionId }, bare)).toContain('"sign_in_ended"')
+    const claims = { sub: userId, session_id: sessionId, amr: BY_PASSWORD }
+
+    expect(checkRequest(claims, bare)).toContain('"sign_in_ended"')
   })
 
   it('is refused when the end of its session has passed', () => {
-    const claims = { sub: own.userId, session_id: own.sessionId }
+    const claims = { sub: own.userId, session_id: own.sessionId, amr: BY_PASSWORD }
 
     expect(checkRequest(claims, endsAt(own.sessionId, '-1 minute'))).toContain('"sign_in_ended"')
   })

@@ -57,7 +57,10 @@ test('build exits 1 and names a trigger and a row rule of another schema that us
   const { rows, migrations } = fixture({
     tables: [table('orders')],
     functions: [fn('stamp', 'BEGIN END', { uses: ['public.orders'] })],
-    outsideTriggers: [{ table: 'storage.objects', name: 'trg', function: 'public.stamp' }],
+    outsideTriggers: [
+      { table: 'storage.objects', name: 'trg_run', function: 'public.stamp', uses: null },
+      { table: 'storage.objects', name: 'trg', function: null, uses: 'public.orders' },
+    ],
     outsideRowRules: [{ table: 'auth.users', name: 'own' }],
   })
   withPrograms({ psql: rows }, (env) =>
@@ -67,8 +70,9 @@ test('build exits 1 and names a trigger and a row rule of another schema that us
       assert.equal(res.status, 1, res.stderr)
       assert.match(
         res.stderr,
-        /storage\.objects: trigger trg runs public\.stamp; extend the reader/,
+        /storage\.objects: trigger trg has a condition with public\.orders; extend the reader/,
       )
+      assert.doesNotMatch(res.stderr, /trg_run/)
       assert.match(res.stderr, /auth\.users: row rule own uses an item; extend the reader/)
     }),
   )

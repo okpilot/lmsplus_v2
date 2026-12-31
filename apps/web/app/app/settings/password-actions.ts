@@ -44,7 +44,7 @@ export async function changePassword(raw: unknown): Promise<ActionResult> {
   })
 }
 
-/** Verifies the current password, applies the new one, and best-effort audits the change. */
+/** Verifies the current password, applies the new one, then records it as set. */
 async function finishPasswordChange(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   { userId, email, currentPassword, password }: PasswordChangeOpts,

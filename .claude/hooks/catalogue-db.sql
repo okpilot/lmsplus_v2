@@ -228,7 +228,10 @@ select pg_catalog.json_build_object(
   'outsideTriggers', (
     select coalesce(json_agg(json_build_object(
       'table', n.nspname || '.' || c.relname, 'name', t.tgname,
-      'function', case when u.runs then u.id end, 'uses', case when not u.runs then u.id end
+      'function', case when u.runs then u.id end, 'uses', case when not u.runs then u.id end,
+      'definition', pg_get_triggerdef(t.oid),
+      'state', case t.tgenabled
+        when 'D' then 'disabled' when 'R' then 'replica' when 'A' then 'always' end
     ) order by n.nspname, c.relname, t.tgname, u.id collate "C"), '[]')
     from pg_trigger t
     cross join lateral (

@@ -59,7 +59,7 @@ async function endRefusedReset(
   redirect('/?error=reset_expired')
 }
 
-/** Applies the new password, signs in with it, audits, clears the marker, then signs out. */
+/** Applies the new password, signs in with it, records it as set, then signs out. */
 async function finishPasswordReset(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   { userId, email, password }: { userId: string; email: string | undefined; password: string },
@@ -76,7 +76,7 @@ async function finishPasswordReset(
 
   // A failed sign-in is logged and does not stop the rest: the password is already saved.
   await signInWithNewPassword(supabase, { email, password, context: 'resetOwnPassword' })
-  // The audit runs before signOut() because it uses the caller's own session.
+  // This runs before signOut() because it uses the caller's own session.
   await recordOwnPasswordSet(supabase, { userId, context: 'resetOwnPassword' })
 
   await signOutAllSessions(supabase, 'resetOwnPassword')

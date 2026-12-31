@@ -321,6 +321,25 @@
       "uses": [{ "id": "public.user_identity_changes" }]
     },
     {
+      "id": "private.record_password_changed",
+      "file": "supabase/migrations/20261231000200_password_changed_event.sql",
+      "tags": ["database"],
+      "arguments": "",
+      "result": "trigger",
+      "language": "plpgsql",
+      "securityDefiner": true,
+      "settings": ["search_path=public, pg_temp"],
+      "grants": [],
+      "uses": [{ "id": "public.audit_events" }, { "id": "public.users" }],
+      "outsideTriggers": [
+        {
+          "table": "auth.users",
+          "name": "trg_auth_users_password_changed",
+          "definition": "CREATE TRIGGER trg_auth_users_password_changed AFTER UPDATE OF encrypted_password ON auth.users FOR EACH ROW WHEN ((((new.encrypted_password)::text IS DISTINCT FROM (old.encrypted_password)::text) AND ((new.encrypted_password)::text <> ''::text))) EXECUTE FUNCTION private.record_password_changed()"
+        }
+      ]
+    },
+    {
       "id": "private.resolve_sitting_students",
       "file": "supabase/migrations/20261116000500_private_resolve_sitting_students.sql",
       "tags": ["database"],
@@ -384,7 +403,7 @@
     },
     {
       "id": "private.sign_in_is_live",
-      "file": "supabase/migrations/20261230000100_sign_in_guard.sql",
+      "file": "supabase/migrations/20261231000100_sign_in_method.sql",
       "tags": ["database"],
       "arguments": "",
       "result": "boolean",
@@ -2446,7 +2465,7 @@
     },
     {
       "id": "public.record_auth_event",
-      "file": "supabase/migrations/20261226000600_auth_event_metadata.sql",
+      "file": "supabase/migrations/20261231000200_password_changed_event.sql",
       "tags": ["database"],
       "arguments": "p_event_type text, p_resource_id uuid, p_metadata jsonb DEFAULT '{}'::jsonb",
       "result": "void",

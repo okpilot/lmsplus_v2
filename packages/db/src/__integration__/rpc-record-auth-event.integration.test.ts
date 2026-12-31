@@ -12,7 +12,7 @@ import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient }
  * derived from auth.uid(), never from caller input.
  *
  * Covered:
- *  (a) student records their own password-change → audit row created
+ *  (a) student records their own password-change → accepted, no row: the database writes it (#2397)
  *  (b) student cannot forge an admin event type → throws 'not authorized'
  *  (c) student cannot record a self-event for another user → throws
  *  (d) unsupported event_type → throws
@@ -102,34 +102,37 @@ describe('RPC: record_auth_event', () => {
     await cleanupTestData({ admin, orgId: otherOrgId, userIds: [otherOrgUserId] })
   })
 
-  // ── (a) Happy path: student records own password change ──────────────────────
-
-  it('creates an audit row when a student records their own password_changed event', async () => {
-    const { error } = await studentClient.rpc('record_auth_event', {
-      p_event_type: 'user.password_changed',
-      p_resource_id: studentId,
-    })
-
-    expect(error).toBeNull()
-
-    // Verify the audit row was written (admin reads audit_events)
-    const { data: rows, error: readErr } = await admin
+  /** The stored events of the student for a password change. */
+  async function ownPasswordEvents(): Promise<Array<{ id: string }>> {
+    const { data, error } = await admin
       .from('audit_events')
-      .select('actor_id, actor_role, event_type, resource_type, resource_id, organization_id')
+      .select('id')
       .eq('actor_id', studentId)
       .eq('event_type', 'user.password_changed')
-      .order('created_at', { ascending: false })
-      .limit(1)
+    expect(error).toBeNull()
+    return data ?? []
+  }
 
-    expect(readErr).toBeNull()
-    expect(rows).toHaveLength(1)
-    const row = rows![0]!
-    expect(row.actor_id).toBe(studentId)
-    expect(row.actor_role).toBe('student')
-    expect(row.event_type).toBe('user.password_changed')
-    expect(row.resource_type).toBe('user')
-    expect(row.resource_id).toBe(studentId)
-    expect(row.organization_id).toBe(orgId)
+  const recordOwn = (extra: { p_metadata?: unknown }) =>
+    studentClient.rpc('record_auth_event', {
+      p_event_type: 'user.password_changed',
+      p_resource_id: studentId,
+      ...extra,
+    })
+
+  // ── (a) Own password change: accepted, the database writes the event itself ─
+
+  it.each([
+    ['empty metadata', { p_metadata: {} }],
+    ['null metadata', { p_metadata: null }],
+    ['no metadata', {}],
+  ])('accepts an own password change with %s and stores no event', async (_label, extra) => {
+    const before = await ownPasswordEvents()
+
+    const { error } = await recordOwn(extra)
+
+    expect(error).toBeNull()
+    expect(await ownPasswordEvents()).toEqual(before)
   })
 
   // ── (b) Student cannot forge an admin-only event ──────────────────────────
@@ -248,51 +251,16 @@ describe('RPC: record_auth_event', () => {
 
   // ── Metadata: an event never holds text of the caller ──────────────────────
 
-  async function ownPasswordEvents(): Promise<Array<{ metadata: unknown }>> {
-    const { data, error } = await admin
-      .from('audit_events')
-      .select('metadata')
-      .eq('actor_id', studentId)
-      .eq('event_type', 'user.password_changed')
-      .order('created_at', { ascending: false })
-    expect(error).toBeNull()
-    return data ?? []
-  }
-
-  const recordOwn = (extra: { p_metadata?: unknown }) =>
-    studentClient.rpc('record_auth_event', {
-      p_event_type: 'user.password_changed',
-      p_resource_id: studentId,
-      ...extra,
-    })
-
   it.each([
     ['an object with a field', { note: 'x' }],
     ['a list', [1]],
     ['a long text', 'x'.repeat(100_000)],
-  ])('refuses metadata that is %s and stores no event', async (_label, metadata) => {
-    expect((await recordOwn({})).error).toBeNull()
-    const before = (await ownPasswordEvents()).length
-    expect(before).toBeGreaterThan(0)
+  ])('refuses metadata that is %s', async (_label, metadata) => {
+    const before = await ownPasswordEvents()
 
     const { error } = await recordOwn({ p_metadata: metadata })
 
     expect(error?.message).toBe('invalid_input')
-    expect(await ownPasswordEvents()).toHaveLength(before)
-  })
-
-  it.each([
-    ['empty metadata', { p_metadata: {} }],
-    ['null metadata', { p_metadata: null }],
-    ['no metadata', {}],
-  ])('stores one event with empty metadata for %s', async (_label, extra) => {
-    const before = (await ownPasswordEvents()).length
-
-    const { error } = await recordOwn(extra)
-
-    expect(error).toBeNull()
-    const after = await ownPasswordEvents()
-    expect(after).toHaveLength(before + 1)
-    expect(after[0]?.metadata).toEqual({})
+    expect(await ownPasswordEvents()).toEqual(before)
   })
 })
