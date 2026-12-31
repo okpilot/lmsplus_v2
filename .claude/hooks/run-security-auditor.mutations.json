@@ -94,6 +94,7 @@
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the removed lines of a renamed test file after the production files",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
         "shows a migration once when a large diff also has a server action file",
@@ -537,6 +538,7 @@
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the removed lines of a renamed test file after the production files",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
         "shows a migration once when a large diff also has a server action file",
@@ -711,6 +713,7 @@
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the removed lines of a renamed test file after the production files",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
         "shows a migration once when a large diff also has a server action file",
@@ -1406,10 +1409,12 @@
       "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "replace": "    '*.env*' '**/migrations/**' '**/admin.*' \n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "expectRed": [
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
         "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the removed lines of a renamed test file after the production files",
         "shows a migration once when a large diff also has a server action file",
         "exits 1 and says which read of the test files of a large diff failed"
       ],
@@ -1428,6 +1433,7 @@
       "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*'  '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "expectRed": [
         "cuts a big test file and keeps the production files of a large diff whole",
+        "shows the removed lines of a renamed test file after the production files",
         "shows a migration once when a large diff also has a server action file"
       ],
       "note": "A large diff no longer selects `**/proxy.*`."
@@ -1673,9 +1679,10 @@
       "find": "    [ -z \"$TESTS\" ] || PART=\"$PART\n$TESTS\"\n",
       "replace": "    [ -z \"$TESTS\" ] || PART=\"$TESTS\n$PART\"\n",
       "expectRed": [
-        "cuts a big test file and keeps the production files of a large diff whole",
         "shows every kind of test file, and no look-alike name, after the production files",
-        "shows the stat, then the test file, when a large diff has no production security file"
+        "cuts a big test file and keeps the production files of a large diff whole",
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the removed lines of a renamed test file after the production files"
       ],
       "note": "The test files come first, so the cut drops the production files."
     },
@@ -1684,10 +1691,12 @@
       "find": "    [ -z \"$TESTS\" ] || PART=\"$PART\n$TESTS\"\n",
       "replace": "",
       "expectRed": [
-        "cuts a big test file and keeps the production files of a large diff whole",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
         "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref",
+        "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
-        "keeps the test files of one pushed ref out of the part of the next ref"
+        "shows the removed lines of a renamed test file after the production files"
       ],
       "note": "A large diff no longer shows the changed test files."
     },
@@ -1697,9 +1706,10 @@
       "replace": "",
       "expectRed": [
         "shows every kind of test file, and no look-alike name, after the production files",
+        "keeps the test files of one pushed ref out of the part of the next ref",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
-        "keeps the test files of one pushed ref out of the part of the next ref"
+        "shows the removed lines of a renamed test file after the production files"
       ],
       "note": "The test files stay in the present selection, before the production files."
     },
@@ -1735,6 +1745,7 @@
         "shows every kind of test file, and no look-alike name, after the production files",
         "cuts a big test file and keeps the production files of a large diff whole",
         "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the removed lines of a renamed test file after the production files",
         "exits 1 and says which read of the test files of a large diff failed"
       ],
       "note": "A changed `*.test.*` file stays among the production files of a large diff and takes their space."
