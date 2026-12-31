@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isRecoverySignIn } from './is-recovery-sign-in'
+import { isPasswordSignIn, isRecoverySignIn } from './is-recovery-sign-in'
 
 const NOW = new Date('2026-06-15T12:00:00Z')
 const NOW_SECONDS = NOW.getTime() / 1000
@@ -47,5 +47,28 @@ describe('isRecoverySignIn', () => {
 
   it('refuses when there are no readable claims', () => {
     expect(isRecoverySignIn(null)).toBe(false)
+  })
+})
+
+describe('isPasswordSignIn', () => {
+  it.each([
+    ['a password sign-in', [entry('password')]],
+    ['a password with a second method', [entry('totp'), entry('password')]],
+  ])('accepts %s', (_label, amr) => {
+    expect(isPasswordSignIn(claimsWith(amr))).toBe(true)
+  })
+
+  it.each([
+    ['a mailed code alone', [entry('otp')]],
+    ['method names without entries', ['password']],
+    ['an empty list of methods', []],
+    ['a method that is not in a list', entry('password')],
+    ['no list of methods', undefined],
+  ])('refuses %s', (_label, amr) => {
+    expect(isPasswordSignIn(claimsWith(amr))).toBe(false)
+  })
+
+  it('refuses when there are no readable claims', () => {
+    expect(isPasswordSignIn(null)).toBe(false)
   })
 })
