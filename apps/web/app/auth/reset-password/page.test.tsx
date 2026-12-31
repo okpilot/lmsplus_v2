@@ -76,7 +76,7 @@ describe('ResetPasswordPage', () => {
     expect(screen.getByTestId('reset-form')).toBeInTheDocument()
   })
 
-  it('keeps the form on screen after the action signs the person out', async () => {
+  it('keeps the form on screen after a successful reset signs the person out', async () => {
     mockGetClaims.mockResolvedValue({ data: null, error: null })
     render(await ResetPasswordPage())
     expect(screen.getByTestId('reset-form')).toBeInTheDocument()

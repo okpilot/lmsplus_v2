@@ -15,9 +15,9 @@ export default async function ResetPasswordPage() {
     redirect('/')
   }
 
-  // No redirect without readable claims: the action signs the person out, and this page renders
-  // again under its success message. The gate sends a signed-in person with the cookie from `/`
-  // back here, so `done` clears the cookie.
+  // No redirect without readable claims: a successful reset signs the person out, and this page
+  // renders again under its success message. The gate sends a signed-in person with the cookie
+  // from `/` back here, so `done` clears the cookie.
   const supabase = await createServerSupabaseClient()
   const claims = await readVerifiedClaims(supabase)
   if (claims && !isRecoverySignIn(claims)) {

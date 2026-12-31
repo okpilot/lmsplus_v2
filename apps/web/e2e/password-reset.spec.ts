@@ -69,6 +69,7 @@ test.describe('password reset flow', () => {
 
     // 8. Click login link → should go to login page
     await loginLink.click()
+    await expect(page).toHaveURL('/')
     await expect(page.getByRole('heading', { name: 'LMS Plus' })).toBeVisible()
   })
 

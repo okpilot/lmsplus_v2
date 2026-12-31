@@ -23,9 +23,9 @@ describe('ResetPasswordForm', () => {
   })
 
   it('renders password and confirm password inputs below the time limit', () => {
-    render(<ResetPasswordForm minutes={10} />)
+    render(<ResetPasswordForm minutes={7} />)
     const limit = screen.getByText(
-      'Save your new password within 10 minutes after you used your code or link. After that, you need a new code.',
+      'Save your new password within 7 minutes after you used your code or link. After that, you need a new code.',
     )
     expect(limit.compareDocumentPosition(screen.getByLabelText(/new password/i))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
