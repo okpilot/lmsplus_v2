@@ -4,9 +4,12 @@
 // that a token is single-use, that a newer link voids an older one, that a
 // valid token for a soft-deleted account opens no usable session, or that the
 // marker clear + audit row land on the right rows.
+import { createServerSupabaseClient } from '@repo/db/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { isPasswordSignIn } from '@/lib/auth/is-password-sign-in'
 import { issueSetPasswordToken } from '@/lib/auth/recovery-code'
 import { LINK_INVALID_MESSAGE, SetPasswordLinkSchema } from '@/lib/auth/set-password-link'
+import { readVerifiedClaims } from '@/lib/auth/verify-session-user'
 import {
   cleanupTestData,
   createTestOrg,
@@ -105,6 +108,8 @@ describe('setPasswordFromLink (app-layer integration)', () => {
     const result = await submit(token)
 
     expect(result).toEqual({ success: true, redirectTo: '/auth/login-complete' })
+    const held = await readVerifiedClaims(await createServerSupabaseClient())
+    expect(isPasswordSignIn(held)).toBe(true)
     expect(await canSignIn(email, newPassword)).toBe(true)
     expect(await readMarker(id)).toBeNull()
     const { data, error } = await admin

@@ -110,29 +110,6 @@ describe('proxy', () => {
     expect(mockFrom).not.toHaveBeenCalled()
   })
 
-  it('sends a recovery-pinned session on the set-password page to reset-password without looping', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
-    const request = makeRequest('/auth/set-password?token_hash=abc&type=recovery')
-    request.cookies.set('__recovery_pending', '1')
-
-    const response = await proxy(request)
-
-    expect(response.status).toBe(307)
-    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
-    expect(mockFrom).not.toHaveBeenCalled()
-  })
-
-  it('sends a recovery session that opens the identity step to reset-password', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
-    const request = makeConsentedRequest('/identity')
-    request.cookies.set('__recovery_pending', '1')
-
-    expect(unstable_doesMiddlewareMatch({ config, url: '/identity' })).toBe(true)
-    const response = await proxy(request)
-
-    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
-  })
-
   it('redirects authenticated users without consent cookie to the silent consent-refresh route', async () => {
     mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
 
@@ -162,17 +139,6 @@ describe('proxy', () => {
 
     expect(response.status).toBe(307)
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/consent-refresh')
-  })
-
-  it('sends a recovery-pending session requesting consent-refresh to reset-password', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
-    const request = makeRequest('/auth/consent-refresh')
-    request.cookies.set('__recovery_pending', '1')
-
-    const response = await proxy(request)
-
-    expect(response.status).toBe(307)
-    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
   })
 
   it('redirects authenticated users on / to /app/dashboard', async () => {
@@ -233,17 +199,19 @@ describe('proxy', () => {
     expect(response).toBe(MOCK_SESSION_RESPONSE)
   })
 
-  it('redirects authenticated users with recovery cookie to /auth/reset-password', async () => {
+  it.each([
+    ['/', '/app/dashboard'],
+    ['/identity', null],
+  ])('ignores a leftover reset cookie on %s', async (path, destination) => {
     mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
-
-    const request = makeRequest('/')
+    const request = makeConsentedRequest(path)
     request.cookies.set('__recovery_pending', '1')
+
+    expect(unstable_doesMiddlewareMatch({ config, url: path })).toBe(true)
     const response = await proxy(request)
 
-    expect(response.status).toBe(307)
-    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
-    const setCookie = response.headers.get('set-cookie') ?? ''
-    expect(setCookie).toContain('sb-token=refreshed')
+    const location = response.headers.get('location')
+    expect(location && new URL(location).pathname).toBe(destination)
   })
 
   it('lets authenticated users stay on / when error query param is present', async () => {
@@ -401,17 +369,6 @@ describe('proxy exam block gate', () => {
     const response = await proxy(makeRequest('/app/dashboard'))
 
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/consent-refresh')
-    expect(mockExamBlockGate).not.toHaveBeenCalled()
-  })
-
-  it('keeps the recovery redirect ahead of the exam block', async () => {
-    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
-    const request = makeConsentedRequest('/app/dashboard')
-    request.cookies.set('__recovery_pending', '1')
-
-    const response = await proxy(request)
-
-    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
     expect(mockExamBlockGate).not.toHaveBeenCalled()
   })
 

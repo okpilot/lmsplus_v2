@@ -44,7 +44,7 @@ Write Vitest tests for new TypeScript code. You read source files, understand wh
 
 4. **Do NOT use `mockResolvedValue` for Response objects read multiple times** — `Response.body` is a stream consumed on first read. Use `mockImplementation(() => new Response(...))` to create a fresh Response per call.
 
-5. **Do NOT flag missing tests for server-side auth flows** — Auth flows (proxy.ts, PKCE exchange, magic link callback) are primarily tested via E2E (Playwright). Unit tests should cover happy path and error boundaries only. Do not flag as "missing tests" if E2E coverage exists.
+5. **Do NOT flag missing tests for server-side auth flows** — Auth flows (proxy.ts, password reset, set-password link) are primarily tested via E2E (Playwright). Unit tests should cover happy path and error boundaries only. Do not flag as "missing tests" if E2E coverage exists.
 
 6. **Do NOT flag missing tests for configuration files** — Config files (`next.config.ts`, `biome.json`) require special test setups (`vi.stubEnv()` + `vi.resetModules()`) and are low-value to test. Skip unless explicitly requested.
 

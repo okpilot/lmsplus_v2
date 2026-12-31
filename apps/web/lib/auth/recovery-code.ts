@@ -30,6 +30,25 @@ export async function findActiveUserIdByEmail(email: string): Promise<string | n
 }
 
 /**
+ * True when the user has a row that is not deleted. A query error gives false. Read with the
+ * service role, so the answer does not depend on how the caller signed in.
+ */
+export async function isLiveUser(userId: string): Promise<boolean> {
+  const { data, error } = await adminClient
+    .from('users')
+    .select('id')
+    .eq('id', userId)
+    .is('deleted_at', null)
+    .maybeSingle<{ id: string }>()
+
+  if (error) {
+    console.error('[isLiveUser] lookup failed:', error.message)
+    return false
+  }
+  return data !== null
+}
+
+/**
  * Pure window filter: keeps only the timestamps within the last hour of
  * `now`. Exported so the throttle window logic is unit-testable without a
  * network/DB round trip.

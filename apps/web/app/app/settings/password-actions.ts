@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { ActionResult } from '@/lib/action-result'
 import { recordOwnPasswordSet } from '@/lib/auth/finish-self-password-change'
 import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
+import { verifySessionUser } from '@/lib/auth/verify-session-user'
 
 const ChangePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
@@ -28,7 +29,9 @@ export async function changePassword(raw: unknown): Promise<ActionResult> {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser()
-  if (authError || !user) return { success: false, error: 'Not authenticated' }
+  if (authError || !user || !(await verifySessionUser(supabase))) {
+    return { success: false, error: 'Not authenticated' }
+  }
 
   const email = user.email
   if (!email) return { success: false, error: 'No email associated with account' }

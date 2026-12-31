@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from '@repo/db/server'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
+import { isLiveUser } from '@/lib/auth/recovery-code'
 import { LINK_INVALID_MESSAGE, SetPasswordLinkSchema } from '@/lib/auth/set-password-link'
 import {
   completeLinkPasswordSet,
@@ -36,7 +37,7 @@ function isDefinitiveRejection(error: { status?: number } | null): boolean {
 /**
  * Consumes the emailed one-time link and sets the student's first own password.
  * Order: validate (password before token) → `verifyOtp` (consumes the token,
- * opens a recovery session) → live-account check → pin + `updateUser`.
+ * opens a recovery session) → live-account check → `updateUser` → password sign-in.
  * The token hash is never logged.
  */
 export async function setPasswordFromLink(raw: unknown): Promise<SetPasswordFromLinkResult> {
@@ -63,6 +64,7 @@ export async function setPasswordFromLink(raw: unknown): Promise<SetPasswordFrom
   return completeLinkPasswordSet(supabase, {
     userId: data.user.id,
     password: parsed.data.password,
+    email: data.user.email,
   })
 }
 
@@ -74,15 +76,8 @@ async function confirmLiveAccount(
   supabase: Supabase,
   userId: string,
 ): Promise<SetPasswordFromLinkResult | null> {
-  const { data, error } = await supabase
-    .from('users')
-    .select('id')
-    .eq('id', userId)
-    .is('deleted_at', null)
-    .maybeSingle<{ id: string }>()
-  if (error || !data) {
-    if (error) console.error('[setPasswordFromLink] account read failed:', error.message)
-    else console.error('[setPasswordFromLink] no live account for user:', userId)
+  if (!(await isLiveUser(userId))) {
+    console.error('[setPasswordFromLink] no live account for user:', userId)
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
     if (signOutError) {
       console.error('[setPasswordFromLink] local sign-out failed:', signOutError.message)

@@ -52,7 +52,14 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   m.getClaims.mockResolvedValue({
-    data: { claims: { sub: USER_ID, email: 'a@b.c', role: 'authenticated' } },
+    data: {
+      claims: {
+        sub: USER_ID,
+        email: 'a@b.c',
+        role: 'authenticated',
+        amr: [{ method: 'password' }],
+      },
+    },
     error: null,
   })
   m.cookies = { [CONSENT_COOKIE]: buildConsentCookieValue(USER_ID) }

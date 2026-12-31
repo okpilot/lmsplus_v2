@@ -50,13 +50,18 @@ test.describe('password reset flow', () => {
     await page.getByRole('button', { name: 'Verify code' }).click()
     await expect(page).toHaveURL('/auth/reset-password', { timeout: 10_000 })
 
+    // A reload keeps the reset open: the server reads the recovery sign-in again.
+    await page.reload()
+    await expect(page).toHaveURL('/auth/reset-password')
+
     // 6. Fill in a DIFFERENT password (Supabase rejects same-password updates with 422)
     const newPassword = `${LOGIN_TEST_PASSWORD}-reset`
     await page.getByLabel('New password', { exact: true }).fill(newPassword)
     await page.getByLabel('Confirm password').fill(newPassword)
     await page.getByRole('button', { name: /update password/i }).click()
 
-    // 7. Should show success confirmation with login link
+    // 7. Should show success confirmation with login link, on its own page
+    await expect(page).toHaveURL('/auth/reset-password/changed', { timeout: 10_000 })
     await expect(page.getByText(/password has been updated successfully/i)).toBeVisible({
       timeout: 10_000,
     })
@@ -65,7 +70,14 @@ test.describe('password reset flow', () => {
 
     // 8. Click login link → should go to login page
     await loginLink.click()
+    await expect(page).toHaveURL('/')
     await expect(page.getByRole('heading', { name: 'LMS Plus' })).toBeVisible()
+
+    // 9. The new password signs in and opens the app
+    await page.getByLabel('Email address').fill(LOGIN_TEST_EMAIL)
+    await page.getByLabel('Password', { exact: true }).fill(newPassword)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL('/app/dashboard', { timeout: 15_000 })
   })
 
   test('forgot-password page renders correctly', async ({ page }) => {
@@ -75,7 +87,7 @@ test.describe('password reset flow', () => {
     await expect(page.getByRole('link', { name: /back to login/i })).toBeVisible()
   })
 
-  test('reset-password page redirects to login without recovery cookie', async ({ page }) => {
+  test('reset-password page redirects to login without a sign-in', async ({ page }) => {
     await page.goto('/auth/reset-password')
     await expect(page).toHaveURL('/')
     await expect(page.getByRole('heading', { name: 'LMS Plus' })).toBeVisible()

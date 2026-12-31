@@ -41,7 +41,15 @@ describe('requireAdmin per-request memoization', () => {
     // vi.resetAllMocks() — which resets mock state but cannot see this Map.
     cacheStore.clear()
     mockCreateServerSupabaseClient.mockResolvedValue({
-      auth: { getUser: mockGetUser },
+      auth: {
+        getUser: mockGetUser,
+        getClaims: async () => ({
+          data: {
+            claims: { sub: 'admin-1', role: 'authenticated', amr: [{ method: 'password' }] },
+          },
+          error: null,
+        }),
+      },
       from: mockFrom,
     })
     mockGetUser.mockResolvedValue({ data: { user: { id: 'admin-1' } }, error: null })

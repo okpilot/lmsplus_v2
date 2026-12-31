@@ -217,6 +217,6 @@ describe('startStudy (app-layer integration)', () => {
     // No signInAs — the cookie jar is empty after the per-test reset.
     const result = await startStudy({ subjectId: refs.subjectId, count: 3 })
 
-    expect(result).toEqual({ success: false, error: 'Failed to start study session' })
+    expect(result).toEqual({ success: false, error: 'Not authenticated' })
   })
 })

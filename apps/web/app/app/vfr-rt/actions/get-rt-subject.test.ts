@@ -17,12 +17,18 @@ const {
   mockGetExamEnabledSubjects,
   mockGetCount,
   mockCapture,
+  mockRequireAuthUser,
 } = vi.hoisted(() => ({
+  mockRequireAuthUser: vi.fn(),
   mockCapture: vi.fn(),
   mockFrom: vi.fn(),
   mockGetTopicsWithSubtopics: vi.fn(),
   mockGetExamEnabledSubjects: vi.fn(),
   mockGetCount: vi.fn(),
+}))
+
+vi.mock('@/lib/auth/require-auth-user', () => ({
+  requireAuthUser: () => mockRequireAuthUser(),
 }))
 
 vi.mock('@sentry/nextjs', () => ({ captureException: mockCapture }))
@@ -90,9 +96,25 @@ const TOPIC: TopicWithSubtopics = {
 beforeEach(() => {
   vi.resetAllMocks()
   chainLog.length = 0
+  mockRequireAuthUser.mockResolvedValue({ id: 'u1', email: null })
   mockGetTopicsWithSubtopics.mockResolvedValue([TOPIC])
   mockGetExamEnabledSubjects.mockResolvedValue([])
   mockGetCount.mockResolvedValue(null)
+})
+
+// ---- Sign-in --------------------------------------------------------------
+
+describe('getRtSubjectData — sign-in check', () => {
+  it('sends a signed-out caller to the login page before any read', async () => {
+    mockFrom.mockReturnValue(buildChain({ data: { id: SUBJECT_ID }, error: null }))
+    mockRequireAuthUser.mockImplementation(async () => redirect('/'))
+
+    await expect(getRtSubjectData()).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT'),
+    })
+    expect(mockFrom).not.toHaveBeenCalled()
+    expect(mockGetExamEnabledSubjects).not.toHaveBeenCalled()
+  })
 })
 
 // ---- Happy path -----------------------------------------------------------

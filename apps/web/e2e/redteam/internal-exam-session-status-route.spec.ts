@@ -1,9 +1,9 @@
 /**
  * Red Team Spec: GET /api/internal-exam/session-status route gates (Vectors QE, QF, QG, #1778)
  *
- * QE: the route sits outside the proxy.ts matcher. Anonymous, `__recovery_pending=1`, a consent
+ * QE: the route sits outside the proxy.ts matcher. Anonymous, a sign-in by mailed code, a consent
  * cookie bound to another user, no consent cookie, a missing / malformed / repeated sessionId and a
- * POST. Expected: 401 / 403 / 403 / 403 / 400 / 405, no session state in any body,
+ * POST. Expected: 401 / 401 / 403 / 403 / 400 / 405, no session state in any body,
  * `Cache-Control: private, no-store` on every response.
  * CONTROL: the owner with its own cookies gets 200 `{extraSeconds, ended, now}`.
  *
@@ -27,6 +27,7 @@ import {
   CURRENT_TOS_VERSION,
 } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { signInByCode } from './helpers/code-sign-in'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { seedConsentIfAbsent } from './helpers/seed-consent'
 import { upsertUser } from './helpers/seed-core'
@@ -178,7 +179,7 @@ test.describe('Red Team: session-status route gates (QE, QF, QG)', () => {
     if (errors.length > 0) throw new Error(`session-status afterEach: ${errors.join('; ')}`)
   })
 
-  test('QE: anonymous, recovery-pending, foreign or missing consent, bad query and POST are refused', async ({
+  test('QE: anonymous, mailed-code sign-in, foreign or missing consent, bad query and POST are refused', async ({
     browser,
     playwright,
   }) => {
@@ -196,9 +197,12 @@ test.describe('Red Team: session-status route gates (QE, QF, QG)', () => {
     try {
       await ok(await ctx.request.get(url), EXTRA)
 
-      await setCookie(ctx, '__recovery_pending', '1')
-      await denied(await ctx.request.get(url), 403, 'recovery_pending')
-      await setCookie(ctx, '__recovery_pending', '0')
+      const byCode = await signInByCode(browser, VICTIM)
+      try {
+        await denied(await byCode.request.get(url), 401, 'unauthenticated')
+      } finally {
+        await byCode.close()
+      }
       await ok(await ctx.request.get(url), EXTRA)
 
       await setCookie(ctx, CONSENT_COOKIE, buildConsentCookieValue(PEER.id))

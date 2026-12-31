@@ -30,7 +30,15 @@ function tableOf(source: string) {
 /** A client that keeps each read with its filters and gives one row, marked with that read. */
 function recordingClient(reads: Read[]) {
   return {
-    auth: { getUser: async () => ({ data: { user: { id: USER_ID } }, error: null }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: USER_ID } }, error: null }),
+      getClaims: async () => ({
+        data: {
+          claims: { sub: USER_ID, role: 'authenticated', amr: [{ method: 'password' }] },
+        },
+        error: null,
+      }),
+    },
     rpc: async () => ({ data: [], error: null }),
     from(table: string) {
       const read: Read = { table, filters: [] }

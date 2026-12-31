@@ -11,7 +11,8 @@
  * Defense: step 1 answers every valid email with the same copy; step 2 answers a
  *          wrong code and an unknown email with the same message;
  *          `claimRecoverySlot` caps sends at `MAX_RECOVERY_CODES_PER_HOUR`; the
- *          link-based `/auth/confirm` route no longer exists.
+ *          link-based `/auth/confirm` route and the `/auth/callback` route no
+ *          longer exist.
  *
  * Out of scope: per-account / per-IP verify limiting.
  */
@@ -164,5 +165,12 @@ test.describe('Vector FV — recovery-code enumeration and send throttle', () =>
   test('the removed link-based recovery route returns 404', async ({ page }) => {
     const response = await page.request.get('/auth/confirm?token_hash=x&type=recovery')
     expect(response.status()).toBe(404)
+  })
+
+  test('the removed callback route returns 404 and sets no auth cookie', async ({ page }) => {
+    const response = await page.request.get('/auth/callback?code=x')
+    expect(response.status()).toBe(404)
+    const cookies = await page.context().cookies()
+    expect(cookies.filter(({ name }) => /^sb-.*-auth-token/.test(name))).toEqual([])
   })
 })

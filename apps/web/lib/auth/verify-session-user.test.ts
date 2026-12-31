@@ -25,6 +25,7 @@ const client = {
 const verify = () => verifySessionUser(client)
 
 const USER_ID = '00000000-0000-4000-a000-000000000001'
+const AMR = [{ method: 'password' }]
 
 describe('verifySessionUser', () => {
   beforeEach(() => {
@@ -34,7 +35,7 @@ describe('verifySessionUser', () => {
 
   it('returns the id and email from verified claims', async () => {
     mockGetClaims.mockResolvedValue({
-      data: { claims: { sub: USER_ID, role: 'authenticated', email: 'a@test.local' } },
+      data: { claims: { sub: USER_ID, role: 'authenticated', amr: AMR, email: 'a@test.local' } },
       error: null,
     })
     await expect(verify()).resolves.toEqual({ id: USER_ID, email: 'a@test.local' })
@@ -43,7 +44,7 @@ describe('verifySessionUser', () => {
 
   it('returns null email when the token carries none', async () => {
     mockGetClaims.mockResolvedValue({
-      data: { claims: { sub: USER_ID, role: 'authenticated' } },
+      data: { claims: { sub: USER_ID, role: 'authenticated', amr: AMR } },
       error: null,
     })
     await expect(verify()).resolves.toEqual({ id: USER_ID, email: null })
@@ -58,14 +59,17 @@ describe('verifySessionUser', () => {
   it.each([undefined, 'anon', 'service_role'])(
     'returns null when the token is not a signed-in user session (role %s)',
     async (role) => {
-      mockGetClaims.mockResolvedValue({ data: { claims: { sub: USER_ID, role } }, error: null })
+      mockGetClaims.mockResolvedValue({
+        data: { claims: { sub: USER_ID, role, amr: AMR } },
+        error: null,
+      })
       await expect(verify()).resolves.toBeNull()
     },
   )
 
   it('returns null when the subject claim is missing', async () => {
     mockGetClaims.mockResolvedValue({
-      data: { claims: { role: 'authenticated', email: 'a@test.local' } },
+      data: { claims: { role: 'authenticated', amr: AMR, email: 'a@test.local' } },
       error: null,
     })
     await expect(verify()).resolves.toBeNull()
@@ -73,7 +77,20 @@ describe('verifySessionUser', () => {
 
   it('returns null when the subject claim is an empty string', async () => {
     mockGetClaims.mockResolvedValue({
-      data: { claims: { sub: '', role: 'authenticated' } },
+      data: { claims: { sub: '', role: 'authenticated', amr: AMR } },
+      error: null,
+    })
+    await expect(verify()).resolves.toBeNull()
+    expect(mockGetUser).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a mailed code', [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }]],
+    ['another sign-in method', [{ method: 'magiclink' }]],
+    ['a token that names no sign-in method', undefined],
+  ])('does not count %s as signed in', async (_label, amr) => {
+    mockGetClaims.mockResolvedValue({
+      data: { claims: { sub: USER_ID, role: 'authenticated', amr } },
       error: null,
     })
     await expect(verify()).resolves.toBeNull()
@@ -82,7 +99,7 @@ describe('verifySessionUser', () => {
 
   it('returns null for an anonymous session', async () => {
     mockGetClaims.mockResolvedValue({
-      data: { claims: { sub: USER_ID, role: 'authenticated', is_anonymous: true } },
+      data: { claims: { sub: USER_ID, role: 'authenticated', amr: AMR, is_anonymous: true } },
       error: null,
     })
     await expect(verify()).resolves.toBeNull()
@@ -90,7 +107,7 @@ describe('verifySessionUser', () => {
 
   it('verifies the cookie session by calling getClaims with no arguments', async () => {
     mockGetClaims.mockResolvedValue({
-      data: { claims: { sub: USER_ID, role: 'authenticated' } },
+      data: { claims: { sub: USER_ID, role: 'authenticated', amr: AMR } },
       error: null,
     })
     await verify()
@@ -102,7 +119,7 @@ describe('verifySessionUser', () => {
     const jwks = { keys: [{ kid: 'k1' }] }
     buildJwks.value = jwks
     mockGetClaims.mockResolvedValue({
-      data: { claims: { sub: USER_ID, role: 'authenticated' } },
+      data: { claims: { sub: USER_ID, role: 'authenticated', amr: AMR } },
       error: null,
     })
     await verify()

@@ -1,9 +1,9 @@
 /**
  * Red Team Spec: GET /api/invigilation/attempt-notes route gates (Vectors OZ, PA, #1778)
  *
- * OZ: the route sits outside the proxy.ts matcher. Anonymous, `__recovery_pending=1`, a consent
+ * OZ: the route sits outside the proxy.ts matcher. Anonymous, a sign-in by mailed code, a consent
  * cookie bound to another user, no consent cookie, a malformed / repeated / extra query param and
- * a POST. Expected: 401 / 403 / 403 / 403 / 400 / 405, no note text in any body,
+ * a POST. Expected: 401 / 401 / 403 / 403 / 400 / 405, no note text in any body,
  * `Cache-Control: private, no-store` on every gate response.
  * CONTROL: the invigilator with its own cookies gets 200 and the note.
  *
@@ -27,6 +27,7 @@ import {
 import { insertPassedSession } from '../../lib/integration-support/passed-session'
 import { randomCode } from '../helpers/code-gen'
 import { getAdminClient } from '../helpers/supabase'
+import { signInByCode } from './helpers/code-sign-in'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -225,7 +226,7 @@ test.describe('Red Team: attempt-notes route gates (OZ, PA)', () => {
     if (errors.length > 0) throw new Error(`attempt-notes route afterEach: ${errors.join('; ')}`)
   })
 
-  test('OZ: anonymous, recovery-pending, foreign or missing consent, bad query and POST are refused', async ({
+  test('OZ: anonymous, mailed-code sign-in, foreign or missing consent, bad query and POST are refused', async ({
     browser,
     playwright,
   }) => {
@@ -244,9 +245,12 @@ test.describe('Red Team: attempt-notes route gates (OZ, PA)', () => {
       const control = await okBody(await ctx.request.get(url))
       expect(control.notes.map((n) => n.text)).toEqual([text])
 
-      await setCookie(ctx, '__recovery_pending', '1')
-      await denied(await ctx.request.get(url), 403, 'recovery_pending')
-      await setCookie(ctx, '__recovery_pending', '0')
+      const byCode = await signInByCode(browser, INS_C)
+      try {
+        await denied(await byCode.request.get(url), 401, 'unauthenticated')
+      } finally {
+        await byCode.close()
+      }
       expect((await okBody(await ctx.request.get(url))).notes).toHaveLength(1)
 
       await setCookie(ctx, CONSENT_COOKIE, buildConsentCookieValue(STU.id))

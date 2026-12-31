@@ -10,7 +10,15 @@ const { mockEndDiscovery } = vi.hoisted(() => ({
   mockEndDiscovery: vi.fn(),
 }))
 
+const { mockVerifySessionUser } = vi.hoisted(() => ({
+  mockVerifySessionUser: vi.fn(),
+}))
+
 const mockClient = vi.hoisted(() => ({ rpc: mockRpc }))
+
+vi.mock('@/lib/auth/verify-session-user', () => ({
+  verifySessionUser: mockVerifySessionUser,
+}))
 
 vi.mock('./end-discovery', () => ({
   endDiscovery: (...args: unknown[]) => mockEndDiscovery(...args),
@@ -66,8 +74,24 @@ function started(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mockVerifySessionUser.mockResolvedValue({ id: 'u1', email: null })
   mockRpc.mockResolvedValue(started())
   mockEndDiscovery.mockResolvedValue({ success: true })
+})
+
+// ---- Sign-in --------------------------------------------------------------
+
+describe('startStudy — sign-in check', () => {
+  it.each([
+    ['a valid selection', VALID_INPUT],
+    ['an invalid selection', {}],
+  ])('refuses a signed-out caller with %s before any database call', async (_label, input) => {
+    mockVerifySessionUser.mockResolvedValue(null)
+    const result = await startStudy(input)
+    expect(result).toEqual({ success: false, error: 'Not authenticated' })
+    expect(mockVerifySessionUser).toHaveBeenCalledWith(mockClient)
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
 })
 
 // ---- Validation -----------------------------------------------------------

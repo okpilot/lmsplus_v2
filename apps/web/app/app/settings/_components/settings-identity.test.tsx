@@ -70,7 +70,9 @@ vi.mock('@repo/db/server', () => {
     createServerSupabaseClient: async () => ({
       auth: {
         getClaims: async () => ({
-          data: { claims: { sub: db.userId, role: 'authenticated' } },
+          data: {
+            claims: { sub: db.userId, role: 'authenticated', amr: [{ method: 'password' }] },
+          },
           error: null,
         }),
         getUser: async () => ({ data: { user: { id: db.userId } }, error: null }),

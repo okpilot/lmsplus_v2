@@ -1,6 +1,7 @@
 'use server'
 
 import { createServerSupabaseClient } from '@repo/db/server'
+import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { collectUserData } from '@/lib/gdpr/collect-user-data'
 import { addOwnVoidedAnswers } from '@/lib/gdpr/collect-voided-answers-query'
 import type { GdprExportPayload } from '@/lib/gdpr/types'
@@ -14,7 +15,9 @@ export async function exportMyData(): Promise<ExportResult> {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser()
-  if (authError || !user) return { success: false, error: 'Not authenticated' }
+  if (authError || !user || !(await verifySessionUser(supabase))) {
+    return { success: false, error: 'Not authenticated' }
+  }
 
   try {
     // No partial export: a live internal exam closes the history that the export reads.

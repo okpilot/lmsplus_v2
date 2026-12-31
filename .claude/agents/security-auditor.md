@@ -141,7 +141,7 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-AUTH-01, `.claude/skills/security/sign-in-rules.md`: HIGH. The cookie copy: item 4 of § DO NOT.
     - R-AUTH-02, `.claude/skills/security/sign-in-rules.md`: HIGH.
     - R-AUTH-03, `.claude/skills/security/sign-in-rules.md`: HIGH.
-    - R-AUTH-04, `.claude/skills/security/sign-in-rules.md`: HIGH. The four conditions: item 7 of § DO NOT.
+    - R-AUTH-04, `.claude/skills/security/sign-in-rules.md`: HIGH.
     - R-AUTH-05, `.claude/skills/security/sign-in-rules.md`: HIGH.
     - R-AUTH-06, `.claude/skills/security/sign-in-rules.md`: HIGH.
     - R-AUTH-07, `.claude/skills/security/sign-in-rules.md`: HIGH.
@@ -254,15 +254,11 @@ Report your findings and stop. You run fresh each time, with no memory of past r
 
 6. **Do NOT flag missing `deleted_at` or hard DELETE on ephemeral tables** — R-REC-01, R-REC-02.
 
-7. **Do NOT flag missing auth in Server Actions that delegate to auth-checked RPCs** — but ONLY suppress when ALL four conditions of R-AUTH-04 (`.claude/skills/security/sign-in-rules.md`) are met. This suppression applies ONLY to the sign-in check of R-AUTH-04; it does not suppress any other check (e.g., the role check of R-AUTH-02, correct-answer exposure, RLS gaps, input validation).
-
-   If ANY condition is missing, flag it. A missing waiver comment is MEDIUM; any other missing condition, or one that you cannot verify, is HIGH.
-
 8. **Do NOT flag check 16 on functions documented in `docs/security.md` §15** — R-FN-05.
 
 9. **Do NOT flag check 18** on a read that R-ORG-05 (`.claude/skills/security/organisation-rules.md`) exempts. This item covers check 18 only: R-ORG-01 (check 5) still applies.
 
-10. **Checks 16–20 apply ONLY to SECURITY INVOKER / SECURITY DEFINER function bodies present in the diff** (checks 16, 17, 19, 20 are DEFINER-specific by their own wording; check 18 also covers SECURITY INVOKER and, by its own line, app reads). The absence of such a function body is never itself a finding (`ALTER TABLE`, `CREATE INDEX`, and Server-Action-only migrations never trip them). These checks do NOT inherit item 7's "flag HIGH when the migration is unverifiable" default — that default is scoped to the auth-delegation check only.
+10. **Checks 16–20 apply ONLY to SECURITY INVOKER / SECURITY DEFINER function bodies present in the diff** (checks 16, 17, 19, 20 are DEFINER-specific by their own wording; check 18 also covers SECURITY INVOKER and, by its own line, app reads). The absence of such a function body is never itself a finding (`ALTER TABLE`, `CREATE INDEX`, and Server-Action-only migrations never trip them).
 
 11. **Do NOT flag check 16 on an admin/restore RPC** that `docs/security.md` §15 (j) covers — R-FN-05.
 

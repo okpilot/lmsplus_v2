@@ -8,7 +8,15 @@ const { mockGetUser, mockRpc, mockCollectUserData } = vi.hoisted(() => ({
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
-    auth: { getUser: mockGetUser },
+    auth: {
+      getUser: mockGetUser,
+      getClaims: async () => ({
+        data: {
+          claims: { sub: USER_ID, role: 'authenticated', amr: [{ method: 'password' }] },
+        },
+        error: null,
+      }),
+    },
     rpc: mockRpc,
   }),
 }))

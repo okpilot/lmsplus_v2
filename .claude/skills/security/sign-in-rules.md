@@ -12,7 +12,7 @@ Why: One gate is easy to pass by; a lost cookie signs the user out, and a cached
 Check: existing check: CHK-TEST-05 (job `unit-tests`, `.github/workflows/ci.yml`) fails when a shard of the job `unit-shard` fails, and the shards run `apps/web/scripts/code-rules/configuration.test.ts`: the test fails when the `matcher` of the gate has no entry `'/app/:path*'`. Not covered: what the gate does with a request that it matches. Tests: `apps/web/scripts/code-rules/configuration.test.ts`, `apps/web/proxy.test.ts`; `proxy-forged-access-token.spec.ts`, `proxy-build-jwks-alg-confusion.spec.ts`, `token-refresh-anti-cache.spec.ts` in `apps/web/e2e/redteam/`.
 Derive: `sed -n '/matcher/,/]/p' apps/web/proxy.ts`
 Sources: https://nextjs.org/docs/app/guides/authentication (Proxy "should not be your only line of defense in protecting your data"); https://supabase.com/docs/guides/auth/server-side/creating-a-client ("copy the cookies and the cache headers onto it first"); Decision 133
-- The gate has four more first checks: password reset pending, consent, running exam, and a signed-in user on the start page.
+- The gate has three more first checks: consent, running exam, and a signed-in user on the start page.
 - The running-exam check asks the database for the exam only. An error or a timeout lets the page open (Decision 338).
 - The start page gets one extra value: the requested address, checked by R-AUTH-05.
 - API reads are outside the gate and check for themselves (R-ENTRY-01).
@@ -33,44 +33,35 @@ Sources: https://nextjs.org/docs/app/guides/authentication (layouts "don't re-re
 - Both checks are remembered for one page render only. A server endpoint never relies on that.
 
 ### R-AUTH-03 Verify identity from signed claims
-Rule: Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.
+Rule: Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. Only a sign-in with a password counts as signed in. A sign-in by a mailed code or link opens only the page "Set a new password". A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.
 Why: The browser holds the session cookie, so an unverified value can be forged.
 Check: existing check: CHK-TEST-05 (job `unit-tests`, `.github/workflows/ci.yml`) fails when a shard of the job `unit-shard` fails, and the shards run `apps/web/scripts/code-rules/endpoints.test.ts`: the test fails when a call of `auth.getSession` or `auth.getUser` of a Supabase client in `apps/web` is not on its list of files, with the number of calls for each file. Not covered: tests, `apps/web/scripts`, `apps/web/e2e`, and folders named `test-support` or `integration-support`; `packages/db`; a client with a cast type; a method that is taken out of its object before the call; a call that the types do not resolve; the target of a redirect of a gate (last sentence of the rule). Tests: `apps/web/lib/auth/verify-session-user.test.ts`; `proxy-forged-access-token.spec.ts`, `server-action-deactivated-student-claims.spec.ts` in `apps/web/e2e/redteam/`.
 Derive: `git grep -n "auth.getUser(" -- apps/web ':!*.test.*' ':!apps/web/e2e/*'`
 Sources: https://supabase.com/docs/guides/auth/server-side/creating-a-client ("Never trust `supabase.auth.getSession()` inside server code"; "`getClaims()` verifies the token's signature on every call"); https://supabase.com/docs/reference/javascript/auth-getclaims ("Extracts the JWT claims present in the access token by first verifying the JWT"); Decisions 128, 129, 132, 136 and 153
 - Use `verifySessionUser()`, or `getSessionUser()` in render code.
-- These steps ask the sign-in service with `getUser()`: password reset, password change, data export, the sign-in return routes `/auth/callback` and `/auth/login-complete`, and the admin check. In the browser: the check after a failed quiz save (`classify-failure.ts`).
-- The two password forms behind a gate redirect use a stronger check. The reset form asks the sign-in service. The set-password form takes the user from its own one-time link check (`verifyOtp`).
+- These steps ask the sign-in service with `getUser()`: password reset, password change, data export, the sign-in return route `/auth/login-complete`, and the admin check. In the browser: the check after a failed quiz save (`classify-failure.ts`).
+- Two password forms use a stronger check. The reset form asks the sign-in service. The set-password form takes the user from its own one-time link check (`verifyOtp`).
 - The database refuses the token of an ended sign-in and of a deactivated person at the next request (`api_guard.check_request`). A change of `users.deleted_at` ends the sign-ins of the person (`trg_users_end_sign_ins`). Known limit (Decision 136): a withdrawn signing key is trusted until the next release.
 - Review: flag `auth.getSession()` as identity in server code, and `auth.getUser()` in a step that the list above does not name.
 - Review: only the two password forms above may use a stronger identity check than the gate. A weaker check is always a finding.
 
 ### R-AUTH-04 Server endpoints check the sign-in before work
-Rule: Every server endpoint checks the sign-in before any read or write, itself or in the first helper that it calls. It may leave the check to its database function only under the four conditions below. An endpoint that a signed-out person needs is on the list of the Check. A file of server actions starts with the server directive.
+Rule: Every server endpoint checks the sign-in before any read or write, itself or in the first helper that it calls. An endpoint that a signed-out person needs is on the list of the Check. A file of server actions starts with the server directive.
 Why: Anyone on the internet can call a server endpoint directly.
-Check: new check: every exported function in a `'use server'` file reaches a sign-in check before the first `.from(` or `.rpc(`, or is on the list (#2306). The list for signed-out people: `requestRecoveryCode`, `verifyRecoveryCode`, `setPasswordFromLink`, `/auth/callback`, `/auth/reset-password/done` (it only clears a cookie), `/api/version` (no user data). Tests: the unit tests beside the actions; `apps/web/lib/auth/guard-route-request.test.ts`. `apps/web/e2e/redteam/server-action-unauthenticated.spec.ts` calls the database only.
+Check: new check: every exported function in a `'use server'` file reaches a sign-in check before the first `.from(` or `.rpc(`, or is on the list (#2306). The list for signed-out people: `requestRecoveryCode`, `verifyRecoveryCode`, `setPasswordFromLink`, `/api/version` (no user data). Tests: the unit tests beside the actions; `apps/web/lib/auth/guard-route-request.test.ts`. `apps/web/e2e/redteam/server-action-unauthenticated.spec.ts` calls the database only.
 Derive: `git grep -lE "^'use server'" -- apps/web`
 Sources: https://nextjs.org/docs/app/guides/data-security ("treat Server Actions as reachable via direct POST requests and verify authentication and authorization inside each one"); https://nextjs.org/docs/app/guides/authentication ("verify if the user is allowed to access the Route Handler"); https://react.dev/reference/rsc/use-server (the directive is "at the very beginning")
-- A server action may leave the check to its database function only when all four conditions are true:
-  1. The action checks its input with a schema before the call.
-  2. The function is a definer function that refuses a caller with no sign-in, or a caller-rights wrapper (R-FN-02) whose private definer function does.
-  3. The answer holds no personal data, no answer key, no admin-only field and no data of another student.
-  4. A comment in the action says why this is safe.
 - The first helper that the action calls may make the check. Examples: `requireAuthUser()`, `requireAdmin()`.
-- Example of the comment: `// Delegated auth: Zod-validated input, RPC has SECURITY DEFINER + auth.uid(), non-sensitive response`.
-- Review: read the function in the diff or in `supabase/migrations/` for conditions 2 and 3. A condition that you cannot verify is not met.
 
 ### R-AUTH-05 Protect the sign-in return path
-Rule: The sign-in callback and the set-password step check the account before they send the user into the app. If that check fails after a sign-in session exists, they sign the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.
+Rule: The set-password step checks the account before it sends the user into the app. If that check fails after a sign-in session exists, it signs the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.
 Why: A half-finished sign-in must not leave a working session, and an open redirect helps phishing.
-Check: not mechanisable: the order of the checks is judgement. Tests: `apps/web/app/auth/callback/route.test.ts`, `apps/web/lib/auth/safe-next-path.test.ts`; `open-redirect-next.spec.ts`, `pkce-state.spec.ts`, `set-password-link-session.spec.ts` in `apps/web/e2e/redteam/`.
-Derive: `git grep -n "safeNextPath(\|ALLOWED_NEXT_PATHS" -- apps/web ':!*.test.*' ':!apps/web/e2e/*'`
+Check: not mechanisable: the order of the checks is judgement. Tests: `apps/web/lib/auth/safe-next-path.test.ts`; `open-redirect-next.spec.ts`, `set-password-link-session.spec.ts` in `apps/web/e2e/redteam/`.
+Derive: `git grep -n "safeNextPath(" -- apps/web ':!*.test.*' ':!apps/web/e2e/*'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html ("For local return URLs, use a framework helper that rejects non-local destinations"); Decisions 16, 90, 132 and 153
-- There are two allow-lists. `safeNextPath()` accepts only paths under `/app`. `/auth/callback` accepts only `/auth/reset-password`.
+- `safeNextPath()` accepts only paths under `/app`.
 - A fixed address in the code needs no check and is not an open redirect.
-- In `/auth/callback`, all account checks stand before the first redirect of a branch. A new branch goes below them.
 - After a sign-in with a password, the next app page does the account check. It signs out a user with no live account (Decision 153).
-- `/auth/callback` calls `exchangeCodeForSession` before any database access.
 
 ### R-AUTH-06 Password policy
 Rule: Every place that sets a password applies the same minimum length. New: the minimum is 8 characters, and a leaked password is refused. Opening a set-password link changes nothing; only the form submit uses it. A password reset gives one answer for known and unknown e-mail addresses, and its code step never answers sooner than a fixed minimum time.

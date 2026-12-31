@@ -7,18 +7,21 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET } from './route'
 
-const { mockGetUser, mockRpcHelper, mockCheckConsent, mockFrom, mockSignOut } = vi.hoisted(() => ({
-  mockGetUser: vi.fn(),
-  mockRpcHelper: vi.fn(),
-  mockCheckConsent: vi.fn(),
-  mockFrom: vi.fn(),
-  mockSignOut: vi.fn(),
-}))
+const { mockGetUser, mockGetClaims, mockRpcHelper, mockCheckConsent, mockFrom, mockSignOut } =
+  vi.hoisted(() => ({
+    mockGetUser: vi.fn(),
+    mockGetClaims: vi.fn(),
+    mockRpcHelper: vi.fn(),
+    mockCheckConsent: vi.fn(),
+    mockFrom: vi.fn(),
+    mockSignOut: vi.fn(),
+  }))
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
     auth: {
       getUser: mockGetUser,
+      getClaims: mockGetClaims,
       signOut: mockSignOut,
     },
     from: mockFrom,
@@ -43,9 +46,17 @@ function makeRequest(url: string) {
   return new NextRequest(url)
 }
 
+function signedInBy(method: 'otp' | 'password') {
+  mockGetClaims.mockResolvedValue({
+    data: { claims: { sub: 'user-1', role: 'authenticated', amr: [{ method }] } },
+    error: null,
+  })
+}
+
 describe('GET /auth/login-complete', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    signedInBy('password')
   })
 
   afterEach(() => {
@@ -95,6 +106,20 @@ describe('GET /auth/login-complete', () => {
       ['[login-complete] getUser failed:', logged, error.status],
     ])
     consoleSpy.mockRestore()
+  })
+
+  it('redirects a sign-in by mailed code to login, with no login record and no consent cookie', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-1' } } })
+    signedInBy('otp')
+    mockRpcHelper.mockResolvedValue({ data: null, error: null })
+    mockCheckConsent.mockResolvedValue('satisfied')
+
+    const response = await GET(makeRequest('http://localhost:3000/auth/login-complete'))
+
+    const location = new URL(response.headers.get('location') ?? '')
+    expect(location.pathname).toBe('/')
+    expect(mockRpcHelper).not.toHaveBeenCalled()
+    expect(response.headers.get('set-cookie') ?? '').not.toContain('__consent_u=v1')
   })
 
   it('redirects to /app/dashboard when consent is satisfied', async () => {

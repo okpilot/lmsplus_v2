@@ -96,7 +96,12 @@ vi.mock('@repo/db/server', () => {
     for (const method of ['select', 'eq', 'is', 'returns']) builder[method] = () => builder
     return builder
   }
-  const claims = () => ({ sub: 'u1', email: 'ada@example.com', role: 'authenticated' })
+  const claims = () => ({
+    sub: 'u1',
+    email: 'ada@example.com',
+    role: 'authenticated',
+    amr: [{ method: 'password' }],
+  })
   return {
     createServerSupabaseClient: async () => ({
       auth: {

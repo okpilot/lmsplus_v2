@@ -26,7 +26,6 @@ export async function guardRouteRequest(
 ): Promise<Guard> {
   const user = await verifySessionUser(supabase)
   if (!user) return deny(401, 'unauthenticated')
-  if (cookieStore.get('__recovery_pending')?.value === '1') return deny(403, 'recovery_pending')
   const consent = cookieStore.get(CONSENT_COOKIE)?.value
   const accepted =
     consent === buildConsentCookieValue(user.id) ||

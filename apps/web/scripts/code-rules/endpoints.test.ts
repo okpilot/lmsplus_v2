@@ -113,7 +113,6 @@ const IDENTITY_CALLS = [
   'apps/web/app/app/quiz/session/_utils/classify-failure.ts getUser',
   'apps/web/app/app/settings/gdpr-actions.ts getUser',
   'apps/web/app/app/settings/password-actions.ts getUser',
-  'apps/web/app/auth/callback/route.ts getUser',
   'apps/web/app/auth/login-complete/route.ts getUser',
   'apps/web/app/auth/reset-password/actions.ts getUser',
   'apps/web/lib/auth/require-admin.ts getUser',

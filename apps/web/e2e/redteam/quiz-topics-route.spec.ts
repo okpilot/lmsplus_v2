@@ -1,9 +1,9 @@
 /**
  * Red Team Spec: GET /api/quiz/topics route gates (Vectors RW, RX, RY, RZ, SA, #1981)
  *
- * RW: the route sits outside the proxy.ts matcher. Anonymous, `__recovery_pending=1`, a consent
+ * RW: the route sits outside the proxy.ts matcher. Anonymous, a sign-in by mailed code, a consent
  * cookie bound to another user, no consent cookie, a missing / malformed / repeated / extra query
- * param and a POST. Expected: 401 / 403 / 403 / 403 / 400 / 405, `private, no-store` on each denial.
+ * param and a POST. Expected: 401 / 401 / 403 / 403 / 400 / 405, `private, no-store` on each denial.
  * RX: a student whose enrolment is removed after login. Expected: the body of a random uuid.
  * RY: a student soft-deleted after login, JWT and consent cookie not expired. Expected: 401.
  * RZ: a student in a live internal exam. Expected: no topics.
@@ -19,6 +19,7 @@ import { enrolStudent } from '@repo/db/enrol-students'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { signInByCode } from './helpers/code-sign-in'
 import { seedConsentIfAbsent } from './helpers/seed-consent'
 import { getEgmontOrgId, getOrCreateOtherOrg, upsertUser } from './helpers/seed-core'
 import { pickSubjectWithQuestions } from './helpers/seed-quiz'
@@ -178,7 +179,7 @@ test.describe('Red Team: quiz topics route gates (RW, RX, RY, RZ, SA)', () => {
     if (errors.length > 0) throw new Error(`quiz-topics afterEach: ${errors.join('; ')}`)
   })
 
-  test('RW: anonymous, recovery-pending, foreign or missing consent, bad query and POST are refused', async ({
+  test('RW: anonymous, mailed-code sign-in, foreign or missing consent, bad query and POST are refused', async ({
     browser,
     playwright,
   }) => {
@@ -188,9 +189,12 @@ test.describe('Red Team: quiz topics route gates (RW, RX, RY, RZ, SA)', () => {
       await denied(await anon.get(url), 401, 'unauthenticated')
       await expectTopicsVisible(ctx)
 
-      await setCookie(ctx, '__recovery_pending', '1')
-      await denied(await ctx.request.get(url), 403, 'recovery_pending')
-      await setCookie(ctx, '__recovery_pending', '0')
+      const byCode = await signInByCode(browser, STUDENT)
+      try {
+        await denied(await byCode.request.get(url), 401, 'unauthenticated')
+      } finally {
+        await byCode.close()
+      }
       await expectTopicsVisible(ctx)
 
       await setCookie(ctx, CONSENT_COOKIE, buildConsentCookieValue(OUTSIDER.id))

@@ -1,9 +1,9 @@
 /**
  * Red Team Spec: GET /api/quiz/session-answer route gates (Vectors SB, SC, SD, SE, #2198)
  *
- * SB: the route sits outside the proxy.ts matcher. Anonymous, `__recovery_pending=1`, a consent
+ * SB: the route sits outside the proxy.ts matcher. Anonymous, a sign-in by mailed code, a consent
  * cookie bound to another user, no consent cookie, a missing / malformed / repeated sessionId or
- * questionId and a POST. Expected: 401 / 403 / 403 / 403 / 400 / 405, no answer in any body,
+ * questionId and a POST. Expected: 401 / 401 / 403 / 403 / 400 / 405, no answer in any body,
  * `private, no-store` on every response. CONTROL: the owner gets 200 with the stored answer.
  * SC: a peer student and the same-org admin call the route with the owner's session id.
  * Expected: 404 `not_found`, the body of a random uuid. CONTROL: the owner gets 200.
@@ -25,6 +25,7 @@ import {
   CURRENT_TOS_VERSION,
 } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { signInByCode } from './helpers/code-sign-in'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { seedConsentIfAbsent } from './helpers/seed-consent'
 import { upsertUser } from './helpers/seed-core'
@@ -204,7 +205,7 @@ test.describe('Red Team: session-answer route gates (SB, SC, SD, SE)', () => {
     if (errors.length > 0) throw new Error(`session-answer afterEach: ${errors.join('; ')}`)
   })
 
-  test('SB: anonymous, recovery-pending, foreign or missing consent, bad query and POST are refused', async ({
+  test('SB: anonymous, mailed-code sign-in, foreign or missing consent, bad query and POST are refused', async ({
     browser,
     playwright,
   }) => {
@@ -224,9 +225,12 @@ test.describe('Red Team: session-answer route gates (SB, SC, SD, SE)', () => {
     try {
       expect(await body(await ctx.request.get(good), 200)).toEqual(owned)
 
-      await setCookie(ctx, '__recovery_pending', '1')
-      await denied(await ctx.request.get(good), 403, 'recovery_pending')
-      await setCookie(ctx, '__recovery_pending', '0')
+      const byCode = await signInByCode(browser, OWNER)
+      try {
+        await denied(await byCode.request.get(good), 401, 'unauthenticated')
+      } finally {
+        await byCode.close()
+      }
       expect(await body(await ctx.request.get(good), 200)).toEqual(owned)
 
       await setCookie(ctx, CONSENT_COOKIE, buildConsentCookieValue(PEER.id))

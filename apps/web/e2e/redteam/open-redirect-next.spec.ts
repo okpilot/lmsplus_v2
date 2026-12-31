@@ -16,10 +16,6 @@
  *          `/app` (`/app/../...`), and a non-http(s) scheme (`javascript:`, whose
  *          `URL.origin` is the string `"null"`). A rejected value falls back to
  *          `/app/dashboard`.
- *
- *          Different attack surface from Vector X (`pkce-state.spec.ts`), which
- *          covers `/auth/callback`'s own `next` param via `ALLOWED_NEXT_PATHS` —
- *          disjoint code path, disjoint allowlist.
  */
 
 import { expect, test } from '@playwright/test'

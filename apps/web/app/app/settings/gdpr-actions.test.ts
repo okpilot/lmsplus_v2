@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
-const { mockGetUser, mockFrom, mockRpc, mockCollectUserData } = vi.hoisted(() => ({
+const { mockGetUser, mockGetClaims, mockFrom, mockRpc, mockCollectUserData } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
+  mockGetClaims: vi.fn(),
   mockFrom: vi.fn(),
   mockRpc: vi.fn(),
   mockCollectUserData: vi.fn(),
@@ -11,7 +12,7 @@ const { mockGetUser, mockFrom, mockRpc, mockCollectUserData } = vi.hoisted(() =>
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
-    auth: { getUser: mockGetUser },
+    auth: { getUser: mockGetUser, getClaims: mockGetClaims },
     from: mockFrom,
     rpc: mockRpc,
   }),
@@ -56,11 +57,19 @@ function mockAuthenticatedUser() {
   })
 }
 
+function signedInBy(method: 'otp' | 'password') {
+  mockGetClaims.mockResolvedValue({
+    data: { claims: { sub: USER_ID, role: 'authenticated', amr: [{ method }] } },
+    error: null,
+  })
+}
+
 // ---- Tests ----------------------------------------------------------------
 
 beforeEach(() => {
   vi.resetAllMocks()
   mockRpc.mockResolvedValue({ data: [], error: null })
+  signedInBy('password')
 })
 
 describe('exportMyData', () => {
@@ -86,6 +95,20 @@ describe('exportMyData', () => {
       expect(result.success).toBe(false)
       if (result.success) return
       expect(result.error).toBe('Not authenticated')
+    })
+  })
+
+  describe('sign-in by mailed code', () => {
+    it('refuses the export and reads no data', async () => {
+      mockAuthenticatedUser()
+      signedInBy('otp')
+      mockCollectUserData.mockResolvedValue(MOCK_EXPORT_PAYLOAD)
+
+      const result = await exportMyData()
+
+      expect(result).toEqual({ success: false, error: 'Not authenticated' })
+      expect(mockCollectUserData).not.toHaveBeenCalled()
+      expect(mockRpc).not.toHaveBeenCalled()
     })
   })
 
