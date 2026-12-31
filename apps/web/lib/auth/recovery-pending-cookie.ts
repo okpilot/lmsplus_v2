@@ -15,7 +15,7 @@ export async function setRecoveryPendingCookie(): Promise<void> {
   })
 }
 
-/** Lifts the `/auth/reset-password` pin once the new password is saved. */
+/** Lifts the `/auth/reset-password` pin. */
 export async function clearRecoveryPendingCookie(): Promise<void> {
   const cookieStore = await cookies()
   cookieStore.delete('__recovery_pending')
