@@ -9,7 +9,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  -- A deactivated person gets the event too. A person with no `users` row gets none.
+  -- A deactivated person gets the event too (`docs/security.md` §15 (o)). A person with no `users` row gets none.
   INSERT INTO audit_events
     (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
   SELECT u.organization_id, u.id, u.role, 'user.password_changed', 'user', u.id, '{}'::jsonb

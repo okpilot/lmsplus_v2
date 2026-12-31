@@ -9,9 +9,10 @@ type RecordOwnPasswordSetOpts = {
 }
 
 /**
- * After a successful self `updateUser({ password })`: audits the change with
- * the caller's own session and clears the "own password not set" marker,
- * concurrently. Both are best-effort — the password is already changed.
+ * After a successful self `updateUser({ password })`. The database writes the event with the
+ * password (Decision 431). The `user.password_changed` call here uses the caller's own session,
+ * stores nothing and stays until a later release. This also clears the "own password not set"
+ * marker, concurrently. Both are best-effort: the password is already changed.
  */
 export async function recordOwnPasswordSet(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
