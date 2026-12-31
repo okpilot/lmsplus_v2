@@ -48,6 +48,8 @@
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
         "exits 1 on a large diff when the security path list is unreadable or empty",
         "exits 1 when adding the other files of securityPaths to a large diff fails",
+        "exits 1 and names the test files when reading them for a large diff fails",
+        "exits 1 when listing the changed files of a cut ref fails",
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
         "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
         "exits 1 and never calls the auditor when reading the pushed commit history fails",
@@ -67,8 +69,7 @@
         "exits 1 with \"push scope\" when origin/master is absent",
         "exits 1 with \"push scope\" when the pushed sha is not a commit",
         "exits 1 without calling the auditor when one stdin line among good ones is unparseable",
-        "exits 1 and names pre-push when stdin is a terminal",
-        "exits 1 when listing the changed files of a cut ref fails"
+        "exits 1 and names pre-push when stdin is a terminal"
       ],
       "note": "Shadows the `exit` builtin with a function that always exits 0 — every blocking exit in the script, whichever of the four routes reaches it (the terminal BLOCKED exit, fail_closed_no_llm_output, and the two fallback-scan branches), is defeated at once. Chosen over patching only the terminal exit because the guard has multiple independent fail-closed exits (Decision 79) and this is the one mutation that represents 'the guard never blocks', matching what code-reviewer's controls.test.mjs requires every CONTROL: red test in a suite to link to under a single `<base>-always-passes` id. Shadowing `exit` neutralises every blocking exit, so it reddens EVERY test asserting a non-zero status — including every diff-fail and refs-suite blocking test."
     },
@@ -82,13 +83,24 @@
         "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
         "shows the LLM a secret line a local textconv driver would hide on the upstream diff",
         "shows the LLM a migration secret a local textconv driver would hide on the filtered diff",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
         "approves the push when the security audit returns a clean APPROVED verdict",
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
         "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
-        "shows the LLM a changed server action file of a large diff, without its test file",
+        "shows the LLM a changed server action file of a large diff, its test file last",
         "keeps a migration in full when a big server action file fills a large diff",
+        "shows every kind of test file after the production files of a large diff",
+        "cuts a big test file and keeps the production files of a large diff whole",
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "shows a migration once when a large diff also has a server action file",
         "a copy of the hook with a readable path list audits a large diff",
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "names a file that two cut refs change in the list of each ref",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -138,15 +150,7 @@
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
-        "passes exactly the locked argument list to the claude CLI",
-        "shows the LLM a server action file when the stat alone is longer than the cap",
-        "notes the cut of a server action file longer than the cap when no other path is selected",
-        "shows a migration once when a large diff also has a server action file",
-        "names the changed files of a cut ref, the security files first",
-        "lists 500 names of a cut ref and counts the other names",
-        "replaces the control characters of a name in the list of a cut ref",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff",
-        "names a file that two cut refs change in the list of each ref"
+        "passes exactly the locked argument list to the claude CLI"
       ],
       "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens every refs-suite test that requires exit 0 on an approving shim."
     },
@@ -498,6 +502,7 @@
         "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
         "shows the LLM a secret line a local textconv driver would hide on the upstream diff",
         "shows the LLM a migration secret a local textconv driver would hide on the filtered diff",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
         "blocks the push when the security audit returns a BLOCKED verdict",
@@ -524,11 +529,23 @@
         "exits 0 when the diff succeeds and is empty",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
-        "shows the LLM a changed server action file of a large diff, without its test file",
+        "shows the LLM a changed server action file of a large diff, its test file last",
         "keeps a migration in full when a big server action file fills a large diff",
+        "shows every kind of test file after the production files of a large diff",
+        "cuts a big test file and keeps the production files of a large diff whole",
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "shows a migration once when a large diff also has a server action file",
         "a copy of the hook with a readable path list audits a large diff",
         "exits 1 on a large diff when the security path list is unreadable or empty",
         "exits 1 when adding the other files of securityPaths to a large diff fails",
+        "exits 1 and names the test files when reading them for a large diff fails",
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "names a file that two cut refs change in the list of each ref",
+        "exits 1 when listing the changed files of a cut ref fails",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -585,16 +602,7 @@
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
-        "passes exactly the locked argument list to the claude CLI",
-        "shows the LLM a server action file when the stat alone is longer than the cap",
-        "notes the cut of a server action file longer than the cap when no other path is selected",
-        "shows a migration once when a large diff also has a server action file",
-        "names the changed files of a cut ref, the security files first",
-        "lists 500 names of a cut ref and counts the other names",
-        "replaces the control characters of a name in the list of a cut ref",
-        "exits 1 when listing the changed files of a cut ref fails",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff",
-        "names a file that two cut refs change in the list of each ref"
+        "passes exactly the locked argument list to the claude CLI"
       ],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
@@ -664,6 +672,7 @@
         "exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-source",
         "shows the LLM a secret line a local textconv driver would hide on the upstream diff",
         "shows the LLM a migration secret a local textconv driver would hide on the filtered diff",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
         "blocks the push when the security audit returns a BLOCKED verdict",
@@ -693,10 +702,23 @@
         "exits 1 when the diff stat fails",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
-        "shows the LLM a changed server action file of a large diff, without its test file",
+        "shows the LLM a changed server action file of a large diff, its test file last",
         "keeps a migration in full when a big server action file fills a large diff",
+        "shows every kind of test file after the production files of a large diff",
+        "cuts a big test file and keeps the production files of a large diff whole",
+        "shows the stat, then the test file, when a large diff has no production security file",
+        "shows the LLM a server action file when the stat alone is longer than the cap",
+        "notes the cut of a server action file longer than the cap when no other path is selected",
+        "shows a migration once when a large diff also has a server action file",
+        "a copy of the hook with a readable path list audits a large diff",
         "exits 1 on a large diff when the security path list is unreadable or empty",
         "exits 1 when adding the other files of securityPaths to a large diff fails",
+        "exits 1 and names the test files when reading them for a large diff fails",
+        "names the changed files of a cut ref, the security files first",
+        "lists 500 names of a cut ref and counts the other names",
+        "replaces the control characters of a name in the list of a cut ref",
+        "names a file that two cut refs change in the list of each ref",
+        "exits 1 when listing the changed files of a cut ref fails",
         "shows the LLM the path and line of a key added in one pushed commit and removed in the next",
         "does not list a key line in the history section when the net diff still adds it",
         "shows a removed file key line when the same line is still present in another file of the net diff",
@@ -766,17 +788,7 @@
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
-        "passes exactly the locked argument list to the claude CLI",
-        "shows the LLM a server action file when the stat alone is longer than the cap",
-        "notes the cut of a server action file longer than the cap when no other path is selected",
-        "shows a migration once when a large diff also has a server action file",
-        "names the changed files of a cut ref, the security files first",
-        "lists 500 names of a cut ref and counts the other names",
-        "replaces the control characters of a name in the list of a cut ref",
-        "exits 1 when listing the changed files of a cut ref fails",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff",
-        "names a file that two cut refs change in the list of each ref",
-        "a copy of the hook with a readable path list audits a large diff"
+        "passes exactly the locked argument list to the claude CLI"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     },
@@ -793,7 +805,8 @@
       "replace": "      PART=\"\"\n",
       "expectRed": [
         "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
-        "shows the LLM a changed server action file of a large diff, without its test file",
+        "shows the LLM a changed server action file of a large diff, its test file last",
+        "shows the stat, then the test file, when a large diff has no production security file",
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "truncates the stat of an over-cap ref with no security path to its share of the cap",
@@ -1178,17 +1191,19 @@
       "find": "    WHAT=\"\"\n",
       "replace": "    WHAT=\"\"\n    ADDED=\"\"\n",
       "expectRed": [
-        "shows the LLM a changed server action file of a large diff, without its test file",
+        "shows the LLM a server action line a local textconv driver would hide on a large diff",
+        "shows the LLM a changed server action file of a large diff, its test file last",
         "keeps a migration in full when a big server action file fills a large diff",
+        "shows every kind of test file after the production files of a large diff",
+        "cuts a big test file and keeps the production files of a large diff whole",
         "shows the LLM a server action file when the stat alone is longer than the cap",
         "notes the cut of a server action file longer than the cap when no other path is selected",
+        "a copy of the hook with a readable path list audits a large diff",
         "names the changed files of a cut ref, the security files first",
         "lists 500 names of a cut ref and counts the other names",
         "replaces the control characters of a name in the list of a cut ref",
-        "exits 1 when listing the changed files of a cut ref fails",
-        "shows the LLM a server action line a local textconv driver would hide on a large diff",
         "names a file that two cut refs change in the list of each ref",
-        "a copy of the hook with a readable path list audits a large diff"
+        "exits 1 when listing the changed files of a cut ref fails"
       ],
       "note": "A large diff no longer shows the other files of securityPaths."
     },
@@ -1196,7 +1211,10 @@
       "id": "run-security-auditor-added-files-first",
       "find": "      PART=\"$PART\n$ADDED\"\n",
       "replace": "      PART=\"$ADDED\n$PART\"\n",
-      "expectRed": ["keeps a migration in full when a big server action file fills a large diff"],
+      "expectRed": [
+        "keeps a migration in full when a big server action file fills a large diff",
+        "shows every kind of test file after the production files of a large diff"
+      ],
       "note": "The added files come first, so the cut drops the migration."
     },
     {
@@ -1218,7 +1236,7 @@
       "find": "if [ -z \"$PART\" ]; then\n      STAT_RC=0",
       "replace": "if [ -z \"$PART$ADDED\" ]; then\n      STAT_RC=0",
       "expectRed": [
-        "shows the LLM a changed server action file of a large diff, without its test file",
+        "shows the LLM a changed server action file of a large diff, its test file last",
         "notes the cut of a server action file longer than the cap when no other path is selected"
       ],
       "note": "The added files replace the stat of the pushed files."
@@ -1394,7 +1412,11 @@
       "id": "run-security-auditor-glob-proxy",
       "find": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
       "replace": "    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**'\n    '**/middleware.*'  '**/actions.*' '**/route.ts'\n    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'\n    '**/*.sql' '**/fsrs.*'\n",
-      "expectRed": ["shows a migration once when a large diff also has a server action file"],
+      "expectRed": [
+        "shows every kind of test file after the production files of a large diff",
+        "cuts a big test file and keeps the production files of a large diff whole",
+        "shows a migration once when a large diff also has a server action file"
+      ],
       "note": "A large diff no longer selects `**/proxy.*`."
     },
     {
@@ -1479,7 +1501,7 @@
       "find": "  ADDED_SPEC=()\n",
       "replace": "",
       "expectRed": [
-        "shows the LLM a changed server action file of a large diff, without its test file"
+        "shows the LLM a changed server action file of a large diff, its test file last"
       ],
       "note": "An ADDED_SPEC of the environment adds its pathspec."
     },
@@ -1501,7 +1523,10 @@
       "id": "run-security-auditor-path-list-not-glob",
       "find": "(\":(glob)$p\")",
       "replace": "(\"$p\")",
-      "expectRed": ["a copy of the hook with a readable path list audits a large diff"],
+      "expectRed": [
+        "a copy of the hook with a readable path list audits a large diff",
+        "exits 1 when adding the other files of securityPaths to a large diff fails"
+      ],
       "note": "The path list entries are not glob pathspecs."
     },
     {
