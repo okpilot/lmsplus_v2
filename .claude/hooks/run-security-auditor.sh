@@ -204,6 +204,7 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
     '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'
     '**/*.sql' '**/fsrs.*'
   )
+  TEST_RE='\.(test|spec|testkit)\.[cm]?[jt]sx?$|\.mutations\.json$'
   # The files that only securityPaths selects: its globs, minus PRESENT_PATHS, minus test files.
   LIST_RC=0
   SEC_PATHS=$(node -e '
@@ -221,9 +222,24 @@ process.stdout.write(list.join("\n"))
   NAMES_FILE=$(mktemp)
   for i in "${!RANGES[@]}"; do
     r="${RANGES[$i]}"
+    # The test code of PRESENT_PATHS, by literal name: a glob would also match a .sql file or a folder.
+    TEST_NAMES_RC=0
+    git diff --no-color --name-only --no-renames -z "$r" -- "${PRESENT_PATHS[@]}" \
+      >"$NAMES_FILE" 2>/dev/null || TEST_NAMES_RC=$?
+    if [ "$TEST_NAMES_RC" -ne 0 ]; then
+      echo "[security-auditor] listing the test files of '$r' failed (exit $TEST_NAMES_RC) — BLOCKING." >&2
+      exit 1
+    fi
+    PART_SPEC=("${PRESENT_PATHS[@]}")
+    TESTS_SPEC=()
+    while IFS= read -r -d '' p; do
+      [[ "$p" =~ $TEST_RE ]] || continue
+      PART_SPEC+=(":(exclude,literal)$p")
+      TESTS_SPEC+=(":(literal)$p")
+    done <"$NAMES_FILE"
     FILTER_RC=0
     PART=$(git diff "${DIFF_FLAGS[@]}" "$r" -- \
-      "${PRESENT_PATHS[@]}" 2>/dev/null) || FILTER_RC=$?
+      "${PART_SPEC[@]}" 2>/dev/null) || FILTER_RC=$?
     if [ "$FILTER_RC" -ne 0 ]; then
       echo "[security-auditor] filtering '$r' to security-sensitive files failed (exit $FILTER_RC) — BLOCKING." >&2
       exit 1
@@ -234,8 +250,18 @@ process.stdout.write(list.join("\n"))
       echo "[security-auditor] adding the other files of securityPaths of '$r' failed (exit $ADDED_RC) — BLOCKING." >&2
       exit 1
     fi
+    TESTS=""
+    # No name, no read: git reads an empty pathspec as every file.
+    if [ "${#TESTS_SPEC[@]}" -gt 0 ]; then
+      TESTS_RC=0
+      TESTS=$(git diff "${DIFF_FLAGS[@]}" "$r" -- "${TESTS_SPEC[@]}" 2>/dev/null) || TESTS_RC=$?
+      if [ "$TESTS_RC" -ne 0 ]; then
+        echo "[security-auditor] adding the test files of '$r' failed (exit $TESTS_RC) — BLOCKING." >&2
+        exit 1
+      fi
+    fi
     WHAT=""
-    if [ -z "$PART" ]; then
+    if [ -z "$PART$TESTS" ]; then
       STAT_RC=0
       PART=$(git diff --no-textconv --no-ext-diff --no-color "$r" --stat 2>/dev/null) || STAT_RC=$?
       if [ "$STAT_RC" -ne 0 ]; then
@@ -243,14 +269,17 @@ process.stdout.write(list.join("\n"))
         exit 1
       fi
       [ -n "$ADDED" ] || WHAT=" stat"
-      # No present selection: the added files come first, so the cut drops the stat first.
+      # No present selection: the added files come first, so the cut drops the stat before them.
       PART="${ADDED:+$ADDED
 }$PART"
     elif [ -n "$ADDED" ]; then
-      # The added files come after the present selection, so the cut drops them first.
-      PART="$PART
-$ADDED"
+      # The added files come after the present selection, so the cut drops them before it.
+      PART="${PART:+$PART
+}$ADDED"
     fi
+    # The test files come last, so the cut drops them first.
+    [ -z "$TESTS" ] || PART="${PART:+$PART
+}$TESTS"
     PART_LINES=$(printf '%s\n' "$PART" | wc -l)
     if [ "$PART_LINES" -gt "$SHARE" ]; then
       echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
