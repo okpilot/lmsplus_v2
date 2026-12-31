@@ -21,6 +21,13 @@ function isSignedOutError(error: AuthError): boolean {
   return error.code !== undefined && SIGNED_OUT_CODES.has(error.code)
 }
 
+function classifyAuthError(error: AuthError): Decision {
+  if (error.status === 0) return 'offline'
+  // The Auth server answered with a 5xx: the link is up, so this is undecided, not offline.
+  if (error.name === 'AuthRetryableFetchError') return 'unknown'
+  return isSignedOutError(error) ? 'signed-out' : 'server'
+}
+
 // Kept out of the first-load bundle; warmed after page load so a failure can be probed offline.
 let auth: ReturnType<typeof importAuth> | null = null
 
@@ -51,15 +58,10 @@ async function probe(): Promise<Decision> {
   const [client, signIn] = mods
   const supabase = client.createClient()
   const { data, error } = await supabase.auth.getUser()
-  if (error) {
-    if (error.status === 0) return 'offline'
-    // The Auth server answered with a 5xx: the link is up, so this is undecided, not offline.
-    if (error.name === 'AuthRetryableFetchError') return 'unknown'
-    return isSignedOutError(error) ? 'signed-out' : 'server'
-  }
+  if (error) return classifyAuthError(error)
   if (!data.user) return 'signed-out'
   const claims = await supabase.auth.getClaims()
-  if (claims.error) return 'server'
+  if (claims.error) return classifyAuthError(claims.error)
   return signIn.isPasswordSignIn(claims.data?.claims ?? null) ? 'server' : 'signed-out'
 }
 

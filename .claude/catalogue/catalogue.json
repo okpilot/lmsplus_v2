@@ -923,7 +923,7 @@
     {
       "id": "R-AUTH-05",
       "title": "Protect the sign-in return path",
-      "rule": "The sign-in callback and the set-password step check the account before they send the user into the app. If that check fails after a sign-in session exists, they sign the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.",
+      "rule": "The set-password step checks the account before it sends the user into the app. If that check fails after a sign-in session exists, it signs the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.",
       "file": ".claude/skills/security/sign-in-rules.md",
       "line": 56,
       "checkStatus": "not mechanisable",
@@ -935,7 +935,7 @@
       "title": "Password policy",
       "rule": "Every place that sets a password applies the same minimum length. New: the minimum is 8 characters, and a leaked password is refused. Opening a set-password link changes nothing; only the form submit uses it. A password reset gives one answer for known and unknown e-mail addresses, and its code step never answers sooner than a fixed minimum time.",
       "file": ".claude/skills/security/sign-in-rules.md",
-      "line": 68,
+      "line": 66,
       "checkStatus": "existing",
       "checks": ["CHK-TEST-05"],
       "tags": ["security"]
@@ -945,7 +945,7 @@
       "title": "Second factor for staff",
       "rule": "New: before a second organisation goes live, admins and invigilators sign in with a second factor. The admin and staff checks then refuse a session without it.",
       "file": ".claude/skills/security/sign-in-rules.md",
-      "line": 82,
+      "line": 80,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -955,7 +955,7 @@
       "title": "Sign-in session settings are written down",
       "rule": "The sign-in session settings of production are written down in the repo. New: the list includes the inactivity limit and the longest session life, also when there is no limit. The local configuration uses the same values.",
       "file": ".claude/skills/security/sign-in-rules.md",
-      "line": 91,
+      "line": 89,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -965,7 +965,7 @@
       "title": "Limit sign-in and costly server work",
       "rule": "Sign-in, token checks and password resets have a rate limit. New: before a second organisation goes live, every other costly server endpoint gets one too, such as an endpoint that sends e-mail.",
       "file": ".claude/skills/security/sign-in-rules.md",
-      "line": 102,
+      "line": 100,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -975,7 +975,7 @@
       "title": "A field gates only what its use says",
       "rule": "A field controls only what its written purpose says. A reminder field never blocks or allows anything.",
       "file": ".claude/skills/security/sign-in-rules.md",
-      "line": 113,
+      "line": 111,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]

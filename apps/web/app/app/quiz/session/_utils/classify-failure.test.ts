@@ -149,6 +149,26 @@ describe('classifyFailure', () => {
     await expect(classifyFailure()).resolves.toBe('server')
   })
 
+  it('reports offline when the claims read cannot reach the network', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u' } }, error: null })
+    mockGetClaims.mockResolvedValue({
+      data: null,
+      error: new AuthRetryableFetchError('Failed to fetch', 0),
+    })
+    await expect(classifyFailure(undefined, true)).resolves.toBe('offline')
+  })
+
+  it('stays undecided on an HTTP 503 from the claims read', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'u' } }, error: null })
+    mockGetClaims.mockResolvedValue({
+      data: null,
+      error: new AuthRetryableFetchError('unavailable', 503),
+    })
+    await expect(classifyFailure()).resolves.toBe('offline')
+    await expect(classifyFailure(undefined, true)).resolves.toBe('server')
+    await expect(linkIsDown()).resolves.toBe(false)
+  })
+
   it('reports server when the auth probe itself throws', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockGetUser.mockRejectedValue(new Error('unexpected'))

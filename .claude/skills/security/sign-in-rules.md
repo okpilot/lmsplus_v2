@@ -39,7 +39,7 @@ Check: existing check: CHK-TEST-05 (job `unit-tests`, `.github/workflows/ci.yml`
 Derive: `git grep -n "auth.getUser(" -- apps/web ':!*.test.*' ':!apps/web/e2e/*'`
 Sources: https://supabase.com/docs/guides/auth/server-side/creating-a-client ("Never trust `supabase.auth.getSession()` inside server code"; "`getClaims()` verifies the token's signature on every call"); https://supabase.com/docs/reference/javascript/auth-getclaims ("Extracts the JWT claims present in the access token by first verifying the JWT"); Decisions 128, 129, 132, 136 and 153
 - Use `verifySessionUser()`, or `getSessionUser()` in render code.
-- These steps ask the sign-in service with `getUser()`: password reset, password change, data export, the sign-in return routes `/auth/callback` and `/auth/login-complete`, and the admin check. In the browser: the check after a failed quiz save (`classify-failure.ts`).
+- These steps ask the sign-in service with `getUser()`: password reset, password change, data export, the sign-in return route `/auth/login-complete`, and the admin check. In the browser: the check after a failed quiz save (`classify-failure.ts`).
 - Two password forms use a stronger check. The reset form asks the sign-in service. The set-password form takes the user from its own one-time link check (`verifyOtp`).
 - The database refuses the token of an ended sign-in and of a deactivated person at the next request (`api_guard.check_request`). A change of `users.deleted_at` ends the sign-ins of the person (`trg_users_end_sign_ins`). Known limit (Decision 136): a withdrawn signing key is trusted until the next release.
 - Review: flag `auth.getSession()` as identity in server code, and `auth.getUser()` in a step that the list above does not name.
@@ -48,22 +48,20 @@ Sources: https://supabase.com/docs/guides/auth/server-side/creating-a-client ("N
 ### R-AUTH-04 Server endpoints check the sign-in before work
 Rule: Every server endpoint checks the sign-in before any read or write, itself or in the first helper that it calls. An endpoint that a signed-out person needs is on the list of the Check. A file of server actions starts with the server directive.
 Why: Anyone on the internet can call a server endpoint directly.
-Check: new check: every exported function in a `'use server'` file reaches a sign-in check before the first `.from(` or `.rpc(`, or is on the list (#2306). The list for signed-out people: `requestRecoveryCode`, `verifyRecoveryCode`, `setPasswordFromLink`, `/auth/callback`, `/api/version` (no user data). Tests: the unit tests beside the actions; `apps/web/lib/auth/guard-route-request.test.ts`. `apps/web/e2e/redteam/server-action-unauthenticated.spec.ts` calls the database only.
+Check: new check: every exported function in a `'use server'` file reaches a sign-in check before the first `.from(` or `.rpc(`, or is on the list (#2306). The list for signed-out people: `requestRecoveryCode`, `verifyRecoveryCode`, `setPasswordFromLink`, `/api/version` (no user data). Tests: the unit tests beside the actions; `apps/web/lib/auth/guard-route-request.test.ts`. `apps/web/e2e/redteam/server-action-unauthenticated.spec.ts` calls the database only.
 Derive: `git grep -lE "^'use server'" -- apps/web`
 Sources: https://nextjs.org/docs/app/guides/data-security ("treat Server Actions as reachable via direct POST requests and verify authentication and authorization inside each one"); https://nextjs.org/docs/app/guides/authentication ("verify if the user is allowed to access the Route Handler"); https://react.dev/reference/rsc/use-server (the directive is "at the very beginning")
 - The first helper that the action calls may make the check. Examples: `requireAuthUser()`, `requireAdmin()`.
 
 ### R-AUTH-05 Protect the sign-in return path
-Rule: The sign-in callback and the set-password step check the account before they send the user into the app. If that check fails after a sign-in session exists, they sign the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.
+Rule: The set-password step checks the account before it sends the user into the app. If that check fails after a sign-in session exists, it signs the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.
 Why: A half-finished sign-in must not leave a working session, and an open redirect helps phishing.
-Check: not mechanisable: the order of the checks is judgement. Tests: `apps/web/app/auth/callback/route.test.ts`, `apps/web/lib/auth/safe-next-path.test.ts`; `open-redirect-next.spec.ts`, `pkce-state.spec.ts`, `set-password-link-session.spec.ts` in `apps/web/e2e/redteam/`.
-Derive: `git grep -n "safeNextPath(\|ALLOWED_NEXT_PATHS" -- apps/web ':!*.test.*' ':!apps/web/e2e/*'`
+Check: not mechanisable: the order of the checks is judgement. Tests: `apps/web/lib/auth/safe-next-path.test.ts`; `open-redirect-next.spec.ts`, `set-password-link-session.spec.ts` in `apps/web/e2e/redteam/`.
+Derive: `git grep -n "safeNextPath(" -- apps/web ':!*.test.*' ':!apps/web/e2e/*'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html ("For local return URLs, use a framework helper that rejects non-local destinations"); Decisions 16, 90, 132 and 153
-- There are two allow-lists. `safeNextPath()` accepts only paths under `/app`. `/auth/callback` accepts only `/auth/reset-password`.
+- `safeNextPath()` accepts only paths under `/app`.
 - A fixed address in the code needs no check and is not an open redirect.
-- In `/auth/callback`, all account checks stand before the first redirect of a branch. A new branch goes below them.
 - After a sign-in with a password, the next app page does the account check. It signs out a user with no live account (Decision 153).
-- `/auth/callback` calls `exchangeCodeForSession` before any database access.
 
 ### R-AUTH-06 Password policy
 Rule: Every place that sets a password applies the same minimum length. New: the minimum is 8 characters, and a leaked password is refused. Opening a set-password link changes nothing; only the form submit uses it. A password reset gives one answer for known and unknown e-mail addresses, and its code step never answers sooner than a fixed minimum time.

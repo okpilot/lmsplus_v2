@@ -26,31 +26,10 @@ describe('LoginPage', () => {
     expect(form.dataset.initialError).toBe('')
   })
 
-  it('maps missing_code to the correct human-readable message', async () => {
-    await renderPage({ error: 'missing_code' })
-    expect(screen.getByTestId('login-form').dataset.initialError).toBe(
-      'Authentication failed. Please try signing in again.',
-    )
-  })
-
-  it('maps invalid_code to the correct human-readable message', async () => {
-    await renderPage({ error: 'invalid_code' })
-    expect(screen.getByTestId('login-form').dataset.initialError).toBe(
-      'The authentication code has expired or already been used.',
-    )
-  })
-
   it('maps profile_lookup_failed to the correct human-readable message', async () => {
     await renderPage({ error: 'profile_lookup_failed' })
     expect(screen.getByTestId('login-form').dataset.initialError).toBe(
       'We could not verify your account right now. Please try again.',
-    )
-  })
-
-  it('maps auth_failed to the correct human-readable message', async () => {
-    await renderPage({ error: 'auth_failed' })
-    expect(screen.getByTestId('login-form').dataset.initialError).toBe(
-      'Authentication failed. Please try again.',
     )
   })
 

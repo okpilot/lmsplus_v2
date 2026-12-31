@@ -62,12 +62,14 @@ describe('ResetPasswordPage', () => {
     expect(screen.getByTestId('reset-form')).toHaveAttribute('data-minutes', '10')
   })
 
-  it.each([
-    ['a password sign-in', 'password', 0],
-    ['a code used more than 10 minutes ago', 'otp', 601],
-  ] as const)('tells a person with %s that the reset has expired', async (_, method, age) => {
-    signedInWith(method, age)
+  it('tells a person with a code used more than 10 minutes ago that the reset has expired', async () => {
+    signedInWith('otp', 601)
     await expect(ResetPasswordPage()).rejects.toThrow('redirect:/?error=reset_expired')
+  })
+
+  it('sends a person with a password sign-in to the sign-in page without an error', async () => {
+    signedInWith('password')
+    await expect(ResetPasswordPage()).rejects.toThrow(/^redirect:\/$/)
   })
 
   it('keeps the form for a valid code when the sign-in can be read only once', async () => {

@@ -142,19 +142,46 @@ describe('resetOwnPassword', () => {
   })
 
   describe('sign-in that is not a recent recovery sign-in', () => {
+    it('signs this device out and sends a code used more than 10 minutes ago to the sign-in page', async () => {
+      mockAuthenticatedUser()
+      mockSignInMethod('otp', 601)
+      mockUpdateUser.mockResolvedValue({ error: null })
+
+      await expect(resetOwnPassword(validInput)).rejects.toThrow('redirect:/?error=reset_expired')
+
+      expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+      expect(mockUpdateUser).not.toHaveBeenCalled()
+      expect(mockClearMarker).not.toHaveBeenCalled()
+    })
+
     it.each([
-      ['a code used more than 10 minutes ago', 'otp', 601],
-      ['a password sign-in', 'password', 0],
+      ['alone', [['password', 0]]],
+      [
+        'older than a code',
+        [
+          ['otp', 0],
+          ['password', 601],
+        ],
+      ],
+      [
+        'newer than a code',
+        [
+          ['password', 0],
+          ['otp', 601],
+        ],
+      ],
     ] as const)(
-      'signs this device out and sends %s to the sign-in page',
-      async (_, method, age) => {
+      'sends a password sign-in %s to the app, with no sign-out and no password change',
+      async (_, methods) => {
+        const now = Math.floor(Date.now() / 1000)
+        const amr = methods.map(([method, age]) => ({ method, timestamp: now - age }))
         mockAuthenticatedUser()
-        mockSignInMethod(method, age)
+        mockGetClaims.mockResolvedValue({ data: { claims: { sub: USER_ID, amr } }, error: null })
         mockUpdateUser.mockResolvedValue({ error: null })
 
-        await expect(resetOwnPassword(validInput)).rejects.toThrow('redirect:/?error=reset_expired')
+        await expect(resetOwnPassword(validInput)).rejects.toThrow(/^redirect:\/$/)
 
-        expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+        expect(mockSignOut).not.toHaveBeenCalled()
         expect(mockUpdateUser).not.toHaveBeenCalled()
         expect(mockClearMarker).not.toHaveBeenCalled()
       },
@@ -170,7 +197,7 @@ describe('resetOwnPassword', () => {
     ])('still refuses when the sign-out fails, and logs only %s', async (_, error, logged) => {
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       mockAuthenticatedUser()
-      mockSignInMethod('password')
+      mockSignInMethod('otp', 601)
       mockSignOut.mockResolvedValue({ error })
 
       await expect(resetOwnPassword(validInput)).rejects.toThrow('redirect:/?error=reset_expired')

@@ -71,9 +71,9 @@ Read each rule that this file names, with its bullets and "Review:" bullets, on 
 - **Siblings of a new endpoint:** R-REV-08, `.claude/skills/security/review-rules.md`.
 
 #### 3. Auth & Session Flow
-- Email/password sign-in, recovery-code (`verifyOtp`) password reset, and PKCE `/auth/callback` flow: are all steps preserving cookies and session state?
+- Email/password sign-in, recovery-code (`verifyOtp`) password reset, and the set-password link: are all steps preserving cookies and session state?
 - Proxy: R-AUTH-01
-- Auth callback: R-AUTH-05
+- Set-password step and redirect addresses: R-AUTH-05
 - Sign-in checks in Server Actions: R-AUTH-04. In RPCs: R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
 
 #### 4. Data Flow & State Management

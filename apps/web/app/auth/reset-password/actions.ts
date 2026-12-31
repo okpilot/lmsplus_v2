@@ -3,7 +3,7 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { redirect } from 'next/navigation'
 import { recordOwnPasswordSet } from '@/lib/auth/finish-self-password-change'
-import { isRecoverySignIn } from '@/lib/auth/is-recovery-sign-in'
+import { isPasswordSignIn, isRecoverySignIn } from '@/lib/auth/is-recovery-sign-in'
 import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
 import { signInWithNewPassword } from '@/lib/auth/sign-in-with-new-password'
@@ -38,7 +38,7 @@ export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordRe
   if (!claims) {
     return { ok: false, isSessionMissing: false, message: UPDATE_FAILED_MESSAGE }
   }
-  if (!isRecoverySignIn(claims)) return endRefusedReset(supabase)
+  if (!isRecoverySignIn(claims)) return endRefusedReset(supabase, claims)
 
   return finishPasswordReset(supabase, {
     userId: user.id,
@@ -47,10 +47,12 @@ export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordRe
   })
 }
 
-/** Signs this device out, so that a refused person does not stay signed in. */
+/** A password sign-in stays. Another refused sign-in leaves this device. */
 async function endRefusedReset(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  claims: Awaited<ReturnType<typeof readVerifiedClaims>>,
 ): Promise<never> {
+  if (isPasswordSignIn(claims)) redirect('/')
   const { error } = await supabase.auth.signOut({ scope: 'local' })
   if (error) console.error('[resetOwnPassword] sign-out failed:', error.code ?? error.name)
   redirect('/?error=reset_expired')
