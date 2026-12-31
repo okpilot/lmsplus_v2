@@ -21,10 +21,10 @@ describe('GET /auth/reset-password/done', () => {
     })
   })
 
-  it('lifts the recovery pin and redirects to the root', async () => {
-    await expect(GET()).rejects.toThrow('NEXT_REDIRECT:/')
+  it('lifts the recovery pin and redirects to the login record', async () => {
+    await expect(GET()).rejects.toThrow('NEXT_REDIRECT:/auth/login-complete')
     expect(mockClear).toHaveBeenCalledTimes(1)
-    expect(mockRedirect).toHaveBeenCalledWith('/')
+    expect(mockRedirect).toHaveBeenCalledWith('/auth/login-complete')
   })
 
   it('clears the recovery pin before redirecting', async () => {

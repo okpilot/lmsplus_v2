@@ -1,5 +1,6 @@
 'use client'
 
+import { unstable_rethrow } from 'next/navigation'
 import { useState } from 'react'
 import { NewPasswordFields } from '@/components/auth/new-password-fields'
 import { FieldError } from '@/components/ui/field-error'
@@ -9,7 +10,7 @@ import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
 import { resetOwnPassword } from '../actions'
 import { ResetSuccess } from './reset-success'
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ minutes }: Readonly<{ minutes: number }>) {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +36,8 @@ export function ResetPasswordForm() {
         setShowRequestLink(result2.isSessionMissing)
         return
       }
-    } catch {
+    } catch (error) {
+      unstable_rethrow(error)
       setError('Unable to update password. Please try again.')
       return
     } finally {
@@ -49,6 +51,10 @@ export function ResetPasswordForm() {
 
   return (
     <form noValidate onSubmit={handleSubmit} className="w-full space-y-4">
+      <p className="text-body text-muted-foreground">
+        Save your new password within {minutes} minutes. After that, you need a new code.
+      </p>
+
       <NewPasswordFields
         password={password}
         confirmPassword={confirmPassword}

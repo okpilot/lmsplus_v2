@@ -7,6 +7,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_code: 'The authentication code has expired or already been used.',
   profile_lookup_failed: 'We could not verify your account right now. Please try again.',
   auth_failed: 'Authentication failed. Please try again.',
+  reset_expired: 'Your reset session has expired. Please request a new code.',
 }
 
 type Props = {

@@ -54,6 +54,13 @@ describe('LoginPage', () => {
     )
   })
 
+  it('tells a person whose reset ran out of time to request a new code', async () => {
+    await renderPage({ error: 'reset_expired' })
+    expect(screen.getByTestId('login-form').dataset.initialError).toBe(
+      'Your reset session has expired. Please request a new code.',
+    )
+  })
+
   it('falls back to a generic message for an unrecognised error code', async () => {
     await renderPage({ error: 'totally_unknown_code' })
     expect(screen.getByTestId('login-form').dataset.initialError).toBe(

@@ -1,3 +1,4 @@
+import { format } from 'node:util'
 import {
   AuthApiError,
   AuthRetryableFetchError,
@@ -14,6 +15,7 @@ const {
   mockSignOut,
   mockClearMarker,
   mockRecordAuthEvent,
+  mockDeleteCookie,
 } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockGetClaims: vi.fn(),
@@ -21,6 +23,18 @@ const {
   mockSignOut: vi.fn(),
   mockClearMarker: vi.fn(),
   mockRecordAuthEvent: vi.fn(),
+  mockDeleteCookie: vi.fn(),
+}))
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: vi.fn(), set: vi.fn(), delete: mockDeleteCookie }),
+}))
+
+vi.mock('next/navigation', () => ({
+  // The real redirect() throws, so nothing after it runs.
+  redirect: (path: string) => {
+    throw new Error(`redirect:${path}`)
+  },
 }))
 
 vi.mock('@repo/db/server', () => ({
@@ -51,13 +65,13 @@ import { resetOwnPassword } from './actions'
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000002'
 const validInput = { password: 'newpassword123', confirmPassword: 'newpassword123' }
 
-function mockSignInMethod(method: 'otp' | 'password') {
+function mockSignInMethod(method: 'otp' | 'password', ageSeconds = 0) {
   mockGetClaims.mockResolvedValue({
     data: {
       claims: {
         sub: USER_ID,
         role: 'authenticated',
-        amr: [{ method, timestamp: Math.floor(Date.now() / 1000) }],
+        amr: [{ method, timestamp: Math.floor(Date.now() / 1000) - ageSeconds }],
       },
     },
     error: null,
@@ -122,21 +136,47 @@ describe('resetOwnPassword', () => {
     })
   })
 
-  describe('sign-in that is not a recovery sign-in', () => {
-    it('refuses a password sign-in and leaves the password unchanged', async () => {
+  describe('sign-in that is not a recent recovery sign-in', () => {
+    it.each([
+      ['a code used more than 10 minutes ago', 'otp', 601],
+      ['a password sign-in', 'password', 0],
+    ] as const)(
+      'signs this device out and sends %s to the sign-in page',
+      async (_, method, age) => {
+        mockAuthenticatedUser()
+        mockSignInMethod(method, age)
+        mockUpdateUser.mockResolvedValue({ error: null })
+
+        await expect(resetOwnPassword(validInput)).rejects.toThrow('redirect:/?error=reset_expired')
+
+        expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+        expect(mockDeleteCookie).toHaveBeenCalledWith('__recovery_pending')
+        expect(mockUpdateUser).not.toHaveBeenCalled()
+        expect(mockClearMarker).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each([
+      [
+        'its code',
+        new AuthApiError('private detail', 500, 'unexpected_failure'),
+        'unexpected_failure',
+      ],
+      ['its name', new AuthRetryableFetchError('private detail', 503), 'AuthRetryableFetchError'],
+    ])('still refuses when the sign-out fails, and logs only %s', async (_, error, logged) => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       mockAuthenticatedUser()
       mockSignInMethod('password')
-      mockUpdateUser.mockResolvedValue({ error: null })
+      mockSignOut.mockResolvedValue({ error })
 
-      const result = await resetOwnPassword(validInput)
+      await expect(resetOwnPassword(validInput)).rejects.toThrow('redirect:/?error=reset_expired')
 
-      expect(result).toEqual({
-        ok: false,
-        isSessionMissing: true,
-        message: 'Your reset session has expired. Please request a new code.',
-      })
-      expect(mockUpdateUser).not.toHaveBeenCalled()
-      expect(mockClearMarker).not.toHaveBeenCalled()
+      expect(mockDeleteCookie).toHaveBeenCalledWith('__recovery_pending')
+      expect(consoleSpy).toHaveBeenCalledTimes(1)
+      const line = format(...(consoleSpy.mock.calls[0] ?? []))
+      expect(line).toContain(logged)
+      expect(line).not.toContain('private detail')
+      consoleSpy.mockRestore()
     })
   })
 
@@ -158,6 +198,7 @@ describe('resetOwnPassword', () => {
         message: 'Unable to update password. Please try again.',
       })
       expect(mockUpdateUser).not.toHaveBeenCalled()
+      expect(mockSignOut).not.toHaveBeenCalled()
     })
   })
 

@@ -21,7 +21,7 @@ describe('ResetPasswordForm auth tokens', () => {
       message: 'Your reset session has expired. Please request a new code.',
     })
     const user = userEvent.setup()
-    const { container } = render(<ResetPasswordForm />)
+    const { container } = render(<ResetPasswordForm minutes={10} />)
     await user.type(screen.getByLabelText(/new password/i), 'newpassword123')
     await user.type(screen.getByLabelText(/confirm password/i), 'newpassword123')
     await user.click(screen.getByRole('button', { name: /update password/i }))

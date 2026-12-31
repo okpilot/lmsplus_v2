@@ -17,7 +17,9 @@ vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({ auth: { getClaims: mockGetClaims } }),
 }))
 vi.mock('./_components/reset-password-form', () => ({
-  ResetPasswordForm: () => <div data-testid="reset-form" />,
+  ResetPasswordForm: ({ minutes }: { minutes?: number }) => (
+    <div data-testid="reset-form" data-minutes={minutes} />
+  ),
 }))
 
 import ResetPasswordPage from './page'
@@ -57,6 +59,7 @@ describe('ResetPasswordPage', () => {
     expect(document.querySelector('[data-slot=card]')).not.toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'LMS Plus' })).toBeInTheDocument()
     expect(screen.getByTestId('reset-form')).toBeInTheDocument()
+    expect(screen.getByTestId('reset-form')).toHaveAttribute('data-minutes', '10')
   })
 
   it('sends a person without a recovery sign-in to the page that ends the reset', async () => {
