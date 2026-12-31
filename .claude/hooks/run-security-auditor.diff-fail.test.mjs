@@ -135,8 +135,12 @@ function bigDiffRepo(prefix, gitShimBody) {
 test('exits 1 and names the filter when filtering a large diff to security-sensitive files fails', () => {
   const built = bigDiffRepo(
     'sec-aud-filterfail-',
-    (realGit) =>
-      `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in *.env*) exit 1;; esac; done\nexec "${realGit}" "$@"\n`,
+    (realGit) => `#!/usr/bin/env bash
+# The read of the test file names passes: this case is about the filter.
+[[ " $* " == *" --no-color "* && " $* " == *" --name-only "* ]] && exec "${realGit}" "$@"
+for a in "$@"; do case "$a" in *.env*) exit 1;; esac; done
+exec "${realGit}" "$@"
+`,
   )
   const r = runHookAndCleanup(built)
   assert.equal(r.status, 1)
@@ -161,6 +165,7 @@ const ACTION = 'apps/web/app/app/notes/actions/save-note.ts'
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-dropped
 // GROUP: run-security-auditor-stat-replaced-by-added, run-security-auditor-added-spec-inherited
+// GROUP: run-security-auditor-added-tests-kept
 test('shows the LLM a changed server action file of a large diff, without its test file', () => {
   const built = upstreamRepo('sec-aud-added-', CAPTURE_SHIM, {
     'big.ts': BIG_TEXT,
@@ -177,6 +182,18 @@ test('shows the LLM a changed server action file of a large diff, without its te
   assert.match(prompt, /^ big\.ts +\| +3500 /m)
   assert.doesNotMatch(prompt, /^\+export const v0 = 0$/m)
 })
+
+/** Each of `lines` is a whole line of `prompt`, shown once, in this order. */
+function assertInOrder(prompt, lines) {
+  const all = prompt.split('\n')
+  for (const line of lines) assert.equal(all.filter((l) => l === line).length, 1, line)
+  const at = lines.map((line) => all.indexOf(line))
+  assert.deepEqual(
+    at,
+    at.toSorted((a, b) => a - b),
+    lines.join(' | '),
+  )
+}
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-first
 test('keeps a migration in full when a big server action file fills a large diff', () => {
@@ -199,6 +216,141 @@ function capturedPrompt(prefix, files) {
   assert.equal(r.status, 0, r.stderr)
   return readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
 }
+
+/** The first line that the auditor gets for the pushed ref `refs/heads/HEAD`. */
+function lineAfterRefHeader(prompt) {
+  const all = prompt.split('\n')
+  return all[all.findIndex((l) => l.startsWith('# ref refs/heads/HEAD ')) + 1]
+}
+
+// One changed test file of each kind, in a folder of the present selection that sorts before
+// the production file of that selection. The last one is in a top folder with a leading `:`.
+const TEST_FILES = [
+  'a/auth/x.test.tsx',
+  'a/auth/x.spec.ts',
+  'a/auth/x.testkit.mjs',
+  'a/auth/x.mutations.json',
+  ':a/auth/x.test.ts',
+]
+// Production files of the present selection with a name like a test file.
+const LOOK_ALIKES = [
+  'db/migrations/x.test.ts.sql',
+  'db/migrations/x.mutations.json.sql',
+  'a/auth/y.test.ts/notes.ts',
+]
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-first
+// GROUP: run-security-auditor-tests-dropped, run-security-auditor-test-glob-test
+// GROUP: run-security-auditor-test-glob-spec, run-security-auditor-test-glob-testkit
+// GROUP: run-security-auditor-test-glob-mutations, run-security-auditor-test-name-unanchored
+// GROUP: run-security-auditor-tests-not-literal, run-security-auditor-test-name-unanchored-mutations
+test('shows every kind of test file, and no look-alike name, after the production files', () => {
+  const prompt = capturedPrompt('sec-aud-testsorder-', {
+    ...Object.fromEntries([...TEST_FILES, ...LOOK_ALIKES].map((p) => [p, `marker ${p}\n`])),
+    'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
+  })
+  for (const production of LOOK_ALIKES) {
+    for (const testFile of TEST_FILES) {
+      assertInOrder(prompt, [
+        `+marker ${production}`,
+        '+export const fromAction = 1',
+        `+marker ${testFile}`,
+      ])
+    }
+  }
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-not-reset
+// GROUP: run-security-auditor-tests-text-not-reset, run-security-auditor-part-spec-not-reset
+// GROUP: run-security-auditor-tests-read-without-name
+test('keeps the test files of one pushed ref out of the part of the next ref', () => {
+  const built = upstreamRepo('sec-aud-testsrefs-', CAPTURE_SHIM, {
+    'a/auth/x.test.ts': 'marker first test\n',
+    'big.ts': BIG_TEXT,
+  })
+  const git = gitFactory(built.repoDir)
+  const first = git(['rev-parse', 'HEAD']).stdout.trim()
+  // The second ref has a folder with the name of the test file of the first ref.
+  git(['checkout', '-q', '-b', 'second', 'origin/master'])
+  for (const [name, content] of Object.entries({
+    'a/auth/x.test.ts/notes.ts': 'marker second folder\n',
+    'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
+  })) {
+    mkdirSync(dirname(join(built.repoDir, name)), { recursive: true })
+    writeFileSync(join(built.repoDir, name), content)
+  }
+  git(['add', '-A'])
+  git(['commit', '-qm', 'second'])
+  const second = git(['rev-parse', 'HEAD']).stdout.trim()
+  const input = pushLine('refs/heads/B1', first) + pushLine('refs/heads/B2', second)
+  const r = runHookAndCleanup(built, {}, { input })
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  assertInOrder(prompt, [
+    '+marker first test',
+    '+marker second folder',
+    '+export const fromAction = 1',
+  ])
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-not-excluded
+test('cuts a big test file and keeps the production files of a large diff whole', () => {
+  const proxy = Array.from({ length: 20 }, (_, i) => `select ${i};`)
+  const prompt = capturedPrompt('sec-aud-bigtest-', {
+    'a/auth/x.test.ts': BIG_TEXT,
+    'a/proxy.ts': `${proxy.join('\n')}\n`,
+    [ACTION]: 'export const fromAction = 1\n',
+  })
+  const lines = prompt.split('\n')
+  for (const line of proxy) assert.ok(lines.includes(`+${line}`), line)
+  assert.match(prompt, /^\+export const fromAction = 1$/m)
+  assert.match(prompt, /^\+export const v0 = 0$/m)
+  assert.doesNotMatch(prompt, /^\+export const v3499 = 3499$/m)
+  assert.match(prompt, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-cut-as-stat
+// GROUP: run-security-auditor-added-leading-blank, run-security-auditor-tests-leading-blank
+test('shows the other security files, then the test file, and no stat when a selected file is a test', () => {
+  const prompt = capturedPrompt('sec-aud-teststat-', {
+    'a/auth/x.test.ts': 'marker test\n',
+    'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
+  })
+  assertInOrder(prompt, ['+export const fromAction = 1', '+marker test'])
+  assert.doesNotMatch(prompt, /^ big\.ts +\|/m)
+  assert.match(lineAfterRefHeader(prompt), /^diff --git /)
+  // The cut of a long test file drops test code, so its note does not name the stat alone.
+  const cut = capturedPrompt('sec-aud-testcut-', { 'a/auth/x.test.ts': BIG_TEXT })
+  assert.match(cut, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
+  assert.match(lineAfterRefHeader(cut), /^diff --git /)
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-test-names-renamed
+test('shows the removed lines of a renamed test file after the production files', () => {
+  const lines = Array.from({ length: 10 }, (_, i) => `marker kept ${i}`)
+  // The old file is on origin/master; the pushed branch moves it and changes one line.
+  const built = upstreamRepo('sec-aud-testmove-', CAPTURE_SHIM, {
+    'a/auth/old.test.ts': `${[...lines, 'marker old line'].join('\n')}\n`,
+  })
+  const git = gitFactory(built.repoDir)
+  git(['push', '-q', 'origin', 'master'])
+  git(['mv', 'a/auth/old.test.ts', 'a/auth/new.test.ts'])
+  writeFileSync(
+    join(built.repoDir, 'a/auth/new.test.ts'),
+    `${[...lines, 'marker new line'].join('\n')}\n`,
+  )
+  writeFileSync(join(built.repoDir, 'a/proxy.ts'), 'marker proxy\n')
+  writeFileSync(join(built.repoDir, 'big.ts'), BIG_TEXT)
+  git(['add', '-A'])
+  git(['commit', '-qm', 'move'])
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
+  assertInOrder(prompt, ['+marker proxy', '-marker old line'])
+})
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-stat-first
 test('shows the LLM a server action file when the stat alone is longer than the cap', () => {
@@ -325,11 +477,43 @@ test('exits 1 when adding the other files of securityPaths to a large diff fails
   const built = bigDiffRepo(
     'sec-aud-addfail-',
     (realGit) =>
-      `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in ':(exclude)*.test.*') exit 1;; esac; done\nexec "${realGit}" "$@"\n`,
+      `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in ':(glob)'*) exit 1;; esac; done\nexec "${realGit}" "$@"\n`,
   )
   const r = runHookAndCleanup(built)
   assert.equal(r.status, 1)
   assert.match(r.stderr, /adding .* failed/)
+})
+
+// GROUP: run-security-auditor-always-passes, run-security-auditor-tests-diff-fail-passes
+// GROUP: run-security-auditor-test-names-fail-passes
+test('exits 1 and says which read of the test files of a large diff failed', () => {
+  const reads = [
+    // The read of the names.
+    [
+      '[[ " $* " == *" --no-color "* && " $* " == *" --name-only "* ]] && exit 1',
+      /listing the test files of '.+' failed/,
+    ],
+    // The read of the text: only it selects a file by its literal name.
+    [
+      `for a in "$@"; do case "$a" in ':(literal)'*) exit 1;; esac; done`,
+      /adding the test files of '.+' failed/,
+    ],
+  ]
+  for (const [fail, message] of reads) {
+    const built = upstreamRepo('sec-aud-testsfail-', APPROVE_SHIM, {
+      'a/auth/x.test.ts': 'marker test\n',
+      'big.ts': BIG_TEXT,
+    })
+    const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()
+    writeFileSync(
+      join(built.shimDir, 'git'),
+      `#!/usr/bin/env bash\n${fail}\nexec "${realGit}" "$@"\n`,
+    )
+    chmodSync(join(built.shimDir, 'git'), 0o755)
+    const r = runHookAndCleanup(built)
+    assert.equal(r.status, 1, String(message))
+    assert.match(r.stderr, message)
+  }
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-names-dropped
@@ -462,7 +646,7 @@ test('exits 1 when listing the changed files of a cut ref fails', () => {
     const built = bigDiffRepo(
       'sec-aud-namesfail-',
       (realGit) => `#!/usr/bin/env bash
-if [ "$1" = diff ] && [[ " $* " == *" --name-only "* ]]; then
+if [ "$1" = diff ] && [[ " $* " == *" --name-only "* && " $* " != *" --no-color "* ]]; then
   last=1
   for a in "$@"; do [ "$a" = '${only}' ] && exit 1; [ "$a" = -- ] && last=0; done
   [ '${only}' = 'no pathspec' ] && [ $last = 1 ] && exit 1
