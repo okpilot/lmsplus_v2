@@ -52,7 +52,8 @@ export function ResetPasswordForm({ minutes }: Readonly<{ minutes: number }>) {
   return (
     <form noValidate onSubmit={handleSubmit} className="w-full space-y-4">
       <p className="text-body text-muted-foreground">
-        Save your new password within {minutes} minutes. After that, you need a new code.
+        Save your new password within {minutes} minutes after you used your code or link. After
+        that, you need a new code.
       </p>
 
       <NewPasswordFields
