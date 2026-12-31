@@ -161,7 +161,8 @@ const ACTION = 'apps/web/app/app/notes/actions/save-note.ts'
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-dropped
 // GROUP: run-security-auditor-stat-replaced-by-added, run-security-auditor-added-spec-inherited
-test('shows the LLM a changed server action file of a large diff, without its test file', () => {
+// GROUP: run-security-auditor-tests-shown-twice
+test('shows the LLM a changed server action file of a large diff, its test file last', () => {
   const built = upstreamRepo('sec-aud-added-', CAPTURE_SHIM, {
     'big.ts': BIG_TEXT,
     [ACTION]: 'export const fromAction = 1\n',
@@ -172,11 +173,23 @@ test('shows the LLM a changed server action file of a large diff, without its te
   assert.equal(r.status, 0, r.stderr)
   const prompt = readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
   assert.match(prompt, /^\+export const fromAction = 1$/m)
-  assert.doesNotMatch(prompt, /fromActionTest/)
+  assertInOrder(prompt, ['+export const fromAction = 1', '+export const fromActionTest = 1'])
   // No file of the present selection changed: the stat of every file stays.
   assert.match(prompt, /^ big\.ts +\| +3500 /m)
   assert.doesNotMatch(prompt, /^\+export const v0 = 0$/m)
 })
+
+/** Each of `lines` is a whole line of `prompt`, shown once, in this order. */
+function assertInOrder(prompt, lines) {
+  const all = prompt.split('\n')
+  for (const line of lines) assert.equal(all.filter((l) => l === line).length, 1, line)
+  const at = lines.map((line) => all.indexOf(line))
+  assert.deepEqual(
+    at,
+    at.toSorted((a, b) => a - b),
+    lines.join(' | '),
+  )
+}
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-added-files-first
 test('keeps a migration in full when a big server action file fills a large diff', () => {
@@ -199,6 +212,53 @@ function capturedPrompt(prefix, files) {
   assert.equal(r.status, 0, r.stderr)
   return readFileSync(join(built.scratch, 'prompt.txt'), 'utf8')
 }
+
+// One changed test file of each kind, in a folder of the present selection that sorts before
+// the production file of that selection.
+const TEST_KINDS = ['x.test.ts', 'x.spec.ts', 'x.testkit.mjs', 'x.mutations.json']
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-first
+// GROUP: run-security-auditor-tests-dropped, run-security-auditor-test-glob-test
+// GROUP: run-security-auditor-test-glob-spec, run-security-auditor-test-glob-testkit
+// GROUP: run-security-auditor-test-glob-mutations
+test('shows every kind of test file after the production files of a large diff', () => {
+  const prompt = capturedPrompt('sec-aud-testsorder-', {
+    ...Object.fromEntries(TEST_KINDS.map((n) => [`a/auth/${n}`, `marker ${n}\n`])),
+    'a/proxy.ts': 'marker proxy\n',
+    'big.ts': BIG_TEXT,
+    [ACTION]: 'export const fromAction = 1\n',
+  })
+  for (const n of TEST_KINDS) {
+    assertInOrder(prompt, ['+marker proxy', '+export const fromAction = 1', `+marker ${n}`])
+  }
+})
+
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-tests-not-excluded
+test('cuts a big test file and keeps the production files of a large diff whole', () => {
+  const proxy = Array.from({ length: 20 }, (_, i) => `select ${i};`)
+  const prompt = capturedPrompt('sec-aud-bigtest-', {
+    'a/auth/x.test.ts': BIG_TEXT,
+    'a/proxy.ts': `${proxy.join('\n')}\n`,
+    [ACTION]: 'export const fromAction = 1\n',
+  })
+  const lines = prompt.split('\n')
+  for (const line of proxy) assert.ok(lines.includes(`+${line}`), line)
+  assert.match(prompt, /^\+export const fromAction = 1$/m)
+  assert.match(prompt, /^\+export const v0 = 0$/m)
+  assert.doesNotMatch(prompt, /^\+export const v3499 = 3499$/m)
+  assert.match(prompt, /truncated refs\/heads\/HEAD \u2014 \d+ total lines, showing first 3000/)
+})
+
+// GROUP: run-security-auditor-always-blocks
+test('shows the stat, then the test file, when a large diff has no production security file', () => {
+  const prompt = capturedPrompt('sec-aud-teststat-', {
+    'a/auth/x.test.ts': 'marker test\n',
+    'big.ts': BIG_TEXT,
+  })
+  assert.match(prompt, /^ big\.ts +\| +3500 /m)
+  const stat = prompt.split('\n').find((l) => /^ big\.ts +\|/.test(l))
+  assertInOrder(prompt, [stat, '+marker test'])
+})
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-stat-first
 test('shows the LLM a server action file when the stat alone is longer than the cap', () => {
@@ -325,11 +385,24 @@ test('exits 1 when adding the other files of securityPaths to a large diff fails
   const built = bigDiffRepo(
     'sec-aud-addfail-',
     (realGit) =>
-      `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in ':(exclude)*.test.*') exit 1;; esac; done\nexec "${realGit}" "$@"\n`,
+      `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in ':(glob)'*) exit 1;; esac; done\nexec "${realGit}" "$@"\n`,
   )
   const r = runHookAndCleanup(built)
   assert.equal(r.status, 1)
   assert.match(r.stderr, /adding .* failed/)
+})
+
+// GROUP: run-security-auditor-always-passes, run-security-auditor-tests-diff-fail-passes
+test('exits 1 and names the test files when reading them for a large diff fails', () => {
+  // Only the read of the test files has this pattern without an exclusion.
+  const built = bigDiffRepo(
+    'sec-aud-testsfail-',
+    (realGit) =>
+      `#!/usr/bin/env bash\nfor a in "$@"; do [ "$a" = '*.test.*' ] && exit 1; done\nexec "${realGit}" "$@"\n`,
+  )
+  const r = runHookAndCleanup(built)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /adding the test files of '.+' failed/)
 })
 
 // GROUP: run-security-auditor-always-blocks, run-security-auditor-names-dropped

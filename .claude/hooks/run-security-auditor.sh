@@ -204,6 +204,7 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
     '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*'
     '**/*.sql' '**/fsrs.*'
   )
+  TEST_PATHS=('*.test.*' '*.spec.*' '*.testkit.*' '*.mutations.json')
   # The files that only securityPaths selects: its globs, minus PRESENT_PATHS, minus test files.
   LIST_RC=0
   SEC_PATHS=$(node -e '
@@ -217,13 +218,13 @@ process.stdout.write(list.join("\n"))
   fi
   ADDED_SPEC=()
   while IFS= read -r p; do ADDED_SPEC+=(":(glob)$p"); done <<<"$SEC_PATHS"
-  for p in "${PRESENT_PATHS[@]}" '*.test.*'; do ADDED_SPEC+=(":(exclude)$p"); done
+  for p in "${PRESENT_PATHS[@]}" "${TEST_PATHS[@]}"; do ADDED_SPEC+=(":(exclude)$p"); done
   NAMES_FILE=$(mktemp)
   for i in "${!RANGES[@]}"; do
     r="${RANGES[$i]}"
     FILTER_RC=0
     PART=$(git diff "${DIFF_FLAGS[@]}" "$r" -- \
-      "${PRESENT_PATHS[@]}" 2>/dev/null) || FILTER_RC=$?
+      "${PRESENT_PATHS[@]}" "${TEST_PATHS[@]/#/:(exclude)}" 2>/dev/null) || FILTER_RC=$?
     if [ "$FILTER_RC" -ne 0 ]; then
       echo "[security-auditor] filtering '$r' to security-sensitive files failed (exit $FILTER_RC) — BLOCKING." >&2
       exit 1
@@ -232,6 +233,12 @@ process.stdout.write(list.join("\n"))
     ADDED=$(git diff "${DIFF_FLAGS[@]}" "$r" -- "${ADDED_SPEC[@]}" 2>/dev/null) || ADDED_RC=$?
     if [ "$ADDED_RC" -ne 0 ]; then
       echo "[security-auditor] adding the other files of securityPaths of '$r' failed (exit $ADDED_RC) — BLOCKING." >&2
+      exit 1
+    fi
+    TESTS_RC=0
+    TESTS=$(git diff "${DIFF_FLAGS[@]}" "$r" -- "${TEST_PATHS[@]}" 2>/dev/null) || TESTS_RC=$?
+    if [ "$TESTS_RC" -ne 0 ]; then
+      echo "[security-auditor] adding the test files of '$r' failed (exit $TESTS_RC) — BLOCKING." >&2
       exit 1
     fi
     WHAT=""
@@ -243,14 +250,17 @@ process.stdout.write(list.join("\n"))
         exit 1
       fi
       [ -n "$ADDED" ] || WHAT=" stat"
-      # No present selection: the added files come first, so the cut drops the stat first.
+      # No present selection: the added files come first, so the cut drops the stat before them.
       PART="${ADDED:+$ADDED
 }$PART"
     elif [ -n "$ADDED" ]; then
-      # The added files come after the present selection, so the cut drops them first.
+      # The added files come after the present selection, so the cut drops them before it.
       PART="$PART
 $ADDED"
     fi
+    # The test files come last, so the cut drops them first.
+    [ -z "$TESTS" ] || PART="$PART
+$TESTS"
     PART_LINES=$(printf '%s\n' "$PART" | wc -l)
     if [ "$PART_LINES" -gt "$SHARE" ]; then
       echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
