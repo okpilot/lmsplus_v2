@@ -813,6 +813,7 @@
         "apps/web/lib/auth/email-otp-config.ts",
         "apps/web/lib/auth/finish-self-password-change.ts",
         "apps/web/lib/auth/is-session-expired-error.ts",
+        "apps/web/lib/auth/is-password-sign-in.ts",
         "apps/web/lib/auth/is-recovery-sign-in.ts",
         "apps/web/lib/auth/sign-out-all-sessions.ts",
         "apps/web/lib/auth/sign-in-with-new-password.ts",

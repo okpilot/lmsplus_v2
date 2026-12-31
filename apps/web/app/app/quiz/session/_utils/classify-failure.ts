@@ -32,7 +32,7 @@ function classifyAuthError(error: AuthError): Decision {
 let auth: ReturnType<typeof importAuth> | null = null
 
 function importAuth() {
-  return Promise.all([import('@repo/db/client'), import('@/lib/auth/is-recovery-sign-in')])
+  return Promise.all([import('@repo/db/client'), import('@/lib/auth/is-password-sign-in')])
 }
 
 function loadAuth() {

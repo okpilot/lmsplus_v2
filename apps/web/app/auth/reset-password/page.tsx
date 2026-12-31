@@ -2,11 +2,8 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import { redirect } from 'next/navigation'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Link } from '@/components/ui/link'
-import {
-  isPasswordSignIn,
-  isRecoverySignIn,
-  RECOVERY_SIGN_IN_SECONDS,
-} from '@/lib/auth/is-recovery-sign-in'
+import { isPasswordSignIn } from '@/lib/auth/is-password-sign-in'
+import { isRecoverySignIn, RECOVERY_SIGN_IN_SECONDS } from '@/lib/auth/is-recovery-sign-in'
 import { readVerifiedClaims } from '@/lib/auth/verify-session-user'
 import { ResetPasswordForm } from './_components/reset-password-form'
 

@@ -11,8 +11,6 @@ const RecoveryMethods = z
   .array(z.object({ method: z.literal('otp'), timestamp: z.number() }))
   .min(1)
 
-const SignInMethods = z.array(z.object({ method: z.string() }))
-
 /** True only for a sign-in by a mailed code or link that is recent by the server's clock. */
 export function isRecoverySignIn(claims: Awaited<ReturnType<typeof readVerifiedClaims>>): boolean {
   const amr = RecoveryMethods.safeParse(claims?.amr)
@@ -22,10 +20,4 @@ export function isRecoverySignIn(claims: Awaited<ReturnType<typeof readVerifiedC
     const age = now - timestamp
     return age <= RECOVERY_SIGN_IN_SECONDS && age >= -CLOCK_SKEW_SECONDS
   })
-}
-
-/** True when one of the sign-in methods of the session is the password. */
-export function isPasswordSignIn(claims: Awaited<ReturnType<typeof readVerifiedClaims>>): boolean {
-  const amr = SignInMethods.safeParse(claims?.amr)
-  return amr.success && amr.data.some(({ method }) => method === 'password')
 }

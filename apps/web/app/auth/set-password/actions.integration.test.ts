@@ -6,7 +6,7 @@
 // marker clear + audit row land on the right rows.
 import { createServerSupabaseClient } from '@repo/db/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { isPasswordSignIn } from '@/lib/auth/is-recovery-sign-in'
+import { isPasswordSignIn } from '@/lib/auth/is-password-sign-in'
 import { issueSetPasswordToken } from '@/lib/auth/recovery-code'
 import { LINK_INVALID_MESSAGE, SetPasswordLinkSchema } from '@/lib/auth/set-password-link'
 import { readVerifiedClaims } from '@/lib/auth/verify-session-user'

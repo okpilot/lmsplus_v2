@@ -273,10 +273,8 @@ export function classify(tok, line, index, isIgnored) {
   if (isIgnored(t) && !inNoteTree(t)) return 'gitignored-artifact'
   // `user/session/question/membership` — English alternation that survived narrowing 4 because
   // its first segment happens to name a top-level entry. NARROW on purpose: all-plain-word
-  // segments AND no trailing slash. A first cut omitted the trailing-slash condition and
-  // swallowed 15 legitimate directory references (`lib/queries/`, `auth/callback/`) to catch
-  // one true positive. Over-exclusion is the worse failure — it hides findings, and nothing
-  // downstream can tell that it happened.
+  // segments AND no trailing slash. Over-exclusion is the worse failure — it hides findings,
+  // and nothing downstream can tell that it happened.
   if (!tok.endsWith('/') && t.split('/').every((seg) => /^[A-Za-z]+$/.test(seg))) {
     return 'english-alternation'
   }

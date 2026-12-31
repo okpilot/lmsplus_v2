@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BUILD_JWKS } from './build-jwks'
-import { isPasswordSignIn } from './is-recovery-sign-in'
+import { isPasswordSignIn } from './is-password-sign-in'
 
 export type SessionUser = { id: string; email: string | null }
 
