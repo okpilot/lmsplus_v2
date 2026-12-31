@@ -8,17 +8,17 @@
       "find": "functions: functions.sort(byId), errors }",
       "replace": "functions: functions.sort(byId), errors: [] }",
       "expectRed": [
-        "the build fails when the query returns no table",
-        "the build fails when the query returns no function",
-        "the build fails when it finds no link",
-        "the build fails when the migration of a function does not hold its live body",
-        "the build fails when no migration creates a table or a row rule",
-        "the build fails and names the reader when a table, row rule or function is renamed",
         "build exits 1, names the problem and writes nothing when the database has a problem",
-        "the build fails when a link names an id that is not an item",
-        "the build fails when a trigger on a table of another schema runs a listed function",
         "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
-        "the build fails when a row rule on a table of another schema uses an item"
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "the build fails when a link names an id that is not an item",
+        "the build fails when a row rule on a table of another schema uses an item",
+        "the build fails when a trigger on a table of another schema has a condition with an item",
+        "the build fails when it finds no link",
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails when the migration of a function does not hold its live body",
+        "the build fails when the query returns no function",
+        "the build fails when the query returns no table"
       ]
     },
     {
@@ -27,32 +27,33 @@
       "replace": "functions: functions.sort(byId), errors: ['x'] }",
       "expectRed": [
         "a clean input builds with no error and links the function to its table",
-        "an item takes the file of the last migration that creates it",
-        "the build fails when the query returns no table",
-        "the build fails when the query returns no function",
-        "the build fails when it finds no link",
-        "a trigger function with no trigger still shows the tables it names",
-        "two versions of one function are two items, and each keeps its own links",
-        "the build fails when the migration of a function does not hold its live body",
-        "the build fails when no migration creates a table or a row rule",
-        "a quoted row rule name, IF NOT EXISTS and a materialized view are found",
-        "the storage table lists its row rules and needs no migration of its own",
-        "a row rule takes the file of the last migration that creates or alters it",
+        "a declaration that has no type of a table gives no link",
         "a function keeps its file when a later version of it is dropped",
-        "a function that moved to the other schema takes the file that holds its body",
+        "a function shows each trigger of another schema that runs it, and no table changes",
         "a function takes the file of its own schema when the other schema has the same function",
-        "the build fails and names the reader when a table, row rule or function is renamed",
-        "build writes both files and exits 0 on a clean database",
-        "build exits 1, names the problem and writes nothing when the database has a problem",
-        "a table in the signature of a function is a link without a mark",
-        "the build fails when a link names an id that is not an item",
-        "a trigger that runs a function of another schema does not fail the build",
-        "the build fails when a trigger on a table of another schema runs a listed function",
-        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
+        "a function that moved to the other schema takes the file that holds its body",
         "a name in capital letters is the same name, in a function body and in a migration",
-        "the build fails when a row rule on a table of another schema uses an item",
+        "a quoted row rule name, IF NOT EXISTS and a materialized view are found",
+        "a row rule takes the file of the last migration that creates or alters it",
+        "a table in the signature of a function is a link without a mark",
+        "a trigger function with no trigger still shows the tables it names",
+        "a trigger that runs a function of another schema does not fail the build",
         "a variable with the type of a table or a view links the function to it",
-        "a declaration that has no type of a table gives no link"
+        "an item takes the file of the last migration that creates it",
+        "build exits 1, names the problem and writes nothing when the database has a problem",
+        "build writes both files and exits 0 on a clean database",
+        "the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body",
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "the build fails when a link names an id that is not an item",
+        "the build fails when a row rule on a table of another schema uses an item",
+        "the build fails when a trigger on a table of another schema has a condition with an item",
+        "the build fails when it finds no link",
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails when the migration of a function does not hold its live body",
+        "the build fails when the query returns no function",
+        "the build fails when the query returns no table",
+        "the storage table lists its row rules and needs no migration of its own",
+        "two versions of one function are two items, and each keeps its own links"
       ]
     },
     {
@@ -297,6 +298,7 @@
       "replace": "true",
       "expectRed": [
         "a checked function keeps its checked links unmarked and gets no other table by name",
+        "a trigger function of another schema gets no table by name",
         "a trigger function with a trigger gets no table by name"
       ]
     },
@@ -437,7 +439,7 @@
       "find": "outsideTriggerErrors(rows.outsideTriggers)",
       "replace": "[]",
       "expectRed": [
-        "the build fails when a trigger on a table of another schema runs a listed function"
+        "the build fails when a trigger on a table of another schema has a condition with an item"
       ]
     },
     {
@@ -568,11 +570,59 @@
     },
     {
       "id": "outside-condition-not-named",
-      "find": "t.function ? `runs",
-      "replace": "true ? `runs",
+      "find": "has a condition with ${t.uses}",
+      "replace": "has a condition",
       "expectRed": [
-        "the build fails when a trigger on a table of another schema runs a listed function"
+        "the build fails when a trigger on a table of another schema has a condition with an item"
       ]
+    },
+    {
+      "id": "outside-run-trigger-refused",
+      "find": ".filter((t) => t.uses)",
+      "replace": ".filter(() => true)",
+      "expectRed": [
+        "a function shows each trigger of another schema that runs it, and no table changes",
+        "the build fails when a trigger on a table of another schema has a condition with an item"
+      ]
+    },
+    {
+      "id": "outside-trigger-not-shown",
+      "find": "return triggers ? { ...item, outsideTriggers: triggers } : item",
+      "replace": "return item",
+      "expectRed": [
+        "a function shows each trigger of another schema that runs it, and no table changes"
+      ]
+    },
+    {
+      "id": "outside-trigger-key-on-every-function",
+      "find": "return triggers ? { ...item, outsideTriggers: triggers } : item",
+      "replace": "return { ...item, outsideTriggers: triggers ?? [] }",
+      "expectRed": [
+        "a function item holds every value that the database gives for it",
+        "a function shows each trigger of another schema that runs it, and no table changes"
+      ]
+    },
+    {
+      "id": "outside-definition-dropped",
+      "find": "=> ({ table, name, definition, state })",
+      "replace": "=> ({ table, name, state })",
+      "expectRed": [
+        "a function shows each trigger of another schema that runs it, and no table changes"
+      ]
+    },
+    {
+      "id": "outside-state-dropped",
+      "find": "=> ({ table, name, definition, state })",
+      "replace": "=> ({ table, name, definition })",
+      "expectRed": [
+        "a function shows each trigger of another schema that runs it, and no table changes"
+      ]
+    },
+    {
+      "id": "outside-fired-trigger-read-by-name",
+      "find": ", ...rows.outsideTriggers]",
+      "replace": "]",
+      "expectRed": ["a trigger function of another schema gets no table by name"]
     },
     {
       "id": "outside-row-rule-accepted",
@@ -584,7 +634,10 @@
       "id": "fired-trigger-read-by-name",
       "find": "(fn.result === 'trigger' && !firedFunctions.has(fn.id))",
       "replace": "fn.result === 'trigger'",
-      "expectRed": ["a trigger function with a trigger gets no table by name"]
+      "expectRed": [
+        "a trigger function of another schema gets no table by name",
+        "a trigger function with a trigger gets no table by name"
+      ]
     },
     {
       "id": "extra-argument-accepted",

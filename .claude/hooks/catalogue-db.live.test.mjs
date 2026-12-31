@@ -429,24 +429,38 @@ test('the rights and limits of every item equal those that PostgreSQL reports', 
 
 const PLANTED_OUTSIDE = `
 set local lock_timeout = '3s';
+create table public.cat2251_log (id uuid);
 create function public.cat2251_outside() returns trigger
-  language plpgsql as $$begin return new; end$$;
+  language plpgsql as $$begin insert into public.cat2251_log values (new.id); return new; end$$;
 create schema cat2251;
 create table cat2251.accounts (id uuid);
 create trigger cat2251_new before insert on cat2251.accounts
   for each row execute function public.cat2251_outside();
+alter table cat2251.accounts disable trigger cat2251_new;
 create trigger cat2251_new before insert on storage.objects
   for each row execute function public.cat2251_outside();
 `
 
-test('the build stops at a trigger of another schema that runs a listed function', () => {
+// MUTATION: the build stops at these triggers, or the function does not show them, or their
+// definition or state is not read, or the links of its body are lost
+test('a function shows the triggers of another schema that run it, with their definition and state', () => {
+  const { functions, errors } = plantedBuild(PLANTED_OUTSIDE)
+  assert.deepEqual(errors, [])
+  const item = functions.find((f) => f.id === 'public.cat2251_outside')
   assert.deepEqual(
-    plantedBuild(PLANTED_OUTSIDE).errors,
-    ['cat2251.accounts', 'storage.objects'].map(
-      (id) =>
-        `${id}: trigger cat2251_new runs public.cat2251_outside; extend the reader in catalogue-db.mjs`,
-    ),
+    item.outsideTriggers?.map((t) => [t.table, t.name, t.state]),
+    [
+      ['cat2251.accounts', 'cat2251_new', 'disabled'],
+      ['storage.objects', 'cat2251_new', null],
+    ],
   )
+  const definition = (table) =>
+    new RegExp(
+      `^CREATE TRIGGER cat2251_new BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION (public\\.)?cat2251_outside\\(\\)$`,
+    )
+  assert.match(item.outsideTriggers[0].definition, definition('cat2251\\.accounts'))
+  assert.match(item.outsideTriggers[1].definition, definition('storage\\.objects'))
+  assert.deepEqual(item.uses, [{ id: 'public.cat2251_log' }])
 })
 
 const PLANTED_OUTSIDE_USERS = `

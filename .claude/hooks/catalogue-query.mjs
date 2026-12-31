@@ -175,10 +175,11 @@ function tableGroups(db, item) {
 }
 
 function functionGroups(db, item) {
-  const triggers = db.tables.flatMap((t) =>
-    (t.triggers ?? [])
-      .filter((g) => g.function === item.id)
-      .map((g) => `${t.id} ${g.name}${stateMark(g)}`),
+  const inTables = db.tables.flatMap((t) =>
+    (t.triggers ?? []).filter((g) => g.function === item.id).map((g) => ({ ...g, table: t.id })),
+  )
+  const triggers = [...inTables, ...(item.outsideTriggers ?? [])].map(
+    (g) => `${g.table} ${g.name}${stateMark(g)}`,
   )
   const rules = ['row-rules', 'row rules', otherRules(db, item)]
   return { first: [rules, ['triggers', 'triggers', triggers]], last: [] }

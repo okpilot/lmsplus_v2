@@ -575,6 +575,35 @@ test('q <function> lists the tables on which it is a trigger', () =>
     assert.match(section(res.out, 'triggers'), /^triggers: 1\n {4}public\.orders trg_write_log$/m)
   }, triggered))
 
+// MUTATION: the triggers of another schema are left out at their function, or lose their state
+// GROUP: outside-triggers-not-listed, function-trigger-table-lost, trigger-state-not-shown
+test('q <function> lists the triggers of another schema with the other triggers, each with its state', () => {
+  const { tables, functions } = triggered
+  const outsideTriggers = [
+    { table: 'auth.users', name: 'trg_password', definition: 'x', state: 'disabled' },
+    { table: 'storage.objects', name: 'trg_file', definition: 'x', state: null },
+  ]
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.write_log')
+      assert.equal(res.status, 0, res.err)
+      const [head, ...lines] = section(res.out, 'triggers').split('\n')
+      assert.equal(head, 'triggers: 3')
+      assert.deepEqual(lines.sort(), [
+        '    auth.users trg_password (disabled)',
+        '    public.orders trg_write_log',
+        '    storage.objects trg_file',
+      ])
+    },
+    {
+      tables,
+      functions: functions.map((f) =>
+        f.id === 'public.write_log' ? { ...f, outsideTriggers } : f,
+      ),
+    },
+  )
+})
+
 // MUTATION: one word is enough, or row rules are not searched
 // GROUP: one-word-enough, row-rules-not-searched
 test('q <words> lists only items and row rules that hold every word', () =>

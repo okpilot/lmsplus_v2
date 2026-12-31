@@ -3,7 +3,9 @@
  *
  * TX (input-injection): a student and an admin call `record_auth_event` directly, each with an event
  * that they may record, and send metadata. Expected: the refusal `invalid_input` and no new event.
- * CONTROL: the same call without metadata stores one event, and its metadata is empty.
+ * CONTROL: the same call without metadata is accepted. The admin's call stores one event, and its
+ * metadata is empty. The student's call stores none: the database writes `user.password_changed`
+ * when the password changes.
  *
  * audit_events is append-only: the events of the control calls stay. Each check counts the events of
  * the caller before and after its own call.
@@ -21,7 +23,14 @@ import {
 } from './helpers/seed-users'
 
 type Client = Awaited<ReturnType<typeof createAuthenticatedClient>>
-type Caller = { client: Client; id: string; resourceId: string; eventType: string }
+type Caller = {
+  client: Client
+  id: string
+  resourceId: string
+  eventType: string
+  /** The events that one accepted call stores. */
+  writes: 0 | 1
+}
 
 const FORGED: [label: string, metadata: unknown][] = [
   ['a field', { reason: `forged ${randomUUID()}` }],
@@ -47,12 +56,14 @@ test.describe('Red Team: metadata of the caller in an auth event (TX)', () => {
         id: attackerUserId,
         resourceId: attackerUserId,
         eventType: 'user.password_changed',
+        writes: 0,
       },
       admin: {
         client: await createAuthenticatedClient(staff.email, staff.password),
         id: staff.adminUserId,
         resourceId: victimUserId,
         eventType: 'user.password_reset',
+        writes: 1,
       },
     }
   })
@@ -82,7 +93,8 @@ test.describe('Red Team: metadata of the caller in an auth event (TX)', () => {
       const control = await record(caller)
       expect(control.error).toBeNull()
       expect(control.data).toBeNull()
-      expect(await eventCount(caller)).toBe(start + 1)
+      const afterControl = start + caller.writes
+      expect(await eventCount(caller)).toBe(afterControl)
       const { data: stored, error: storedError } = await admin
         .from('audit_events')
         .select('metadata, resource_id')
@@ -90,16 +102,17 @@ test.describe('Red Team: metadata of the caller in an auth event (TX)', () => {
         .eq('event_type', caller.eventType)
         .order('created_at', { ascending: false })
         .limit(1)
-        .single()
       expect(storedError).toBeNull()
-      expect(stored).toEqual({ metadata: {}, resource_id: caller.resourceId })
+      expect(stored?.slice(0, caller.writes)).toEqual(
+        [{ metadata: {}, resource_id: caller.resourceId }].slice(0, caller.writes),
+      )
 
       for (const [label, metadata] of FORGED) {
         const { data, error } = await record(caller, { p_metadata: metadata })
         expect(error?.message, label).toBe('invalid_input')
         expect(data, label).toBeNull()
       }
-      expect(await eventCount(caller)).toBe(start + 1)
+      expect(await eventCount(caller)).toBe(afterControl)
     })
   }
 })

@@ -291,8 +291,27 @@
       "find": "['triggers', 'triggers', triggers]], last: [] }",
       "replace": "['triggers', 'triggers', []]], last: [] }",
       "expectRed": [
+        "a trigger that is not in its normal state shows its state at the table and at its function",
         "q <function> lists the tables on which it is a trigger",
-        "a trigger that is not in its normal state shows its state at the table and at its function"
+        "q <function> lists the triggers of another schema with the other triggers, each with its state"
+      ]
+    },
+    {
+      "id": "outside-triggers-not-listed",
+      "find": "[...inTables, ...(item.outsideTriggers ?? [])]",
+      "replace": "inTables",
+      "expectRed": [
+        "q <function> lists the triggers of another schema with the other triggers, each with its state"
+      ]
+    },
+    {
+      "id": "function-trigger-table-lost",
+      "find": "({ ...g, table: t.id })",
+      "replace": "g",
+      "expectRed": [
+        "a trigger that is not in its normal state shows its state at the table and at its function",
+        "q <function> lists the tables on which it is a trigger",
+        "q <function> lists the triggers of another schema with the other triggers, each with its state"
       ]
     },
     {
@@ -332,7 +351,8 @@
       "replace": "''",
       "expectRed": [
         "a trigger that is not in its normal state shows its state at the table and at its function",
-        "a trigger that runs a function of another schema shows the function of its definition"
+        "a trigger that runs a function of another schema shows the function of its definition",
+        "q <function> lists the triggers of another schema with the other triggers, each with its state"
       ]
     },
     {

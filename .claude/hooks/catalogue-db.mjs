@@ -183,12 +183,13 @@ function unknownLinks(rows, tables) {
   return [...linked].filter((id) => !ids.has(id)).map((id) => `${id}: a link names it, but no item`)
 }
 
-/** One problem for each trigger that no item shows. */
+/** One problem for each trigger condition that names an item: no item shows it. */
 const outsideTriggerErrors = (triggers) =>
-  triggers.map((t) => {
-    const use = t.function ? `runs ${t.function}` : `has a condition with ${t.uses}`
-    return `${t.table}: trigger ${t.name} ${use}; ${EXTEND}`
-  })
+  triggers
+    .filter((t) => t.uses)
+    .map((t) => `${t.table}: trigger ${t.name} has a condition with ${t.uses}; ${EXTEND}`)
+
+const outsideTrigger = ({ table, name, definition, state }) => ({ table, name, definition, state })
 
 /** One problem for each row rule that uses an item and that no item shows. */
 const outsideRowRuleErrors = (rules) =>
@@ -212,13 +213,17 @@ export function buildDatabase(rows, migrations) {
     (id) => id.toLowerCase(),
   )
   const views = new Set(tables.filter((t) => t.kind === 'view').map((t) => t.id))
-  const firedFunctions = new Set(rows.tables.flatMap((t) => t.triggers).map((t) => t.function))
+  const runBy = Map.groupBy(rows.outsideTriggers, (t) => t.function)
+  const fired = [...rows.tables.flatMap((t) => t.triggers), ...rows.outsideTriggers]
+  const firedFunctions = new Set(fired.map((t) => t.function))
   const checked = Map.groupBy(rows.checked, (l) => l.from)
   const index = { known, types, views, firedFunctions }
   const functions = rows.functions.map((fn) => {
     const links = new Set([...fn.uses, ...(checked.get(fn.id) ?? []).map((l) => l.to)])
     const file = functionFile(fn, made, errors)
-    return functionItem(fn, file, functionUses(fn, links, index))
+    const item = functionItem(fn, file, functionUses(fn, links, index))
+    const triggers = runBy.get(fn.id)?.map(outsideTrigger)
+    return triggers ? { ...item, outsideTriggers: triggers } : item
   })
   const isUnlinked = functions.length > 0 && functions.every((f) => f.uses.length === 0)
   if (isUnlinked) errors.push('no function has a link')
