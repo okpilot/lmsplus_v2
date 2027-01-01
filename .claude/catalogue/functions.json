@@ -1469,7 +1469,7 @@
     },
     {
       "id": "public.get_admin_weak_topics",
-      "file": "supabase/migrations/20261130000870_counted_responses_admin_students.sql",
+      "file": "supabase/migrations/20270101000100_weak_topics_active_students.sql",
       "tags": ["database"],
       "arguments": "p_limit integer DEFAULT 10",
       "result": "TABLE(topic_id uuid, topic_name text, subject_name text, subject_short text, avg_score numeric, student_count bigint)",

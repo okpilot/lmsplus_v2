@@ -2856,7 +2856,7 @@ Returns all admin dashboard KPI values in a single JSON response. Used by the ad
 
 #### `get_admin_weak_topics` — weakest topics by correct rate
 
-Returns the N weakest topics by average correct rate across all students in the admin's organisation. Used by the admin dashboard weak-topics table. Reads `counted_student_responses` — voided sessions excluded, mig `20261130000870`.
+Returns the N weakest topics by average correct rate across the active students (role `student`, not deleted) of the admin's organisation. Used by the admin dashboard weak-topics table. Reads `counted_student_responses` — voided sessions excluded, mig `20261130000870`; active students only, mig `20270101000100`.
 
 **Security:** Same as `get_admin_dashboard_kpis` (`SECURITY DEFINER`, `auth.uid()` check, `is_admin()` check, org-scoped).
 
@@ -2864,7 +2864,7 @@ Returns the N weakest topics by average correct rate across all students in the 
 
 **Returns:** `TABLE(topic_id UUID, topic_name TEXT, subject_name TEXT, subject_short TEXT, avg_score NUMERIC, student_count BIGINT)`
 
-**Formula:** `avg_score = ROUND(AVG(is_correct::int) * 100)` over `counted_student_responses` rows for the topic (voided sessions excluded), restricted to the caller org's active, non-deleted questions; per-response accuracy, not mastery. `student_count = COUNT(DISTINCT student_id)`. Ordered by `avg_score ASC`.
+**Formula:** `avg_score = ROUND(AVG(is_correct::int) * 100)` over `counted_student_responses` rows for the topic (voided sessions excluded), restricted to the caller org's active, non-deleted questions; per-response accuracy, not mastery. `student_count = COUNT(DISTINCT student_id)`. Ordered by `avg_score ASC`, then topic id.
 
 **Clamping:** `p_limit` clamped to 1–100; default 10.
 
