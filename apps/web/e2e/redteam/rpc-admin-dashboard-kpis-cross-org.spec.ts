@@ -77,7 +77,7 @@ async function endedSessionCount(admin: Admin, orgId: string): Promise<number> {
   return count
 }
 
-/** topic_id -> distinct answering students the RPC may return for `orgId` (mirrors its WHERE clause; voided sessions excluded via counted_student_responses). */
+/** topic_id -> distinct answering students the RPC may return for `orgId` (mirrors its joins and WHERE clause; voided sessions excluded via counted_student_responses). */
 async function answeredTopicStudents(
   admin: Admin,
   orgId: string,
@@ -88,10 +88,15 @@ async function answeredTopicStudents(
     const { data, error } = await admin
       // embed relies on PostgREST FK inference through the view
       .from('counted_student_responses')
-      .select('student_id, questions!inner(topic_id, organization_id, status, deleted_at)')
+      .select(
+        'student_id, questions!inner(topic_id, organization_id, status, deleted_at), users!inner(organization_id, role, deleted_at)',
+      )
       .eq('questions.organization_id', orgId)
       .eq('questions.status', 'active')
       .is('questions.deleted_at', null)
+      .eq('users.organization_id', orgId)
+      .eq('users.role', 'student')
+      .is('users.deleted_at', null)
       .order('id')
       .range(from, from + pageSize - 1)
     if (error) throw new Error(`answered topics: ${error.message}`)
