@@ -53,6 +53,7 @@ BEGIN
     COUNT(DISTINCT sr.student_id) AS student_count
   FROM counted_student_responses sr  -- view over student_responses: excludes voided sessions; no deleted_at column
   JOIN questions q ON q.id = sr.question_id
+  -- security.md §15 exception (d)(i): topic and subject are the FK parents of a live question
   JOIN easa_topics et ON et.id = q.topic_id
   JOIN easa_subjects es ON es.id = q.subject_id
   JOIN users u ON u.id = sr.student_id AND u.organization_id = v_org_id AND u.role = 'student' AND u.deleted_at IS NULL
