@@ -658,6 +658,10 @@ for (const command of [
   'pnpm dlx supabase@2.78.1 db reset --linked',
   'npx supabase@latest db reset --debug --linked',
   "bash -c 'supabase db reset --linked'",
+  'supabase migration down --linked',
+  'supabase migrations down --linked',
+  'pnpm supabase migration down --last 3 --linked',
+  'supabase migration down --db-url x',
 ]) {
   test(`blocks the database wipe: ${JSON.stringify(command)}`, () => expectBlocked(command))
 }
@@ -669,6 +673,10 @@ for (const command of [
   'supabase db reset && supabase migration list --linked',
   'git commit -m "block supabase db reset --linked"',
   'echo "supabase db reset --linked"',
+  'supabase migration down --local',
+  'supabase migration list --linked',
+  'supabase migration up --linked',
+  'echo supabase db reset --linked',
 ]) {
   test(`allows a command that wipes no remote database: ${JSON.stringify(command)}`, () =>
     expectAllowed(command))

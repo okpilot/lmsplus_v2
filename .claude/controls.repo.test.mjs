@@ -18,6 +18,7 @@ import {
   withLefthookContinuationFixture,
   withMissingGreenFixture,
   withMissingRedFixture,
+  withMultiLineControlFixture,
   withNodeTestStepFixture,
   withSecondWorkflowFixture,
   withSkipOptionsFixture,
@@ -163,6 +164,20 @@ test('a `{ todo: … }`-options CONTROL test blocks — a control must run', () 
     assert.equal(status, 1)
     assert.match(stderr, /is \.skip\/\.todo — never runs/)
   }, "{ todo: 'later' }"))
+
+test('a CONTROL test with `skip` after another option blocks', () =>
+  withSkipOptionsFixture(({ dir }) => {
+    const { status, stderr } = run({ dir })
+    assert.equal(status, 1)
+    assert.match(stderr, /is \.skip\/\.todo — never runs/)
+  }, '{ timeout: 5, skip: true }'))
+
+test('a CONTROL test written over several lines blocks', () =>
+  withMultiLineControlFixture(({ dir }) => {
+    const { status, stderr } = run({ dir })
+    assert.equal(status, 1)
+    assert.match(stderr, /is \.skip\/\.todo — never runs/)
+  }))
 
 // MUTATION: narrow CLAUDE_PATH_RE's extension set back to mjs|js|sh (drop cjs/ts/py)
 test('a guard wired only as a `.cjs` path is discovered as wired but unregistered', () =>

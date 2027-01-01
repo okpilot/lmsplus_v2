@@ -20,7 +20,7 @@ Writes Vitest unit and integration tests for the functions and React components 
 - Commit failing tests or specs. If one fails, fix it (or the production code) first.
 - Ignore test failures as "flaky" without investigation.
 - Let the agent test pre-hydration state in jsdom (R-TEST-02).
-- Let a tracked JSON file be REWRITTEN to change a few fields — neither by the agent nor by yourself. Never re-serialise (`json.dumps`, `JSON.stringify`, `jq`), never `--sort-keys` / `--indent`. `--update-baseline` output: see `.claude/agents/test-writer.md`. Edit the TEXT: an exact-string replacement per field. Measure with `jq --indent 2 . <file> > /tmp/x && diff <file> /tmp/x | grep -c '^<'`, and check `git diff --stat` before committing — if the changed-line count is not close to the fields you meant to change, `git checkout HEAD -- <file>` and redo it surgically.
+- Let a tracked JSON file be REWRITTEN to change a few fields — neither by the agent nor by yourself. Never re-serialise (`json.dumps`, `JSON.stringify`, `jq`), never `--sort-keys` / `--indent`. Edit the TEXT: an exact-string replacement per field. Measure with `jq --indent 2 . <file> > /tmp/x && diff <file> /tmp/x | grep -c '^<'`, and check `git diff --stat` before committing — if the changed-line count is not close to the fields you meant to change, `git checkout HEAD -- <file>` and redo it surgically.
 ## What The Agent Produces
 - Co-located `.test.ts` / `.test.tsx` files next to source files
 - Behavior-focused test names

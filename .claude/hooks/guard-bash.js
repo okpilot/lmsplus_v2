@@ -16,7 +16,7 @@
  * commit with a short flag cluster containing n; assigns any LEFTHOOK* name except LEFTHOOK_VERBOSE
  * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
  * or lefthook uninstall (also via the runner forms `lefthookArgs` accepts);
- * runs `supabase ... db ... reset` with --linked or --db-url (`supabaseRefusal`); names .claude/review-gate.lock
+ * runs `supabase ... db ... reset` or `supabase ... migration(s) ... down` with --linked or --db-url (`supabaseRefusal`); names .claude/review-gate.lock
  * (or its directory, or a glob matching it) as the target of a `LOCK_VERBS` command, a `COPY_VERBS`
  * destination naming the lock, `.claude` with a lock-named source, a `mv` source naming the lock or `.claude`, a `mv` destination naming the lock, `find` with `-delete`, or an `-exec`/`-execdir`/`-ok`/`-okdir` running a command outside `FIND_READONLY_EXEC`,
  * or a write redirect. The lock is cleared by
@@ -67,7 +67,7 @@
  * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path,
  * an e2e script behind `npx`, `pnpm run "/^e2e/"`, `pnpm recursive run e2e`, `yarn workspaces foreach run e2e`, `npx @playwright/test test`, a shell behind `npx -p <pkg>`, a spec argument whose `.` is read as a regex wildcard by
  * Playwright (dots in place of letters; deliberate obfuscation; check: 320 real spec paths as unanchored gi regexes
- * give 0 cross-matches), a command other than Playwright or lefthook run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214, `corepack pnpm ...`.
+ * give 0 cross-matches), a command other than Playwright, lefthook or supabase run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214, `corepack pnpm ...`.
  */
 
 const { spawnSync } = require('node:child_process')
@@ -793,7 +793,7 @@ function lefthookArgs(name, args) {
     : []
 }
 
-/** Refusal for `supabase db reset` against a database that is not local, else null. */
+/** Refusal for `supabase db reset` or `migration down` against a database that is not local, else null. */
 function supabaseRefusal(name, args) {
   let words = name === 'supabase' ? args : null
   if (!words && PACKAGE_RUNNERS.has(name)) {
@@ -801,10 +801,14 @@ function supabaseRefusal(name, args) {
     if (i >= 0) words = args.slice(i + 1)
   }
   if (!words) return null
-  const db = words.indexOf('db')
+  const has = (group, verb) => {
+    const i = words.findIndex((w) => group.includes(w))
+    return i >= 0 && words.indexOf(verb, i + 1) >= 0
+  }
+  const wipes = has(['db'], 'reset') || has(['migration', 'migrations'], 'down')
   const remote = words.some((a) => /^--(linked|db-url)(=|$)/.test(a))
-  return db >= 0 && words.indexOf('reset', db + 1) >= 0 && remote
-    ? 'Refusing supabase db reset with --linked or --db-url: it wipes a database that is not local'
+  return wipes && remote
+    ? 'Refusing supabase db reset or migration down with --linked or --db-url: it wipes a database that is not local'
     : null
 }
 

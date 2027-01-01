@@ -286,6 +286,19 @@ export function withSkipOptionsFixture(fn, options = '{ skip: true }') {
   })
 }
 
+/** The red control is a call over several lines, with `{ skip: true }`. */
+export function withMultiLineControlFixture(fn) {
+  return withFixture(({ dir, write }) => {
+    writeCommonFiles(write)
+    const suite = RED_AND_GREEN_SUITE.replace(
+      "test('blocks a violation', () => {})",
+      "test(\n  'blocks a violation',\n  { skip: true },\n  () => {},\n)",
+    )
+    write(SUITE_PATH, suite)
+    return fn({ dir })
+  })
+}
+
 /** A root registering `fake-guard` with a GREEN control only — controls.test.mjs must fail. */
 export function withMissingRedFixture(fn) {
   return withFixture(({ dir, write }) => {

@@ -27,5 +27,11 @@ test('only the runs of the same pull request cancel each other', () => {
   assert.equal(group('pull_request', 'pull/1', 1), group('pull_request', 'pull/1', 2))
   assert.notEqual(group('pull_request', 'pull/1', 1), group('pull_request', 'pull/2', 2))
   assert.notEqual(group('push', 'master', 1), group('push', 'master', 2))
+  assert.notEqual(group('push', 'master', 1), group('schedule', 'master', 2))
   assert.match(CI, /^ {2}cancel-in-progress: true$/m)
+})
+
+test('the workflow runs on a schedule', () => {
+  const on = CI.split(/^on:\n/m)[1].split(/^(?=\S)/m)[0]
+  assert.match(on, /^ {2}schedule:\n {4}- cron: /m)
 })

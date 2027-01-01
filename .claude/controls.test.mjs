@@ -5,7 +5,7 @@
 // hook event must carry a spawned RED and GREEN control (code-style/guard-tests.md). This script:
 //   (a) derives the wired guard set and checks it against the registry keys, both directions;
 //   (b) for each non-exempt entry, checks its `suites` carry >=1 CONTROL: red and
-//       >=1 CONTROL: green test, each one not `.skip`/`.todo`.
+//       >=1 CONTROL: green test, each one in the shape `CONTROL_RE` accepts.
 //
 // Run:  node .claude/controls.test.mjs [root]
 //
@@ -146,8 +146,10 @@ undiscoverable.length === 0
 // ---------------------------------------------------------------- (b) per-guard controls
 
 const MARKER_RE = /^\s*\/\/ CONTROL: (red|green)\s*$/
-const TEST_RE = /^\s*(?:test|it)(?:\.\w+)?\s*\(/
-const SKIP_RE = /^\s*(?:test|it)\.(?:skip|todo)\s*\(|\{\s*(?:skip|todo)\s*:/
+const CALL_RE = /^\s*(?:test|it)(?:\.\w+)?\s*\(/
+// `test('title', () =>`: nothing between the title and the callback.
+const CONTROL_RE =
+  /^\s*(?:test|it)\(\s*(['"`])(?:\\.|(?!\1)[^\\])*\1\s*,\s*(?:async\s+)?(?:\([^()]*\)|\w+)\s*=>/
 
 /** Counts one suite's controls. A marker belongs to the test on the next code line. */
 function checkSuite(root, suite, counts, problems) {
@@ -161,13 +163,13 @@ function checkSuite(root, suite, counts, problems) {
     const colour = MARKER_RE.exec(lines[i])?.[1]
     if (!colour) continue
     const line = lines.slice(i + 1).find((l) => !/^\s*(?:\/\/.*)?$/.test(l)) ?? ''
-    if (!TEST_RE.test(line)) {
+    if (!CALL_RE.test(line)) {
       problems.push(`${suite}:${i + 1}: CONTROL: ${colour} marker has no test after it`)
       continue
     }
     counts[colour]++
-    if (SKIP_RE.test(line)) {
-      problems.push(`${suite}:${i + 1}: control is .skip/.todo — never runs`)
+    if (!CONTROL_RE.test(line)) {
+      problems.push(`${suite}:${i + 1}: control is .skip/.todo — never runs, or has options`)
     }
   }
 }
