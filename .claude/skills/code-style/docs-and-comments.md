@@ -13,8 +13,8 @@ Check: new check: a pull request that closes an issue leaves no reference to it 
 Derive: `git grep -n -E '(//|\*).*#[0-9]{3,5}' -- 'apps/web/*.ts' 'apps/web/*.tsx' 'packages/db/src/*.ts' ':!*.test.*' ':!*.spec.*' ':!apps/web/e2e/*'`
 Sources: https://google.github.io/eng-practices/review/reviewer/looking-for.html ("comments are for information that the code itself can't possibly contain, like the reasoning behind a decision"; "regular expressions and complex algorithms often benefit greatly from comments"); `CLAUDE.md` RULE 0; Decision 387 (comments that stay, workarounds that are filed)
 - Allowed: a limit from outside (browser, library, law), a security reason, a public contract (what a function does, takes and returns), and a complex algorithm or regular expression.
-- Allowed: a comment that a tool reads. Examples: `biome-ignore`, `@ts-expect-error`, `@vitest-environment`, `Check-id:`, `MUTATION:`, `CONTROL:`, types in JavaScript files.
-- Allowed: a comment that another rule asks for. Examples: the reason for a non-null assertion, for more than three parameters, for a function with owner rights, for a missing deleted-row filter, for a sign-in check inside the function, for a new dependency.
+- Allowed: a comment that a tool reads. Examples: `biome-ignore`, `@ts-expect-error`, `@vitest-environment`, `Check-id:`, `CONTROL:`, types in JavaScript files.
+- Allowed: a comment that another rule asks for. Examples: the reason for a non-null assertion, for more than three parameters, for a function with owner rights, for a missing deleted-row filter, for a sign-in check inside the function, for a new dependency, a `MUTATION:` line.
 - An open issue number is allowed only as R-CMT-02 says.
 - When you rename a test, check the comments in its body too.
 - Never edit a merged migration for its comments (R-MIG-01). Clean tests, end-to-end specs and scripts when you next edit them.

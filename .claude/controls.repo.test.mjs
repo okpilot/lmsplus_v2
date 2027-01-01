@@ -125,7 +125,7 @@ test('a `.json` path token in lefthook.yml is not read as a phantom `.js` guard'
     assert.equal(status, 0)
   }))
 
-// MUTATION: drop the .skip/.todo check on a CONTROL test
+// MUTATION: let CONTROL_RE accept `test.skip(` → red
 test('a `.skip`-ed CONTROL test blocks — a control must run', () =>
   withSkippedControlFixture(({ dir }) => {
     const { status, stderr } = run({ dir })
@@ -141,7 +141,7 @@ test('a `node --test <path>` CI step does not wire the path as a guard', () =>
     assert.match(stderr, /not found wired anywhere/)
   }))
 
-// MUTATION: drop the isSkippedLine call entirely
+// MUTATION: let CONTROL_RE accept `test.todo(` → red
 test('a `.todo`-ed CONTROL test blocks — a control must run', () =>
   withTodoControlFixture(({ dir }) => {
     const { status, stderr } = run({ dir })
@@ -149,7 +149,7 @@ test('a `.todo`-ed CONTROL test blocks — a control must run', () =>
     assert.match(stderr, /is \.skip\/\.todo — never runs/)
   }))
 
-// MUTATION: drop only the options-form skip/todo branch in isSkippedLine
+// MUTATION: let CONTROL_RE accept an options object before the callback → the three one-line options cases go red
 test('a `{ skip: … }`-options CONTROL test blocks — a control must run', () =>
   withSkipOptionsFixture(({ dir }) => {
     const { status, stderr } = run({ dir })
@@ -157,7 +157,6 @@ test('a `{ skip: … }`-options CONTROL test blocks — a control must run', () 
     assert.match(stderr, /is \.skip\/\.todo — never runs/)
   }))
 
-// MUTATION: match only `skip:` in the options object, not `todo:`
 test('a `{ todo: … }`-options CONTROL test blocks — a control must run', () =>
   withSkipOptionsFixture(({ dir }) => {
     const { status, stderr } = run({ dir })

@@ -48,7 +48,7 @@ test('a block comment whose line begins with the directive is not a declaration'
 test('a BOM or CR in the prologue is skipped like any other whitespace', () => {
   // MUTATION: drop `c === '\r'` (or `'﻿'`) from the whitespace set → a CRLF-authored
   // file, or one saved with a UTF-8 BOM, falls to the else branch on that character and
-  // slices the wrong 12-char window, missing a real directive that follows it.
+  // answers false, missing a real directive that follows it.
   assert.equal(declaresUseServer("﻿\r\n'use server'\nimport x\n"), true)
 })
 
