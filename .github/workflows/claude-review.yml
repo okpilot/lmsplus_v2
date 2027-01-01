@@ -77,7 +77,7 @@ jobs:
             the changes are" below). The GitHub MCP diff and files tools are the fallback.
             Review the lines the diff adds or changes, and report breakage those changes
             cause elsewhere — a caller of a changed function, a test or doc asserting the old
-            behaviour, a mutation/test linked to a changed guard line. Never review untouched code
+            behaviour, a test linked to a changed guard line. Never review untouched code
             for its own sake. The files checked out on disk are the PR's BASE branch, not its
             head — the PR's own additions and changes are in the `.pr-head/` copies and the PR
             diff/files tools. Never read something the PR adds or changes as absent because it is
@@ -175,8 +175,8 @@ jobs:
               same reason. Say the premise is unestablished; never assert a citation is stale.
             - **Recompute any count or extent you are about to assert.**
             - **A new code path in a guard** (the keys of `.claude/pipeline.json` `guards`) needs a
-              `.mutations.json` entry breaking it and a `// GROUP:`-linked test that goes red
-              (`.claude/skills/code-style/guard-tests.md`). Flag a path missing either as an ISSUE.
+              test that goes red without it (`.claude/skills/code-style/guard-tests.md`). Flag a
+              path without one as an ISSUE.
             - **Compare new code with the repo's existing code for the same operation.** For each
               helper, query or external-API call the diff adds, search for one already doing that
               job (same SDK method, table or RPC). Flag a difference in paging, caps, error

@@ -2,7 +2,6 @@
 //
 // Controls of the database catalogue against the running local database (#2251, PR 1).
 // Every statement that changes something stands in a transaction that is rolled back.
-// Not in the suites of the mutation harness.
 
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'

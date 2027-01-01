@@ -53,7 +53,6 @@ function commitBranch(git, repoDir, files) {
 const hiding = (attr) => ({ '.gitattributes': `*.ts ${attr}\n`, 'a.ts': `${PLANTED}\n` })
 
 for (const attr of ['-diff', 'binary']) {
-  // GROUP: run-security-auditor-attr-source-unexported
   test(`shows the LLM a secret line in a .ts file the pushed branch marks ${attr}`, () => {
     const { built, git, capture, repoDir } = attrsRepo('sec-aud-a1-')
     const sha = commitBranch(git, repoDir, hiding(attr))
@@ -86,7 +85,6 @@ test('shows the secret-pattern section a key line from a -diff file when the dif
   assert.match(prompt.slice(at), /^\+const k = "sk_live_attrs2003"$/m)
 })
 
-// GROUP: run-security-auditor-attr-probe-ignored
 test('exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-source', () => {
   const { built, git, capture, repoDir } = attrsRepo('sec-aud-a4-')
   const sha = commitBranch(git, repoDir, hiding('-diff'))
@@ -108,7 +106,6 @@ function bindLocalHidingDriver(git, repoDir, pattern) {
   writeFileSync(join(repoDir, '.git', 'info', 'attributes'), `${pattern} diff=hide\n`)
 }
 
-// GROUP: run-security-auditor-textconv-upstream
 test('shows the LLM a secret line a local textconv driver would hide on the upstream diff', () => {
   const { built, git, capture, repoDir } = attrsRepo('sec-aud-a5-')
   bindLocalHidingDriver(git, repoDir, 'a.txt')
@@ -118,7 +115,6 @@ test('shows the LLM a secret line a local textconv driver would hide on the upst
   assert.match(readFileSync(capture, 'utf8'), /^\+const k = "sk_live_attrs2003"$/m)
 })
 
-// GROUP: run-security-auditor-textconv-filtered-large-diff
 test('shows the LLM a migration secret a local textconv driver would hide on the filtered diff', () => {
   const { built, git, capture, repoDir } = attrsRepo('sec-aud-a6-')
   bindLocalHidingDriver(git, repoDir, '*.sql')
@@ -135,12 +131,6 @@ test('shows the LLM a migration secret a local textconv driver would hide on the
   assert.match(filtered, /^\+const k = "sk_live_attrs2003"$/m)
 })
 
-// GROUP: run-security-auditor-textconv-added-large-diff, run-security-auditor-extdiff-added-large-diff
-// GROUP: run-security-auditor-color-added-large-diff, run-security-auditor-src-prefix-added-large-diff
-// GROUP: run-security-auditor-dst-prefix-added-large-diff
-// GROUP: run-security-auditor-textconv-tests-large-diff, run-security-auditor-extdiff-tests-large-diff
-// GROUP: run-security-auditor-color-tests-large-diff, run-security-auditor-src-prefix-tests-large-diff
-// GROUP: run-security-auditor-dst-prefix-tests-large-diff
 test('shows the LLM a server action line a local textconv driver would hide on a large diff', () => {
   const { built, git, capture, repoDir } = attrsRepo('sec-aud-a7-')
   bindLocalHidingDriver(git, repoDir, '*.ts')

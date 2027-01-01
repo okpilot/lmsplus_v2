@@ -74,7 +74,7 @@ Run plan-critic (sonnet), two agents per CLAUDE.md RULE 00 point 6, via the Agen
 ---
 
 ## Working Notes
-Plans, task lists, handovers, triage and eval notes go in `.work/` (gitignored). Untracked files exist only in the main checkout: pass their content inline to an isolated-worktree agent, and never cite their path from a tracked file. `check-md-allowlist.mjs` blocks a new tracked markdown file outside `.claude/md-allowlist.json` (pre-commit and CI).
+Plans, task lists, handovers, triage and eval notes go in `.work/` (gitignored). Untracked files exist only in the main checkout: pass their content inline to an isolated-worktree agent, and never cite their path from a tracked file.
 ### Plan-as-context rule
 The saved plan under `.work/` is the source of truth and the resume point, not chat history.
 ### NEVER
@@ -255,7 +255,7 @@ Push the fix → notice a doc nit → commit it → push again → full CI + a s
 
 ## Call-Site Sweep — a new rule covers existing code (MANDATORY on rule promotion)
 A commit adding a hard rule to `docs/security.md`, `.claude/rules/security.md`, `.claude/skills/code-style/*.md` or `biome.json` schedules a one-time repo sweep for EVERY existing instance the rule forbids — not only the call sites in the diff. Each site is fixed in the same session (≤10 lines) or gets a GitHub issue. A scope clause in the rule itself (e.g. "never in a sweep") overrides this.
-**A sweep declared complete states the command and pastes its output.** Where the rule has a mechanical enforcer — a hook, a test harness, a CI script — run THAT as the sweep and paste its summary; where the enforcer grades, paste the output of `node .claude/hooks/run-mutations.mjs --coverage` and the link of the GitHub run in which all "Mutation Harness" jobs of the enforcer passed.
+**A sweep declared complete states the command and pastes its output.** Where the rule has a mechanical enforcer — a hook, a test harness, a CI script — run THAT as the sweep and paste its summary.
 
 ## Rule-Mirror Sync — restatements across the mirror set (MANDATORY on rule edits)
 A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count. A new or moved security rule has one home and pointers: R-REV-04, `.claude/skills/security/review-rules.md`.
@@ -377,8 +377,8 @@ This prevents false positives where the fix landed in a later migration than the
 Write prompts that say **"execute / grep / diff and report the output"**, not "analyse and assess" — within what the target agent's own definition permits. plan-critic is read-only (`.claude/agents/plan-critic.md` § DO NOT), so its asks stay at grep / `git show` / `git diff` and a catalogue `q` query; only an agent allowed to run code gets asked to run it.
 ### A dispatch prompt states no derived number — it ships the derivation
 A WORLD-STATE count, total or extent computed while writing the prompt is stale by the time the agent reads it, and the agent then reasons from your figure instead of from the tree. Same defect as `.claude/skills/code-style/docs-and-comments.md` §10 cl.7, one artifact further out. Navigation aids are not claims — a path or a `lines ~X-Y` range tells the agent where to look, and is what the template's `CONTEXT:` section is for.
-> ❌ "the corpus has 302 `expectRed` arrays — confirm each still renders"
-> ✅ "run `node .claude/hooks/run-mutations.mjs --coverage` and report the count it prints"
+> ❌ "the catalogue has 302 rules — confirm each still renders"
+> ✅ "run `node .claude/hooks/catalogue.mjs q` and report the categories it prints"
 ### Litmus test
 Before dispatching any subagent, ask: **"Could this agent execute end-to-end without a follow-up question?"** If no, add the missing context to the prompt.
 ### Parallel dispatch rule

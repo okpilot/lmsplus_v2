@@ -8,7 +8,6 @@ import { globToRegExp } from './check-docs-freshness.mjs'
 
 const m = (glob, path) => globToRegExp(glob).test(path)
 
-// GROUP: glob-double-star-slash-needs-a-dir
 test('globToRegExp: root-level **/page.tsx matches a root file (**/ = zero dirs)', () => {
   assert.equal(m('**/page.tsx', 'page.tsx'), true)
   assert.equal(m('**/page.tsx', 'a/b/page.tsx'), true)
@@ -22,7 +21,6 @@ test('globToRegExp: [id] and (group) segments match literally', () => {
   assert.equal(m('apps/web/app/(auth)/**', 'apps/web/app/auth/login/page.tsx'), false)
 })
 
-// GROUP: glob-star-crosses-slash
 test('globToRegExp: * does not cross /', () => {
   assert.equal(m('apps/web/app/*/page.tsx', 'apps/web/app/a/page.tsx'), true)
   assert.equal(m('apps/web/app/*/page.tsx', 'apps/web/app/a/b/page.tsx'), false)

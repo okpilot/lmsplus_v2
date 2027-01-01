@@ -3,10 +3,6 @@
 // The commit-msg-mode git-facing paths of the decisions-ledger guard (Decision 86): the INDEX
 // read, F1/F2 on a new ledger, and the absent-vs-fault probing. --base-mode tests live in
 // check-decisions-ledger.base.test.mjs; pure decision logic in check-decisions-ledger.test.mjs.
-//
-// Every case is MUTATION-PINNED (code-style.md §7); the exact set each break reddens is DATA
-// in check-decisions-ledger.mutations.json, re-derived by
-// `node .claude/hooks/run-mutations.mjs --guard check-decisions-ledger`.
 
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
@@ -53,7 +49,6 @@ function runCommitMsg(r, message, { origin = true } = {}) {
 // ---------------------------------------------------------------- commit-msg mode
 
 // CONTROL: red
-// GROUP: check-decisions-ledger-always-passes, commitmsg-index-read-swapped
 test('blocks an edit to an existing line staged for commit', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -72,7 +67,6 @@ test('blocks an edit to an existing line staged for commit', () =>
   }))
 
 // CONTROL: green
-// GROUP: check-decisions-ledger-always-blocks
 test('allows appending a new decision line', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -83,7 +77,6 @@ test('allows appending a new decision line', () =>
     assert.equal(runCommitMsg(r, 'chore: append decision 16\n').status, 0)
   }))
 
-// GROUP: commitmsg-note-drops-unused
 test('a waiver on a newly appended line is reported as matching no finding', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -101,7 +94,6 @@ test('a waiver on a newly appended line is reported as matching no finding', () 
     assert.match(res.stderr, /matched no finding[^\n]*: 16/)
   }))
 
-// GROUP: check-decisions-ledger-always-blocks
 test('allows appending a marker to an existing line', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -115,7 +107,6 @@ test('allows appending a marker to an existing line', () =>
     assert.equal(runCommitMsg(r, 'chore: decision 16 supersedes 15\n').status, 0)
   }))
 
-// GROUP: check-decisions-ledger-always-passes
 test('blocks changing an existing marker to a different number', () =>
   withRepo((r) => {
     r.write(
@@ -134,7 +125,6 @@ test('blocks changing an existing marker to a different number', () =>
     assert.match(res.stderr, /## 15 — lost marker/)
   }))
 
-// GROUP: check-decisions-ledger-always-blocks
 test('a Ledger-edit-ok trailer waives the edit it names', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -149,7 +139,6 @@ test('a Ledger-edit-ok trailer waives the edit it names', () =>
     assert.equal(res.status, 0)
   }))
 
-// GROUP: check-decisions-ledger-always-passes, waiver-reason-length-check-dropped, min-reason-lowered, unborn-head-not-treated-as-absent
 test('an unusable waiver reason still blocks the commit', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -167,7 +156,6 @@ test('an unusable waiver reason still blocks the commit', () =>
     assert.match(res.stderr, /unusable Ledger-edit-ok trailer/)
   }))
 
-// GROUP: check-decisions-ledger-always-passes, waiver-reason-length-check-dropped, letter-count-counts-punctuation, unborn-head-not-treated-as-absent
 test('a punctuation-only waiver reason still blocks the commit', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -199,7 +187,6 @@ test('reads the ledger from the INDEX, ignoring an unstaged working-tree edit', 
 
 // ---------------------------------------------------------------- format / numbering (F1/F2), not waivable
 
-// GROUP: check-decisions-ledger-always-passes
 test('blocks a malformed new entry line even with a matching waiver token', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -237,7 +224,6 @@ test('a file deletion is blocked', () =>
     assert.match(res.stderr, /deleted/)
   }))
 
-// GROUP: unborn-head-not-treated-as-absent, commitmsg-unborn-branch-dropped
 test('commit-msg mode on the FIRST commit (unborn HEAD) runs F1/F2 with no immutability check', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -259,7 +245,6 @@ function branchFromOrigin(r) {
   r.git('checkout', '-qb', 'work')
 }
 
-// GROUP: commitmsg-old-is-head
 test('a self-edit of a line added earlier on the branch passes without a trailer', () =>
   withRepo((r) => {
     branchFromOrigin(r)
@@ -271,7 +256,6 @@ test('a self-edit of a line added earlier on the branch passes without a trailer
     assert.equal(runCommitMsg(r, 'chore: reword decision 16\n').status, 0)
   }))
 
-// GROUP: commitmsg-old-is-head, check-decisions-ledger-always-passes
 test('an edit of a line present at the merge-base fails without a trailer', () =>
   withRepo((r) => {
     branchFromOrigin(r)
@@ -288,7 +272,6 @@ test('an edit of a line present at the merge-base fails without a trailer', () =
     assert.match(res.stderr, /## 14 — body edited/)
   }))
 
-// GROUP: commitmsg-range-messages-dropped, parseledger-blank-lines-not-skipped, unborn-head-not-treated-as-absent, check-decisions-ledger-always-blocks
 test('a waiver carried by an earlier branch commit still covers its edit', () =>
   withRepo((r) => {
     branchFromOrigin(r)
@@ -302,7 +285,6 @@ test('a waiver carried by an earlier branch commit still covers its edit', () =>
     assert.equal(runCommitMsg(r, 'chore: append decision 16\n').status, 0)
   }))
 
-// GROUP: commitmsg-origin-fault-swallowed
 test('a staged ledger with no origin/master exits 2', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -315,7 +297,6 @@ test('a staged ledger with no origin/master exits 2', () =>
     assert.match(res.stderr, /origin\/master/)
   }))
 
-// GROUP: commitmsg-origin-resolved-eagerly
 test('a commit that does not touch the ledger passes with no origin/master', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -328,7 +309,6 @@ test('a commit that does not touch the ledger passes with no origin/master', () 
 
 // ---------------------------------------------------------------- commit-msg mode during a merge (skipped, #1350)
 
-// GROUP: mergehead-skip-dropped
 test('a clean merge auto-adopting an already-waived incoming edit passes', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -356,7 +336,6 @@ test('a clean merge auto-adopting an already-waived incoming edit passes', () =>
 
 // ---------------------------------------------------------------- CLI usage
 
-// GROUP: usage-check-dropped
 test('exits 2 on an unrecognised argument shape', () =>
   withRepo((r) => {
     const res = runNode('check-decisions-ledger', [GUARD, '--bogus'], { cwd: r.dir })
@@ -385,7 +364,6 @@ function stageBoth(r, { decisions = LEDGER_V1, limits = LIMITS_V1 }, message = '
 
 const ENDED_L1 = LIMITS_V1.replace('first limit.', 'first limit. Ended by #12.')
 
-// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked, ended-marker-allowed-in-decisions, limitations-marker-without-prefix, limitations-marker-kinds-mixed, limitations-amended-marker-dropped, limitations-marker-list-dropped, limitations-marker-anchor-not-end-of-line, marker-loop-single-pass
 test('a limitation line can only gain a marker, and only a limitation can be marked as ended', () =>
   withRepo((r) => {
     seedBoth(r)
@@ -432,7 +410,6 @@ test('a limitation line can only gain a marker, and only a limitation can be mar
     assert.match(renumbered.stderr, /## L1 — lost marker/)
   }))
 
-// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked, waiver-prefix-ignored, used-waiver-reported-by-other-ledger
 test('a waiver covers only the line or header of the ledger that it names', () =>
   withRepo((r) => {
     const decisions =
@@ -469,7 +446,6 @@ test('a waiver covers only the line or header of the ledger that it names', () =
     assert.equal(wrong.status, 1)
   }))
 
-// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked
 test('a new limitations file is checked for form and numbering, and cannot be deleted', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)

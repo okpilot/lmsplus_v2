@@ -484,7 +484,7 @@ export function scopedRel(path) {
 }
 
 /**
- * Read a path's INDEX content, the way the file-size guard does: `cat-file --batch` takes the
+ * Read a path's INDEX content: `cat-file --batch` takes the
  * spec on stdin and exits 0 with `<spec> missing` for an absent entry, so the header is checked.
  * Throws when the entry does not resolve to a blob — the caller fails closed.
  */

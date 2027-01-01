@@ -12,7 +12,6 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { assertSingleOccurrence } from './hooks/run-mutations.mjs'
 import { runNode } from './hooks/spawn.testkit.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -41,8 +40,12 @@ function run(wt) {
   return runNode('pipeline', [SCRIPT, wt])
 }
 
+/** An edit whose anchor is not in the file exactly once tests nothing. */
+function assertSingleOccurrence(text, anchor, id) {
+  assert.equal(text.split(anchor).length - 1, 1, `${id}: the anchor must occur exactly once`)
+}
+
 // CONTROL: green
-// GROUP: pipeline-always-blocks
 test('a pristine worktree of HEAD passes', () =>
   withWorktree(({ wt }) => {
     const { status } = run(wt)
@@ -50,7 +53,6 @@ test('a pristine worktree of HEAD passes', () =>
   }))
 
 // CONTROL: red
-// GROUP: pipeline-always-passes
 test('renaming a lefthook pre-commit command the spec still declares blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, 'lefthook.yml')
@@ -63,7 +65,6 @@ test('renaming a lefthook pre-commit command the spec still declares blocks', ()
     assert.match(stderr, /soft-delete-guard/)
   }))
 
-// GROUP: pipeline-memory-key-allowed
 test("a memory key in an agent's frontmatter blocks", () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/agents/doc-updater.md')
@@ -76,7 +77,6 @@ test("a memory key in an agent's frontmatter blocks", () =>
     assert.match(stderr, /memory/)
   }))
 
-// GROUP: pipeline-agent-memory-tracked-allowed
 test('a tracked file under .claude/agent-memory blocks', () =>
   withWorktree(({ wt }) => {
     const dir = join(wt, '.claude/agent-memory/scratch')
@@ -89,7 +89,6 @@ test('a tracked file under .claude/agent-memory blocks', () =>
     assert.match(stderr, /agent-memory\/scratch\/MEMORY\.md/)
   }))
 
-// GROUP: pipeline-apps-web-claude-tracked-allowed
 test('a tracked file under apps/web/.claude blocks', () =>
   withWorktree(({ wt }) => {
     const dir = join(wt, 'apps/web/.claude')
@@ -102,7 +101,6 @@ test('a tracked file under apps/web/.claude blocks', () =>
     assert.match(stderr, /apps\/web\/\.claude\/settings\.json/)
   }))
 
-// GROUP: pipeline-skill-boolean-check-disabled
 test('a non-boolean skill flag in pipeline.json blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/pipeline.json')
@@ -115,7 +113,6 @@ test('a non-boolean skill flag in pipeline.json blocks', () =>
     assert.match(stderr, /skill "true" is not a boolean/)
   }))
 
-// GROUP: pipeline-skill-tools-dropped
 test('a skill agent whose tools omit Skill blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/agents/code-review-skill.md')
@@ -128,7 +125,6 @@ test('a skill agent whose tools omit Skill blocks', () =>
     assert.match(stderr, /code-review-skill: tools/)
   }))
 
-// GROUP: pipeline-glob-check-always-passes
 test('a security path glob matching no tracked file blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/pipeline.json')
@@ -141,8 +137,6 @@ test('a security path glob matching no tracked file blocks', () =>
     assert.match(stderr, /no-such-file\.ts/)
   }))
 
-// GROUP: pipeline-unlisted-server-action-allowed
-// GROUP: pipeline-always-passes
 test('a server action file outside the security paths blocks and is named', () =>
   withWorktree(({ wt }) => {
     const dir = join(wt, 'apps/web/lib/unlisted')
@@ -159,8 +153,6 @@ test('a server action file outside the security paths blocks and is named', () =
     assert.doesNotMatch(stderr, /save-note\.test\.ts/)
   }))
 
-// GROUP: pipeline-server-action-check-error-passes
-// GROUP: pipeline-always-passes
 test('a server action check that cannot read a tracked file blocks', () =>
   withWorktree(({ wt }) => {
     // Tracked, outside securityPaths, and gone from disk: only the server action check reads it.
@@ -170,8 +162,6 @@ test('a server action check that cannot read a tracked file blocks', () =>
     assert.match(stderr, /server action check could not run/)
   }))
 
-// GROUP: pipeline-empty-security-paths-allowed
-// GROUP: pipeline-always-passes
 test('an empty securityPaths list or entry blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/pipeline.json')
@@ -185,8 +175,6 @@ test('an empty securityPaths list or entry blocks', () =>
     }
   }))
 
-// GROUP: pipeline-ls-files-error-swallowed
-// GROUP: pipeline-ls-files-error-counts-as-match
 test('a declared glob git ls-files rejects blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/pipeline.json')
@@ -200,7 +188,6 @@ test('a declared glob git ls-files rejects blocks', () =>
     assert.doesNotMatch(stdout, /declared path exists: \.\.\/outside/)
   }))
 
-// GROUP: pipeline-supabase-cli-ignores-mismatch
 test('a workflow supabase/setup-cli version differing from supabaseCli blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.github/workflows/release.yml')
@@ -213,7 +200,6 @@ test('a workflow supabase/setup-cli version differing from supabaseCli blocks', 
     assert.match(stderr, /supabase\/setup-cli versions != 2\.78\.1/)
   }))
 
-// GROUP: pipeline-supabase-cli-pin-in-comment
 test('a package.json supabase script pinning the CLI only in a comment blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, 'package.json')
@@ -229,7 +215,6 @@ test('a package.json supabase script pinning the CLI only in a comment blocks', 
     assert.match(stderr, /scripts\.supabase .* must contain supabase@2\.78\.1/)
   }))
 
-// GROUP: pipeline-supabase-cli-format-unchecked
 test('a non x.y.z supabaseCli in pipeline.json blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/pipeline.json')

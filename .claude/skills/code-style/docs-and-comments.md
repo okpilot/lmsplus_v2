@@ -3,10 +3,6 @@
 - `docs/*.md` for code examples
 - `.claude/rules/*.md` for file paths
 - `.claude/commands/*.md` and `.claude/agents/*.md` for references
-
-`.claude/hooks/check-prose-paths.mjs` runs at pre-commit and in CI. It blocks a file path written
-in PROSE that does not resolve on disk. Its suppression marker is `prose-path-ok: <reason>`.
-Read the guard's header for its mechanics and bounds.
 ---
 ## 10. Comment Accuracy — any claim, not just SQL
 
@@ -17,7 +13,7 @@ Check: new check: a pull request that closes an issue leaves no reference to it 
 Derive: `git grep -n -E '(//|\*).*#[0-9]{3,5}' -- 'apps/web/*.ts' 'apps/web/*.tsx' 'packages/db/src/*.ts' ':!*.test.*' ':!*.spec.*' ':!apps/web/e2e/*'`
 Sources: https://google.github.io/eng-practices/review/reviewer/looking-for.html ("comments are for information that the code itself can't possibly contain, like the reasoning behind a decision"; "regular expressions and complex algorithms often benefit greatly from comments"); `CLAUDE.md` RULE 0; Decision 387 (comments that stay, workarounds that are filed)
 - Allowed: a limit from outside (browser, library, law), a security reason, a public contract (what a function does, takes and returns), and a complex algorithm or regular expression.
-- Allowed: a comment that a tool reads. Examples: `biome-ignore`, `@ts-expect-error`, `prose-path-ok:`, `@vitest-environment`, `Check-id:`, `MUTATION:`, `GROUP:`, `CONTROL:`, types in JavaScript files.
+- Allowed: a comment that a tool reads. Examples: `biome-ignore`, `@ts-expect-error`, `@vitest-environment`, `Check-id:`, `MUTATION:`, `CONTROL:`, types in JavaScript files.
 - Allowed: a comment that another rule asks for. Examples: the reason for a non-null assertion, for more than three parameters, for a function with owner rights, for a missing deleted-row filter, for a sign-in check inside the function, for a new dependency.
 - An open issue number is allowed only as R-CMT-02 says.
 - When you rename a test, check the comments in its body too.
@@ -41,7 +37,7 @@ Sources: https://biomejs.dev/analyzer/suppressions/ ("The reason, after the colo
 ### R-CMT-03 A comment is proven in the code
 Rule: Check each claim of a comment in the code before you write it. When you change a claim, search the repo for its other copies. For a list that can grow, give the command that finds it.
 Why: The next reader trusts a comment when deciding if a guard can go.
-Check: not mechanisable: only a reader can compare the meaning of a comment with the code. A path in a text is checked by `.claude/hooks/check-prose-paths.mjs`.
+Check: not mechanisable: only a reader can compare the meaning of a comment with the code.
 Derive: none
 Sources: `CLAUDE.md` RULE 00 point 2 ("Check each claim in the code or a source")
 - The rule covers comments, documents and commit messages.
@@ -83,8 +79,7 @@ it is what the next reader trusts when deciding whether a guard can safely be re
 7. **Recompute any count, and test any EXTENT QUANTIFIER, as the LAST authoring step, against
    the final diff.** Distinct from cl.2 (enumerating an open set): this governs a count you've
    decided to state — measuring it before your commit's remaining edits land makes it stale on
-   arrival. Prefer shipping the derivation as a runnable command over stating the number
-   (`check-file-size-guard.mjs --stats`). **"Count" includes EXTENT QUANTIFIERS** (`most`, `every`,
+   arrival. Prefer shipping the derivation as a runnable command over stating the number. **"Count" includes EXTENT QUANTIFIERS** (`most`, `every`,
    `neither` — an open, illustrative set, governed by cl.2): replace the word with the command that
    establishes the extent, or test it against a falsifying fixture — a UNIVERSAL needs the case
    expected to FAIL.

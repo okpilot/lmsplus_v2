@@ -53,7 +53,6 @@ const remove = (r, ...paths) => {
   for (const p of paths) rmSync(join(r.dir, p))
 }
 
-// GROUP: base-manifest-demand-dropped
 test('B1 removing a cover glob while editing the file it covered at base exits 1 naming the page', () =>
   withRepo((r) => {
     baseline(r, { mutate: withOther, extra: OTHER_FILES })
@@ -98,7 +97,6 @@ test('B2 deleting a page from the manifest with its .md while editing a covered 
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: base-manifest-demand-dropped
 test('B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest', () =>
   withRepo((r) => {
     baseline(r, { mutate: withOther, extra: OTHER_FILES })
@@ -121,7 +119,6 @@ test('B3 base without pages.json runs on the HEAD manifest only', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: base-manifest-parse-fault-swallowed
 test('B4 unparseable base pages.json exits 2', () =>
   withRepo((r) => {
     baseline(r)
@@ -134,7 +131,6 @@ test('B4 unparseable base pages.json exits 2', () =>
     assert.equal(res.status, 2, res.stderr)
   }))
 
-// GROUP: base-manifest-parse-fault-swallowed
 test('B4 wrong-shape base pages.json exits 2', () =>
   withRepo((r) => {
     baseline(r)
@@ -162,7 +158,6 @@ test('B4b base manifest with a field error the branch fixes still supplies deman
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: check-docs-freshness-always-passes, coverage-check-dropped
 test('B5 uncovered route.js and page.ts exit 1 as coverage findings', () =>
   withRepo((r) => {
     baseline(r, {
@@ -177,7 +172,6 @@ test('B5 uncovered route.js and page.ts exit 1 as coverage findings', () =>
     assert.ok(res.stderr.includes('apps/web/app/y/page.ts'), res.stderr)
   }))
 
-// GROUP: scope-test-files-not-ignored
 test('B6 a spec file under apps/web needs no cover', () =>
   withRepo((r) => {
     baseline(r, {
@@ -187,7 +181,6 @@ test('B6 a spec file under apps/web needs no cover', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: trailer-reason-length-dropped, reason-length-counts-punctuation
 test('B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1', () =>
   withRepo((r) => {
     baseline(r)

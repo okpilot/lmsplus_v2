@@ -20,8 +20,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertUsable } from './spawn.testkit.mjs'
 
-// import.meta.url resolves inside whichever tree runs the suite — the real repo when run
-// directly, a throwaway worktree copy when run-mutations.mjs grades a mutation.
+// import.meta.url resolves inside whichever tree runs the suite.
 export const HOOK = join(dirname(fileURLToPath(import.meta.url)), 'run-security-auditor.sh')
 
 export const TIMEOUT_MS = 60_000

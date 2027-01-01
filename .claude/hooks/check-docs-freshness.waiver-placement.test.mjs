@@ -9,7 +9,6 @@ import { baseline, commit, runGuard, waiver, withRepo } from './check-docs-fresh
 const LIST = 'apps/web/app/app/admin/students/list.ts'
 const CO = 'Co-Authored-By: A <a@b.c>'
 
-// GROUP: waiver-outside-trailer-silent
 test('waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph', () =>
   withRepo((r) => {
     baseline(r)
@@ -21,7 +20,6 @@ test('waiver in its own paragraph before Co-Authored-By exits 1 saying trailer p
     assert.match(res.stderr, /students/)
   }))
 
-// GROUP: outside-trailer-loose-match
 test('prose line mentioning Docs-unchanged outside the trailer paragraph stays silent', () =>
   withRepo((r) => {
     baseline(r)
@@ -34,7 +32,6 @@ test('prose line mentioning Docs-unchanged outside the trailer paragraph stays s
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: outside-trailer-ignores-scissors
 test('waiver line after a scissors cut is not reported as outside the paragraph', () =>
   withRepo((r) => {
     baseline(r)

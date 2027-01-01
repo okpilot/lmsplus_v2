@@ -30,7 +30,6 @@ test('the web package defines at least one Playwright script', () => {
   assert.ok(names.length >= 4, `found ${names.join(', ')}`)
 })
 
-// GROUP: guard-bash-playwright-script
 test('refuses every web package script that runs playwright test when no spec is named', () => {
   const names = Object.entries(scripts('apps/web/package.json'))
     .filter(([, body]) => /playwright test/.test(body))
@@ -43,7 +42,6 @@ test('refuses every web package script that runs playwright test when no spec is
   }
 })
 
-// GROUP: guard-bash-playwright-script
 test('refuses every root package script that runs turbo run e2e when no spec is named', () => {
   const names = Object.entries(scripts('package.json'))
     .filter(([, body]) => /turbo run e2e/.test(body))

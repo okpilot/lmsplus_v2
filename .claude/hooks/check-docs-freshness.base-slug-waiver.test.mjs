@@ -16,7 +16,6 @@ import {
   withRepo,
 } from './check-docs-freshness.testkit.mjs'
 
-// GROUP: base-slugs-not-known
 test('H1 waiver naming a page that exists only at base is not an unknown page', () =>
   withRepo((r) => {
     baseline(r)

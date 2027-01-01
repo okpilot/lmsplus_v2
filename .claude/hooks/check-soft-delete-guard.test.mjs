@@ -269,7 +269,6 @@ export type Database = {
 // ── Planted controls (spawned, EXIT-CODE only — every test above imports pure functions) ────
 
 // CONTROL: red
-// GROUP: check-soft-delete-guard-always-passes
 test('control: a staged file with .is(deleted_at) on a table lacking the column blocks with exit 1', () => {
   const r = runGuardOn(
     `const r = await supabase.from('courses').select('id').is('deleted_at', null)\n`,
@@ -279,7 +278,6 @@ test('control: a staged file with .is(deleted_at) on a table lacking the column 
 })
 
 // CONTROL: green
-// GROUP: check-soft-delete-guard-always-blocks
 test('control: a staged file with .is(deleted_at) on a table that has the column passes with exit 0', () => {
   const r = runGuardOn(
     `const r = await supabase.from('users').select('id').is('deleted_at', null)\n`,

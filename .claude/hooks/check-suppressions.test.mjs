@@ -35,12 +35,6 @@ function passesWithTotal(r, total) {
 }
 
 // CONTROL: green
-// GROUP: check-suppressions-always-blocks, check-suppressions-untracked-files
-// GROUP: check-suppressions-files-ts, check-suppressions-files-tsx, check-suppressions-files-mts
-// GROUP: check-suppressions-files-cts, check-suppressions-files-js, check-suppressions-files-jsx
-// GROUP: check-suppressions-files-mjs, check-suppressions-files-cjs, check-suppressions-files-css
-// GROUP: check-suppressions-filter-biome, check-suppressions-ts-expect-lost
-// GROUP: check-suppressions-css-ignored
 test('passes and prints one line with the total when each count equals its limit', () => {
   const tracked = {
     'src/a.ts': ignore(),
@@ -60,7 +54,6 @@ test('passes and prints one line with the total when each count equals its limit
 })
 
 // CONTROL: red
-// GROUP: check-suppressions-always-passes, check-suppressions-above-allowed
 test('fails with both numbers and each file when one kind has more places than its limit', () => {
   const tracked = { 'src/alpha.ts': times(4), 'src/beta.ts': times(3) }
   const r = blocks(check(tracked, { [ANY]: 6 }))
@@ -71,7 +64,6 @@ test('fails with both numbers and each file when one kind has more places than i
   assert.match(output(r), /src\/beta\.ts.*\b3\b/)
 })
 
-// GROUP: check-suppressions-always-passes, check-suppressions-kind-without-limit
 test('fails and names the kind and the file when a kind has no limit', () => {
   const tracked = { 'src/alpha.ts': ignore(), 'src/beta.ts': ignore(NON_NULL) }
   const r = blocks(check(tracked, { [ANY]: 1 }))
@@ -79,8 +71,6 @@ test('fails and names the kind and the file when a kind has no limit', () => {
   names(r, 'src/beta.ts')
 })
 
-// GROUP: check-suppressions-always-passes, check-suppressions-below-allowed
-// GROUP: check-suppressions-update-keeps-limit, check-suppressions-update-keeps-empty-kind
 test('fails on a count below its limit until the update command lowers that limit only', () => {
   const tracked = { 'src/alpha.ts': times(2), 'src/beta.ts': ignore(NON_NULL) }
   const cases = [
@@ -105,7 +95,6 @@ test('fails on a count below its limit until the update command lowers that limi
   }
 })
 
-// GROUP: check-suppressions-always-passes, check-suppressions-update-raises
 test('writes nothing on update when a limit would have to rise or a kind be added', () => {
   const cases = [
     // one place more, next to a limit that could be lowered
@@ -122,9 +111,6 @@ test('writes nothing on update when a limit would have to rise or a kind be adde
   }
 })
 
-// GROUP: check-suppressions-always-passes, check-suppressions-filter-eslint
-// GROUP: check-suppressions-eslint-allowed, check-suppressions-nocheck-allowed
-// GROUP: check-suppressions-nocheck-line
 test('refuses a directive that switches ESLint or type checks off and names file and line', () => {
   const code = 'export const a = 1'
   const directives = [
@@ -143,8 +129,6 @@ test('refuses a directive that switches ESLint or type checks off and names file
   }
 })
 
-// GROUP: check-suppressions-always-blocks, check-suppressions-named-eslint
-// GROUP: check-suppressions-named-biome
 test('passes when a comment or a string only names a directive', () => {
   const tracked = {
     'src/alpha.ts': [
@@ -160,7 +144,6 @@ test('passes when a comment or a string only names a directive', () => {
   passesWithTotal(check(tracked, { [ANY]: 1 }), 1)
 })
 
-// GROUP: check-suppressions-always-passes, check-suppressions-first-category-only
 test('counts each rule of one comment as its own kind', () => {
   const tracked = {
     'src/alpha.ts': `// biome-ignore ${ANY} ${NON_NULL}: reason\nexport const a = 1\n`,
@@ -169,8 +152,6 @@ test('counts each rule of one comment as its own kind', () => {
   names(blocks(check(tracked, { [ANY]: 1 })), NON_NULL)
 })
 
-// GROUP: check-suppressions-always-passes, check-suppressions-form-lost
-// GROUP: check-suppressions-end-counted, check-suppressions-open-range-allowed
 test('counts a file-wide and a range suppression apart from a one-line suppression', () => {
   const all = { 'src/alpha.ts': `// biome-ignore-all ${ANY}: reason\nexport const a = 1\n` }
   names(blocks(check(all, { [ANY]: 1 })), `-all ${ANY}`)
@@ -185,9 +166,6 @@ test('counts a file-wide and a range suppression apart from a one-line suppressi
   names(blocks(check({ 'src/alpha.ts': start, 'src/beta.ts': end }, limits)), 'src/alpha.ts')
 })
 
-// GROUP: check-suppressions-always-blocks, check-suppressions-screen-text
-// GROUP: check-suppressions-css-double-quotes
-// GROUP: check-suppressions-css-strings-counted
 test('counts a directive in a real comment only, not in a string, pattern or screen text', () => {
   const fake = `biome-ignore ${NON_NULL}: reason`
   const notComments = {
@@ -216,9 +194,6 @@ test('counts a directive in a real comment only, not in a string, pattern or scr
   passesWithTotal(check(css, { [NON_NULL]: 1 }), 1)
 })
 
-// GROUP: check-suppressions-always-passes, check-suppressions-parse-errors-ignored
-// GROUP: check-suppressions-limit-not-whole, check-suppressions-limit-below-one
-// GROUP: check-suppressions-no-files, check-suppressions-unknown-argument
 test('exits with the cannot-run code on broken limits, arguments or files', () => {
   const tracked = { 'src/alpha.ts': ignore() }
   const limits = { [ANY]: 1 }
@@ -241,7 +216,6 @@ test('exits with the cannot-run code on broken limits, arguments or files', () =
   }
 })
 
-// GROUP: check-suppressions-first-line-only, check-suppressions-line-number
 test('reads each line of a block comment and names its line number', () => {
   const block = (line) => `export const a = 1\n/* text\r\n * ${line}\r\n */\nexport const b = 2\n`
   const counted = { 'src/alpha.ts': block(`biome-ignore ${ANY}: reason`) }
@@ -257,7 +231,6 @@ test('reads a type check directive after three slashes', () => {
   names(blocks(check(refused, {})), '@ts-nocheck')
 })
 
-// GROUP: check-suppressions-rule-value
 test('counts a rule with a value in brackets as the rule, also when the value has a colon', () => {
   const tracked = {
     'src/alpha.ts': `// biome-ignore ${ANY}(a:b) ${NON_NULL}(c): reason\nexport const a = 1\n`,
@@ -265,8 +238,6 @@ test('counts a rule with a value in brackets as the rule, also when the value ha
   passesWithTotal(check(tracked, { [ANY]: 1, [NON_NULL]: 1 }), 2)
 })
 
-// GROUP: check-suppressions-same-line-lost, check-suppressions-next-line-lost
-// GROUP: check-suppressions-comment-order
 test('reads comments behind code, inside a template expression and at the end of a file', () => {
   const comment = `/* biome-ignore ${ANY}: reason */`
   const tracked = {
@@ -279,7 +250,6 @@ test('reads comments behind code, inside a template expression and at the end of
   passesWithTotal(check(inOrder, { [`-start ${ANY}`]: 1 }), 1)
 })
 
-// GROUP: check-suppressions-end-of-any-rule
 test('refuses a range that no later end of the same rule closes', () => {
   const start = `// biome-ignore-start ${ANY}: reason\n`
   const end = (rule) => `// biome-ignore-end ${rule}: reason\n`
@@ -290,7 +260,6 @@ test('refuses a range that no later end of the same rule closes', () => {
   }
 })
 
-// GROUP: check-suppressions-css-escape, check-suppressions-css-single-quotes
 test('does not count a directive in a CSS string that holds an escaped quote', () => {
   const fake = `biome-ignore ${NON_NULL}: reason`
   const tracked = {
@@ -301,7 +270,6 @@ test('does not count a directive in a CSS string that holds an escaped quote', (
   passesWithTotal(check(tracked, { [ANY]: 1 }), 1)
 })
 
-// GROUP: check-suppressions-update-with-finding
 test('writes nothing on update when a file holds a refused directive', () => {
   const tracked = { 'src/alpha.ts': `/* eslint-disable */\n${ignore()}` }
   withRepo({ tracked, limits: { [ANY]: 2 } }, (repo) => {
@@ -311,7 +279,6 @@ test('writes nothing on update when a file holds a refused directive', () => {
   })
 })
 
-// GROUP: check-suppressions-current-folder
 test('reads the whole repository when it starts in a subfolder', () => {
   const tracked = { 'src/alpha.ts': ignore(), 'other/beta.ts': ignore() }
   withRepo({ tracked, limits: { [ANY]: 2 } }, ({ dir }) =>
@@ -319,7 +286,6 @@ test('reads the whole repository when it starts in a subfolder', () => {
   )
 })
 
-// GROUP: check-suppressions-space-needed
 test('counts a Biome directive without a space before the rule', () => {
   const script = {
     'src/alpha.ts': `// biome-ignore${ANY}: reason\nexport const a = 1\n// biome-ignore-all${ANY}: reason\n`,
@@ -329,7 +295,6 @@ test('counts a Biome directive without a space before the rule', () => {
   passesWithTotal(check(css, { [ANY]: 1 }), 1)
 })
 
-// GROUP: check-suppressions-check-refused
 test('refuses the directive that switches type checks off in any letter case', () => {
   const tracked = { 'src/alpha.ts': '// @ts-NoCheck\nexport const a = 1\n' }
   assert.match(output(blocks(check(tracked, {}))), /src\/alpha\.ts:1 @ts-nocheck/)
@@ -342,7 +307,6 @@ test('counts an expected type error after slashes inside a block comment', () =>
   passesWithTotal(check(tracked, { [TS]: 1 }), 1)
 })
 
-// GROUP: check-suppressions-ts-ignore-allowed, check-suppressions-type-check-line
 test('refuses an ignored type error after code, on its own line and in screen code', () => {
   const cases = {
     'src/after.ts': 'export const a = 1 // @ts-ignore\nexport const b: string = 1\n',
@@ -354,7 +318,6 @@ test('refuses an ignored type error after code, on its own line and in screen co
     names(blocks(check({ [file]: text }, {})), `${file}:${lines[file]} @ts-ignore`)
 })
 
-// GROUP: check-suppressions-type-check-twice
 test('counts an expected type error once when the parser reads its place more than once', () => {
   const tracked = {
     'src/alpha.ts': `export const f = (\n  // ${TS}: reason\n  a: string = 1,\n) => a\n`,

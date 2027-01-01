@@ -9,14 +9,6 @@ Weekly self-review: analyse project health and audit the agent system.
    - **Test-writer**: verify mock patterns still match codebase (Supabase client shape, auth helpers)
    - **Doc-updater**: confirm watched file list matches actual doc files in repo; note any unresolved DRIFT findings
    - **Security-auditor**: compare the rule ids in the agent definition with the rule files that its § Inputs names (R-REV-04, `.claude/skills/security/review-rules.md`) and with `docs/security.md`
-   - **Inline guard waivers** — live waivers, never a count (the quoting set is OPEN, §10 cl.2):
-     `git grep -n -e 'prose-path-ok:' | grep -v "git grep -n -e"`
-     Quotations of the command, re-derive with:
-     `git grep -n -e 'prose-path-ok:' | grep "git grep -n -e"`
-     Do NOT exclude `.claude/hooks/`: it carries live waivers.
-     Non-waiver residue (guard `WAIVER_RE`, help text, suite fixtures) is an
-     OPEN set: a waiver carries a written reason, a description carries a `<placeholder>`.
-     READ every reason. Growth means the detector must be RE-NARROWED, never baselined.
    - **Plan-critic**: review recent plan validations — were plans challenged effectively? Any false positives or missed issues?
 3. **Delegation protocol** — review any logged subagent failures. Were they addressed? Any patterns in delegation breakdowns?
 

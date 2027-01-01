@@ -15,7 +15,8 @@
  * values); each is refused when it: passes --no-verify (or a prefix >= --no-v) to git; runs git
  * commit with a short flag cluster containing n; assigns any LEFTHOOK* name except LEFTHOOK_VERBOSE
  * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
- * or lefthook uninstall (also via the runner forms `lefthookArgs` accepts); names .claude/review-gate.lock
+ * or lefthook uninstall (also via the runner forms `lefthookArgs` accepts);
+ * runs `supabase ... db ... reset` with --linked or --db-url (`supabaseRefusal`); names .claude/review-gate.lock
  * (or its directory, or a glob matching it) as the target of a `LOCK_VERBS` command, a `COPY_VERBS`
  * destination naming the lock, `.claude` with a lock-named source, a `mv` source naming the lock or `.claude`, a `mv` destination naming the lock, `find` with `-delete`, or an `-exec`/`-execdir`/`-ok`/`-okdir` running a command outside `FIND_READONLY_EXEC`,
  * or a write redirect. The lock is cleared by
@@ -792,6 +793,21 @@ function lefthookArgs(name, args) {
     : []
 }
 
+/** Refusal for `supabase db reset` against a database that is not local, else null. */
+function supabaseRefusal(name, args) {
+  let words = name === 'supabase' ? args : null
+  if (!words && PACKAGE_RUNNERS.has(name)) {
+    const i = args.findIndex((a) => cmdName(a) === 'supabase')
+    if (i >= 0) words = args.slice(i + 1)
+  }
+  if (!words) return null
+  const db = words.indexOf('db')
+  const remote = words.some((a) => /^--(linked|db-url)(=|$)/.test(a))
+  return db >= 0 && words.indexOf('reset', db + 1) >= 0 && remote
+    ? 'Refusing supabase db reset with --linked or --db-url: it wipes a database that is not local'
+    : null
+}
+
 // ---- #2209: refuse a Playwright run that names no spec file ----
 const E2E_SCRIPT = /^e2e(:[\w-]+)?$/
 const SPEC_ARG = /^e2e\/(redteam\/)?[A-Za-z0-9_.-]+\.spec\.ts(:\d+){0,2}$/
@@ -935,6 +951,8 @@ function simpleRefusal(cmd, cwd) {
   if (lefthookArgs(name, cmd.argv.slice(1)).includes('uninstall')) {
     return 'Refusing lefthook uninstall'
   }
+  const sb = supabaseRefusal(cmdName(cmd.argv[0] ?? ''), cmd.argv.slice(1))
+  if (sb) return sb
   const pr = playwrightRefusal(name, cmd.argv.slice(1))
   if (pr) return pr
   return lockRefusal(name, cmd)

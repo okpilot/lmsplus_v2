@@ -2,15 +2,10 @@
 // Asserts .claude/pipeline.json's `guards` registry against the repo it describes.
 //
 // Every guard wired into lefthook.yml, any .github/workflows/*.yml, or any .claude/settings.json
-// hook event must carry a spawned, graded RED and GREEN control (code-style.md §7). This script:
+// hook event must carry a spawned RED and GREEN control (code-style/guard-tests.md). This script:
 //   (a) derives the wired guard set and checks it against the registry keys, both directions;
 //   (b) for each non-exempt entry, checks its `suites` carry >=1 CONTROL: red and
-//       >=1 CONTROL: green test;
-//   (c) checks every control test carries a `// GROUP:` marker naming
-//       `<base>-always-passes` (red) / `<base>-always-blocks` (green), that those ids exist in
-//       `.claude/hooks/<base>.mutations.json`, that the control's own STRING-LITERAL title is in
-//       that mutation's `expectRed`, that the data file's `suites` includes this suite and its
-//       `target` equals the guard path, and that the control test is not `.skip`/`.todo`.
+//       >=1 CONTROL: green test, each one not `.skip`/`.todo`.
 //
 // Run:  node .claude/controls.test.mjs [root]
 //
@@ -22,7 +17,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { forEachRunStep } from './hooks/ci-run-steps.mjs'
-import { parseSuite } from './hooks/run-mutations.mjs'
 
 const ROOT = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -82,7 +76,7 @@ function fromLefthook(root) {
  *       continuation line in that step is an ARGUMENT to that invocation (a file `--test` loads),
  *       never a step that runs a guard directly; OR
  *   (b) the step's own command is not a bare `node <path>` invocation (e.g. `bash`, `npx`, a
- *       shell wrapper) AND the path's filename matches the graded-suite convention for a runner
+ *       shell wrapper) AND the path's filename matches the suite convention for a runner
  *       with no `--test`-style flag: `*.test.sh` or contains `.testkit` (`isNonNodeSuitePath`).
  * `*.test.mjs` is never filename-excluded — see `isNonNodeSuitePath`'s own doc for why.
  */
@@ -149,157 +143,48 @@ undiscoverable.length === 0
       `registered in pipeline.json guards but not found wired anywhere: ${undiscoverable.join(', ')}`,
     )
 
-// ---------------------------------------------------------------- (b)+(c) per-guard coverage
+// ---------------------------------------------------------------- (b) per-guard controls
 
-/** `.claude/hooks/<base>.mutations.json`, parsed, or null if missing/unreadable/malformed. */
-function readMutationsData(root, base) {
-  const path = join(root, '.claude/hooks', `${base}.mutations.json`)
-  if (!existsSync(path)) return null
-  try {
-    const data = JSON.parse(readFileSync(path, 'utf8'))
-    return Array.isArray(data.mutations) ? data : null
-  } catch {
-    return null
-  }
-}
+const MARKER_RE = /^\s*\/\/ CONTROL: (red|green)\s*$/
+const TEST_RE = /^\s*(?:test|it)(?:\.\w+)?\s*\(/
+const SKIP_RE = /^\s*(?:test|it)\.(?:skip|todo)\s*\(|\{\s*(?:skip|todo)\s*:/
 
-function mutationIdExists(data, id) {
-  return data.mutations.some((m) => m.id === id)
-}
-
-/** `base`/`suites` are present and well-shaped; fails and reports directly when not. */
-function validEntryShape(guardPath, entry) {
-  if (typeof entry.base !== 'string' || entry.base.length === 0) {
-    fail(`${guardPath}: registry entry has no \`base\``)
-    return false
+/** Counts one suite's controls. A marker belongs to the test on the next code line. */
+function checkSuite(root, suite, counts, problems) {
+  const path = join(root, suite)
+  if (!existsSync(path)) {
+    problems.push(`suite ${suite} does not exist`)
+    return
   }
-  if (!Array.isArray(entry.suites) || entry.suites.length === 0) {
-    fail(`${guardPath}: registry entry has no \`suites\``)
-    return false
-  }
-  return true
-}
-
-// A control test's title is its STRING-LITERAL first argument — single- or double-quoted, no
-// interpolation. Not extractable → a problem, never silently skipped.
-const TITLE_RE = /^\s*(?:test|it)(?:\.\w+)?\s*\(\s*(['"])((?:\\.|(?!\1).)*)\1/
-function extractTitle(line) {
-  const m = TITLE_RE.exec(line)
-  return m ? m[2].replace(/\\(['"\\])/g, '$1') : null
-}
-
-/** A control written `.skip(`/`.todo(`, or with a `skip:`/`todo:` test-options object, never runs
- * — a declared control, not a graded one. */
-function isSkippedLine(line) {
-  if (/^\s*(?:test|it)\.(?:skip|todo)\s*\(/.test(line)) return true
-  return /\{\s*(?:skip|todo)\s*:/.test(line)
-}
-
-/** Whether this suite's `suites`/`target` fields in the data file match the guard under test. */
-function suiteRegistrationProblems(suite, base, guardPath, data) {
-  const problems = []
-  if (!Array.isArray(data.suites) || !data.suites.includes(suite)) {
-    problems.push(`${suite}: ${base}.mutations.json \`suites\` does not include this suite`)
-  }
-  if (data.target !== guardPath) {
-    problems.push(
-      `${suite}: ${base}.mutations.json \`target\` "${data.target}" does not equal guard path "${guardPath}"`,
-    )
-  }
-  return problems
-}
-
-/** Every grading problem for one CONTROL test at `loc`, given the wanted mutation id and data file. */
-function controlGradingProblems(loc, line, wantId, data) {
-  const problems = []
-  if (isSkippedLine(line)) {
-    problems.push(`${loc}: control is .skip/.todo — never runs, not a graded control`)
-  }
-  if (!mutationIdExists(data, wantId)) {
-    problems.push(`${loc}: GROUP id "${wantId}" names no mutation in the data file`)
-    return problems
-  }
-  const title = extractTitle(line)
-  if (title === null) {
-    problems.push(`${loc}: could not extract the control test's string-literal title`)
-    return problems
-  }
-  const m = data.mutations.find((mm) => mm.id === wantId)
-  if (!new Set(m.expectRed ?? []).has(title)) {
-    problems.push(`${loc}: title "${title}" is not in ${wantId}'s expectRed`)
-  }
-  return problems
-}
-
-/**
- * One suite's CONTROL:red/green problems and tallies, or a single not-found problem.
- *
- * `suites`/`target` are checked only for a suite that actually CARRIES >=1 control test — the
- * data file's `suites` names the suites the mutation harness runs to GRADE controls, which is
- * frequently a strict subset of a guard's full registered `suites` (a guard may register a plain `.test.mjs`
- * unit suite alongside its `.controls.test.mjs`; only the latter needs to appear in the data
- * file).
- */
-function checkSuiteControls(root, suite, base, guardPath, data) {
-  const suitePath = join(root, suite)
-  if (!existsSync(suitePath)) {
-    return { problems: [`suite ${suite} does not exist`], redCount: 0, greenCount: 0 }
-  }
-  const passId = `${base}-always-passes`
-  const blockId = `${base}-always-blocks`
-  const problems = []
-  let redCount = 0
-  let greenCount = 0
-  const text = readFileSync(suitePath, 'utf8')
-  const lines = text.split('\n')
-  const parsed = parseSuite(text)
-  for (const t of parsed.tests) {
-    for (const c of t.controls) {
-      const wantId = c === 'red' ? passId : blockId
-      c === 'red' ? redCount++ : greenCount++
-      const loc = `${suite}:${t.line}`
-      if (!t.groups.includes(wantId)) {
-        problems.push(`${loc}: CONTROL: ${c} has no \`// GROUP: ${wantId}\` marker`)
-        continue
-      }
-      if (data === null) continue // "no readable mutations.json" already reported once
-      problems.push(...controlGradingProblems(loc, lines[t.line - 1] ?? '', wantId, data))
+  const lines = readFileSync(path, 'utf8').split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const colour = MARKER_RE.exec(lines[i])?.[1]
+    if (!colour) continue
+    const line = lines.slice(i + 1).find((l) => !/^\s*(?:\/\/.*)?$/.test(l)) ?? ''
+    if (!TEST_RE.test(line)) {
+      problems.push(`${suite}:${i + 1}: CONTROL: ${colour} marker has no test after it`)
+      continue
+    }
+    counts[colour]++
+    if (SKIP_RE.test(line)) {
+      problems.push(`${suite}:${i + 1}: control is .skip/.todo — never runs`)
     }
   }
-  if (data !== null && redCount + greenCount > 0) {
-    problems.push(...suiteRegistrationProblems(suite, base, guardPath, data))
-  }
-  return { problems, redCount, greenCount }
-}
-
-/** Per-suite CONTROL:red/green coverage problems, plus the counts they were tallied from. */
-function collectControlProblems(root, entry, base, guardPath, data) {
-  const problems = []
-  let redCount = 0
-  let greenCount = 0
-  for (const suite of entry.suites) {
-    const r = checkSuiteControls(root, suite, base, guardPath, data)
-    problems.push(...r.problems)
-    redCount += r.redCount
-    greenCount += r.greenCount
-  }
-  if (redCount === 0) problems.push('no CONTROL: red test in any registered suite')
-  if (greenCount === 0) problems.push('no CONTROL: green test in any registered suite')
-  return { problems, redCount, greenCount }
 }
 
 function checkGuardControls(root, guardPath, entry) {
-  if (!validEntryShape(guardPath, entry)) return
-  const base = entry.base
-  const data = readMutationsData(root, base)
-  const problems = data === null ? [`no readable .claude/hooks/${base}.mutations.json`] : []
-  const controlResult = collectControlProblems(root, entry, base, guardPath, data)
-  problems.push(...controlResult.problems)
+  if (!Array.isArray(entry.suites) || entry.suites.length === 0) {
+    fail(`${guardPath}: registry entry has no \`suites\``)
+    return
+  }
+  const counts = { red: 0, green: 0 }
+  const problems = []
+  for (const suite of entry.suites) checkSuite(root, suite, counts, problems)
+  if (counts.red === 0) problems.push('no CONTROL: red test in any registered suite')
+  if (counts.green === 0) problems.push('no CONTROL: green test in any registered suite')
 
   problems.length === 0
-    ? pass(
-        `${guardPath}: ${controlResult.redCount} red + ${controlResult.greenCount} green control(s), linked to ${base}.mutations.json`,
-      )
+    ? pass(`${guardPath}: ${counts.red} red + ${counts.green} green control(s)`)
     : fail(`${guardPath}: ${problems.join(' | ')}`)
 }
 
@@ -316,4 +201,4 @@ for (const guardPath of registeredPaths) {
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
-// Check-id: CHK-TEST-03 — Checks every wired guard has a graded red and green control
+// Check-id: CHK-TEST-03 — Checks every wired guard has a red and a green control

@@ -17,7 +17,6 @@ test('a run that exited with a code is graded, not rejected', () => {
 
 // MUTATION: delete the `r == null` branch -> a missing result reaches `r.error` and throws a bare
 // TypeError, which names neither the label nor the fact that nothing was graded.
-// GROUP: drop-null-result-branch
 test('a missing result is reported as no verdict, naming what ran', () => {
   assert.throws(() => assertUsable('the guard', null), /the guard: no spawn result to read/)
   assert.throws(() => assertUsable('the guard', undefined), /NO VERDICT/)
@@ -26,7 +25,6 @@ test('a missing result is reported as no verdict, naming what ran', () => {
 // MUTATION: delete the ETIMEDOUT branch -> a synthetic timeout falls through to the generic
 // `error` throw and reports "could not spawn", naming a cause that did not happen; a real one
 // reaches the signal branch and is reported as a bare kill, losing the budget it exceeded.
-// GROUP: etimedout-branch-deleted
 test('a timed-out run names the budget it exceeded, not a spawn failure', () => {
   const r = { error: Object.assign(new Error('spawnSync ETIMEDOUT'), { code: 'ETIMEDOUT' }) }
   assert.match(
@@ -57,7 +55,6 @@ test('a child that never started names the underlying cause', () => {
 
 // MUTATION: delete the `r.signal` branch -> a killed child returns status null to the caller, whose
 // `assert.equal(status, 1)` then reddens with `null !== 1` and names no signal. This is #1303.
-// GROUP: drop-signal-branch
 test('a killed run is reported as no verdict, naming the signal', () => {
   const r = { status: null, signal: 'SIGKILL' }
   assert.match(
@@ -68,7 +65,6 @@ test('a killed run is reported as no verdict, naming the signal', () => {
 
 // MUTATION: delete the `r.status == null` backstop -> a result carrying neither a status, a signal
 // nor an error passes as gradable, and the caller compares an exit code against null.
-// GROUP: drop-null-status-backstop
 test('a run with neither a status nor a signal is not treated as gradable', () => {
   assert.match(
     assertThrown(() => assertUsable('the guard', { status: null, signal: null })),
@@ -79,7 +75,6 @@ test('a run with neither a status nor a signal is not treated as gradable', () =
 // MUTATION: move the `r.status != null` early return below the generic `error` throw -> a child
 // that stopped reading stdin and exited cleanly is reported as a failed spawn, turning a real
 // verdict into NO VERDICT. A guard short-circuiting on an oversized payload does exactly this.
-// GROUP: status-outranks-error
 test('a run that answered is graded even though the input pipe broke', () => {
   // Not synthetic: spawnSync really does set EPIPE here, on a run that exited 0 with its
   // diagnostic on stderr. A helper that reads `error` before `status` calls that no verdict.
@@ -118,7 +113,6 @@ test('a real child that outruns its timeout is reported as no verdict', () => {
 
 // MUTATION: delete the `err.signal` branch -> a killed child becomes `{status: null}`, and the
 // caller's `assert.notEqual(err.status, 0)` PASSES on it. A false green, not a false red.
-// GROUP: verdictof-drop-signal-branch
 test('a thrown child killed by a signal is not converted into a verdict', () => {
   const err = Object.assign(new Error('killed'), { status: null, signal: 'SIGTERM' })
   assert.match(
@@ -129,7 +123,6 @@ test('a thrown child killed by a signal is not converted into a verdict', () => 
 
 // MUTATION: delete the `err.status == null` branch -> a spawn that never became a process returns
 // `{status: null}` and reads as an ordinary non-zero exit.
-// GROUP: verdictof-drop-null-status-branch
 test('a thrown child that never reached an exit code is not converted into a verdict', () => {
   const err = Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })
   assert.match(

@@ -19,7 +19,6 @@ import {
 const LIST = 'apps/web/app/app/admin/students/list.ts'
 const STUDENTS_PAGE = 'apps/web/app/app/admin/students/page.tsx'
 
-// GROUP: check-docs-freshness-always-passes, change-check-dropped, base-manifest-demand-dropped, base-field-error-demand-dropped
 test('J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students', () =>
   withRepo((r) => {
     baseline(r, {
@@ -38,7 +37,6 @@ test('J1 base manifest with a field error keeps its demand: LIST edited, covers 
     assert.ok(res.stderr.includes('students'), res.stderr)
   }))
 
-// GROUP: check-docs-freshness-always-blocks, waiver-crlf-not-normalised
 test('J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0', () =>
   withRepo((r) => {
     baseline(r)

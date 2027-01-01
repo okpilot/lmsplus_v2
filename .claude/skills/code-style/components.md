@@ -1,24 +1,4 @@
-## 1. File Size Limits
-Limits are data: `.claude/limits.json`, enforced by `.claude/hooks/check-file-size-guard.mjs` at pre-commit and in CI.
-Never restate a cap VALUE from `limits.json` in PROSE as a claim about that cap; reviewers flag it.
-- **RATCHET, not a gate.** Fails on a NEW over-limit file; on a grandfathered one whose count no
-  longer EXACTLY matches its `baseline` row, in EITHER direction; and on a stale `baseline` row
-  (its file gone, now compliant, or excluded). Pre-existing violations are frozen in `limits.json`
-  `baseline`. A SHRINK must be RECORDED via `check-file-size-guard.mjs --update-baseline`. A GROWTH
-  needs an argument in the PR body — the guard prints it as a `+` line. Green means *you did not
-  make it worse*, never *the repo is clean*.
-  `--update-baseline` rewrites the whole file through `JSON.stringify`. Take the rows it computes,
-  apply them as TEXT, check `git diff --numstat`.
-- The suppression marker is unavailable for a broken invocation — that route exits 2, not 1, so a
-  waiver can never stand in for a check that did not run.
-- **`'use server'` defines a Server Action file, not the `actions/` folder.** A helper beside an
-  action is ungraded; a Server Action outside `actions/` still takes the action cap.
-- The guard grades SQL migrations and `'use server'` files only. Other TS/TSX files have no file-length cap; function length is Biome's limit (§3), off in the paths §3 excludes.
-
-**Same-commit extraction.** If a change grows a SQL migration or a `'use server'` file already
-at/over its cap — or within ~10 lines — include the extraction in the SAME commit. Does NOT apply to
-an unsplittable-DDL migration (see the note on the SQL migration rule in `.claude/limits.json`). Run
-`wc -l` on every such file you plan to grow during Plan Validation and budget the split up front.
+## 1. File Size
 **The golden rule:** if you need to scroll to understand a file, it's too long.
 A page file should look like this:
 ```tsx

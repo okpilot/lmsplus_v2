@@ -20,7 +20,6 @@ const msg = (line) => `branch change\n\nDocs-unchanged: ${line}`
 
 const editList = (r) => r.write(LIST, 'export const x = 2\n')
 
-// GROUP: malformed-trailer-silent
 for (const [name, line] of [
   ['en dash separator', `students – ${GOOD_REASON}`],
   ['uppercase slug', `Students — ${GOOD_REASON}`],
@@ -36,7 +35,6 @@ for (const [name, line] of [
     }))
 }
 
-// GROUP: slug-greedy
 test('C2 trailer with no space before the em dash parses the slug and exits 0', () =>
   withRepo((r) => {
     baseline(r)
@@ -48,7 +46,6 @@ test('C2 trailer with no space before the em dash parses the slug and exits 0', 
 
 const fixedManifest = () => JSON.stringify(BASE_MANIFEST, null, 2)
 
-// GROUP: base-covers-type-unguarded
 test('C3 base page with a string covers, fixed on the branch, exits 0', () =>
   withRepo((r) => {
     baseline(r, {
@@ -64,7 +61,6 @@ test('C3 base page with a string covers, fixed on the branch, exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: base-null-slug-entries-kept
 test('C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0', () =>
   withRepo((r) => {
     baseline(r, {
@@ -80,7 +76,6 @@ test('C3b base pages with a null entry and a numeric slug, fixed on the branch, 
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: base-dash-option-accepted
 test('C5 --base value starting with a dash exits 2 naming --base', () =>
   withRepo((r) => {
     baseline(r)
@@ -89,7 +84,6 @@ test('C5 --base value starting with a dash exits 2 naming --base', () =>
     assert.match(res.stderr, /--base/)
   }))
 
-// GROUP: orphan-top-level-only
 test('C6 nested orphan .md under the docs dir exits 1', () =>
   withRepo((r) => {
     baseline(r, { extra: { 'apps/web/content/docs/sub/x.md': '# X\n' } })

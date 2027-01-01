@@ -76,48 +76,41 @@ test('allows a SendMessage sent to "main" with exit 0', () => {
   assert.equal(r.status, 0)
 })
 
-// GROUP: guard-agent-brief-sendmessage-gated-check-disabled
 test('allows a SendMessage whose to resolves to an ungated agent type', () => {
   const r = runHook(sendPayload(UNGATED_AGENT_ID))
   assert.equal(r.status, 0)
 })
 
-// GROUP: guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled
 test('blocks a SendMessage whose to resolves to a gated agent type with exit 2', () => {
   const r = runHook(sendPayload(GATED_AGENT_ID))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /type is gated/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-ref-strip-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled
 test('blocks a SendMessage to a gated agent id written with a trailing ref suffix with exit 2', () => {
   const r = runHook(sendPayload(`${GATED_AGENT_ID} [3fa9c1]`))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /type is gated/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled
 test('blocks a SendMessage to an agent id whose meta.json does not exist with exit 2', () => {
   const r = runHook(sendPayload(UNKNOWN_AGENT_ID))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /cannot be resolved/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-context-missing-disabled
 test('blocks a SendMessage to an agent id when transcript_path is missing with exit 2', () => {
   const r = runHook(sendPayload(GATED_AGENT_ID, { transcript_path: undefined }))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /cannot be resolved/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-context-missing-disabled
 test('blocks a SendMessage to an agent id when session_id is missing with exit 2', () => {
   const r = runHook(sendPayload(GATED_AGENT_ID, { session_id: undefined }))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /cannot be resolved/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-subagent-dir-disabled, guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled
 test('blocks a SendMessage from a subagent to a gated agent id with exit 2', () => {
   const subagentTranscript = path.join(SUBAGENTS_DIR, `agent-${UNGATED_AGENT_ID}.jsonl`)
   const r = runHook(sendPayload(GATED_AGENT_ID, { transcript_path: subagentTranscript }))
@@ -125,42 +118,36 @@ test('blocks a SendMessage from a subagent to a gated agent id with exit 2', () 
   assert.match(r.stderr, /type is gated/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-trim-disabled, guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled
 test('blocks a SendMessage to a gated agent id padded with whitespace with exit 2', () => {
   const r = runHook(sendPayload(` ${GATED_AGENT_ID} `))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /type is gated/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-case-disabled, guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled
 test('blocks a SendMessage to a gated agent id written in upper case with exit 2', () => {
   const r = runHook(sendPayload(GATED_AGENT_ID.toUpperCase()))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /type is gated/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-brief-check-disabled, guard-agent-brief-gated-scope-disabled
 test('blocks a gate brief sent to an ungated agent id with exit 2', () => {
   const r = runHook(sendPayload(UNGATED_AGENT_ID, {}, exactBrief('doc-updater')))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /contains a gate-reviewer brief/)
 })
 
-// GROUP: guard-agent-brief-sendmessage-brief-check-disabled, guard-agent-brief-brief-contains-narrowed
 test('blocks a gate brief sent to a plain agent name with exit 2', () => {
   const r = runHook(sendPayload('general-purpose', {}, `FYI:\n${exactBrief('test-writer')}`))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /contains a gate-reviewer brief/)
 })
 
-// GROUP: guard-agent-brief-templates-unreadable-allows, guard-agent-brief-sendmessage-brief-check-disabled
 test('blocks a SendMessage to a plain agent name with exit 2 when the templates file has no templates object', () => {
   const r = runHook(sendPayload('main'), EMPTY_ROOT)
   assert.equal(r.status, 2)
   assert.match(r.stderr, /supplies no gate template openings/)
 })
 
-// GROUP: guard-agent-brief-always-passes, guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled, guard-agent-brief-stdin-cwd-root
 test('blocks a SendMessage whose to resolves to a plan-critic agent with exit 2', () => {
   const r = runHook(sendPayload(PLAN_CRITIC_AGENT_ID))
   assert.equal(r.status, 2)

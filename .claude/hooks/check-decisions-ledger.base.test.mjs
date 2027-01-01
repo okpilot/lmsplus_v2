@@ -2,10 +2,6 @@
 //
 // The --base-mode git-facing paths of the decisions-ledger guard (Decision 86): the
 // merge-base ledger read and the range's waivers. Fixtures: check-decisions-ledger.testkit.mjs.
-//
-// Every case is MUTATION-PINNED (code-style.md §7); the exact set each break reddens is DATA
-// in check-decisions-ledger.mutations.json, re-derived by
-// `node .claude/hooks/run-mutations.mjs --guard check-decisions-ledger`.
 
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
@@ -30,7 +26,6 @@ function runBase({ dir }, ref) {
 // ---------------------------------------------------------------- --base mode: range unit
 
 // CONTROL: red
-// GROUP: check-decisions-ledger-always-passes
 test('--base catches an edit made in a middle commit of the range', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -56,7 +51,6 @@ test('--base catches an edit made in a middle commit of the range', () =>
   }))
 
 // CONTROL: green
-// GROUP: check-decisions-ledger-always-blocks
 test('--base is clean across a range of commits that never touch decisions.md after init', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -114,7 +108,6 @@ test('a waiver in a non-last commit of the range still waives its own edit', () 
     assert.equal(res.status, 0)
   }))
 
-// GROUP: base-waivers-dropped
 test('a waiver trailer in a later commit covers an edit made in an earlier commit', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -143,7 +136,6 @@ test('exits 2 when --base is given no ref', () =>
     assert.match(res.stderr, /--base requires a ref/)
   }))
 
-// GROUP: top-level-catch-exit-code
 test('--base against a ref that does not exist is a git fault, not a usage error — exits 2', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -178,7 +170,6 @@ test('an edit then a restore across two commits is clean (the range is diffed en
     assert.equal(runBase(r, 'master').status, 0)
   }))
 
-// GROUP: base-merges-counted
 test('a Ledger-edit-ok trailer on a merge commit does not waive', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -201,7 +192,6 @@ test('a Ledger-edit-ok trailer on a merge commit does not waive', () =>
     assert.equal(runBase(r, 'master').status, 1)
   }))
 
-// GROUP: base-old-is-merge-base
 test('a line added to the base after the fork is not read as removed', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -252,7 +242,6 @@ function mergeCheckout(r, { pr, master, masterMsg = 'master work' }) {
   return oldBase
 }
 
-// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, i2-body-check-dropped, merge-parent-flag-ignored, merge-parent-uses-second-parent
 test('--base-merge-parent on a merge commit ignores a newer master ledger edit', () =>
   withRepo((r) => {
     const oldBase = mergeCheckout(r, {
@@ -270,7 +259,6 @@ test('--base-merge-parent on a merge commit ignores a newer master ledger edit',
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: parseledger-blank-lines-not-skipped, check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, header-token-not-waivable, i3-header-check-dropped, base-waivers-dropped, merge-parent-flag-ignored, merge-parent-uses-second-parent
 test('--base-merge-parent does not let a master-side waiver trailer waive the PR edit', () =>
   withRepo((r) => {
     const oldBase = mergeCheckout(r, {
@@ -287,7 +275,6 @@ test('--base-merge-parent does not let a master-side waiver trailer waive the PR
     assert.equal(runArgs(r, [MP]).status, 1)
   }))
 
-// GROUP: check-decisions-ledger-always-passes, i2-body-check-dropped, merge-parent-flag-ignored, merge-parent-uses-second-parent
 test('--base-merge-parent still catches the PR own ledger edit in a merge checkout', () =>
   withRepo((r) => {
     mergeCheckout(r, {
@@ -305,7 +292,6 @@ test('--base-merge-parent still catches the PR own ledger edit in a merge checko
     assert.match(res.stderr, /body edited/)
   }))
 
-// GROUP: unborn-head-not-treated-as-absent, top-level-catch-exit-code, merge-parent-flag-ignored, merge-parent-no-merge-check
 test('--base-merge-parent exits 2 on a non-merge HEAD', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -317,7 +303,6 @@ test('--base-merge-parent exits 2 on a non-merge HEAD', () =>
     assert.match(res.stderr, /not a merge commit/)
   }))
 
-// GROUP: check-decisions-ledger-always-blocks, merge-parent-flag-ignored, merge-parent-usage-lax
 test('--base-merge-parent combined with --base or a value exits 2 usage', () =>
   withRepo((r) => {
     mergeCheckout(r, {
@@ -351,7 +336,6 @@ function branchWithBoth(r, limits) {
   commitAll(r, 'edit limitations')
 }
 
-// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, limitations-ledger-not-checked
 test('both range modes refuse an edited limitation, and its waiver passes', () =>
   withRepo((r) => {
     branchWithBoth(r, EDIT_L1)

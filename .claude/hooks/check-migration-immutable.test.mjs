@@ -34,17 +34,14 @@ test('exits 2 when --base-merge-parent is combined with --base', () =>
     assertUsage(runGuard(r, [MP, '--base', 'master']))
   }))
 
-// GROUP: parse-odd-count-unchecked
 test('rejects name-status output with an odd number of fields', () => {
   assert.throws(() => parseNameStatus('M\0a\0D\0'))
 })
 
-// GROUP: parse-status-unchecked
 test('rejects a lowercase status field', () => {
   assert.throws(() => parseNameStatus('m\0a\0'))
 })
 
-// GROUP: parse-status-unchecked
 test('rejects a multi-character status field', () => {
   assert.throws(() => parseNameStatus('MM\0a\0'))
 })

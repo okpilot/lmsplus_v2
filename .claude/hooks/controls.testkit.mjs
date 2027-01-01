@@ -13,11 +13,10 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'controls.tes
 
 const GUARD_PATH = '.claude/hooks/fake-guard.mjs'
 const SUITE_PATH = '.claude/hooks/fake-guard.test.mjs'
-const MUTATIONS_PATH = '.claude/hooks/fake-guard.mutations.json'
 
 /** Registers exactly the one guard the fixture wires — closes part (a) trivially. */
 const PIPELINE_JSON = JSON.stringify({
-  guards: { [GUARD_PATH]: { base: 'fake-guard', suites: [SUITE_PATH] } },
+  guards: { [GUARD_PATH]: { suites: [SUITE_PATH] } },
 })
 
 /** Wires `fake-guard.mjs` into a `run:` line so `fromLefthook` discovers it. */
@@ -32,40 +31,27 @@ const SETTINGS_JSON = JSON.stringify({ hooks: { PreToolUse: [], Stop: [] } })
 const RED_ONLY_SUITE = [
   "import test from 'node:test'",
   '// CONTROL: red',
-  '// GROUP: fake-guard-always-passes',
   "test('blocks a violation', () => {})",
   '',
 ].join('\n')
 
 const RED_AND_GREEN_SUITE = [
-  "import test from 'node:test'",
+  "import test, { it } from 'node:test'",
   '// CONTROL: red',
-  '// GROUP: fake-guard-always-passes',
   "test('blocks a violation', () => {})",
   '// CONTROL: green',
-  '// GROUP: fake-guard-always-blocks',
-  "test('passes a clean input', () => {})",
+  '// a comment and a blank line may stand between a marker and its test',
+  '',
+  "it('passes a clean input', () => {})",
   '',
 ].join('\n')
 
-const MUTATIONS_JSON = JSON.stringify({
-  target: GUARD_PATH,
-  suites: [SUITE_PATH],
-  mutations: [
-    {
-      id: 'fake-guard-always-passes',
-      find: 'x',
-      replace: 'y',
-      expectRed: ['blocks a violation'],
-    },
-    {
-      id: 'fake-guard-always-blocks',
-      find: 'x',
-      replace: 'y',
-      expectRed: ['passes a clean input'],
-    },
-  ],
-})
+const GREEN_ONLY_SUITE = [
+  "import test from 'node:test'",
+  '// CONTROL: green',
+  "test('passes a clean input', () => {})",
+  '',
+].join('\n')
 
 /** Create a throwaway dir, call fn, remove it however fn exits. */
 export function withFixture(fn) {
@@ -94,7 +80,6 @@ export function withMissingGreenFixture(fn) {
   return withFixture(({ dir, write }) => {
     writeCommonFiles(write)
     write(SUITE_PATH, RED_ONLY_SUITE)
-    write(MUTATIONS_PATH, MUTATIONS_JSON)
     return fn({ dir })
   })
 }
@@ -104,7 +89,6 @@ export function withConsistentFixture(fn) {
   return withFixture(({ dir, write }) => {
     writeCommonFiles(write)
     write(SUITE_PATH, RED_AND_GREEN_SUITE)
-    write(MUTATIONS_PATH, MUTATIONS_JSON)
     return fn({ dir })
   })
 }
@@ -115,8 +99,7 @@ export function run({ dir }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Discovery-form fixtures — `fake-guard` fully REGISTERED (pipeline.json + a consistent suite +
-// matching mutations.json), wired through exactly ONE non-standard channel. Each asserts status
+// Discovery-form fixtures — `fake-guard` fully REGISTERED (pipeline.json + a consistent suite), wired through exactly ONE non-standard channel. Each asserts status
 // 0: the guard must still be discovered as wired, or the wired-vs-registered closure check in
 // part (a) fails it for a reason unrelated to the channel under test.
 
@@ -125,14 +108,13 @@ const NOOP_LEFTHOOK = 'pre-commit:\n  commands: {}\n'
 const NOOP_CI = 'jobs:\n  lint:\n    steps:\n      - run: echo noop\n'
 const NOOP_SETTINGS = JSON.stringify({ hooks: { PreToolUse: [], Stop: [] } })
 
-/** Registers `fake-guard` with a fully consistent suite+mutations — closes parts (b)/(c). Leaves
+/** Registers `fake-guard` with a fully consistent suite — closes part (b). Leaves
  * lefthook.yml / ci.yml / settings.json to the caller, so each discovery fixture wires exactly
  * one channel and every OTHER channel stays a no-op. */
 function writeRegisteredGuard(write) {
   write('.claude/pipeline.json', PIPELINE_JSON)
   write(GUARD_PATH, '// fake guard, never executed by controls.test.mjs\n')
   write(SUITE_PATH, RED_AND_GREEN_SUITE)
-  write(MUTATIONS_PATH, MUTATIONS_JSON)
 }
 
 /** Wired ONLY via a compact `- run: ...` list-item CI step (no separate `- name:` line). */
@@ -213,43 +195,8 @@ export function withStopHookFixture(fn) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Grading-form fixtures — `fake-guard` fully WIRED (lefthook + ci + settings all standard, so
-// part (a) closes cleanly), with exactly one part (b)/(c) grading defect. Each asserts status 1.
-
-/** The CONTROL: red test's title does not appear in `fake-guard-always-passes`'s `expectRed`. */
-export function withTitleMismatchFixture(fn) {
-  return withFixture(({ dir, write }) => {
-    writeCommonFiles(write)
-    const suite = RED_AND_GREEN_SUITE.replace('blocks a violation', 'blocks a different violation')
-    write(SUITE_PATH, suite)
-    write(MUTATIONS_PATH, MUTATIONS_JSON)
-    return fn({ dir })
-  })
-}
-
-/** The data file's `suites` does not list the suite carrying the control. */
-export function withSuiteNotListedFixture(fn) {
-  return withFixture(({ dir, write }) => {
-    writeCommonFiles(write)
-    write(SUITE_PATH, RED_AND_GREEN_SUITE)
-    const data = JSON.parse(MUTATIONS_JSON)
-    data.suites = ['.claude/hooks/some-other-file.test.mjs']
-    write(MUTATIONS_PATH, JSON.stringify(data))
-    return fn({ dir })
-  })
-}
-
-/** The data file's `target` does not equal the guard's own registry path. */
-export function withTargetMismatchFixture(fn) {
-  return withFixture(({ dir, write }) => {
-    writeCommonFiles(write)
-    write(SUITE_PATH, RED_AND_GREEN_SUITE)
-    const data = JSON.parse(MUTATIONS_JSON)
-    data.target = '.claude/hooks/some-other-guard.mjs'
-    write(MUTATIONS_PATH, JSON.stringify(data))
-    return fn({ dir })
-  })
-}
+// Control-form fixtures — `fake-guard` fully WIRED (lefthook + ci + settings all standard, so
+// part (a) closes cleanly), with exactly one part (b) defect. Each asserts status 1.
 
 /** The CONTROL: red test is written `test.skip(...)` — never runs. */
 export function withSkippedControlFixture(fn) {
@@ -260,7 +207,6 @@ export function withSkippedControlFixture(fn) {
       "test.skip('blocks a violation'",
     )
     write(SUITE_PATH, suite)
-    write(MUTATIONS_PATH, MUTATIONS_JSON)
     return fn({ dir })
   })
 }
@@ -280,28 +226,6 @@ export function withNodeTestStepFixture(fn) {
   })
 }
 
-const BACKTICK_RED_AND_GREEN_SUITE = [
-  "import test from 'node:test'",
-  '// CONTROL: red',
-  '// GROUP: fake-guard-always-passes',
-  'test(`blocks a violation`, () => {})',
-  '// CONTROL: green',
-  '// GROUP: fake-guard-always-blocks',
-  "test('passes a clean input', () => {})",
-  '',
-].join('\n')
-
-/** The CONTROL: red test's title is a backtick (template-literal) string — `extractTitle` returns
- * null, which controls.test.mjs must treat as a grading failure (fail closed). */
-export function withUnextractableTitleFixture(fn) {
-  return withFixture(({ dir, write }) => {
-    writeCommonFiles(write)
-    write(SUITE_PATH, BACKTICK_RED_AND_GREEN_SUITE)
-    write(MUTATIONS_PATH, MUTATIONS_JSON)
-    return fn({ dir })
-  })
-}
-
 /** The CONTROL: red test uses `test.todo(...)` — the second `skip|todo` form, never runs. */
 export function withTodoControlFixture(fn) {
   return withFixture(({ dir, write }) => {
@@ -311,7 +235,6 @@ export function withTodoControlFixture(fn) {
       "test.todo('blocks a violation'",
     )
     write(SUITE_PATH, suite)
-    write(MUTATIONS_PATH, MUTATIONS_JSON)
     return fn({ dir })
   })
 }
@@ -350,16 +273,39 @@ export function withJsonPathTokenFixture(fn) {
   })
 }
 
-/** The CONTROL: red test uses a `{ skip: true }` options object — the options-form skip, never runs. */
-export function withSkipOptionsFixture(fn) {
+/** The CONTROL: red test uses a `{ skip: … }` or `{ todo: … }` options object — it never runs. */
+export function withSkipOptionsFixture(fn, options = '{ skip: true }') {
   return withFixture(({ dir, write }) => {
     writeCommonFiles(write)
     const suite = RED_AND_GREEN_SUITE.replace(
       "test('blocks a violation', () => {})",
-      "test('blocks a violation', { skip: true }, () => {})",
+      `test('blocks a violation', ${options}, () => {})`,
     )
     write(SUITE_PATH, suite)
-    write(MUTATIONS_PATH, MUTATIONS_JSON)
+    return fn({ dir })
+  })
+}
+
+/** A root registering `fake-guard` with a GREEN control only — controls.test.mjs must fail. */
+export function withMissingRedFixture(fn) {
+  return withFixture(({ dir, write }) => {
+    writeCommonFiles(write)
+    write(SUITE_PATH, GREEN_ONLY_SUITE)
+    return fn({ dir })
+  })
+}
+
+/** Both real controls are present. One more marker stands above a helper call, not above a test. */
+export function withDanglingMarkerFixture(fn) {
+  return withFixture(({ dir, write }) => {
+    writeCommonFiles(write)
+    const dangling = [
+      '// CONTROL: red',
+      "expectBlocked('x')",
+      "test('another case', () => {})",
+      '',
+    ].join('\n')
+    write(SUITE_PATH, RED_AND_GREEN_SUITE + dangling)
     return fn({ dir })
   })
 }

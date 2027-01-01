@@ -104,7 +104,6 @@ function assertNoprefixFilteredDiffActive(repoDir, upstreamRef) {
 }
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks, run-security-auditor-color-filtered-large-diff
 // MUTATION: dropping --no-color from the large-diff filtered-pathspec call lets a
 // local `color.ui always` wrap the prompt sent to the LLM in ANSI escapes.
 test('LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)', () => {
@@ -118,7 +117,6 @@ test('LLM receives no ANSI escapes from the filtered diff under color.ui=always 
 })
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks, run-security-auditor-noprefix-filtered-large-diff
 // MUTATION: dropping --src-prefix=a/ --dst-prefix=b/ from the large-diff filtered-pathspec call
 // lets a local `diff.noprefix true` strip the `b/` prefix from the diff sent to the LLM.
 test('LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)', () => {
@@ -132,7 +130,6 @@ test('LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)
 })
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks, run-security-auditor-color-stat-fallback
 // MUTATION: dropping --no-color from the `--stat` fallback call lets a local
 // `color.ui always` wrap the stat summary sent to the LLM in ANSI escapes.
 test('LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)', () => {

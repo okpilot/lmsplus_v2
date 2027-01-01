@@ -10,7 +10,6 @@ const HELPER = 'apps/web/lib/helper.ts'
 const PLAIN = 'export const helper = 1\n'
 
 // CONTROL: red
-// GROUP: check-docs-freshness-always-passes, coverage-check-dropped
 test('K1 uncovered plain code file under apps/web exits 1 and is named', () =>
   withRepo((r) => {
     baseline(r, { extra: { [HELPER]: PLAIN } })
@@ -19,7 +18,6 @@ test('K1 uncovered plain code file under apps/web exits 1 and is named', () =>
     assert.ok(res.stderr.includes(HELPER), res.stderr)
   }))
 
-// GROUP: scope-narrowed-to-code, coverage-check-dropped
 test('K2 uncovered non-code file under apps/web exits 1 and is named', () =>
   withRepo((r) => {
     const svg = 'apps/web/public/logo.svg'
@@ -30,7 +28,6 @@ test('K2 uncovered non-code file under apps/web exits 1 and is named', () =>
   }))
 
 // CONTROL: green
-// GROUP: check-docs-freshness-always-blocks
 test('K3 plain code file matched by an exempt entry exits 0', () =>
   withRepo((r) => {
     baseline(r, {
@@ -43,7 +40,6 @@ test('K3 plain code file matched by an exempt entry exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: scope-docs-dir-included
 test('K4 docs content under apps/web/content/docs needs no cover', () =>
   withRepo((r) => {
     baseline(r, { extra: { 'apps/web/content/docs/extra.json': '{}\n' } })
@@ -51,7 +47,6 @@ test('K4 docs content under apps/web/content/docs needs no cover', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: scope-test-files-not-ignored
 test('K5 test files and _test fixtures under apps/web need no cover', () =>
   withRepo((r) => {
     baseline(r, {
@@ -64,7 +59,6 @@ test('K5 test files and _test fixtures under apps/web need no cover', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: scope-outside-apps-web-included
 test('K6 uncovered file outside apps/web needs no cover', () =>
   withRepo((r) => {
     baseline(r, { extra: { 'scripts/x.ts': PLAIN } })
@@ -72,7 +66,6 @@ test('K6 uncovered file outside apps/web needs no cover', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: e2e-dir-not-ignored
 test('K7 non-spec e2e helper under apps/web/e2e needs no cover', () =>
   withRepo((r) => {
     baseline(r, { extra: { 'apps/web/e2e/helpers/x.ts': PLAIN } })

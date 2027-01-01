@@ -13,8 +13,6 @@ import { runNode } from './spawn.testkit.mjs'
 
 // MUTATION: a failed psql is taken as an answer, or the container is not tried, or an empty
 // list from the database is not read as empty
-// GROUP: psql-status-ignored, container-not-tried, empty-tables-not-read, empty-row-rules-not-read,
-// empty-functions-not-read, empty-checked-not-read
 test('build asks the container when psql fails, and names an empty database', () => {
   const empty = {
     tables: null,
@@ -37,7 +35,6 @@ test('build asks the container when psql fails, and names an empty database', ()
 
 // MUTATION: psql reads the start-up file of the user, or a failed psql is taken as an answer, or the
 // container is not tried
-// GROUP: start-up-file-read, psql-status-ignored, container-not-tried
 test('psql runs without a start-up file, on the host and in the container', () => {
   withPrograms({ psql: null, docker: null }, (env) =>
     withRepo((r) => {
@@ -52,7 +49,6 @@ test('psql runs without a start-up file, on the host and in the container', () =
 })
 
 // MUTATION: the triggers or the row rules that no item shows are not passed on
-// GROUP: outside-triggers-not-read, outside-row-rules-not-read
 test('build exits 1 and names a trigger and a row rule of another schema that use an item', () => {
   const { rows, migrations } = fixture({
     tables: [table('orders')],
