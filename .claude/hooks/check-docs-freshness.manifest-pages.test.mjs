@@ -17,7 +17,6 @@ import {
 
 const LIST = 'apps/web/app/app/admin/students/list.ts'
 
-// GROUP: slug-manifest-trailer-split
 test('manifest page slug with a trailing hyphen exits 1', () =>
   withRepo((r) => {
     baseline(r, {
@@ -34,7 +33,6 @@ test('manifest page slug with a trailing hyphen exits 1', () =>
     assert.match(res.stderr, /foo-/)
   }))
 
-// GROUP: removed-page-remedy-offers-trailer
 test('removed page with kept .md exits 1 telling to delete the .md, not to add a trailer', () =>
   withRepo((r) => {
     baseline(r)

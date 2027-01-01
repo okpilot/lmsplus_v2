@@ -1,10 +1,5 @@
-// Spawned, graded controls for run-security-auditor.sh (Decision 79, code-style.md §7).
-//
-// The auditor's only suite is bash (run-security-auditor.test.sh) — run-mutations.mjs only
-// reads `//` CONTROL/GROUP markers and only runs `node --test` suites, so the guard was
-// registered EXEMPT ("bash suite; parser reads // markers only"). This file gives it a
-// spawned red and green control the harness CAN grade, without touching the shell script or
-// its existing bash test suite.
+// Spawned red and green controls for run-security-auditor.sh (Decision 79). The other suite of the
+// auditor is bash (run-security-auditor.test.sh).
 //
 // Builds a throwaway git repo and PATH-shims `claude` exactly the way
 // run-security-auditor.test.sh's run_cli_failure_case / run_cli_success_case do, then spawns
@@ -190,7 +185,6 @@ fi
 `
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes
 test('blocks the push when the security audit returns a BLOCKED verdict', () => {
   const r = runHookWithShim(BLOCKED_SHIM)
   assert.notEqual(r.status, 0)
@@ -198,7 +192,6 @@ test('blocks the push when the security audit returns a BLOCKED verdict', () => 
 })
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks
 test('approves the push when the security audit returns a clean APPROVED verdict', () => {
   const r = runHookWithShim(APPROVED_SHIM)
   assert.equal(r.status, 0)
@@ -206,7 +199,6 @@ test('approves the push when the security audit returns a clean APPROVED verdict
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fail-closed-no-llm-output
 // MUTATION: forcing fail_closed_no_llm_output's `exit 1` to `exit 0` turns a CLI failure with
 // nothing for the diagnostic scan to find into an approved push.
 test('fails closed when the CLI fails and the diagnostic scan finds nothing', () => {
@@ -216,7 +208,6 @@ test('fails closed when the CLI fails and the diagnostic scan finds nothing', ()
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout
 // MUTATION: forcing the timeout branch's "Found N issue(s)" `exit 1` to `exit 0` turns a
 // timed-out CLI run with a secret in the diff into an approved push.
 test('blocks the push via the fallback scan when the CLI times out and a secret is in the diff', () => {
@@ -226,7 +217,6 @@ test('blocks the push via the fallback scan when the CLI times out and a secret 
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-kill-after-timeout
 // MUTATION: dropping the exit-137 test from the timeout branch routes a CLI that `timeout -k` had
 // to SIGKILL into the CLI-failure branch, which never prints "Timed out".
 test('reports a timeout when the CLI is killed after the grace period', () => {
@@ -235,7 +225,6 @@ test('reports a timeout when the CLI is killed after the grace period', () => {
   assert.match(r.stdout, /Timed out after/)
 })
 
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fail-closed-no-llm-output, run-security-auditor-no-kill-after
 // MUTATION: dropping `-k 10` from the `timeout` call reaches this `timeout` shim without `-k`, so it
 // exits 3 instead of 124 and the hook never prints "Timed out".
 test('passes a kill-after grace period to timeout', () => {
@@ -248,7 +237,6 @@ test('passes a kill-after grace period to timeout', () => {
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure
 // MUTATION: forcing the CLI-failure branch's "Found N issue(s)" `exit 1` to `exit 0` turns a
 // failed CLI run with a secret in the diff into an approved push.
 test('blocks the push via the fallback scan when the CLI fails and a secret is in the diff', () => {
@@ -258,7 +246,6 @@ test('blocks the push via the fallback scan when the CLI fails and a secret is i
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-textconv-upstream
 // MUTATION: dropping --no-textconv from `DIFF_FLAGS` lets a local
 // textconv driver empty a leaking file's diff, hiding its secret from the fallback scan.
 test('fallback scan still finds a secret a textconv driver hides on the upstream diff', () => {
@@ -270,7 +257,6 @@ test('fallback scan still finds a secret a textconv driver hides on the upstream
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes
 test('fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff', () => {
   const built = setupShimRepo(TIMEOUT_SHIM, SECRET_COMMITTED_CONTENT)
   const extEnv = { ...process.env, GIT_EXTERNAL_DIFF: 'true' }
@@ -359,7 +345,6 @@ function setupLargeExtDiffUpstreamShimRepo(shimBody) {
 }
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks, run-security-auditor-textconv-filtered-large-diff
 // MUTATION: dropping --no-textconv from the large-diff filtered-pathspec call lets a local
 // textconv driver empty the SQL file's diff, so the LLM receives no secret and the validating
 // shim returns BLOCKED.
@@ -390,7 +375,6 @@ test('LLM receives the secret from the filtered diff under a textconv driver (la
 })
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks, run-security-auditor-extdiff-filtered-large-diff
 // MUTATION: dropping --no-ext-diff from the large-diff filtered-pathspec call lets
 // GIT_EXTERNAL_DIFF discard all diff content, so the LLM receives only a stat and the
 // validating shim returns BLOCKED.
@@ -425,7 +409,6 @@ test('LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (la
 const LARGE_COMMITTED_CONTENT = `base\n${'x'.repeat(1_100_000)}\n`
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-stdin-pipe
 // MUTATION: feeding the prompt through `cat "$TMPFILE" |` lets a CLI that exits without reading
 // stdin SIGPIPE the writer; pipefail then reports "Agent failed (exit 141)" over the verdict.
 test('blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer', () => {
@@ -436,7 +419,6 @@ test('blocks on a BLOCKED verdict from a CLI that never reads a prompt larger th
 })
 
 // CONTROL: green
-// GROUP: run-security-auditor-always-blocks, run-security-auditor-stdin-pipe
 test('approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer', () => {
   const r = runHookWithShim(APPROVED_SHIM, LARGE_COMMITTED_CONTENT)
   assert.equal(r.status, 0)
@@ -451,7 +433,6 @@ const OVERSIZE_FILLER = 'x'.repeat(300_000)
 /** Bytes after the `adminClient` line: awk exits at that line, so printf must still have more than pipe buffer + awk read-ahead to write. */
 const ADMIN_TRAILING_FILLER = 'x'.repeat(1_000_000)
 
-// GROUP: run-security-auditor-always-passes, run-security-auditor-verdict-pipe
 // MUTATION: restoring `printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*BLOCKED'` skips the
 // BLOCKED branch on a transcript larger than the pipe buffer; the later APPROVED line then wins.
 test('reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized body and a later APPROVED line', () => {
@@ -466,7 +447,6 @@ test('reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized bo
   assert.match(r.stdout, /BLOCKED verdict found/)
 })
 
-// GROUP: run-security-auditor-approved-pipe
 // MUTATION: restoring `printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*APPROVED...'` reads an
 // early APPROVED line on a transcript larger than the pipe buffer as no match and blocks the push.
 test('approves when an early APPROVED line precedes a pipe-buffer-sized body with no BLOCKED line', () => {
@@ -483,7 +463,6 @@ test('approves when an early APPROVED line precedes a pipe-buffer-sized body wit
 const LARGE_SECRET_CONTENT = `base\nsk_live_FAKE_TEST_KEY_1234567890\n${OVERSIZE_FILLER}\n`
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-scan-pipe
 // MUTATION: restoring the `printf | grep -q` secret check in the agent-failed branch drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the secret in the agent-failed branch when the diff is larger than the pipe buffer', () => {
@@ -493,7 +472,6 @@ test('names the secret in the agent-failed branch when the diff is larger than t
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-scan-pipe
 // MUTATION: restoring the `printf | grep -q` secret check in the timeout branch drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the secret in the timeout branch when the diff is larger than the pipe buffer', () => {
@@ -503,7 +481,6 @@ test('names the secret in the timeout branch when the diff is larger than the pi
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-env-pipe
 // MUTATION: restoring the `printf | ...` pipe on the timeout branch's `.env` header check drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the .env finding in the timeout branch when the diff is larger than the pipe buffer', () => {
@@ -516,7 +493,6 @@ test('names the .env finding in the timeout branch when the diff is larger than 
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-select-pipe
 // MUTATION: restoring the `printf | ...` pipe on the timeout branch's `SELECT *` check drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer', () => {
@@ -529,7 +505,6 @@ test('names the SELECT * finding in the timeout branch when the diff is larger t
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-admin-pipe
 // MUTATION: restoring the `printf | ...` pipe on the timeout branch's `adminClient` awk check drops the
 // [HIGH] line when the diff is larger than the pipe buffer.
 test('names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer', () => {
@@ -542,7 +517,6 @@ test('names the adminClient finding in the timeout branch when the diff is large
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-env-pipe
 // MUTATION: restoring the `printf | ...` pipe on the agent-failed branch's `.env` header check drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer', () => {
@@ -555,7 +529,6 @@ test('names the .env finding in the agent-failed branch when the diff is larger 
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-select-pipe
 // MUTATION: restoring the `printf | ...` pipe on the agent-failed branch's `SELECT *` check drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer', () => {
@@ -568,7 +541,6 @@ test('names the SELECT * finding in the agent-failed branch when the diff is lar
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-admin-pipe
 // MUTATION: restoring the `printf | ...` pipe on the agent-failed branch's `adminClient` awk check drops the
 // [HIGH] line when the diff is larger than the pipe buffer.
 test('names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer', () => {

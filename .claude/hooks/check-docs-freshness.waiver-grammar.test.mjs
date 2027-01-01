@@ -28,7 +28,6 @@ const withRoles = (m) => {
 }
 const msg = (line) => `branch change\n\nDocs-unchanged: ${line}`
 
-// GROUP: slug-backtracks-on-hyphen
 test('trailer with no separator exits 1 saying malformed and does not waive roles', () =>
   withRepo((r) => {
     baseline(r, { mutate: withRoles, extra: rolesFiles })
@@ -40,7 +39,6 @@ test('trailer with no separator exits 1 saying malformed and does not waive role
     assert.ok(res.stderr.includes(ROLES), res.stderr)
   }))
 
-// GROUP: slug-backtracks-on-hyphen
 test('trailer with an en dash separator exits 1 saying malformed', () =>
   withRepo((r) => {
     baseline(r, { mutate: withRoles, extra: rolesFiles })
@@ -51,7 +49,6 @@ test('trailer with an en dash separator exits 1 saying malformed', () =>
     assert.match(res.stderr, /malformed/)
   }))
 
-// GROUP: spaced-hyphen-separator-rejected
 test('trailer with a spaced hyphen separator waives roles-permissions and exits 0', () =>
   withRepo((r) => {
     baseline(r, { mutate: withRoles, extra: rolesFiles })

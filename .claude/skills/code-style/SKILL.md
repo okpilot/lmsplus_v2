@@ -7,7 +7,7 @@ description: Code style rules for this repo. Load before writing or reviewing TS
 Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (blocking on merge).
 
 ## Files
-- [components.md](components.md) — §1–4: file size limits, component rules, function rules, file and folder organisation, import boundaries, naming conventions. Read before writing or reviewing a component, a function or a new file.
+- [components.md](components.md) — §1–4: component rules, function rules, file and folder organisation, import boundaries, naming conventions. Read before writing or reviewing a component, a function or a new file.
 - [typescript.md](typescript.md) — §5: TypeScript rules, Supabase and PostgREST read/write shapes. Read before writing or reviewing TS/TSX.
 - [nextjs.md](nextjs.md) — §6: Next.js App Router patterns R1–R6, `useEffect`, refs, Server Action ordering. Read before writing or reviewing `apps/web` pages, components, hooks, Server Actions or Route Handlers.
 - [testing.md](testing.md) — §7: test rules R-TEST-01..10. Read before writing or reviewing a unit, integration, E2E or red-team test.
@@ -23,7 +23,7 @@ Source comments cite `code-style.md §N`; find §N here.
 
 | § | Rule | File |
 |---|---|---|
-| §1 | File Size Limits | [components.md](components.md) |
+| §1 | File Size | [components.md](components.md) |
 | §2 | Component Rules | [components.md](components.md) |
 | §2 | UI Rules | `.claude/skills/ui-ux/SKILL.md` |
 | §3 | Function Rules | [components.md](components.md) |

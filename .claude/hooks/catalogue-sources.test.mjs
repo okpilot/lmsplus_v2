@@ -12,7 +12,6 @@ const byId = (items, id) => items.find((i) => i.id === id)
 
 // AC4
 // MUTATION: the unknown-area check is removed, so a check id with an area outside the vocabulary builds
-// GROUP: unknown-area-not-detected
 test('fails the build when a check id uses an area not in the vocabulary', () =>
   withRepo(
     (r) => {
@@ -25,7 +24,6 @@ test('fails the build when a check id uses an area not in the vocabulary', () =>
 
 // AC4
 // MUTATION: the listed-tag check is removed, so an area tag outside the tag list builds
-// GROUP: unknown-tag-not-detected
 test('fails the build when an area lists a tag not in the vocabulary', () =>
   withRepo(
     (r) => {
@@ -40,7 +38,6 @@ test('fails the build when an area lists a tag not in the vocabulary', () =>
 
 // AC4
 // MUTATION: the malformed-id check is removed, so a bad id shape is reported only as an unknown area
-// GROUP: malformed-id-not-detected
 test('fails the build when a check id is malformed', () =>
   withRepo(
     (r) => {
@@ -53,7 +50,6 @@ test('fails the build when a check id is malformed', () =>
 
 // AC4
 // MUTATION: the duplicate-id check is removed, so two sources with one id build
-// GROUP: duplicate-id-not-detected
 test('fails the build when two sources declare the same check id', () =>
   withRepo(
     (r) => {
@@ -67,7 +63,6 @@ test('fails the build when two sources declare the same check id', () =>
 
 // AC5
 // MUTATION: the existing-check-names-no-id check is removed, so a path-only check line builds
-// GROUP: path-only-existing-check-accepted
 test('fails the build when an existing check line names no CHK id', () =>
   withRepo(
     (r) => {
@@ -87,7 +82,6 @@ test('fails the build when an existing check line names no CHK id', () =>
 
 // AC5
 // MUTATION: the undeclared-id check is removed, so a rule linking a missing check builds
-// GROUP: undeclared-check-id-accepted
 test('fails the build when a rule names a CHK id no source declares', () =>
   withRepo(
     (r) => {
@@ -104,7 +98,6 @@ test('fails the build when a rule names a CHK id no source declares', () =>
 
 // AC6
 // MUTATION: the check-to-rule back link is emptied, so the check lists no rule
-// GROUP: rule-check-link-dropped
 test('links a rule to its checks and the check back to the rule', () =>
   withRepo(
     (r) => {
@@ -151,7 +144,6 @@ const runsOf = (r) => byId(r.catalogue().checks, 'CHK-DB-01').runs.join('\n')
 
 // AC2
 // MUTATION: commands on one line are not split, so the chained step is dropped as a test run
-// GROUP: run-commands-not-split, folded-run-body-split-per-line
 test('lists a step that runs the guard after a node --test command on the same line', () =>
   withRepo(
     (r) => {
@@ -201,7 +193,6 @@ test('does not list a step whose only command is a node --test run of the guard 
 
 // AC3
 // MUTATION: step names keep their quotes, or a folded run body is read per line
-// GROUP: step-name-quotes-kept, folded-run-body-split-per-line
 test('uses the same unquoted step name in the guard runs label and the workflow item', () =>
   withRepo(
     (r) => {
@@ -225,7 +216,6 @@ test('uses the same unquoted step name in the guard runs label and the workflow 
 
 // AC4
 // MUTATION: the malformed-JSON error is not recorded, so the build does not fail
-// GROUP: malformed-json-not-reported
 test('fails the build and names the file when vocabulary.json is malformed', () =>
   withRepo(
     (r) => {
@@ -238,7 +228,6 @@ test('fails the build and names the file when vocabulary.json is malformed', () 
 
 // AC5
 // MUTATION: the first Check-id line is used instead of the last
-// GROUP: first-check-id-used
 test('uses the last Check-id line of a guard', () =>
   withRepo(
     (r) => {
@@ -252,7 +241,6 @@ test('uses the last Check-id line of a guard', () =>
 
 // AC5
 // MUTATION: the first Check-id line is used instead of the last
-// GROUP: first-check-id-used
 test('uses the last Check-id line of a .github/scripts check script', () =>
   withRepo(
     (r) => {
@@ -275,7 +263,6 @@ const ruleWith = (checkLine) => ({
 
 // AC4
 // MUTATION: a planned new check id is linked like an existing one
-// GROUP: new-check-ids-linked
 test('treats a planned new check as unlinked and builds', () =>
   withRepo(
     (r) => {
@@ -292,7 +279,6 @@ test('treats a planned new check as unlinked and builds', () =>
 
 // AC4
 // MUTATION: the not-mechanisable-names-an-id check is removed, so the build passes
-// GROUP: not-mechanisable-check-id-accepted
 test('fails the build naming the rule when a not-mechanisable line carries a CHK id', () =>
   withRepo(
     (r) => {
@@ -311,7 +297,6 @@ const foldedStep = (header) =>
 
 // AC5
 // MUTATION: a folded run body is split per line, so the node --test argument line counts as a guard run
-// GROUP: folded-run-body-split-per-line
 test('does not list a folded run step whose guard path is an argument of node --test', () => {
   for (const header of ['>-', '>'])
     withRepo(
@@ -337,7 +322,6 @@ const buildFails = (message, opts) =>
 
 // AC3
 // MUTATION: the A-Z-only area check is removed, so a lower-case area key in vocabulary.json builds
-// GROUP: area-key-not-a-z-accepted
 test('fails the build when a vocabulary area key is not A-Z only', () => {
   for (const group of ['ruleAreas', 'checkAreas'])
     buildFails(/area "Mig" is not A-Z only/, {
@@ -347,7 +331,6 @@ test('fails the build when a vocabulary area key is not A-Z only', () => {
 
 // AC3
 // MUTATION: the missing-vocabulary check is removed, so a deleted vocabulary.json builds
-// GROUP: vocabulary-missing-accepted
 test('fails the build and says missing when vocabulary.json does not exist', () =>
   withRepo(
     (r) => {
@@ -361,7 +344,6 @@ test('fails the build and says missing when vocabulary.json does not exist', () 
 
 // AC3
 // MUTATION: the guard-source-missing check is removed, so a guard path with no file builds
-// GROUP: guard-source-missing-accepted
 test('fails the build when a guard named in pipeline.json has no source file', () =>
   buildFails(/\.claude\/hooks\/gone\.mjs: guard source is missing/, {
     files: pipelineWith({ '.claude/hooks/gone.mjs': { base: 'gone', suites: [] } }),
@@ -369,7 +351,6 @@ test('fails the build when a guard named in pipeline.json has no source file', (
 
 // AC3
 // MUTATION: the misplaced-Check-id check is removed, so a workflow Check-id above no job or step builds
-// GROUP: workflow-misplaced-check-id-accepted
 test('fails the build when a workflow Check-id is not directly above a job key or step name', () =>
   buildFails(/w\.yml:5: Check-id is not directly above a job key or a step name/, {
     files: {
@@ -385,7 +366,6 @@ jobs:
 
 // AC3
 // MUTATION: the no-Check-line check is removed, so a rule with no Check: line builds
-// GROUP: rule-without-check-line-accepted
 test('fails the build when a rule has no Check line', () =>
   buildFails(/R-MIG-05 has no Check: line/, {
     files: { '.claude/skills/db/SKILL.md': RULE_BLOCK.replace(/^Check:.*\n/m, '') },
@@ -393,7 +373,6 @@ test('fails the build when a rule has no Check line', () =>
 
 // AC3
 // MUTATION: the unknown-status check is removed, so a Check: line with no known status builds
-// GROUP: rule-unknown-status-accepted
 test('fails the build when a rule Check line starts with no known status', () =>
   buildFails(/R-MIG-05 Check: line starts with no known status/, {
     files: {
@@ -404,7 +383,6 @@ test('fails the build when a rule Check line starts with no known status', () =>
 
 // AC3
 // MUTATION: the no-description check is removed, so a Check-id with no description builds
-// GROUP: missing-description-accepted
 test('fails the build when a check id has no description', () =>
   buildFails(/CHK-DB-01 has no description/, { guardTail: '// Check-id: CHK-DB-01' }))
 
@@ -415,7 +393,6 @@ const NO_CHECK = /R-MIG-05 has no Check: line/
 
 // #2252 item 5
 // MUTATION: any heading closes a rule block, so a Check line under a sub-heading is lost
-// GROUP: rule-block-closed-by-any-heading
 test('keeps a rule block open across a sub-heading so a later Check line counts', () =>
   withRepo(
     (r) => {
@@ -430,7 +407,6 @@ test('keeps a rule block open across a sub-heading so a later Check line counts'
 
 // #2252 item 5
 // MUTATION: a rule block is never closed, so a Check line under a level 2 or 3 heading counts
-// GROUP: rule-block-never-closed
 test('ends a rule block at the next heading of level 3 or higher', () => {
   for (const heading of ['## Notes', '### Not a rule'])
     buildFails(NO_CHECK, { files: ruleFile(`${heading}\nCheck: existing check: CHK-DB-01\n`) })
@@ -438,7 +414,6 @@ test('ends a rule block at the next heading of level 3 or higher', () => {
 
 // #2252 item 13
 // MUTATION: fence lines are added to the block, or a fence never opens, so the fenced Check line counts
-// GROUP: fence-never-opens, fence-lines-added-to-block
 test('ignores a Check line inside a fenced code block', () =>
   buildFails(NO_CHECK, {
     files: ruleFile('```text\nCheck: existing check: CHK-DB-01\n```\n'),
@@ -446,7 +421,6 @@ test('ignores a Check line inside a fenced code block', () =>
 
 // #2252 item 13
 // MUTATION: fence lines are added to the block, or a fence never opens, so the fenced Check line wins
-// GROUP: fence-never-opens, fence-lines-added-to-block
 test('uses the Check line after a fenced code block, not the one inside it', () =>
   withRepo(
     (r) => {
@@ -465,7 +439,6 @@ test('uses the Check line after a fenced code block, not the one inside it', () 
 
 // #2252 item 13
 // MUTATION: a shorter fence closes a longer one
-// GROUP: fence-closes-on-shorter-fence, fence-never-opens, fence-lines-added-to-block
 test('closes a backtick fence only on a fence at least as long', () =>
   buildFails(NO_CHECK, {
     files: ruleFile('````text\n```\nCheck: existing check: CHK-DB-01\n````\n'),
@@ -473,7 +446,6 @@ test('closes a backtick fence only on a fence at least as long', () =>
 
 // #2252 item 13
 // MUTATION: a backtick fence closes a tilde fence
-// GROUP: fence-closes-on-other-character, fence-never-opens, fence-lines-added-to-block
 test('closes a tilde fence only on a tilde fence', () =>
   buildFails(NO_CHECK, {
     files: ruleFile('~~~text\n```\nCheck: existing check: CHK-DB-01\n~~~\n'),
@@ -481,7 +453,6 @@ test('closes a tilde fence only on a tilde fence', () =>
 
 // #2252 item 13
 // MUTATION: a fence opens at any indent, so an indented marker swallows the next rule
-// GROUP: fence-opens-at-any-indent
 test('does not open a fence on a marker indented four spaces', () =>
   withRepo(
     (r) => {
@@ -500,7 +471,6 @@ test('does not open a fence on a marker indented four spaces', () =>
 
 // #2252 review r1 finding 1
 // MUTATION: a fence still open at end of file is not reported, so later rules vanish silently
-// GROUP: unclosed-fence-not-reported, fence-never-opens
 test('fails the build and names the opening line when a code fence is never closed', () =>
   buildFails(/\.claude\/skills\/db\/SKILL\.md:3: unclosed code fence/, {
     files: ruleFile('```text\nCheck: existing check: CHK-DB-01\n'),
@@ -508,7 +478,6 @@ test('fails the build and names the opening line when a code fence is never clos
 
 // #2252 review r1 finding 2
 // MUTATION: a rule heading must start at column 0, so an indented one closes the block and the rule vanishes
-// GROUP: rule-heading-column-zero-only
 test('opens a rule block on a rule heading indented up to three spaces', () =>
   withRepo(
     (r) => {
@@ -528,7 +497,6 @@ test('opens a rule block on a rule heading indented up to three spaces', () =>
 
 // #2252 review r1 finding 3
 // MUTATION: a setext underline line closes a rule block, so a Check line after it is lost
-// GROUP: setext-underline-closes-block
 test('keeps a rule block open across a setext underline line', () =>
   withRepo(
     (r) => {
@@ -548,7 +516,6 @@ const noRule = (message, rule) =>
 
 // AC7
 // MUTATION: the Rule: text is not stored in the rule item
-// GROUP: rule-text-not-stored
 test('stores the Rule line text in the rule item, right after the title', () =>
   withRepo(
     (r) => {
@@ -564,7 +531,6 @@ test('stores the Rule line text in the rule item, right after the title', () =>
 
 // AC7
 // MUTATION: the Rule: text is not stored, or a fenced Rule: line counts
-// GROUP: rule-text-not-stored, fence-never-opens, fence-lines-added-to-block
 test('ignores a Rule line inside a fenced code block', () =>
   withRepo(
     (r) => {
@@ -582,19 +548,16 @@ test('ignores a Rule line inside a fenced code block', () =>
 
 // AC8
 // MUTATION: the no-Rule-line check is removed, so a rule with no Rule: line builds
-// GROUP: rule-without-rule-line-accepted
 test('fails the build when a rule has no Rule line', () =>
   noRule(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has no Rule: line/, ''))
 
 // AC8
 // MUTATION: the no-Rule-line check is removed, so a rule with an empty Rule: line builds
-// GROUP: rule-without-rule-line-accepted
 test('fails the build when a rule has an empty Rule line', () =>
   noRule(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has no Rule: line/, 'Rule:   \n'))
 
 // Review r1 findings 1 and 2
 // MUTATION: the more-than-one-line check is removed, so a second Rule: line is lost and the rule builds
-// GROUP: second-field-line-accepted
 test('fails the build when a rule has a second Rule line', () =>
   buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has more than one Rule: line/, {
     files: { [SKILL]: RULE_BLOCK.replace(/^Why:/m, 'Rule: A second rule text.\nWhy:') },
@@ -602,7 +565,6 @@ test('fails the build when a rule has a second Rule line', () =>
 
 // Review r1 findings 1 and 2
 // MUTATION: the more-than-one-line check is removed, so a second Check: line is lost and the rule builds
-// GROUP: second-field-line-accepted
 test('fails the build when a rule has a second Check line', () =>
   buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has more than one Check: line/, {
     files: ruleWith('existing check: CHK-DB-01\nCheck: existing check: CHK-DB-01'),
@@ -610,7 +572,6 @@ test('fails the build when a rule has a second Check line', () =>
 
 // Review r1 findings 1 and 2
 // MUTATION: the one-line check is removed, so a wrapped Rule: text is stored cut short
-// GROUP: wrapped-field-line-accepted
 test('fails the build when a Rule line goes on to a second line', () =>
   buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 Rule: text must be on one line/, {
     files: { [SKILL]: RULE_BLOCK.replace(/^Why:/m, 'and again after each edit.\nWhy:') },
@@ -618,7 +579,6 @@ test('fails the build when a Rule line goes on to a second line', () =>
 
 // Review r1 findings 1 and 2
 // MUTATION: the one-line check is removed, so a CHK id on the second line of a Check: text is lost
-// GROUP: wrapped-field-line-accepted
 test('fails the build when a Check line goes on to a second line', () =>
   buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 Check: text must be on one line/, {
     files: ruleWith('existing check: CHK-DB-01,\nCHK-DB-02'),
@@ -626,7 +586,6 @@ test('fails the build when a Check line goes on to a second line', () =>
 
 // Review r1 findings 1 and 2
 // MUTATION: a blank line after a field line counts as wrapped text, or the Rule: text is not stored
-// GROUP: blank-after-field-line-rejected, rule-text-not-stored
 test('builds when a blank line and more text follow the Rule line', () =>
   withRepo(
     (r) => {
@@ -639,7 +598,6 @@ test('builds when a blank line and more text follow the Rule line', () =>
 
 // Review r1 findings 1 and 2
 // MUTATION: a fence never opens, or the Rule: text is not stored, so fenced text counts as wrapped text
-// GROUP: fence-never-opens, rule-text-not-stored
 test('builds when a fenced code block stands between the Rule line and a field line', () =>
   withRepo(
     (r) => {
@@ -668,7 +626,6 @@ const COLUMN_ONE =
 
 // #2252 AC1
 // MUTATION: the open regular expression returns, so an unknown label ends the Rule: field
-// GROUP: unknown-label-ends-field
 test('fails the build when an Exception line follows the Rule line', () =>
   buildFails(/rule R-MIG-05 Rule: text must be on one line/, {
     files: blockFile(`Rule: a\nException: b\n${CHK}`),
@@ -676,7 +633,6 @@ test('fails the build when an Exception line follows the Rule line', () =>
 
 // #2252 AC2
 // MUTATION: the open regular expression returns, so an unknown label ends the Check: field
-// GROUP: unknown-label-ends-field
 test('fails the build when an Also line follows the Check line', () =>
   buildFails(/rule R-MIG-05 Check: text must be on one line/, {
     files: blockFile('Rule: a\nCheck: existing check: CHK-DB-01,\nAlso: CHK-DB-02\n'),
@@ -684,7 +640,6 @@ test('fails the build when an Also line follows the Check line', () =>
 
 // #2252 AC3
 // MUTATION: the new column-one check never fires
-// GROUP: indented-field-line-accepted
 test('fails the build when a second Check line has one leading space', () =>
   buildFails(/rule R-MIG-05 Check: line must start at the first column/, {
     files: blockFile(`Rule: a\n${CHK} Check: existing check: CHK-DB-01\n`),
@@ -692,13 +647,11 @@ test('fails the build when a second Check line has one leading space', () =>
 
 // #2252 AC3
 // MUTATION: the new column-one check never fires
-// GROUP: indented-field-line-accepted
 test('fails the build when a Rule line is indented with a tab', () =>
   buildFails(COLUMN_ONE, { files: blockFile(`Rule: a\n\tRule: b\n${CHK}`) }))
 
 // #2252 AC3
 // MUTATION: the new column-one check never fires
-// GROUP: indented-field-line-accepted
 test('fails the build when a Rule line is indented with four spaces', () =>
   buildFails(COLUMN_ONE, { files: blockFile(`Rule: a\n    Rule: b\n${CHK}`) }))
 
@@ -713,14 +666,12 @@ for (const form of [
 ]) {
   // #2252 AC3
   // MUTATION: the check accepts a list marker or bold before the label
-  // GROUP: list-field-line-accepted
   test(`fails the build when a Rule line is written as "${form}"`, () =>
     buildFails(COLUMN_ONE, { files: blockFile(`Rule: a\n${form}\n${CHK}`) }))
 }
 
 // #2252 AC3
 // MUTATION: the check accepts a list marker or bold before the label
-// GROUP: list-field-line-accepted
 test('fails the build when a Check line is written in bold', () =>
   buildFails(/rule R-MIG-05 Check: line must start at the first column/, {
     files: blockFile(`Rule: a\n${CHK}**Check:** existing check: CHK-DB-01\n`),
@@ -728,7 +679,6 @@ test('fails the build when a Check line is written in bold', () =>
 
 // #2252 AC4
 // MUTATION: a fence does not separate the lines above and below it
-// GROUP: fence-does-not-separate
 test('builds when normal text follows a fenced block below the Rule line', () =>
   withRepo(
     (r) => {
@@ -741,7 +691,6 @@ test('builds when normal text follows a fenced block below the Rule line', () =>
 
 // #2252 AC5
 // MUTATION: the one-line check is removed, so the wrapped text under the Rule: line builds
-// GROUP: wrapped-field-line-accepted
 test('fails the build when normal text sits under the Rule line before a fenced block', () =>
   buildFails(/rule R-MIG-05 Rule: text must be on one line/, {
     files: blockFile(`Rule: a\nnormal text\n\`\`\`text\nsample\n\`\`\`\n${CHK}`),
@@ -749,7 +698,6 @@ test('fails the build when normal text sits under the Rule line before a fenced 
 
 // #2252 AC6
 // MUTATION: fence lines are added to the block, so the indented Check line inside the fence is checked
-// GROUP: fence-lines-added-to-block
 test('builds when an indented Check line sits inside a fenced block', () =>
   withRepo(
     (r) => {
@@ -764,7 +712,6 @@ test('builds when an indented Check line sits inside a fenced block', () =>
 for (const name of ['Why', 'Check', 'Derive', 'Sources']) {
   // #2252 AC7
   // MUTATION: the closed label list drops its names, so no other field ends the Rule: field
-  // GROUP: field-name-dropped
   test(`builds when a ${name} line follows the Rule line`, () =>
     withRepo(
       (r) => {
@@ -791,14 +738,12 @@ for (const [form, body] of [
   ['a level-four heading Rule: b below Rule: a', `Rule: a\n#### Rule: b\n${CHK}`],
 ]) {
   // MUTATION: the check accepts only a list marker or bold before the label
-  // GROUP: list-field-line-accepted
   test(`fails the build when a field line is written as "${form}"`, () =>
     buildFails(COLUMN_ONE, { files: blockFile(body) }))
 }
 
 // #2252 F3
 // MUTATION: the check also accepts letters before the label, so a line of normal text with Check: after words is rejected
-// GROUP: label-after-text-rejected
 test('builds when a line of normal text has a letter before Check:', () =>
   withRepo(
     (r) => {

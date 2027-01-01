@@ -44,48 +44,36 @@ function assertFinding(res, name) {
 }
 
 // CONTROL: red
-// GROUP: check-definer-list-always-passes, as-const-refused, trailing-comma-refused
 test('fails a pull request that adds a name to the list', () => {
   assertFinding(gradePr(listFile(BASE), listFile([...BASE, 'new_fn'])), 'new_fn')
 })
 
-// GROUP: check-definer-list-always-passes, only-length-compared, as-const-refused,
-// trailing-comma-refused
 test('fails a pull request that replaces a name on the list with a new one', () => {
   assertFinding(gradePr(listFile(BASE), listFile([...BASE.slice(1), 'new_fn'])), 'new_fn')
 })
 
-// GROUP: check-definer-list-always-blocks, base-names-that-left-reported, as-const-refused,
-// trailing-comma-refused
 test('passes a pull request that removes a name from the list', () => {
   const res = gradePr(listFile(BASE), listFile(BASE.slice(1)))
   assert.equal(res.status, 0, res.stderr)
 })
 
 // CONTROL: green
-// GROUP: check-definer-list-always-blocks, as-const-refused, trailing-comma-refused
 test('passes a pull request that leaves the list unchanged', () => {
   const res = gradePr(listFile(BASE), listFile(BASE))
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: check-definer-list-always-blocks, absent-base-list-graded, as-const-refused,
-// trailing-comma-refused
 test('passes when the base has no list file, the first pull request', () => {
   const res = gradePr(null, listFile(BASE))
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: check-definer-list-always-passes, deleted-list-passes, as-const-refused,
-// trailing-comma-refused
 test('fails a pull request that deletes the list file', () => {
   const res = gradePr(listFile(BASE), null)
   assert.equal(res.status, 1, res.stderr)
   assert.match(res.stderr, /keep the file/)
 })
 
-// GROUP: check-definer-list-always-blocks, pr-tip-graded-instead-of-merge, as-const-refused,
-// trailing-comma-refused
 test('passes when master removed a name after the branch point and the pull request keeps the file', () => {
   const res = gradePr(listFile(BASE), listFile(BASE), {
     master: (r) => r.write(LIST, listFile(BASE.filter((n) => n !== 'b_fn'))),
@@ -93,7 +81,6 @@ test('passes when master removed a name after the branch point and the pull requ
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: check-definer-list-always-passes, as-const-refused, trailing-comma-refused
 test('fails when the merge brings back a name that master removed', () => {
   const res = withRepo((r) => {
     r.write(LIST, listFile(BASE))
@@ -112,7 +99,6 @@ test('fails when the merge brings back a name that master removed', () => {
   assertFinding(res, 'b_fn')
 })
 
-// GROUP: could-not-run-swallowed
 test('exits 2 on a checkout with no second parent', () =>
   withRepo((r) => {
     r.write(LIST, listFile(BASE))
@@ -120,7 +106,6 @@ test('exits 2 on a checkout with no second parent', () =>
     assert.equal(runGuard(r, [MP]).status, 2)
   }))
 
-// GROUP: could-not-run-swallowed
 test('exits 2 when --base names a ref that does not exist', () =>
   withRepo((r) => {
     r.write(LIST, listFile(BASE))
@@ -128,7 +113,6 @@ test('exits 2 when --base names a ref that does not exist', () =>
     assert.equal(runGuard(r, ['--base', 'no-such-ref']).status, 2)
   }))
 
-// GROUP: check-definer-list-always-passes, as-const-refused, trailing-comma-refused
 test('fails a new name with --base master', () =>
   withRepo((r) => {
     r.write(LIST, listFile(BASE))
@@ -139,8 +123,6 @@ test('fails a new name with --base master', () =>
     assertFinding(runGuard(r, ['--base', 'master']), 'new_fn')
   }))
 
-// GROUP: check-definer-list-always-passes, full-tree-dropped, as-const-refused,
-// trailing-comma-refused
 test('fails a new name when the guard runs from a subfolder', () => {
   const res = withRepo((r) => {
     r.write('apps/keep.txt', 'x\n')

@@ -15,7 +15,6 @@ import {
 
 const LIST = 'apps/web/app/app/admin/students/list.ts'
 
-// GROUP: superseded-waiver-problem-kept
 test('unusable waiver in an early commit is dropped when a later commit waives the same slug', () =>
   withRepo((r) => {
     baseline(r)
@@ -39,7 +38,6 @@ test('malformed waiver in an early commit still fails after a later valid waiver
     assert.match(res.stderr, /malformed/)
   }))
 
-// GROUP: superseded-waiver-problem-kept
 test('invalid waiver in a later commit is dropped when an earlier commit waived the slug validly', () =>
   withRepo((r) => {
     baseline(r)

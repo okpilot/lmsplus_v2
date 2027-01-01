@@ -46,7 +46,6 @@ const clean = () => ({
 })
 
 // MUTATION: the build reports a problem on every input
-// GROUP: catalogue-db-always-blocks
 test('a clean input builds with no error and links the function to its table', async () => {
   const out = await build(clean())
   assert.deepEqual(out.errors, [])
@@ -78,7 +77,6 @@ test('each table, row rule and function carries its id, description, file and da
 })
 
 // MUTATION: the build reports a problem on every input, or the first migration is named
-// GROUP: catalogue-db-always-blocks, first-migration-named
 test('an item takes the file of the last migration that creates it', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -93,7 +91,6 @@ test('an item takes the file of the last migration that creates it', async () =>
 })
 
 // MUTATION: functions, tables or row rules keep the query order
-// GROUP: functions-not-sorted, tables-not-sorted, row-rules-not-sorted
 test('the order of the query rows does not change the output', async () => {
   const parts = {
     tables: [table('b_table'), table('a_table')],
@@ -126,7 +123,6 @@ test('the order of the query rows does not change the output', async () => {
 
 // MUTATION: the build reports no problem, or the build reports a problem on every input, or an
 // empty table list passes
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, no-table-accepted
 test('the build fails when the query returns no table', async () => {
   const out = await build({
     functions: [sqlFn('a_fn', 'SELECT public.b_fn()'), sqlFn('b_fn', 'SELECT 1')],
@@ -136,7 +132,6 @@ test('the build fails when the query returns no table', async () => {
 
 // MUTATION: the build reports no problem, or the build reports a problem on every input, or an
 // empty function list passes
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, no-function-accepted
 test('the build fails when the query returns no function', async () => {
   const out = await build({ tables: [table('orders')], rowRules: [rule('orders', 'own')] })
   assert.match(out.errors.join('\n'), /function/i)
@@ -144,14 +139,12 @@ test('the build fails when the query returns no function', async () => {
 
 // MUTATION: the build reports no problem, or the build reports a problem on every input, or a
 // list without links passes
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, no-link-accepted
 test('the build fails when it finds no link', async () => {
   const out = await build({ tables: [table('orders')], functions: [sqlFn('a_fn', 'SELECT 1')] })
   assert.match(out.errors.join('\n'), /link/i)
 })
 
 // MUTATION: comments stay in the text
-// GROUP: comments-not-removed
 test('a table name in a comment is not a link', async () => {
   const parts = clean()
   parts.tables.push(table('secrets'))
@@ -163,7 +156,6 @@ test('a table name in a comment is not a link', async () => {
 })
 
 // MUTATION: strings stay in the text
-// GROUP: strings-not-removed
 test('a table name in a quoted string is not a link', async () => {
   const parts = clean()
   parts.tables.push(table('secrets'))
@@ -173,7 +165,6 @@ test('a table name in a quoted string is not a link', async () => {
 })
 
 // MUTATION: views get no link by name
-// GROUP: views-not-linked
 test('a function that reads a view links to the view and to its base table', async () => {
   const out = await build({
     tables: [table('orders'), table('open_orders', { kind: 'view', uses: ['public.orders'] })],
@@ -189,7 +180,6 @@ test('a function that reads a view links to the view and to its base table', asy
 })
 
 // MUTATION: run-time SQL is not read
-// GROUP: run-time-sql-ignored
 test('a table in SQL text built at run time is a link, in both quote forms', async () => {
   const out = await build({
     tables: [table('orders'), table('secrets')],
@@ -229,7 +219,6 @@ test('a trigger function on two tables shows the links of both, each one time', 
 
 // MUTATION: the build reports a problem on every input, or a trigger function with no trigger
 // gets no name match
-// GROUP: catalogue-db-always-blocks, orphan-trigger-ignored
 test('a trigger function with no trigger still shows the tables it names', async () => {
   const out = await build({
     tables: [table('log')],
@@ -244,7 +233,6 @@ test('a trigger function with no trigger still shows the tables it names', async
 })
 
 // MUTATION: the build reports a problem on every input, or only a name without arguments is known
-// GROUP: catalogue-db-always-blocks, version-not-known-by-name
 test('two versions of one function are two items, and each keeps its own links', async () => {
   const version = (argument, body, over) =>
     fn('f', body, { id: `public.f(${argument})`, arguments: argument, ...over })
@@ -268,7 +256,6 @@ test('two versions of one function are two items, and each keeps its own links',
 
 // MUTATION: the build reports no problem, or the build reports a problem on every input, or any
 // body passes
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, stale-body-accepted
 test('the build fails when the migration of a function does not hold its live body', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -301,7 +288,6 @@ test('the committed database files hold no key, address or local path', () => {
 })
 
 // MUTATION: an unreachable database exits 1
-// GROUP: unreachable-database-exits-1
 test('build stops with exit code 2 when the database cannot be reached', () => {
   const bin = mkdtempSync(join(tmpdir(), 'catalogue-db-bin-'))
   try {
@@ -385,8 +371,6 @@ test('CI runs the live controls with the database and the unit tests in the lint
 
 // MUTATION: the build reports no problem, or a problem on every input, or a missing table or row
 // rule passes
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, missing-table-accepted,
-// missing-row-rule-accepted
 test('the build fails when no migration creates a table or a row rule', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -399,8 +383,6 @@ test('the build fails when no migration creates a table or a row rule', async ()
 })
 
 // MUTATION: a quoted rule name, IF NOT EXISTS or a materialized view is not read
-// GROUP: catalogue-db-always-blocks, quoted-rule-name-not-read, if-not-exists-not-read,
-// materialized-view-not-read
 test('a quoted row rule name, IF NOT EXISTS and a materialized view are found', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows } = fixture({
@@ -419,7 +401,6 @@ test('a quoted row rule name, IF NOT EXISTS and a materialized view are found', 
 })
 
 // MUTATION: the storage table needs a migration
-// GROUP: catalogue-db-always-blocks, storage-table-needs-migration
 test('the storage table lists its row rules and needs no migration of its own', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -439,7 +420,6 @@ test('the storage table lists its row rules and needs no migration of its own', 
 })
 
 // MUTATION: ALTER POLICY is not read, or row rules keep the query order
-// GROUP: catalogue-db-always-blocks, alter-policy-not-read, row-rules-not-sorted
 test('a row rule takes the file of the last migration that creates or alters it', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture({
@@ -468,8 +448,6 @@ test('a row rule takes the file of the last migration that creates or alters it'
 })
 
 // MUTATION: only the last creation of a name is read
-// GROUP: catalogue-db-always-blocks, only-last-creation-read,
-// stale-body-accepted
 test('a function keeps its file when a later version of it is dropped', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -490,7 +468,6 @@ test('a function keeps its file when a later version of it is dropped', async ()
 })
 
 // MUTATION: the other schema is not read
-// GROUP: catalogue-db-always-blocks, moved-function-not-found
 test('a function that moved to the other schema takes the file that holds its body', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -508,8 +485,6 @@ test('a function that moved to the other schema takes the file that holds its bo
 })
 
 // MUTATION: the other schema is read first
-// GROUP: catalogue-db-always-blocks, other-schema-read-first,
-// functions-not-sorted
 test('a function takes the file of its own schema when the other schema has the same function', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -529,8 +504,6 @@ test('a function takes the file of its own schema when the other schema has the 
 
 // MUTATION: the build reports no problem, or a problem on every input, or the error does not say
 // what to do
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, missing-table-accepted,
-// missing-row-rule-accepted, rename-not-named
 test('the build fails and names the reader when a table, row rule or function is renamed', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture({ ...clean(), rowRules: [rule('orders', 'own_orders')] })
@@ -569,7 +542,6 @@ function spawnBuild({ tables, functions }, check, args = ['build']) {
 
 // MUTATION: the build reports a problem on every input, or the files are not written
 // CONTROL: green
-// GROUP: catalogue-db-always-blocks, files-not-written
 test('build writes both files and exits 0 on a clean database', () => {
   spawnBuild(clean(), (res, { read }) => {
     assert.equal(res.status, 0, res.stderr)
@@ -590,8 +562,6 @@ test('build writes both files and exits 0 on a clean database', () => {
 // MUTATION: the build reports no problem, or only a wrong one, or a problem exits 0, or a list
 // without links passes
 // CONTROL: red
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, build-problem-exits-0,
-// no-link-accepted
 test('build exits 1, names the problem and writes nothing when the database has a problem', () => {
   const parts = { tables: [table('orders')], functions: [sqlFn('a_fn', 'SELECT 1')] }
   spawnBuild(parts, (res, { read, before }) => {
@@ -602,7 +572,6 @@ test('build exits 1, names the problem and writes nothing when the database has 
 })
 
 // MUTATION: a wrong command exits 0
-// GROUP: wrong-command-exits-0
 test('a command other than build exits 2 and writes nothing', () => {
   spawnBuild(
     clean(),
@@ -615,7 +584,6 @@ test('a command other than build exits 2 and writes nothing', () => {
 })
 
 // MUTATION: a function links to itself
-// GROUP: self-link-kept
 test('a function that calls itself does not list itself', async () => {
   const out = await build({
     tables: [table('orders')],
@@ -626,7 +594,6 @@ test('a function that calls itself does not list itself', async () => {
 
 // MUTATION: a link found by name replaces a checked link, or every PL/pgSQL function gets links by
 // name
-// GROUP: name-replaces-checked, checked-function-read-by-name
 test('a checked function keeps its checked links unmarked and gets no other table by name', async () => {
   const out = await build({
     tables: [table('orders'), table('log')],
@@ -644,7 +611,6 @@ test('a checked function keeps its checked links unmarked and gets no other tabl
 })
 
 // MUTATION: a bare word is a link, or a name without schema is not in public, or a call is not read
-// GROUP: bare-word-linked, default-schema-dropped, call-not-read
 test('a name without schema is a link after FROM or in a call, and not as a bare word', async () => {
   const out = await build({
     tables: [table('orders'), table('secrets')],
@@ -657,7 +623,6 @@ test('a name without schema is a link after FROM or in a call, and not as a bare
 })
 
 // MUTATION: an E string ends at its escaped quote
-// GROUP: escape-string-not-read
 test('a table name in an escape string is not a link', async () => {
   const out = await build({
     tables: [table('orders'), table('secrets')],
@@ -667,7 +632,6 @@ test('a table name in an escape string is not a link', async () => {
 })
 
 // MUTATION: a quoted name is not one token
-// GROUP: quoted-name-not-a-token
 test('a comment mark inside a quoted name does not hide the rest of the line', async () => {
   const out = await build({
     tables: [table('orders')],
@@ -677,7 +641,6 @@ test('a comment mark inside a quoted name does not hide the rest of the line', a
 })
 
 // MUTATION: a link that PostgreSQL stores for a function is dropped, or it gets the mark of a name
-// GROUP: stored-function-link-dropped, name-replaces-checked
 test('a table in the signature of a function is a link without a mark', async () => {
   const out = await build({
     tables: [table('orders'), table('items')],
@@ -708,8 +671,6 @@ const withLink = {
 
 // MUTATION: the build reports no problem, or a problem on every input, or one source of links is
 // not compared with the items
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, unknown-link-accepted,
-// unknown-row-link-accepted, unknown-trigger-function-accepted, unknown-checked-link-accepted
 test('the build fails when a link names an id that is not an item', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   for (const [source, add] of Object.entries(withLink)) {
@@ -725,7 +686,6 @@ test('the build fails when a link names an id that is not an item', async () => 
 })
 
 // MUTATION: the build reports a problem on every input, or a trigger without a function id fails it
-// GROUP: catalogue-db-always-blocks, trigger-of-another-schema-refused
 test('a trigger that runs a function of another schema does not fail the build', async () => {
   const parts = clean()
   parts.tables[0].triggers = [{ name: 'trg', function: null, definition: 'x' }]
@@ -734,7 +694,6 @@ test('a trigger that runs a function of another schema does not fail the build',
 
 // MUTATION: the row security of a table, of the storage table, or the mode of a view is left out,
 // or tables keep the query order
-// GROUP: table-security-dropped, storage-security-dropped, tables-not-sorted
 test('a table says if row security is on, and a view says with whose rights it reads', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture({
@@ -757,7 +716,6 @@ test('a table says if row security is on, and a view says with whose rights it r
 })
 
 // MUTATION: a name in quotation marks is not read
-// GROUP: quoted-mention-not-read
 test('a name in quotation marks is a link, with and without its schema', async () => {
   const out = await build({
     tables: [table('orders'), table('items'), table('log')],
@@ -806,7 +764,6 @@ const fullFunction = {
 }
 
 // MUTATION: a table loses its rights, constraints, indexes or row security
-// GROUP: table-limits-dropped, table-security-dropped
 test('a table item holds every value that the database gives for it', async () => {
   const { tables } = await build({
     tables: [table('orders', { ...fullTable, uses: ['public.orders'] })],
@@ -827,7 +784,6 @@ test('a table item holds every value that the database gives for it', async () =
 })
 
 // MUTATION: a row rule loses its restrictive mark, command, roles or conditions
-// GROUP: row-rule-limits-dropped, row-rule-conditions-dropped
 test('a row rule holds every value that the database gives for it', async () => {
   const { tables } = await build({
     ...clean(),
@@ -845,7 +801,6 @@ test('a row rule holds every value that the database gives for it', async () => 
 })
 
 // MUTATION: a function loses its security mode, settings, grants or stored links
-// GROUP: function-limits-dropped, stored-function-link-dropped
 test('a function item holds every value that the database gives for it', async () => {
   const { functions } = await build({
     tables: [table('orders')],
@@ -864,7 +819,6 @@ test('a function item holds every value that the database gives for it', async (
 
 // MUTATION: ONLY after a keyword is read as the name of a table, or a name without schema is not in
 // public
-// GROUP: only-read-as-a-name, default-schema-dropped
 test('a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link', async () => {
   const out = await build({
     tables: [table('orders'), table('items'), table('log')],
@@ -879,8 +833,6 @@ test('a table without schema after FROM ONLY, JOIN ONLY or UPDATE ONLY is a link
 
 // MUTATION: a function does not show a trigger of another schema that runs it, or it loses its
 // definition or state, or a function with no such trigger gets the key
-// GROUP: outside-run-trigger-refused, outside-trigger-not-shown, outside-trigger-key-on-every-function,
-// outside-definition-dropped, outside-state-dropped
 test('a function shows each trigger of another schema that runs it, and no table changes', async () => {
   const plain = await build(clean())
   const parts = clean()
@@ -910,7 +862,6 @@ test('a function shows each trigger of another schema that runs it, and no table
 })
 
 // MUTATION: a trigger function that only a trigger of another schema runs gets a table by name
-// GROUP: outside-fired-trigger-read-by-name
 test('a trigger function of another schema gets no table by name', async () => {
   const out = await build({
     tables: [table('log'), table('other')],
@@ -927,8 +878,6 @@ test('a trigger function of another schema gets no table by name', async () => {
 
 // MUTATION: the build reports no problem, or a problem on every input, or a trigger condition is
 // not reported, or its item is not named
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, outside-trigger-accepted,
-// outside-condition-not-named
 test('the build fails when a trigger on a table of another schema has a condition with an item', async () => {
   const parts = clean()
   parts.outsideTriggers = [
@@ -944,7 +893,6 @@ test('the build fails when a trigger on a table of another schema has a conditio
 
 // MUTATION: the build reports no problem, or a problem on every input, or the row rule is not
 // reported
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, outside-row-rule-accepted
 test('the build fails when a row rule on a table of another schema uses an item', async () => {
   const parts = clean()
   parts.outsideRowRules = [{ table: 'auth.users', name: 'own' }]
@@ -966,9 +914,6 @@ const declaredUses = async (body) => {
 // MUTATION: the build reports a problem on every input, or the declarations are not read, or the form
 // with %TYPE or CONSTANT is not read, or a name is cut or matched with its case or needs its schema,
 // or only the first section or its first line is read, or the name of the variable counts
-// GROUP: catalogue-db-always-blocks, declarations-not-read, column-type-not-read,
-// constant-type-not-read, cut-type-name-read, type-case-kept, type-schema-default-dropped,
-// first-section-only, first-declaration-only, variable-name-counted
 test('a variable with the type of a table or a view links the function to it', async () => {
   const forms = {
     'v_row orders;': 'public.orders',
@@ -994,9 +939,6 @@ test('a variable with the type of a table or a view links the function to it', a
 
 // MUTATION: the build reports a problem on every input, or the name of a variable, a comment, a string
 // or a function name counts, or the links of PostgreSQL are left out
-// GROUP: catalogue-db-always-blocks, variable-name-counted, column-type-not-read,
-// declared-function-linked, declaration-text-not-stripped, comments-not-removed,
-// strings-not-removed, stored-function-link-dropped
 test('a declaration that has no type of a table gives no link', async () => {
   for (const body of [
     'DECLARE orders uuid; BEGIN END',
@@ -1013,7 +955,6 @@ test('a declaration that has no type of a table gives no link', async () => {
 })
 
 // MUTATION: a link found by a declaration replaces a checked link
-// GROUP: declared-replaces-checked
 test('a checked link stays unmarked when a variable also has the type of the table', async () => {
   const out = await build({
     tables: [table('orders')],
@@ -1025,8 +966,6 @@ test('a checked link stays unmarked when a variable also has the type of the tab
 
 // MUTATION: the build reports no problem, or a problem on every input, or any body passes, or the
 // forms that are not read or the reader are not named
-// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, stale-body-accepted,
-// unread-body-not-named, rename-not-named
 test('the build fails and names the form when a function has a BEGIN ATOMIC or a single-quoted body', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -1045,7 +984,6 @@ test('the build fails and names the form when a function has a BEGIN ATOMIC or a
 })
 
 // MUTATION: the links of a function, a table or a row rule keep the order of the query rows
-// GROUP: uses-unsorted, table-uses-unsorted
 test('the links of each item are in one order, whatever the order of the database rows', async () => {
   const parts = (ids) => ({
     tables: [table('a'), table('b'), table('c', { uses: [...ids] })],
@@ -1066,8 +1004,6 @@ test('the links of each item are in one order, whatever the order of the databas
 })
 
 // MUTATION: a name in capital letters in a function body or a migration is not read
-// GROUP: catalogue-db-always-blocks, mention-case-kept, create-case-kept,
-// quoted-rule-name-not-read
 test('a name in capital letters is the same name, in a function body and in a migration', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows } = fixture({ ...clean(), rowRules: [rule('orders', 'Own Orders')] })
@@ -1083,7 +1019,6 @@ test('a name in capital letters is the same name, in a function body and in a mi
 })
 
 // MUTATION: the word `execute` in a comment or a string makes the strings of the body count
-// GROUP: execute-read-in-comment, comments-not-removed, strings-not-removed
 test('the word execute in a comment or a string does not turn a quoted name into a link', async () => {
   const parts = clean()
   parts.tables.push(table('secrets'))
@@ -1097,7 +1032,6 @@ test('the word execute in a comment or a string does not turn a quoted name into
 })
 
 // MUTATION: a trigger function with a trigger gets links by name
-// GROUP: fired-trigger-read-by-name
 test('a trigger function with a trigger gets no table by name', async () => {
   const trigger = { name: 'trg', function: 'public.stamp', definition: 'CREATE TRIGGER trg' }
   const out = await build({
@@ -1111,7 +1045,6 @@ test('a trigger function with a trigger gets no table by name', async () => {
 })
 
 // MUTATION: `build` accepts an argument after it
-// GROUP: extra-argument-accepted
 test('build with one more argument exits 2 and writes nothing', () => {
   spawnBuild(
     clean(),

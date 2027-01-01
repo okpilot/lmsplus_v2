@@ -176,9 +176,6 @@ const TEST_CODE = {
 }
 
 for (const [label, path] of Object.entries(TEST_CODE)) {
-  // GROUP: e2e-import-accepted, integration-support-import-accepted,
-  // integration-folder-import-accepted, test-file-import-accepted, spec-file-import-accepted,
-  // test-helpers-import-accepted
   test(`Biome refuses an import of ${label} in an app file and in a package file`, () => {
     const files = {
       [NEW]: `import { a } from '${path}'\nexport const b = a\n`,
@@ -195,7 +192,6 @@ for (const [label, path] of Object.entries(TEST_CODE)) {
   })
 }
 
-// GROUP: test-helpers-exception-dropped
 test('Biome accepts test code in a test file and in test-helpers.ts', () => {
   const body = "import { a } from './__integration__/setup'\nexport const b = a\n"
   const files = { 'packages/db/src/test-helpers.ts': body, 'packages/db/src/a.test.ts': body }
@@ -223,8 +219,6 @@ const KEY_USES = {
 }
 
 for (const [label, [file, body]] of Object.entries(KEY_USES)) {
-  // GROUP: key-name-accepted, own-client-accepted, key-name-in-packages-accepted,
-  // package-file-outside-src-not-read
   test(`refuses ${label}`, () => {
     withRepo({}, (repo) => {
       assertListed(repo)
@@ -259,7 +253,6 @@ function exits2(breakIt, message = /could not run/) {
   })
 }
 
-// GROUP: could-not-run-passes
 test('exits 2 when the list file is absent', () => {
   exits2((repo) => repo.remove(LIST), /cannot read \.claude\/privileged-queries\.json \(ENOENT/)
 })
@@ -298,12 +291,10 @@ test('exits 2 when the module of the client is absent', () => {
   exits2((repo) => repo.remove(ADMIN))
 })
 
-// GROUP: unresolved-import-accepted
 test('exits 2 when an import of the client does not resolve', () => {
   exits2((repo) => repo.write(TSCONFIG, tsconfig({ paths: { '@repo/db/admin': ['./none.ts'] } })))
 })
 
-// GROUP: client-import-to-another-file-accepted
 test('exits 2 when the import of the client leads to another file', () => {
   exits2((repo) => {
     repo.write('apps/web/lib/other-admin.ts', 'export const adminClient = 1\n')
@@ -312,7 +303,6 @@ test('exits 2 when the import of the client leads to another file', () => {
   }, /the import '@repo\/db\/admin' of .* does not resolve/)
 })
 
-// GROUP: outside-program-accepted
 test('exits 2 when an app file of git is not in the program', () => {
   exits2((repo) => {
     repo.write(TSCONFIG, tsconfig({ exclude: ['legacy'] }))

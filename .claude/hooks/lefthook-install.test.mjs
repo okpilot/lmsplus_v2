@@ -149,13 +149,11 @@ test('prepare script contains no sed patch', () => {
   assert.doesNotMatch(PREPARE, /sed |find lefthook in PATH/)
 })
 
-// GROUP: lefthook-install-assert-key-removed
 test('lefthook.yml sets assert_lefthook_installed: true', () => {
   const cfg = readFileSync(path.join(ROOT, 'lefthook.yml'), 'utf8')
   assert.match(cfg, /^assert_lefthook_installed: true$/m)
 })
 
-// GROUP: lefthook-install-assert-key-removed
 test('a shim from `lefthook install` exits non-zero once lefthook is unresolvable', (t) => {
   const real = lefthookOrSkip(t)
   if (!real) return

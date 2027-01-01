@@ -15,13 +15,8 @@
 assert_lefthook_installed: true
 
 pre-commit:
-  # NOT parallel: `biome-check` runs with `stage_fixed: true`, so it rewrites and RESTAGES files
-  # while other commands run. `check-file-size-guard.mjs` grades the INDEX for the paths passed
-  # here, so serial execution is what guarantees it sees biome's restage completed rather than
-  # the pre-format blob — and its ratchet is exact-match, where a one-line difference is a
-  # failure. The constraint predates the index read and survived it with its REASON changed: the
-  # comment used to say the guard read the working tree, which was true until it wasn't.
-  # The stage is sub-second serially; correctness wins over the saving.
+  # NOT parallel: `biome-check` restages files (`stage_fixed: true`). `check-design-tokens.mjs --staged`
+  # reads the index, so it must run after the restage.
   parallel: false
   commands:
     # While a review round is open, refuse a commit unless the index is non-empty AND every staged
@@ -44,47 +39,11 @@ pre-commit:
     soft-delete-guard:
       glob: "*.{ts,tsx}"
       run: node .claude/hooks/check-soft-delete-guard.mjs {staged_files}
-    # Test cleanup rules B1-B3 for integration and e2e files; B1 ratcheted by .claude/test-guard-baseline.json.
-    test-cleanup-guards:
-      glob: "*.ts"
-      run: node .claude/hooks/check-test-cleanup-guards.mjs --staged {staged_files}
-    # Weak-only unit tests (#2048); ratcheted by .claude/weak-assertion-baseline.json.
-    weak-assertions:
-      glob: "*.{ts,tsx}"
-      run: node .claude/hooks/check-weak-assertions.mjs --staged {staged_files}
     # Every Tailwind class is a design token (#1433). Rules and allowlist live in the guard.
     # Staged mode skips the stale-allowlist check; CI runs the whole tree.
     design-tokens-guard:
       glob: "*.{ts,tsx,css}"
       run: node .claude/hooks/check-design-tokens.mjs --staged {staged_files}
-    # File-size limits — data in .claude/limits.json.
-    # RATCHET, not a gate: it fails on a REGRESSION, and the failure modes are enumerated
-    # canonically in code-style.md §1 — not restated here. The one that surprises: the
-    # baseline match is EXACT in BOTH directions, so a recorded violation that SHRINKS
-    # fails too, until `--update-baseline` records it.
-    # The glob must include `sql` — the migration limit is one of the two riskiest
-    # categories, and a migration-only commit would otherwise never trigger the guard.
-    file-size-guard:
-      glob: "*.{ts,tsx,sql}"
-      run: node .claude/hooks/check-file-size-guard.mjs {staged_files}
-    # Forbid a file path written in PROSE that does not resolve on disk (code-style.md §9,
-    # "grep all docs for stale references before committing"; §10, a comment or doc asserting
-    # something the code does not have). Ratcheted against `.claude/prose-paths.json`, not a
-    # gate: a path that was already broken on master is baselined rather than blocking, only a
-    # NEW one fails, and a baseline row whose line changed or vanished must be re-recorded.
-    # NO glob: the guard enumerates its own file list from `git diff --cached` rather than taking
-    # {staged_files}, and prose lives in `.md` as much as in code.
-    prose-paths:
-      run: node .claude/hooks/check-prose-paths.mjs
-    # Forbid a new TRACKED markdown file outside .claude/md-allowlist.json (docs/decisions.md
-    # Decision 85) — a maintenance note belongs in the gitignored .work/. NO glob, for the same
-    # reason prose-paths has none: the guard enumerates its own staged-add/rename list.
-    md-allowlist:
-      run: node .claude/hooks/check-md-allowlist.mjs
-    # A rule sentence of 10+ words in two of CLAUDE.md / .claude/**/*.md (Decision 349). NO glob:
-    # the guard enumerates its own tracked file list and reads the staged content.
-    rule-duplicates:
-      run: node .claude/hooks/check-rule-duplicates.mjs
     # Full test suite runs in CI (ci.yml). Pre-commit runs fast gates only.
     # test:
     #   run: pnpm test

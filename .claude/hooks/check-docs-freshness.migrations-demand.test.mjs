@@ -41,7 +41,6 @@ test('new migration mapped to a page whose .md changed, no trailer, exits 0', ()
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: migrations-demand-ignores-base-pages
 test('migration covered at base, glob removed, page .md changed, exits 0', () =>
   withRepo((r) => {
     baseline(r, { mutate: withFooGlob })
@@ -64,7 +63,6 @@ test('migration covered at base, glob removed, page .md unchanged, exits 1 namin
     assert.match(res.stderr, /students/)
   }))
 
-// GROUP: migrations-demand-ignores-base-pages, migrations-demand-slug-level-drop, migrations-from-base-manifest
 test('with a second migration no page covers, exits 1 naming migrations and only that path', () =>
   withRepo((r) => {
     baseline(r, { mutate: withFooGlob })

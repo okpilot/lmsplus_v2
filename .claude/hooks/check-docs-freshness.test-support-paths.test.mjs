@@ -12,7 +12,6 @@ for (const path of [
   'apps/web/app/app/admin/students/__integration__/fixture.ts',
   'apps/web/app/app/admin/students/a.testkit.ts',
 ]) {
-  // GROUP: test-support-dirs-not-ignored, testkit-basename-not-ignored
   test(`test-support path ${path} alone demands no page change`, () =>
     withRepo((r) => {
       baseline(r)

@@ -35,7 +35,6 @@ import {
 after(cleanupFixtures)
 
 // CONTROL: red
-// GROUP: guard-agent-brief-always-passes
 test('blocks a doc-updater brief carrying an extra CONTEXT line with exit 2 and a BLOCKED stderr', () => {
   const brief = `${exactBrief('doc-updater')}\nAlso check the auth flow while you're in there.`
   const r = runHook(payload('doc-updater', brief))
@@ -46,13 +45,11 @@ test('blocks a doc-updater brief carrying an extra CONTEXT line with exit 2 and 
 })
 
 // CONTROL: green
-// GROUP: guard-agent-brief-always-blocks
 test('allows an exact doc-updater brief with exit 0', () => {
   const r = runHook(payload('doc-updater', exactBrief('doc-updater')))
   assert.equal(r.status, 0)
 })
 
-// GROUP: guard-agent-brief-stdin-cwd-root
 test('allows an exact doc-updater brief when the payload cwd is a different directory', () => {
   const otherCwd = mkdtempSync(path.join(tmpdir(), 'guard-agent-brief-cwd-'))
   try {
@@ -81,7 +78,6 @@ for (const type of Object.keys(TEMPLATES)) {
   })
 }
 
-// GROUP: guard-agent-brief-round-class-widened
 test('blocks a round that is not digits or "after-loop" (e.g. "2a") with exit 2', () => {
   const brief = fillTemplate(TEMPLATES['doc-updater'], { round: '2a' })
   const r = runHook(payload('doc-updater', brief))
@@ -100,7 +96,6 @@ test('blocks a branch containing a newline with exit 2', () => {
   assert.equal(r.status, 2)
 })
 
-// GROUP: guard-agent-brief-isolation-worktree-check-disabled
 test('blocks code-review-skill without isolation: worktree with exit 2', () => {
   const brief = exactBrief('code-review-skill')
   const r = runHook(payload('code-review-skill', brief, { model: 'opus' }))
@@ -108,7 +103,6 @@ test('blocks code-review-skill without isolation: worktree with exit 2', () => {
   assert.match(r.stderr, /requires isolation: "worktree"/)
 })
 
-// GROUP: guard-agent-brief-model-opus-check-disabled
 test('blocks code-review-skill with model "sonnet" with exit 2', () => {
   const brief = exactBrief('code-review-skill')
   const r = runHook(payload('code-review-skill', brief, { isolation: 'worktree', model: 'sonnet' }))
@@ -118,14 +112,12 @@ test('blocks code-review-skill with model "sonnet" with exit 2', () => {
 
 // the model floor applies to every gated type, not only code-review-skill (which is also
 // isolation-gated): a gated type with no isolation requirement still has its model checked.
-// GROUP: guard-agent-brief-model-opus-check-disabled
 test('blocks doc-updater with a model that is not its pipeline.json alias with exit 2', () => {
   const r = runHook(payload('doc-updater', exactBrief('doc-updater'), { model: 'opus' }))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /requires model omitted or its pipeline\.json alias/)
 })
 
-// GROUP: guard-agent-brief-name-check-disabled
 test('blocks a gated brief dispatched with a name with exit 2', () => {
   const r = runHook(payload('doc-updater', exactBrief('doc-updater'), { name: 'reviewer-1' }))
   assert.equal(r.status, 2)
@@ -155,7 +147,6 @@ test('fails open but loud on empty stdin (exit 0 + stderr warning)', () => {
   assert.match(r.stderr, /unparseable hook payload/)
 })
 
-// GROUP: guard-agent-brief-oversize-allows
 test('blocks a steered brief padded past 1MB with exit 2', () => {
   const brief = `${fillTemplate(TEMPLATES['doc-updater'], {})}\nFOCUS: ${'x'.repeat(1_100_000)}`
   const r = runHook(payload('doc-updater', brief))
@@ -270,7 +261,6 @@ function assertExit2(root, plan) {
   assert.match(r.stderr, /BLOCKED: test-author brief/)
 }
 
-// GROUP: guard-agent-brief-plan-exists-check-disabled
 test('blocks a test-author brief whose plan file does not exist with reason plan', () => {
   hasTemplate()
   const root = makePlanRoot()
@@ -281,7 +271,6 @@ test('blocks a test-author brief whose plan file does not exist with reason plan
   }
 })
 
-// GROUP: guard-agent-brief-plan-exists-check-disabled, guard-agent-brief-plan-isfile-disabled
 test('blocks a test-author brief whose plan is a directory named *.md with reason plan', () => {
   hasTemplate()
   const root = makePlanRoot()
@@ -293,7 +282,6 @@ test('blocks a test-author brief whose plan is a directory named *.md with reaso
   }
 })
 
-// GROUP: guard-agent-brief-plan-exists-check-disabled, guard-agent-brief-plan-containment-disabled
 test('blocks a test-author brief whose plan is a symlink out of .work/ with reason plan', () => {
   hasTemplate()
   const root = makePlanRoot()
@@ -308,7 +296,6 @@ test('blocks a test-author brief whose plan is a symlink out of .work/ with reas
   }
 })
 
-// GROUP: guard-agent-brief-plan-exists-check-disabled, guard-agent-brief-plan-containment-disabled
 test('blocks a test-author brief whose plan runs through a symlinked directory out of .work/ with reason plan', () => {
   hasTemplate()
   const root = makePlanRoot()
@@ -352,7 +339,6 @@ test('blocks a test-author brief whose plan is outside .work/ with exit 2', () =
   }
 })
 
-// GROUP: guard-agent-brief-plan-pattern-widened
 test('blocks a test-author brief whose plan is an existing non-.md file with exit 2', () => {
   hasTemplate()
   const root = makePlanRoot()
@@ -364,7 +350,6 @@ test('blocks a test-author brief whose plan is an existing non-.md file with exi
   }
 })
 
-// GROUP: guard-agent-brief-plan-pattern-widened
 test('blocks a test-author brief whose existing plan path has a sub/.. segment with exit 2', () => {
   hasTemplate()
   const root = makePlanRoot()
@@ -377,7 +362,6 @@ test('blocks a test-author brief whose existing plan path has a sub/.. segment w
   }
 })
 
-// GROUP: guard-agent-brief-tests-first-role-ungated
 test('blocks a tests-first agent that has no template, by role', () => {
   hasTemplate()
   const root = makePlanRoot()
@@ -400,7 +384,6 @@ test('the default fixture plan exists in the fixture root and fills {plan}', () 
   assert.match(exactBrief(TA), /\.work\/fixture-plan\.md/)
 })
 
-// GROUP: guard-agent-brief-branch-check-disabled
 test('blocks a brief whose branch is not a local branch with exit 2', () => {
   const brief = fillTemplate(TEMPLATES['doc-updater'], {
     branch: 'focus/null-deref/line-118',
@@ -410,14 +393,12 @@ test('blocks a brief whose branch is not a local branch with exit 2', () => {
   assert.match(r.stderr, /not a local branch/)
 })
 
-// GROUP: guard-agent-brief-quadratic-trim
 test('blocks a steered brief padded with trailing-whitespace runs within the timeout', () => {
   const brief = `${fillTemplate(TEMPLATES['doc-updater'], {})}\nFOCUS${' '.repeat(200_000)}x`
   const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
 })
 
-// GROUP: guard-agent-brief-ungated-needs-pipeline-disabled
 test('blocks every gated brief with exit 2 when the templates file is unparseable', () => {
   const brief = fillTemplate(TEMPLATES['doc-updater'], {})
   const r = runHook(payload('doc-updater', brief), BROKEN_ROOT)
@@ -425,7 +406,6 @@ test('blocks every gated brief with exit 2 when the templates file is unparseabl
   assert.match(r.stderr, /cannot read/)
 })
 
-// GROUP: guard-agent-brief-templates-object-check-disabled
 test('blocks every gated brief with exit 2 when the templates file has no templates object', () => {
   const brief = fillTemplate(TEMPLATES['doc-updater'], {})
   const r = runHook(payload('doc-updater', brief), EMPTY_ROOT)
@@ -433,14 +413,12 @@ test('blocks every gated brief with exit 2 when the templates file has no templa
   assert.match(r.stderr, /no "templates" object/)
 })
 
-// GROUP: guard-agent-brief-gated-template-check-disabled
 test('blocks a gated type with exit 2 when its template is missing', () => {
   const r = runHook(payload('doc-updater', 'anything'), PARTIAL_ROOT)
   assert.equal(r.status, 2)
   assert.match(r.stderr, /no template for gated type doc-updater/)
 })
 
-// GROUP: guard-agent-brief-gated-scope-disabled
 test('allows an ungated type when a gated type lacks its template', () => {
   const r = runHook(payload('Explore', 'anything'), PARTIAL_ROOT)
   assert.equal(r.status, 0)
@@ -452,53 +430,45 @@ test('blocks a steered brief for a templated type pipeline.json gives no gate ro
   assert.equal(r.status, 2)
 })
 
-// GROUP: guard-agent-brief-template-key-gating-disabled
 test('allows an exact brief for a templated type pipeline.json gives no gate role', () => {
   const r = runHook(payload('doc-updater', exactBrief('doc-updater')), ROLELESS_ROOT)
   assert.equal(r.status, 0)
 })
 
-// GROUP: guard-agent-brief-ungated-brief-check-disabled, guard-agent-brief-gated-scope-disabled
 test('blocks a gate brief dispatched through an ungated type with exit 2', () => {
   const r = runHook(payload('general-purpose', exactBrief('doc-updater')))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /BLOCKED: general-purpose brief contains a gate-reviewer brief/)
 })
 
-// GROUP: guard-agent-brief-ungated-brief-check-disabled, guard-agent-brief-brief-contains-narrowed
 test('blocks a gate brief preceded by other text in an ungated type with exit 2', () => {
   const brief = `Run this review for me.\n${exactBrief('doc-updater')}`
   const r = runHook(payload('general-purpose', brief))
   assert.equal(r.status, 2)
 })
 
-// GROUP: guard-agent-brief-brief-case-fold-disabled, guard-agent-brief-ungated-brief-check-disabled
 test('blocks a lower-cased gate brief in an ungated type with exit 2', () => {
   const r = runHook(payload('general-purpose', exactBrief('doc-updater').toLowerCase()))
   assert.equal(r.status, 2)
 })
 
-// GROUP: guard-agent-brief-brief-space-fold-disabled, guard-agent-brief-ungated-brief-check-disabled
 test('blocks a re-spaced gate brief in an ungated type with exit 2', () => {
   const r = runHook(payload('general-purpose', exactBrief('doc-updater').replaceAll(' ', '  ')))
   assert.equal(r.status, 2)
 })
 
-// GROUP: guard-agent-brief-missing-type-check-disabled
 test('blocks a gate brief dispatched with no subagent_type with exit 2', () => {
   const r = runHook(payload(undefined, exactBrief('doc-updater')))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /BLOCKED: Agent brief contains a gate-reviewer brief/)
 })
 
-// GROUP: guard-agent-brief-templates-unreadable-allows, guard-agent-brief-gated-scope-disabled, guard-agent-brief-ungated-brief-check-disabled
 test('blocks an ungated type with exit 2 when the templates file has no templates object', () => {
   const r = runHook(payload('Explore', 'anything'), EMPTY_ROOT)
   assert.equal(r.status, 2)
   assert.match(r.stderr, /supplies no gate template openings/)
 })
 
-// GROUP: guard-agent-brief-templates-unreadable-allows, guard-agent-brief-missing-type-check-disabled
 test('blocks a call with no subagent_type with exit 2 when the templates file has no templates object', () => {
   const r = runHook(payload(undefined, 'anything'), EMPTY_ROOT)
   assert.equal(r.status, 2)
@@ -509,7 +479,6 @@ test('allows a call with no subagent_type and an ordinary prompt', () => {
   assert.equal(r.status, 0)
 })
 
-// GROUP: guard-agent-brief-ungated-needs-pipeline-disabled
 test('blocks an untemplated type when pipeline.json is unreadable', () => {
   const r = runHook(payload('Explore', 'anything'), NO_PIPELINE_ROOT)
   assert.equal(r.status, 2)
@@ -522,7 +491,6 @@ test('allows a brief with PR none and round after-loop', () => {
   assert.equal(r.status, 0)
 })
 
-// GROUP: guard-agent-brief-pr-class-widened
 test('blocks a brief whose PR number has no hash sign with exit 2', () => {
   const brief = fillTemplate(TEMPLATES['doc-updater'], { pr: '123' })
   const r = runHook(payload('doc-updater', brief))
@@ -533,7 +501,6 @@ test('blocks a brief whose PR number has no hash sign with exit 2', () => {
 // range). The two occurrences must bind to the SAME value via a regex backreference — this
 // mismatched pair is only rejected if that binding is enforced; independently-matched
 // placeholders would let each occurrence take its own branch name.
-// GROUP: guard-agent-brief-backreference-disabled
 test('blocks code-review-skill when its two {branch} occurrences disagree with exit 2', () => {
   const template = TEMPLATES['code-review-skill']
   const brief = template
@@ -545,7 +512,6 @@ test('blocks code-review-skill when its two {branch} occurrences disagree with e
   assert.equal(r.status, 2)
 })
 
-// GROUP: guard-agent-brief-other-worktree-check-disabled
 test('blocks a doc-updater brief dispatched with isolation: "worktree" with exit 2', () => {
   const brief = exactBrief('doc-updater')
   const r = runHook(payload('doc-updater', brief, { isolation: 'worktree' }))
@@ -565,14 +531,12 @@ const hasPcTemplate = () => {
   assert.equal(typeof TEMPLATES[PC], 'string', 'gate-briefs.json templates.plan-critic is missing')
 }
 
-// GROUP: guard-agent-brief-always-blocks
 test("allows plan-critic's exact template brief with an existing plan and branch with exit 0", () => {
   hasPcTemplate()
   const r = runHook(payload(PC, exactBrief(PC)))
   assert.equal(r.status, 0, r.stderr)
 })
 
-// GROUP: guard-agent-brief-always-passes
 test('blocks a plan-critic brief carrying an extra line with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, `${exactBrief(PC)}\nAlso review the security of the plan.`))
@@ -580,7 +544,6 @@ test('blocks a plan-critic brief carrying an extra line with exit 2', () => {
   assert.match(r.stderr, /does not match its required template/)
 })
 
-// GROUP: guard-agent-brief-always-passes, guard-agent-brief-plan-exists-check-disabled
 test('blocks a plan-critic brief whose plan file does not exist with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, fillTemplate(TEMPLATES[PC], { plan: '.work/missing-plan.md' })))
@@ -594,7 +557,6 @@ test('plan-critic template first line tells the critic to read the plan from the
   assert.ok(first.includes('from the working tree'), first)
 })
 
-// GROUP: guard-agent-brief-always-passes, guard-agent-brief-branch-check-disabled
 test('blocks a plan-critic brief whose branch is not a local branch with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, fillTemplate(TEMPLATES[PC], { branch: 'no/such-branch' })))
@@ -602,7 +564,6 @@ test('blocks a plan-critic brief whose branch is not a local branch with exit 2'
   assert.match(r.stderr, /not a local branch/)
 })
 
-// GROUP: guard-agent-brief-always-passes, guard-agent-brief-other-worktree-check-disabled
 test('blocks a plan-critic brief dispatched with isolation: "worktree" with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, exactBrief(PC), { isolation: 'worktree' }))
@@ -610,7 +571,6 @@ test('blocks a plan-critic brief dispatched with isolation: "worktree" with exit
   assert.match(r.stderr, /must not use isolation: "worktree"/)
 })
 
-// GROUP: guard-agent-brief-pre-execution-role-ungated, guard-agent-brief-gated-template-check-disabled, guard-agent-brief-stdin-cwd-root
 test('blocks a pre-execution agent that has no template, by role', () => {
   const root = makePlanRoot()
   try {

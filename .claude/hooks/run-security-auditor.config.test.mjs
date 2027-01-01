@@ -108,7 +108,6 @@ function setupUpstreamNoprefixShimRepo(shimBody) {
 }
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-color-upstream
 // MUTATION: dropping --no-color from `DIFF_FLAGS` lets a local
 // `color.ui always` wrap every added line in ANSI escapes, so the fallback scan's `^\+` secret
 // pattern never matches and the secret passes through unnoticed.
@@ -121,7 +120,6 @@ test('fallback scan still finds a secret color.ui=always hides on the upstream d
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout
 test('fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff', () => {
   const built = setupUpstreamNoprefixShimRepo(TIMEOUT_SHIM)
   assertNoprefixConfigActive(built.repoDir, [`${built.upstreamRef}...HEAD`, '--', '.env'])

@@ -6,14 +6,10 @@
 // `assert.notEqual(err.status, 0)` PASSES on a kill — the same hole, inverted, and the worse of the
 // two. Every helper here converts both into a throw that names the signal.
 //
-// Mirrors `assertSpawnUsable` in run-mutations.mjs, which this cannot import: that one's messages
-// name a mutation id, and the harness has no business being a dependency of the guard suites.
-//
-// EXIT CODES ARE NOT INTERPRETED HERE, deliberately. Exit 2 means "could not run — BLOCKING" in the
-// prose-paths guard; it means BLOCK, the success case, in
-// guard-bash.js and review-gate.js; check-file-size-guard.mjs has no exit 2 at all and folds
-// "cannot read config" into 1 on purpose. One helper cannot rank those. It answers
-// verdict-vs-no-verdict; what a verdict MEANS stays at the call site.
+// EXIT CODES ARE NOT INTERPRETED HERE, deliberately. Exit 2 means "could not run — BLOCKING" in
+// check-design-tokens.mjs; it means BLOCK, the success case, in guard-bash.js and review-gate.js.
+// One helper cannot rank those. It answers verdict-vs-no-verdict; what a verdict MEANS stays at
+// the call site.
 //
 // Not a guard and not a suite: it defines no tests, so it needs no ci.yml step of its own — its
 // importers each have one, and spawn.testkit.test.mjs covers it directly.
@@ -59,8 +55,7 @@ export function assertUsable(label, r, timeoutMs) {
 export function runNode(label, args, opts = {}) {
   // A default, because none of the guard-suite CI steps carries `timeout-minutes`: without one a
   // child that never exits hangs the job rather than reporting NO VERDICT, and assertUsable's
-  // ETIMEDOUT branch is unreachable unless a caller opts in. 60s is ~20x the slowest measured
-  // SUITE total (check-prose-paths.repo, 2.95s, which is many spawns) — generous on purpose, since
+  // ETIMEDOUT branch is unreachable unless a caller opts in. 60s is generous on purpose, since
   // a default that fires on a loaded runner would manufacture the false red this file exists to end.
   const timeout = opts.timeout ?? 60_000
   const r = spawnSync(process.execPath, args, { encoding: 'utf8', ...opts, timeout })

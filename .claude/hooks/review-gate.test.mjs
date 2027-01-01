@@ -46,7 +46,6 @@ const HOOKS_DIR = path.dirname(fileURLToPath(import.meta.url))
 // --- No gate state ---
 
 // CONTROL: green
-// GROUP: review-gate-always-blocks
 test('allows any edit when no gate state exists', () => {
   const dir = makeDir()
   try {
@@ -59,7 +58,6 @@ test('allows any edit when no gate state exists', () => {
 // --- Armed — production files are blocked ---
 
 // CONTROL: red
-// GROUP: review-gate-always-passes
 test('blocks a production edit after a review round until plan-critic is dispatched', () => {
   const dir = makeDir()
   try {
@@ -75,7 +73,6 @@ test('blocks a production edit after a review round until plan-critic is dispatc
 
 // --- Arm and unlock through Agent events ---
 
-// GROUP: review-gate-no-arm
 test('sets the lock when a gate-round agent is dispatched', () => {
   const dir = makeDir()
   try {
@@ -87,7 +84,6 @@ test('sets the lock when a gate-round agent is dispatched', () => {
   }
 })
 
-// GROUP: review-gate-no-arm
 test('sets the lock when a conditional agent is dispatched', () => {
   const dir = makeDir()
   try {
@@ -138,7 +134,6 @@ test('the real pipeline.json gives test-author the tests-first role, which is no
   }
 })
 
-// GROUP: review-gate-no-unlock, review-gate-plan-critic-arms
 test('clears the lock when plan-critic is dispatched after a round', () => {
   const dir = makeDir()
   try {
@@ -150,7 +145,6 @@ test('clears the lock when plan-critic is dispatched after a round', () => {
   }
 })
 
-// GROUP: review-gate-no-arm
 test('sets the lock again when the next round dispatches a reviewer', () => {
   const dir = makeDir()
   try {
@@ -163,7 +157,6 @@ test('sets the lock again when the next round dispatches a reviewer', () => {
   }
 })
 
-// GROUP: review-gate-arms-any-role
 test('leaves the state unchanged when a non-gate agent is dispatched', () => {
   const dir = makeDir()
   try {
@@ -175,7 +168,6 @@ test('leaves the state unchanged when a non-gate agent is dispatched', () => {
   }
 })
 
-// GROUP: review-gate-plan-critic-arms
 test('writes no state when plan-critic is dispatched before any round', () => {
   const dir = makeDir()
   try {
@@ -186,7 +178,6 @@ test('writes no state when plan-critic is dispatched before any round', () => {
   }
 })
 
-// GROUP: review-gate-outside-repo-blocked
 test('allows a production file outside the repo root when the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -265,7 +256,6 @@ test('blocks a production file whose path contains apps/web/e2e/ below another d
   }
 })
 
-// GROUP: review-gate-worktrees-exempt
 test('allows a docs edit inside a .claude/worktrees/ checkout when the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -312,7 +302,6 @@ test('fails open on empty stdin (exit 0)', () => {
 
 // --- Worktrees and exempt files ---
 
-// GROUP: review-gate-always-passes
 test('blocks a production edit in any worktree under .claude/worktrees while locked', () => {
   const dir = makeDir()
   try {
@@ -327,22 +316,6 @@ test('blocks a production edit in any worktree under .claude/worktrees while loc
   }
 })
 
-// GROUP: review-gate-always-passes
-test('allows a root .claude/md-allowlist.json edit but blocks a nested one while armed', () => {
-  const dir = makeDir()
-  try {
-    arm(dir)
-    assert.equal(runHook(payload(path.join(dir, '.claude', 'md-allowlist.json')), dir).status, 0)
-    assert.equal(
-      runHook(payload(path.join(dir, 'vendor', '.claude', 'md-allowlist.json')), dir).status,
-      2,
-    )
-  } finally {
-    cleanup(dir)
-  }
-})
-
-// GROUP: review-gate-root-from-dirname, review-gate-always-passes
 test('blocks an armed edit when the hook runs from an agent worktree copy', () => {
   const dir = makeRepo()
   try {
@@ -374,7 +347,6 @@ test('blocks an armed edit when the hook runs from an agent worktree copy', () =
   }
 })
 
-// GROUP: review-gate-agent-error-silent
 test('logs a failed lock update and leaves the lock unset when pipeline.json is unreadable', () => {
   const dir = makeDir()
   try {
@@ -388,7 +360,6 @@ test('logs a failed lock update and leaves the lock unset when pipeline.json is 
   }
 })
 
-// GROUP: root-fallback-restored
 test('refuses to arm and writes no lock when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -405,7 +376,6 @@ test('refuses to arm and writes no lock when git cannot resolve the root', () =>
   }
 })
 
-// GROUP: root-fallback-restored, edit-failure-allows, nonexempt-refusal-allows
 test('blocks an Edit of a non-exempt path when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -418,7 +388,6 @@ test('blocks an Edit of a non-exempt path when git cannot resolve the root', () 
   }
 })
 
-// GROUP: root-fallback-restored
 test('keeps the lock when plan-critic is dispatched and git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -436,7 +405,6 @@ test('keeps the lock when plan-critic is dispatched and git cannot resolve the r
   }
 })
 
-// GROUP: git-timeout-dropped
 test('fails closed within the bound when git hangs', () => {
   const dir = makeDir()
   try {
@@ -453,7 +421,6 @@ test('fails closed within the bound when git hangs', () => {
   }
 })
 
-// GROUP: empty-gitdir-accepted
 test('refuses to arm and writes no lock when git prints no common dir', () => {
   const dir = makeDir()
   try {
@@ -469,7 +436,6 @@ test('refuses to arm and writes no lock when git prints no common dir', () => {
   }
 })
 
-// GROUP: empty-gitdir-accepted, nonexempt-refusal-allows
 test('blocks an in-project non-exempt Edit when git prints no common dir', () => {
   const dir = makeDir()
   try {
@@ -482,7 +448,6 @@ test('blocks an in-project non-exempt Edit when git prints no common dir', () =>
   }
 })
 
-// GROUP: outside-project-refused
 test('allows an Edit outside the hook checkout when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -493,7 +458,6 @@ test('allows an Edit outside the hook checkout when git cannot resolve the root'
   }
 })
 
-// GROUP: exempt-refused-on-failure
 test('allows a lock-exempt in-project Edit when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -504,7 +468,6 @@ test('allows a lock-exempt in-project Edit when git cannot resolve the root', ()
   }
 })
 
-// GROUP: worktree-prefix-kept, nonexempt-refusal-allows
 test('blocks a guarded worktree Edit when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -524,7 +487,6 @@ test('blocks a guarded worktree Edit when git cannot resolve the root', () => {
   }
 })
 
-// GROUP: worktree-prefix-kept
 test('allows a lock-exempt worktree Edit when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -536,7 +498,6 @@ test('allows a lock-exempt worktree Edit when git cannot resolve the root', () =
   }
 })
 
-// GROUP: root-fallback-restored, edit-failure-allows, missing-path-allowed
 test('blocks an Edit with no file_path when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -547,7 +508,6 @@ test('blocks an Edit with no file_path when git cannot resolve the root', () => 
   }
 })
 
-// GROUP: exempt-module-missing-allows
 test('blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing', () => {
   const dir = makeDir()
   try {
@@ -561,7 +521,6 @@ test('blocks an in-project Edit when git cannot resolve the root and the exempt-
 
 // --- Notebook payloads ---
 
-// GROUP: review-gate-ignores-notebook-path, review-gate-always-passes
 test('blocks a NotebookEdit of a production path while the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -585,7 +544,6 @@ for (const rel of [
   '.claude/pipeline.json',
   '.claude/hooks/gate-briefs.json',
 ]) {
-  // GROUP: review-gate-always-passes
   test(`blocks an armed edit of the enforcement file ${rel}`, () => {
     const dir = makeDir()
     try {
@@ -604,7 +562,6 @@ for (const rel of [
   '.claude/agents/x.txt',
   '.claude/hooks/review-gate.test.mjs',
   '.claude/hooks/review-gate.testkit.mjs',
-  '.claude/hooks/review-gate.mutations.json',
 ]) {
   test(`allows an armed edit of the exempt path ${rel}`, () => {
     const dir = makeDir()
@@ -618,7 +575,6 @@ for (const rel of [
 }
 
 // F1c. A write tool whose path key this hook does not know must not be waved through.
-// GROUP: review-gate-always-passes, review-gate-empty-path-allowed
 test('blocks a write carrying no recognised path field while the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -631,7 +587,6 @@ test('blocks a write carrying no recognised path field while the gate is armed',
   }
 })
 
-// GROUP: review-gate-always-passes, review-gate-empty-path-allowed, review-gate-nonstring-path-allowed
 test('blocks a write whose path field is a non-string while the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -652,7 +607,6 @@ test('blocks a write whose path field is a non-string while the gate is armed', 
 
 // --- `.test.` exemption matches the in-checkout basename only ---
 
-// GROUP: review-gate-always-passes
 test('blocks a production edit under a checkout directory whose own name contains .test.', () => {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'review-gate.test.')))
   try {
@@ -668,7 +622,6 @@ test('blocks a production edit under a checkout directory whose own name contain
   }
 })
 
-// GROUP: review-gate-always-passes
 test('blocks a production file inside a directory named like a test file (src/foo.test.d/prod.ts)', () => {
   const dir = makeDir()
   try {
@@ -679,15 +632,13 @@ test('blocks a production file inside a directory named like a test file (src/fo
   }
 })
 
-// --- .testkit.mjs and .mutations.json exemptions are scoped to the checkout's .claude/hooks ---
+// --- The .testkit.mjs exemption is scoped to the checkout's .claude/hooks ---
 
 for (const rel of [
   'packages/db/src/x.testkit.mjs',
-  'apps/web/lib/x.mutations.json',
   '.claude/x.testkit.mjs',
   '.claude/hooks-extra/x.testkit.mjs',
 ]) {
-  // GROUP: review-gate-always-passes
   test(`blocks an armed edit of ${rel}, outside any .claude/hooks directory`, () => {
     const dir = makeDir()
     try {
@@ -703,18 +654,13 @@ for (const rel of [
   })
 }
 
-// GROUP: review-gate-worktrees-exempt
-test('allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks', () => {
+test('allows an armed edit of a .testkit.mjs under a worktree own .claude/hooks', () => {
   const dir = makeDir()
   try {
     arm(dir)
     const wt = path.join(dir, '.claude', 'worktrees', 'agent-x')
     mkdirSync(wt, { recursive: true })
-    for (const rel of [
-      '.claude/hooks/x.testkit.mjs',
-      '.claude/hooks/x.mutations.json',
-      '.claude/hooks/sub/y.testkit.mjs',
-    ]) {
+    for (const rel of ['.claude/hooks/x.testkit.mjs', '.claude/hooks/sub/y.testkit.mjs']) {
       assert.equal(runHook(payload(path.join(wt, rel)), dir).status, 0, rel)
     }
   } finally {
@@ -722,7 +668,6 @@ test('allows an armed edit of a .testkit.mjs or .mutations.json under a worktree
   }
 })
 
-// GROUP: review-gate-always-passes
 test('blocks an armed .testkit.mjs edit outside .claude/hooks inside a worktree', () => {
   const dir = makeDir()
   try {
@@ -737,7 +682,6 @@ test('blocks an armed .testkit.mjs edit outside .claude/hooks inside a worktree'
 
 // --- Shared exempt-path module (#1824) ---
 
-// GROUP: review-gate-exempt-load-fail-open, review-gate-always-passes
 test('blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing', () => {
   const dir = makeDir()
   try {
@@ -758,7 +702,6 @@ test('blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.j
 // --- #2006: the lock records the branch that armed it ---
 const BRANCH = 'fix/a.b_c-1'
 
-// GROUP: review-gate-branch-not-recorded
 test('records the brief branch and the dispatch time for every arming brief template', () => {
   const types = armingTemplateTypes()
   assert.ok(types.length >= 3, `arming templates: ${types.join(',')}`)

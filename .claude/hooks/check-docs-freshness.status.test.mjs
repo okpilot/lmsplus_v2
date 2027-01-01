@@ -21,7 +21,6 @@ const EXTRA = {
   'apps/web/content/docs/overview.md': '# Overview\n',
 }
 
-// GROUP: status-building-dropped
 test('G1 building page with a covers glob exits 0', () =>
   withRepo((r) => {
     baseline(r, { extra: { ...EXTRA, ...X }, mutate: withStatus('building', ['apps/web/x.ts']) })
@@ -29,7 +28,6 @@ test('G1 building page with a covers glob exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: building-covers-not-required
 test('G2 building page with empty covers exits 1 naming building and covers', () =>
   withRepo((r) => {
     baseline(r, { extra: EXTRA, mutate: withStatus('building', []) })
@@ -39,7 +37,6 @@ test('G2 building page with empty covers exits 1 naming building and covers', ()
   }))
 
 // CONTROL: green
-// GROUP: check-docs-freshness-always-blocks
 test('G3 planned page with empty covers exits 0', () =>
   withRepo((r) => {
     baseline(r, { extra: EXTRA, mutate: withStatus('planned', []) })

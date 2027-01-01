@@ -24,7 +24,6 @@ const byId = (items, id) => items.find((i) => i.id === id)
 // AC3
 // MUTATION: the blocking exit is forced to 0, so the planted violation builds
 // CONTROL: red
-// GROUP: catalogue-always-passes
 test('fails the build when a mandatory guard source has no Check-id line', () =>
   withRepo(
     (r) => {
@@ -39,7 +38,6 @@ test('fails the build when a mandatory guard source has no Check-id line', () =>
 // AC1 (fixture shape)
 // MUTATION: the build blocks on every input, so the clean fixture exits 1, or the catalogue file is not written
 // CONTROL: green
-// GROUP: catalogue-always-blocks, build-not-written
 test('builds a catalogue with one check item per guard and exits 0', () =>
   withRepo((r) => {
     const res = r.run(['build'])
@@ -53,7 +51,6 @@ test('builds a catalogue with one check item per guard and exits 0', () =>
 
 // AC11
 // MUTATION: the build blocks on every input, or the catalogue file is not written
-// GROUP: catalogue-always-blocks, build-not-written
 test('q <id> prints the item with its linked rules', () =>
   withRepo(
     (r) => {
@@ -69,7 +66,6 @@ test('q <id> prints the item with its linked rules', () =>
 
 // AC11
 // MUTATION: the build blocks on every input, or the catalogue file is not written
-// GROUP: catalogue-always-blocks, build-not-written
 test('q <tag> prints every item carrying the tag', () =>
   withRepo(
     (r) => {
@@ -90,7 +86,6 @@ test('q <tag> prints every item carrying the tag', () =>
 
 // AC11
 // MUTATION: q exits 0 on no match, or the build blocks, or the catalogue file is not written
-// GROUP: q-no-match-exits-0, catalogue-always-blocks, build-not-written
 test('q exits 1 when nothing matches the term', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -99,7 +94,6 @@ test('q exits 1 when nothing matches the term', () =>
 
 // AC11
 // MUTATION: q exits 1 instead of 2 when the catalogue file is missing
-// GROUP: q-missing-catalogue-exits-1
 test('q exits 2 when the catalogue file is missing', () =>
   withRepo((r) => {
     const res = r.run(['q', 'CHK-DB-01'])
@@ -118,8 +112,6 @@ const listFiles = { '.claude/skills/db/SKILL.md': RULE_BLOCK, '.github/workflows
 
 // AC12
 // MUTATION: the build blocks on every input, or the catalogue file is not written, or the no-term branch is skipped, so an empty term prints every item, or the kinds are left out
-// GROUP: catalogue-always-blocks, build-not-written, q-no-term-lists-no-categories,
-// q-no-term-lists-no-kinds
 test('q with no term or a blank term lists each category, then the count of each database kind', () =>
   withRepo(
     (r) => {
@@ -139,7 +131,6 @@ test('q with no term or a blank term lists each category, then the count of each
 
 // AC13
 // MUTATION: the category step is removed, so the words search also prints the rule that names the id
-// GROUP: catalogue-always-blocks, build-not-written, q-category-step-dropped
 test('q <category> prints only its items, even when a rule of another area names its ids', () =>
   withRepo(
     (r) => {
@@ -168,8 +159,6 @@ test('q <category> prints only its items, even when a rule of another area names
 
 // AC14
 // MUTATION: q exits 0 on no match, or prints no category list
-// GROUP: catalogue-always-blocks, build-not-written, q-no-match-exits-0,
-// q-no-match-lists-no-categories
 test('q <unknown> exits 1 and lists the categories on stderr', () =>
   withRepo(
     (r) => {
@@ -185,7 +174,6 @@ test('q <unknown> exits 1 and lists the categories on stderr', () =>
 
 // AC15
 // MUTATION: the words search does not read the Rule: text
-// GROUP: catalogue-always-blocks, build-not-written, q-rule-text-not-searched
 test('q finds a rule by a word that occurs only in its Rule line', () =>
   withRepo(
     (r) => {
@@ -206,7 +194,6 @@ test('q finds a rule by a word that occurs only in its Rule line', () =>
 
 // AC16
 // MUTATION: the words search does not read the places a check runs
-// GROUP: catalogue-always-blocks, build-not-written, q-runs-not-searched
 test('q finds a check by a word that occurs only in the places it runs', () =>
   withRepo(
     (r) => {
@@ -224,8 +211,6 @@ test('q finds a check by a word that occurs only in the places it runs', () =>
 
 // AC17
 // MUTATION: q exits 0 on no match, or prints no category list
-// GROUP: catalogue-always-blocks, build-not-written, q-no-match-exits-0,
-// q-no-match-lists-no-categories
 test('q undefined finds nothing, because no item holds that word', () =>
   withRepo(
     (r) => {
@@ -239,8 +224,6 @@ test('q undefined finds nothing, because no item holds that word', () =>
   ))
 
 // MUTATION: a list of rules is cut
-// GROUP: catalogue-always-blocks, build-not-written, q-rule-list-cut,
-// q-rule-text-not-searched
 test('q <category>, q <tag> and q <words> print a long list of rules in full', () =>
   withRepo(
     (r) => {
@@ -257,8 +240,6 @@ test('q <category>, q <tag> and q <words> print a long list of rules in full', (
   ))
 
 // MUTATION: the rules are searched with the schema or the arguments
-// GROUP: catalogue-always-blocks, build-not-written, q-rules-searched-with-id,
-// q-rule-text-not-searched, q-underscore-not-sure
 test('q <item> gives the rules that hold its bare name, each one time', () =>
   withRepo(
     (r) => {
@@ -288,9 +269,6 @@ const rulesWith = (texts) =>
     .join('\n')
 
 // MUTATION: a part of a longer identifier is a hit, or a form of a sure name is not read
-// GROUP: catalogue-always-blocks, build-not-written, q-longer-name-before, q-longer-name-after,
-// q-underscore-not-sure, q-schema-not-sure, q-backticks-not-sure, q-arguments-kept,
-// q-rules-searched-with-id, q-rule-text-not-searched, q-word-hits-dropped, q-first-hit-taken
 test('q <item> gives the rules that surely name it apart from the rules with a common word', () =>
   withRepo(
     (r) => {
@@ -351,8 +329,6 @@ const wide = {
 }
 
 // MUTATION: --all without a group is ignored
-// GROUP: catalogue-always-blocks, build-not-written, q-all-ignored,
-// q-rule-text-not-searched
 test('q <item> --all prints every member of every group and every rule id', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -366,7 +342,6 @@ test('q <item> --all prints every member of every group and every rule id', () =
   }, wide))
 
 // MUTATION: q exits 0 on no match, or the groups are not named
-// GROUP: catalogue-always-blocks, build-not-written, q-no-match-exits-0, q-groups-not-named
 test('q <item> --all <unknown group> exits 1 and names the groups of the item', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -379,7 +354,6 @@ test('q <item> --all <unknown group> exits 1 and names the groups of the item', 
   }, wide))
 
 // MUTATION: --all before the term is accepted, or the usage text is left out
-// GROUP: catalogue-always-blocks, build-not-written, q-all-before-term-accepted, usage-not-printed
 test('a wrong command or --all before the term exits 2 and prints the usage with --all', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -391,7 +365,6 @@ test('a wrong command or --all before the term exits 2 and prints the usage with
   }))
 
 // MUTATION: --all on a term without a match lists the groups of no item
-// GROUP: no-match-groups-of-no-item
 test('q <unknown term> --all <group> exits 1 and lists the categories', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)

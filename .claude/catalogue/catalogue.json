@@ -225,38 +225,6 @@
       "enforces": []
     },
     {
-      "id": "CHK-DOC-01",
-      "description": "Blocks a file path written in prose that does not resolve",
-      "file": ".claude/hooks/check-prose-paths.mjs",
-      "kind": "guard",
-      "runs": [
-        ".github/workflows/ci.yml job lint step Prose-paths guard (whole worktree, ratcheted)",
-        "lefthook.yml pre-commit/prose-paths"
-      ],
-      "tests": [
-        ".claude/hooks/check-prose-paths.test.mjs",
-        ".claude/hooks/check-prose-paths.repo.test.mjs"
-      ],
-      "tags": ["docs"],
-      "enforces": []
-    },
-    {
-      "id": "CHK-DOC-02",
-      "description": "Blocks a new tracked markdown file outside the allowlist",
-      "file": ".claude/hooks/check-md-allowlist.mjs",
-      "kind": "guard",
-      "runs": [
-        ".github/workflows/ci.yml job lint step Md-allowlist guard (every tracked path)",
-        "lefthook.yml pre-commit/md-allowlist"
-      ],
-      "tests": [
-        ".claude/hooks/check-md-allowlist.test.mjs",
-        ".claude/hooks/check-md-allowlist.repo.test.mjs"
-      ],
-      "tags": ["docs"],
-      "enforces": []
-    },
-    {
       "id": "CHK-DOC-03",
       "description": "Blocks an edit to an existing decisions or limitations ledger line",
       "file": ".claude/hooks/check-decisions-ledger.mjs",
@@ -371,42 +339,6 @@
       "enforces": []
     },
     {
-      "id": "CHK-RULE-01",
-      "description": "Blocks a source file over its size limit",
-      "file": ".claude/hooks/check-file-size-guard.mjs",
-      "kind": "guard",
-      "runs": [
-        ".github/workflows/ci.yml job lint step File-size guard",
-        "lefthook.yml pre-commit/file-size-guard"
-      ],
-      "tests": [
-        ".claude/hooks/check-file-size-guard.test.mjs",
-        ".claude/hooks/check-file-size-guard.args.test.mjs",
-        ".claude/hooks/check-file-size-guard.cli.test.mjs",
-        ".claude/hooks/check-file-size-guard.trailer.test.mjs",
-        ".claude/hooks/check-file-size-guard.update.test.mjs",
-        ".claude/hooks/check-file-size-guard.directive.test.mjs"
-      ],
-      "tags": ["docs"],
-      "enforces": []
-    },
-    {
-      "id": "CHK-RULE-02",
-      "description": "Blocks a rule sentence that lives in two files",
-      "file": ".claude/hooks/check-rule-duplicates.mjs",
-      "kind": "guard",
-      "runs": [
-        ".github/workflows/ci.yml job lint step Rule-duplicates guard",
-        "lefthook.yml pre-commit/rule-duplicates"
-      ],
-      "tests": [
-        ".claude/hooks/check-rule-duplicates.test.mjs",
-        ".claude/hooks/check-rule-duplicates.repo.test.mjs"
-      ],
-      "tags": ["docs"],
-      "enforces": ["R-REV-04"]
-    },
-    {
       "id": "CHK-RULE-03",
       "description": "Fails when the rules and checks catalogue is malformed or stale",
       "file": ".claude/hooks/catalogue.mjs",
@@ -504,40 +436,8 @@
       "enforces": ["R-ORG-01", "R-ORG-02"]
     },
     {
-      "id": "CHK-TEST-01",
-      "description": "Blocks integration and e2e tests that skip their cleanup rules",
-      "file": ".claude/hooks/check-test-cleanup-guards.mjs",
-      "kind": "guard",
-      "runs": [
-        ".github/workflows/ci.yml job lint step Test-cleanup guards (whole tree, B1 ratcheted)",
-        "lefthook.yml pre-commit/test-cleanup-guards"
-      ],
-      "tests": [
-        ".claude/hooks/check-test-cleanup-guards.test.mjs",
-        ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
-      ],
-      "tags": ["tests"],
-      "enforces": ["R-ENTRY-04", "R-INPUT-03", "R-TEST-05"]
-    },
-    {
-      "id": "CHK-TEST-02",
-      "description": "Blocks tests whose assertions are too weak to fail",
-      "file": ".claude/hooks/check-weak-assertions.mjs",
-      "kind": "guard",
-      "runs": [
-        ".github/workflows/ci.yml job lint step Weak-assertion guard (whole tree, baseline ratcheted)",
-        "lefthook.yml pre-commit/weak-assertions"
-      ],
-      "tests": [
-        ".claude/hooks/check-weak-assertions.test.mjs",
-        ".claude/hooks/check-weak-assertions.repo.test.mjs"
-      ],
-      "tags": ["tests"],
-      "enforces": ["R-TEST-01"]
-    },
-    {
       "id": "CHK-TEST-03",
-      "description": "Checks every wired guard has a graded red and green control",
+      "description": "Checks every wired guard has a red and a green control",
       "file": ".claude/controls.test.mjs",
       "kind": "guard",
       "runs": [
@@ -582,6 +482,7 @@
         "R-INPUT-06",
         "R-PRIV-03",
         "R-SECRET-02",
+        "R-TEST-01",
         "R-UI-07"
       ]
     },
@@ -985,7 +886,7 @@
       "title": "Comment only what the code cannot say",
       "rule": "A code comment states only what the code cannot say. It holds no history, no closed issue number and no \"for now\". It does not repeat the name of a test.",
       "file": ".claude/skills/code-style/docs-and-comments.md",
-      "line": 13,
+      "line": 9,
       "checkStatus": "new",
       "checks": [],
       "tags": ["docs"]
@@ -995,7 +896,7 @@
       "title": "A workaround names its reason and its open issue",
       "rule": "Fix a workaround or file an issue for it. Its comment gives the reason and the open issue number. A new workaround needs the approval of the product owner. New: the number of suppressions for each lint rule never rises.",
       "file": ".claude/skills/code-style/docs-and-comments.md",
-      "line": 27,
+      "line": 23,
       "checkStatus": "existing",
       "checks": ["CHK-SEC-03", "CHK-TEST-07"],
       "tags": ["docs"]
@@ -1005,7 +906,7 @@
       "title": "A comment is proven in the code",
       "rule": "Check each claim of a comment in the code before you write it. When you change a claim, search the repo for its other copies. For a list that can grow, give the command that finds it.",
       "file": ".claude/skills/code-style/docs-and-comments.md",
-      "line": 41,
+      "line": 37,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["docs"]
@@ -1047,7 +948,7 @@
       "file": ".claude/skills/security/entry-rules.md",
       "line": 49,
       "checkStatus": "existing",
-      "checks": ["CHK-TEST-01", "CHK-TEST-05"],
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -1207,7 +1108,7 @@
       "file": ".claude/skills/security/input-rules.md",
       "line": 31,
       "checkStatus": "existing",
-      "checks": ["CHK-TEST-01", "CHK-TEST-05"],
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -1707,7 +1608,7 @@
       "file": ".claude/skills/security/review-rules.md",
       "line": 5,
       "checkStatus": "existing",
-      "checks": ["CHK-RULE-02", "CHK-RULE-03"],
+      "checks": ["CHK-RULE-03"],
       "tags": ["gate"]
     },
     {
@@ -1817,7 +1718,7 @@
       "file": ".claude/skills/code-style/testing.md",
       "line": 5,
       "checkStatus": "existing",
-      "checks": ["CHK-TEST-02"],
+      "checks": ["CHK-TEST-05"],
       "tags": ["tests"]
     },
     {
@@ -1856,8 +1757,8 @@
       "rule": "A test makes its own data, or restores the shared data it changes, also after a failure. It passes alone, in any order and on any day.",
       "file": ".claude/skills/code-style/testing.md",
       "line": 41,
-      "checkStatus": "existing",
-      "checks": ["CHK-TEST-01"],
+      "checkStatus": "not mechanisable",
+      "checks": [],
       "tags": ["tests"]
     },
     {

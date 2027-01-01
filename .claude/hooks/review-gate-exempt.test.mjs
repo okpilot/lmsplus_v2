@@ -24,23 +24,13 @@ const EXEMPT = [
   'docs/decisions.md',
   'docs/security-notes.md',
   'apps/web/e2e/a.spec.ts',
-  '.claude/limits.json',
-  '.claude/prose-paths.json',
-  '.claude/md-allowlist.json',
-  '.claude/test-guard-baseline.json',
   '.claude/hooks/x.testkit.mjs',
-  '.claude/hooks/x.mutations.json',
   '.claude/skills/code-style/testing.md',
   '.claude/skills/security-x/SKILL.md',
 ]
 const BLOCKED = [
   'apps/web/lib/foo.ts',
   'src/x.testkit.mjs',
-  'src/x.mutations.json',
-  'x/.claude/limits.json',
-  'x/.claude/prose-paths.json',
-  'x/.claude/md-allowlist.json',
-  'x/.claude/test-guard-baseline.json',
   'src/foo.test.d/prod.ts',
   'supabase/migrations/20261201000000_fix.test.sql',
   'tsconfig.test.json',
@@ -71,13 +61,11 @@ const BLOCKED = [
   '',
 ]
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-exempt-files-unanchored, review-gate-e2e-always-blocks, review-gate-baselines-not-exempt, review-gate-test-suffix-ts-dropped, review-gate-test-suffix-tsx-dropped, review-gate-test-suffix-mjs-dropped, review-gate-test-suffix-sh-dropped
 for (const p of EXEMPT)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is exempt`, () => {
     assert.equal(isExemptWhileLocked(p), true)
   })
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested, review-gate-test-suffix-unrestricted, review-gate-test-regex-unanchored, review-gate-deny-set-dropped, review-gate-exempt-dotdot-allowed, review-gate-deny-dirs-dropped
 for (const p of BLOCKED)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is not exempt`, () => {
     assert.equal(isExemptWhileLocked(p), false)

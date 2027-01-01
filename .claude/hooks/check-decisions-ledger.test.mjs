@@ -4,9 +4,7 @@
 // (commit-msg index read, --base merge-base read, absent-vs-fault probing) live in
 // check-decisions-ledger.repo.test.mjs.
 //
-// Every case is MUTATION-PINNED: the opening comment names the exact break that turns it
-// red. The EXACT set each break reddens is DATA, in check-decisions-ledger.mutations.json —
-// `node .claude/hooks/run-mutations.mjs --guard check-decisions-ledger` re-derives it.
+// Every case is MUTATION-PINNED: the opening comment names the exact break that turns it red.
 
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
@@ -31,7 +29,6 @@ test('strips a single trailing marker sentence', () => {
   assert.deepEqual([...markers], ['Amended 73'])
 })
 
-// GROUP: marker-comma-list-not-split
 test('splits a comma list of numbers into one marker per number', () => {
   // MUTATION: stop splitting the comma list → "Amended by 20, 82." becomes one opaque
   // marker instead of two, so a NEW line missing just the "82" amendment reads as unchanged.
@@ -39,7 +36,6 @@ test('splits a comma list of numbers into one marker per number', () => {
   assert.deepEqual([...markers].sort(), ['Amended 20', 'Amended 82'])
 })
 
-// GROUP: marker-loop-single-pass, marker-anchor-not-end-of-line
 test('strips two trailing marker sentences chained together', () => {
   // MUTATION: run MARKER_ONE_RE once instead of looping → only the LAST marker sentence is
   // stripped, so a second appended marker corrupts the body comparison.
@@ -64,7 +60,6 @@ test('does not treat a mid-sentence "Superseded by N" phrase as a marker', () =>
 
 // ---------------------------------------------------------------- parseLedger
 
-// GROUP: header-split-loop-off-by-one
 test('splits header from entries at the first ## line', () => {
   // MUTATION: start the entry scan one line early/late → the last header line leaks into
   // entries (F1 then flags it) or the first entry leaks into the header (I3 then fires on
@@ -76,7 +71,6 @@ test('splits header from entries at the first ## line', () => {
   assert.deepEqual(entries, ['## 14 — 2026-03-11 — first.', '## 15 — 2026-03-11 — second.'])
 })
 
-// GROUP: parseledger-blank-lines-not-skipped
 test('skips a blank line between entries rather than treating it as a malformed entry', () => {
   // MUTATION: drop the `raw.trim() === ''` skip → a blank line between entries is pushed as
   // an entry, F1 reports it as malformed, and every commit with a blank separator line fails.
@@ -95,7 +89,6 @@ test('does not treat a trailing newline as a trailing blank entry', () => {
 
 // ---------------------------------------------------------------- checkFormat (F1)
 
-// GROUP: f1-format-check-dropped
 test('flags an entry line missing the second em-dash separator', () => {
   // MUTATION: force checkFormat to always return [] → a completely malformed entry line
   // ships unchecked, and F1 stops meaning anything.
@@ -114,7 +107,6 @@ test('accepts a well-formed entry line', () => {
 
 // ---------------------------------------------------------------- checkNumbering (F2)
 
-// GROUP: f2-numbering-check-dropped
 test('flags a gap in decision numbering', () => {
   // MUTATION: drop F2's `!== previous + 1` comparison → the 14 → 16 gap passes.
   const offenders = checkNumbering(['## 14 — 2026-03-11 — a.', '## 16 — 2026-03-11 — b.'])
@@ -139,7 +131,6 @@ test('accepts strictly consecutive numbers starting above 1', () => {
 })
 
 test('does not let a malformed entry line break numbering for the well-formed ones around it', () => {
-  // GROUP: check-decisions-ledger-numbering-skips-malformed
   // MUTATION: stop filtering to entries that parsed under ENTRY_RE before checking numbering
   // → the malformed line (no number to compare) throws or silently desyncs the sequence.
   const offenders = checkNumbering([
@@ -156,7 +147,6 @@ const OLD_LEDGER = parseLedger(
   '# Decisions\n\n> rule\n\n## 14 — 2026-03-11 — first decision.\n## 15 — 2026-03-11 — second decision. Amended by 20.\n',
 )
 
-// GROUP: i1-missing-entry-dropped
 test('flags an OLD entry number missing entirely from NEW (I1)', () => {
   const newLedger = parseLedger(
     '# Decisions\n\n> rule\n\n## 15 — 2026-03-11 — second decision. Amended by 20.\n',
@@ -168,7 +158,6 @@ test('flags an OLD entry number missing entirely from NEW (I1)', () => {
   )
 })
 
-// GROUP: i2-body-check-dropped
 test('flags an OLD entry whose body text changed (I2)', () => {
   const newLedger = parseLedger(
     '# Decisions\n\n> rule\n\n## 14 — 2026-03-11 — a DIFFERENT decision.\n## 15 — 2026-03-11 — second decision. Amended by 20.\n',
@@ -180,7 +169,6 @@ test('flags an OLD entry whose body text changed (I2)', () => {
   )
 })
 
-// GROUP: i2-marker-subset-dropped
 test('flags an OLD entry whose marker was dropped, not just changed (I2)', () => {
   // MUTATION: drop the dropped-marker check → a line that lost its marker passes.
   const newLedger = parseLedger(
@@ -200,7 +188,6 @@ test('allows an OLD entry to gain an additional marker on top of its old one', (
   assert.deepEqual(checkImmutability(OLD_LEDGER, newLedger), [])
 })
 
-// GROUP: i3-header-check-dropped
 test('flags a changed header (I3)', () => {
   const newLedger = parseLedger(
     '# Decisions\n\n> a DIFFERENT rule\n\n## 14 — 2026-03-11 — first decision.\n## 15 — 2026-03-11 — second decision. Amended by 20.\n',
@@ -232,13 +219,11 @@ test('accepts the header token', () => {
   assert.equal(waivers.has('header'), true)
 })
 
-// GROUP: waiver-reason-length-check-dropped, min-reason-lowered
 test('rejects a Ledger-edit-ok trailer whose reason is too short', () => {
   const { problems } = parseWaivers('fix: reword\n\nLedger-edit-ok: 14 — too short\n')
   assert.equal(problems.length, 1)
 })
 
-// GROUP: waiver-reason-length-check-dropped, letter-count-counts-punctuation
 test('rejects a reason of punctuation padding', () => {
   // MUTATION: count every non-space character instead of letters → twenty dots clear the floor
   // and waive.
@@ -246,7 +231,6 @@ test('rejects a reason of punctuation padding', () => {
   assert.equal(problems.length, 1)
 })
 
-// GROUP: waiver-reason-length-check-dropped, letter-count-counts-punctuation
 test('rejects a reason of repeated n/a', () => {
   // MUTATION: count every non-space character instead of letters → the repeats clear the floor.
   const { problems } = parseWaivers(
@@ -255,7 +239,6 @@ test('rejects a reason of repeated n/a', () => {
   assert.equal(problems.length, 1)
 })
 
-// GROUP: waiver-reason-length-check-dropped, letter-count-counts-punctuation, min-reason-lowered
 test('rejects a reason of 19 letters padded with punctuation', () => {
   // MUTATION: lower MIN_REASON to 2 → 19 letters waive.
   const { problems } = parseWaivers(
@@ -264,7 +247,6 @@ test('rejects a reason of 19 letters padded with punctuation', () => {
   assert.equal(problems.length, 1)
 })
 
-// GROUP: min-reason-boundary-off-by-one
 test('accepts a reason of exactly 20 letters', () => {
   const reason = 'abcdefghij, klmnopqrst'
   const { waivers, problems } = parseWaivers(`fix: reword\n\nLedger-edit-ok: 14 — ${reason}\n`)
@@ -272,7 +254,6 @@ test('accepts a reason of exactly 20 letters', () => {
   assert.equal(waivers.get('14'), reason)
 })
 
-// GROUP: waiver-reason-length-check-dropped, min-reason-lowered, letter-count-counts-punctuation
 test('the unusable-reason problem names the 20-letter floor', () => {
   const { problems } = parseWaivers('fix: reword\n\nLedger-edit-ok: 14 — ....................\n')
   assert.equal(problems.length, 1)
@@ -286,7 +267,6 @@ test('accepts a colon separator, not only an em dash', () => {
 
 // ---------------------------------------------------------------- parseWaivers: trailer-block only
 
-// GROUP: waiver-not-scoped-to-trailer-block
 test('a Ledger-edit-ok line in a body paragraph does not waive', () => {
   // MUTATION: scan the whole message instead of only the LAST paragraph → a line describing
   // the trailer SYNTAX in prose (not a real trailer) reads as one — exactly what a24e439b's
@@ -302,7 +282,6 @@ test('the same line in the final paragraph does waive', () => {
   assert.equal(waivers.get('14'), GOOD_REASON)
 })
 
-// GROUP: waiver-line-trimmed-before-match
 test('an indented line in the final paragraph does not waive', () => {
   // MUTATION: trim the line before matching TRAILER_RE → an indented line (a quoted example
   // inside body prose, not a real trailer) matches anyway.
@@ -311,7 +290,6 @@ test('an indented line in the final paragraph does not waive', () => {
   assert.equal(waivers.has('14'), false)
 })
 
-// GROUP: waiver-comment-lines-not-stripped
 test('a trailing git commit-template comment block does not hide the trailer paragraph before it', () => {
   // MUTATION: skip stripping `#`-prefixed comment lines → the template's trailing comment
   // block (added by `git commit` without -m) becomes the "last paragraph" instead of the
@@ -321,7 +299,6 @@ test('a trailing git commit-template comment block does not hide the trailer par
   assert.equal(waivers.get('14'), GOOD_REASON)
 })
 
-// GROUP: scissors-not-truncated
 test('a git commit -v scissors line drops the diff below it before scanning for the trailer', () => {
   // MUTATION: skip truncating at the scissors line → the diff lines below it (no '#' prefix)
   // become the "last paragraph" instead of the real trailer above the scissors.
@@ -346,7 +323,6 @@ test('both OLD and NEW absent is a clean run', () => {
   assert.deepEqual(res, { problems: [], offenders: [], unusedWaivers: [] })
 })
 
-// GROUP: deleted-file-finding-dropped
 test('flags a whole-file deletion when OLD is present and NEW is absent', () => {
   const res = checkUnit({
     oldText: '# Decisions\n\n## 14 — 2026-03-11 — a.\n',
@@ -359,7 +335,6 @@ test('flags a whole-file deletion when OLD is present and NEW is absent', () => 
   )
 })
 
-// GROUP: unchanged-file-skip-dropped
 test('a commit that leaves a malformed ledger untouched is clean', () => {
   const ledger = '# Decisions\n\n## 14 2026-03-11 broken\n'
   const res = checkUnit({ oldText: ledger, newText: ledger, messages: ['chore: readme\n'] })
@@ -387,7 +362,6 @@ test('a Ledger-edit-ok trailer waives exactly the finding for its token', () => 
   assert.deepEqual(res.offenders, [])
 })
 
-// GROUP: waiver-token-not-matched
 test('a Ledger-edit-ok trailer for one token does not waive a finding on a different token', () => {
   const res = checkUnit({
     oldText: '# Decisions\n\n## 14 — 2026-03-11 — first.\n## 15 — 2026-03-11 — second.\n',
@@ -411,7 +385,6 @@ test('reports a waiver token that matched no finding, without blocking', () => {
   assert.deepEqual(res.unusedWaivers, ['14'])
 })
 
-// GROUP: waiver-reason-length-check-dropped, min-reason-lowered
 test('an unusable waiver reason is reported as a problem, not silently ignored', () => {
   const res = checkUnit({
     oldText: '# Decisions\n\n## 14 — 2026-03-11 — first.\n',
@@ -454,7 +427,6 @@ test('appending a marker to an existing line with no other edit is clean', () =>
   assert.deepEqual(res, { problems: [], offenders: [], unusedWaivers: [] })
 })
 
-// GROUP: header-token-not-waivable
 test('a Ledger-edit-ok: header trailer waives a changed header', () => {
   const res = checkUnit({
     oldText: '# Decisions\n\n> rule\n\n## 14 — 2026-03-11 — first.\n',

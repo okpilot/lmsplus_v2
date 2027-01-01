@@ -2,7 +2,7 @@
 
 // Runs the `run:` steps of the CI `lint` job locally (#1296); `uses:` steps are skipped,
 // so the local Node/pnpm versions are not compared with CI's.
-// Only the named job's steps run; other jobs (mutation-plan, mutation-harness, lint-gate) do not.
+// Only the named job's steps run; other jobs do not.
 //
 // Usage:  node .claude/hooks/run-ci-lint.mjs [--workflow <file>] [--job <id>] [--list]
 //         (defaults: .github/workflows/ci.yml, job `lint`)

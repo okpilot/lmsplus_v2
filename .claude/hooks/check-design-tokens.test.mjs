@@ -36,7 +36,6 @@ const cls = (c) => `export const X = () => <div className="flex ${c}" />\n`
 const named = (r, rule) => new RegExp(`\\b${rule}\\b`).test(r.stdout + r.stderr)
 
 // CONTROL: red
-// GROUP: check-design-tokens-always-passes
 test('control: a staged file with an off-scale spacing step blocks with exit 1', () => {
   const r = runGuardOn(cls('p-7'))
   assert.equal(r.status, 1)
@@ -44,7 +43,6 @@ test('control: a staged file with an off-scale spacing step blocks with exit 1',
 })
 
 // CONTROL: green
-// GROUP: check-design-tokens-always-blocks
 test('control: a staged file with token-backed classes passes with exit 0', () => {
   const r = runGuardOn(cls('p-nav-gap gap-2 px-gutter bg-primary font-semibold sm:flex'))
   assert.equal(r.status, 0)

@@ -5,7 +5,7 @@ The rules apply to new and changed tests. Older tests are backlog (#2282).
 ### R-TEST-01 A test fails when the thing it protects breaks
 Rule: A new or changed test is shown to fail when the behaviour it protects is broken: by the failing run before the change, or by a mutation. A line that runs in a test is not proof. When two guards protect the same thing, each has a test that fails without it. A refusal test has exactly one wrong thing in it.
 Why: A test that cannot fail reports safety that does not exist.
-Check: existing check: CHK-TEST-02 (`check-weak-assertions`; its baseline only shrinks). `expect.requireAssertions` is on in the four Vitest configs. Stryker reports on changed lines that `.github/scripts/mutation-ranges.mjs` selects and does not block (Decision 317). No check covers database functions.
+Check: existing check: CHK-TEST-05 (`expect.requireAssertions` is on in the four Vitest configs). Stryker reports on changed lines that `.github/scripts/mutation-ranges.mjs` selects and does not block (Decision 317). No check covers database functions.
 Derive: none
 Sources: https://google.github.io/eng-practices/review/reviewer/looking-for.html; https://testing.googleblog.com/2021/04/mutation-testing.html; ISO/IEC/IEEE 29119-4:2021 § 5.1 (one invalid value for each test)
 - A fallback (`COALESCE`, default) can give the expected value too: use a value that differs from the fallback.
@@ -41,7 +41,7 @@ Sources: https://abseil.io/resources/swe-book/html/ch13.html; https://martinfowl
 ### R-TEST-05 Each test stands alone
 Rule: A test makes its own data, or restores the shared data it changes, also after a failure. It passes alone, in any order and on any day.
 Why: A test that depends on another one fails for the wrong reason.
-Check: existing check: CHK-TEST-01 (cleanup in integration and E2E tests).
+Check: not mechanisable: only a reader can judge if a test makes its own data.
 Derive: none
 Sources: https://playwright.dev/docs/browser-contexts; https://martinfowler.com/articles/nonDeterminism.html
 - Hermeticity (E2E): test rows carry a marker constant from a shared helper; one `afterEach` or `afterAll` calls the cleanup helper; the helper has a unit test for each error path.

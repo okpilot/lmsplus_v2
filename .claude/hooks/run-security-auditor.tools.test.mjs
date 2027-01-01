@@ -43,7 +43,6 @@ function claudeArgv(prefix) {
   return argv
 }
 
-// GROUP: run-security-auditor-restricted-dropped, run-security-auditor-strict-mcp-config-dropped, run-security-auditor-tools-widened, run-security-auditor-bypass-mode-added, run-security-auditor-tools-extra-token, run-security-auditor-add-dir-added
 // MUTATION: any added, dropped, reordered or changed token in the claude call (a dropped --restricted or --strict-mcp-config, a widened --tools list, a token after --tools, --permission-mode, --add-dir, an =-form flag) widens what the auditor may do.
 test('passes exactly the locked argument list to the claude CLI', () => {
   assert.deepEqual(claudeArgv('sec-aud-t1-'), [

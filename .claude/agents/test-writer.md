@@ -73,24 +73,10 @@ every reviewer in the gate and could not fail: forcing its function to return a 
 16/16 green. `.claude/skills/code-style/testing.md` R-TEST-01 states the rule; executing it is yours, not a reviewer's to catch.
 After each deliberate break, run only the test file that holds the test you check, not the whole test set.
 
-**Write any text ANCHOR after a format pass, never before.** An anchor — a `find` string in a
-`<guard>.mutations.json`, or any quoted fragment a later tool must re-locate — is matched
-byte-for-byte against the file as COMMITTED. The pre-commit formatter runs after you stop looking:
-Biome rewraps a long line, and an anchor authored against the unwrapped text silently stops
-matching code that has not otherwise changed. Format the file first (or let the hook run once),
-THEN read the anchor out of the formatted source.
-
-This one failed loudly and that was luck: `run-mutations.mjs` reports a zero-match anchor as exit 2 with
-"the data file is stale against HEAD (a no-op mutation reports SURVIVED)" — the parenthetical IS
-the point, naming the wrong verdict you would otherwise have read. Without that separation the no-op mutation reddens nothing, reports SURVIVED, and
-indicts a sound test. Promoted at count=2, 2026-09-14 (`f26abc16`); the first instance was three
-anchors orphaned by a reformat during authoring.
-
-**Edit any tracked JSON file (`.mutations.json`, `.claude/limits.json`, baselines) as TEXT, never by re-serialising it.** Reading it with `json.load` and
+**Edit any tracked JSON file (baselines) as TEXT, never by re-serialising it.** Reading it with `json.load` and
 writing it back with `json.dumps` (or `JSON.parse`/`JSON.stringify`, or `jq` at any `--indent`)
 reformats every line whose hand-written layout differs from the serialiser's, and your real change
-vanishes into it. `check-file-size-guard.mjs --update-baseline` does this too — take the rows it
-computes, apply them as TEXT. Do NOT reach for a formatting flag — `--sort-keys` reorders every key and is
+vanishes into it. Do NOT reach for a formatting flag — `--sort-keys` reorders every key and is
 worse, and no `--indent` value reproduces a hand-formatted file's per-line choices either. Measure
 the one in front of you:
 `jq --indent 2 . <file> > /tmp/x && diff <file> /tmp/x | grep -c '^<'`. Do an exact-string

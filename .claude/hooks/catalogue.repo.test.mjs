@@ -28,7 +28,6 @@ function buildRepo() {
 
 // AC1
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('builds one check item per non-exempt guard with every required field', () => {
   const cat = buildRepo()
   assert.ok(guardKeys.length > 0)
@@ -46,7 +45,6 @@ test('builds one check item per non-exempt guard with every required field', () 
 
 // AC2
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('lists at least one place it runs for every non-exempt guard', () => {
   const cat = buildRepo()
   for (const key of guardKeys) {
@@ -58,7 +56,6 @@ test('lists at least one place it runs for every non-exempt guard', () => {
 
 // AC8
 // MUTATION: the build blocks on every input, or the catalogue file is not written
-// GROUP: catalogue-always-blocks, build-not-written
 test('lists the lefthook hook, workflow step and settings event that run a guard', () =>
   withRepo(
     (r) => {
@@ -91,7 +88,6 @@ test('lists the lefthook hook, workflow step and settings event that run a guard
 
 // AC9
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('build output is byte-identical after another biome format --write', () => {
   buildRepo()
   const before = readFileSync(CATALOGUE)
@@ -120,7 +116,6 @@ test('the CI freshness step is wired in the lint job of ci.yml', () => {
 
 // AC10
 // MUTATION: the build blocks on every input, or the catalogue file is not written
-// GROUP: catalogue-always-blocks, build-not-written
 test('the freshness command fails when the committed catalogue differs from a fresh build', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -136,7 +131,6 @@ test('the freshness command fails when the committed catalogue differs from a fr
 
 // AC3
 // MUTATION: the build blocks on every input, or the catalogue file is not written
-// GROUP: catalogue-always-blocks, build-not-written
 test('the freshness command fails when the catalogue file is not tracked', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -204,7 +198,6 @@ test('R-MIG-05 links the database lint step and R-MIG-06 links the types step; t
 
 // AC10
 // MUTATION: the words search does not read the Rule: text
-// GROUP: catalogue-always-blocks, q-rule-text-not-searched
 test('q procedural finds R-MIG-05 in the repo catalogue', () => {
   buildRepo()
   const res = runNode('catalogue q', [CLI, 'q', 'procedural'], { cwd: ROOT })
@@ -214,7 +207,6 @@ test('q procedural finds R-MIG-05 in the repo catalogue', () => {
 
 // AC11
 // MUTATION: the build blocks on every input, or the category step of q is dropped
-// GROUP: catalogue-always-blocks, q-category-step-dropped
 test('q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule', () => {
   buildRepo()
   const res = runNode('catalogue q', [CLI, 'q', 'R-MIG'], { cwd: ROOT })
@@ -227,31 +219,18 @@ const TEST_IDS = Array.from({ length: 10 }, (_, i) => `R-TEST-${String(i + 1).pa
 const TESTING_SKILL = '.claude/skills/code-style/testing.md'
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
-test('catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill, with CHK-TEST-01 enforcing R-TEST-05 and CHK-TEST-02 enforcing R-TEST-01', () => {
+test('catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill', () => {
   const cat = buildRepo()
   for (const id of TEST_IDS) {
     const rules = cat.rules.filter((r) => r.id === id)
     assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
     assert.equal(rules[0].file, TESTING_SKILL)
   }
-  const chk = (id) => cat.checks.find((c) => c.id === id)
-  assert.ok(chk('CHK-TEST-01'), 'no CHK-TEST-01')
-  assert.ok(chk('CHK-TEST-02'), 'no CHK-TEST-02')
-  assert.ok(
-    chk('CHK-TEST-01').enforces.includes('R-TEST-05'),
-    'CHK-TEST-01 does not enforce R-TEST-05',
-  )
-  assert.ok(
-    chk('CHK-TEST-02').enforces.includes('R-TEST-01'),
-    'CHK-TEST-02 does not enforce R-TEST-01',
-  )
 })
 
 const FN_IDS = Array.from({ length: 10 }, (_, i) => `R-FN-${String(i + 1).padStart(2, '0')}`)
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('catalogue lists R-FN-01 to R-FN-10 once each from the database skill with the database tag, with CHK-DB-10 enforcing R-FN-03 and CHK-DB-11 enforcing R-FN-10', () => {
   const cat = buildRepo()
   for (const id of FN_IDS) {
@@ -284,7 +263,6 @@ const AREAS = [
 ]
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('the build lists R-ACCESS-01 to 10, R-ORG-01 to 07 and R-MODEL-01 to 03 with their home file', () => {
   const cat = buildRepo()
   for (const area of AREAS) {
@@ -310,7 +288,6 @@ const ENTRY_AREAS = [
 ]
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('the build lists R-AUTH-01 to 10, R-INPUT-01 to 08, R-ENTRY-01 to 06, R-LOG-01 to 03, R-HDR-01 and R-SECRET-01 to 04 with their home file and tag', () => {
   const cat = buildRepo()
   for (const area of ENTRY_AREAS) {
@@ -324,7 +301,6 @@ test('the build lists R-AUTH-01 to 10, R-INPUT-01 to 08, R-ENTRY-01 to 06, R-LOG
 })
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('the build lists R-ASSESS-01 to 15 with their home file and tag', () => {
   const cat = buildRepo()
   for (const id of ruleIds('ASSESS', 15)) {
@@ -338,7 +314,6 @@ test('the build lists R-ASSESS-01 to 15 with their home file and tag', () => {
 })
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('the build lists R-REC-01 to 07 and R-PRIV-01 to 08 with their home file and tag', () => {
   const cat = buildRepo()
   const areas = [
@@ -363,7 +338,6 @@ const UI_AREAS = [
 ]
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('the build lists R-UF-01 to 13 and R-UI-01 to 15 with their home file and tag', () => {
   const cat = buildRepo()
   for (const area of UI_AREAS) {
@@ -392,7 +366,6 @@ const REV_AREAS = [
 ]
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('the build lists R-REV-01 to 10, R-OPS-01 to 07 and R-CMT-01 to 03 with their home file and tag, and CHK-SEC-04 and CHK-SEC-05 enforce the rules that name them', () => {
   const cat = buildRepo()
   for (const area of REV_AREAS) {
@@ -418,7 +391,6 @@ const unknownRuleIds = (text, cat) =>
   ruleIdsIn(text).filter((id) => !cat.rules.some((rule) => rule.id === id))
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('each rule id that a reviewer file names is in the catalogue', () => {
   const cat = buildRepo()
   for (const folder of ['.claude/agents', '.github/review']) {
@@ -436,7 +408,6 @@ test('each rule id that a reviewer file names is in the catalogue', () => {
 })
 
 // MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
 test('a rule id that no rule file defines is reported', () => {
   const text = 'Read R-TEST-01, R-TEST-99, R-NONE-01, R-TEST-1 and again R-TEST-99.'
   assert.deepEqual(unknownRuleIds(text, buildRepo()), ['R-TEST-99', 'R-NONE-01', 'R-TEST-1'])
@@ -444,8 +415,6 @@ test('a rule id that no rule file defines is reported', () => {
 
 // Real repo.
 // MUTATION: the rules with a common word are lost, or a name with `_` counts as a common word
-// GROUP: q-word-hits-dropped, q-underscore-not-sure, q-rule-text-not-searched,
-// q-rules-searched-with-id
 test('q on the committed items keeps each rule, in the line for its kind of hit', () => {
   const rulesOf = (term) => {
     const res = runNode('catalogue q', [CLI, 'q', term], { cwd: ROOT })

@@ -68,7 +68,6 @@ function runHook(sessionRoot, extraEnv = {}) {
 }
 
 // CONTROL: green
-// GROUP: session-start-checkout-always-blocks
 test('AC1: stays silent with exit 0 when main is on master and equal to origin/master', () => {
   const f = makeFixture()
   const r = runHook(f.main)
@@ -77,7 +76,6 @@ test('AC1: stays silent with exit 0 when main is on master and equal to origin/m
 })
 
 // CONTROL: red
-// GROUP: session-start-checkout-always-passes, session-start-branch-check-disabled
 test('AC2: warns with JSON when the main checkout is on another branch', () => {
   const f = makeFixture()
   git(f.main, 'checkout', '-q', '-b', 'lab/some-branch')
@@ -90,7 +88,6 @@ test('AC2: warns with JSON when the main checkout is on another branch', () => {
   assert.equal(out.hookSpecificOutput.additionalContext, out.systemMessage)
 })
 
-// GROUP: session-start-checkout-always-passes, session-start-branch-check-disabled
 test('AC3: warns "detached HEAD" when the main checkout is detached', () => {
   const f = makeFixture()
   git(f.main, 'checkout', '-q', '--detach')
@@ -99,7 +96,6 @@ test('AC3: warns "detached HEAD" when the main checkout is detached', () => {
   assert.match(JSON.parse(r.stdout).systemMessage, /detached HEAD/)
 })
 
-// GROUP: session-start-checkout-always-passes, session-start-behind-check-disabled
 test('AC4: warns "2 commits behind" when master is 2 commits behind origin/master', () => {
   const f = makeFixture()
   commit(f.other, 'b')
@@ -110,7 +106,6 @@ test('AC4: warns "2 commits behind" when master is 2 commits behind origin/maste
   assert.match(JSON.parse(r.stdout).systemMessage, /2 commits behind/)
 })
 
-// GROUP: session-start-checkout-always-passes, session-start-fetch-failure-swallowed
 test('AC5: warns "Not verified" when origin is unreachable', () => {
   const f = makeFixture()
   git(f.main, 'remote', 'set-url', 'origin', path.join(f.root, 'missing.git'))
@@ -119,7 +114,6 @@ test('AC5: warns "Not verified" when origin is unreachable', () => {
   assert.match(JSON.parse(r.stdout).systemMessage, /Not verified/)
 })
 
-// GROUP: session-start-checkout-always-blocks, session-start-checks-session-dir
 test('AC6: checks the main checkout, not the linked work tree it runs from', () => {
   const f = makeFixture()
   const wt = path.join(f.root, 'wt')
@@ -158,7 +152,6 @@ function makeShim(root, { failSubcommand } = {}) {
   return { PATH: `${bin}${path.delimiter}${process.env.PATH}`, log }
 }
 
-// GROUP: session-start-failure-path-silent, session-start-checkout-always-passes
 test('AC8: warns "Not verified" naming "worktree list" when the session root is not a git repo', () => {
   const f = makeFixture()
   const plain = path.join(f.root, 'plain')
@@ -170,7 +163,6 @@ test('AC8: warns "Not verified" naming "worktree list" when the session root is 
   assert.match(msg, /worktree list/)
 })
 
-// GROUP: session-start-fetch-head-written
 test('AC9: leaves the main checkout FETCH_HEAD unchanged after a clean run', () => {
   const f = makeFixture()
   const fetchHead = path.join(f.main, '.git', 'FETCH_HEAD')
@@ -179,7 +171,6 @@ test('AC9: leaves the main checkout FETCH_HEAD unchanged after a clean run', () 
   assert.equal(readFileSync(fetchHead, 'utf8'), 'marker-before-hook\n')
 })
 
-// GROUP: session-start-git-env-dropped
 test('AC10: every git call runs with GIT_TERMINAL_PROMPT=0', () => {
   const f = makeFixture()
   const shim = makeShim(f.root)
@@ -190,7 +181,6 @@ test('AC10: every git call runs with GIT_TERMINAL_PROMPT=0', () => {
   assert.deepEqual([...new Set(values)], ['0'])
 })
 
-// GROUP: session-start-failure-path-silent, session-start-checkout-always-passes
 test('AC11: warns "Not verified" naming "rev-list" when rev-list fails on a master checkout', () => {
   const f = makeFixture()
   const shim = makeShim(f.root, { failSubcommand: 'rev-list' })

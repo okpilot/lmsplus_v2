@@ -58,7 +58,6 @@ const section = (out, name) => {
 // Real repo, AC1.
 // MUTATION: only one step is followed, or a name needs its schema, or the missing code part is
 // not named
-// GROUP: indirect-not-followed, name-without-schema-not-found, code-limit-not-named
 test('q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered', () => {
   const res = q(ROOT, 'quiz_sessions')
   assert.equal(res.status, 0, res.err)
@@ -80,7 +79,6 @@ test('q quiz_sessions shows columns, row rules, triggers and functions, and says
 
 // Real repo, AC2.
 // MUTATION: only one step is followed, or a name needs its schema, or the rule ids are left out
-// GROUP: indirect-not-followed, name-without-schema-not-found, rule-ids-dropped
 test('q is_admin shows its functions, its row rules and the rule that names it', () => {
   const res = q(ROOT, 'is_admin')
   assert.equal(res.status, 0, res.err)
@@ -117,8 +115,6 @@ const shownOf = (text, prefix) => new Set(text.match(new RegExp(`${prefix}_x+_\\
 
 // MUTATION: the answer has no limit, or the words search has no limit, or direct functions count
 // as indirect, or only one step is followed
-// GROUP: answer-limit-dropped, list-limit-dropped, direct-counted-as-indirect,
-// indirect-not-followed
 test('a large answer stays within 6,000 characters and counts what it leaves out', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.hub')
@@ -144,7 +140,6 @@ test('a large answer stays within 6,000 characters and counts what it leaves out
   }, big))
 
 // MUTATION: a group shows 20 names, or the limit of the answer is too small for 15 names
-// GROUP: group-cap-raised, answer-limit-too-small
 test('a group of an answer far below the limit shows 15 names and counts the others', () =>
   withBuilt(
     (r) => {
@@ -159,7 +154,6 @@ test('a group of an answer far below the limit shows 15 names and counts the oth
 
 // MUTATION: --all has no limit, or direct functions count as indirect, or only one step is
 // followed
-// GROUP: all-limit-dropped, direct-counted-as-indirect, indirect-not-followed
 test('q <item> --all <group> gives one group in full up to 20,000 characters, then a count', () =>
   withBuilt((r) => {
     const full = q(r.dir, 'public.hub', '--all', 'indirect')
@@ -190,7 +184,6 @@ const small = {
 
 // MUTATION: direct functions count as indirect, or only one step is followed, or a name needs
 // its schema
-// GROUP: direct-counted-as-indirect, indirect-not-followed, name-without-schema-not-found
 test('q <name> answers for the item with or without its schema, direct users apart from indirect', () =>
   withBuilt((r) => {
     for (const term of ['orders', 'public.orders']) {
@@ -218,7 +211,6 @@ test('q <name> shows both items when the name is in two schemas', () =>
   }, small))
 
 // MUTATION: a name needs its schema, or the rule ids are left out
-// GROUP: name-without-schema-not-found, rule-ids-dropped
 test('q <name> gives the ids of the rules that name it below the item', () =>
   withBuilt(
     (r) => {
@@ -237,7 +229,6 @@ test('q <name> gives the ids of the rules that name it below the item', () =>
   ))
 
 // MUTATION: descriptions are not searched
-// GROUP: description-not-searched
 test('q finds a database item by a word of its description', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'zebrafish')
@@ -246,7 +237,6 @@ test('q finds a database item by a word of its description', () =>
   }, small))
 
 // MUTATION: an empty group reads 0
-// GROUP: empty-group-reads-zero
 test('a group with no member reads "none found by the script"', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.quiet')
@@ -257,7 +247,6 @@ test('a group with no member reads "none found by the script"', () =>
   }, small))
 
 // MUTATION: views count as tables
-// GROUP: views-counted-as-tables
 test('q with no term counts each kind of database item', () =>
   withBuilt((r) => {
     const res = q(r.dir)
@@ -274,7 +263,6 @@ const brokenCases = [
 ]
 
 // MUTATION: a broken file reads as empty
-// GROUP: broken-file-accepted
 test('q exits 2 for every term when a database file is missing or broken, and names file and build', () => {
   for (const file of [TABLES_FILE, FUNCTIONS_FILE]) {
     for (const [state, damage] of brokenCases) {
@@ -304,7 +292,6 @@ test('the agent files point to q for a table or a function', () => {
 })
 
 // MUTATION: the mark is left out
-// GROUP: by-name-mark-dropped
 test('a link found only by name is marked, and a stored link is not', () =>
   withBuilt(
     (r) => {
@@ -324,7 +311,6 @@ test('a link found only by name is marked, and a stored link is not', () =>
   ))
 
 // MUTATION: a name needs its arguments
-// GROUP: name-without-schema-not-found, name-without-arguments-not-found
 test('q <name> answers for each version of a function with arguments in its id', () =>
   withBuilt(
     (r) => {
@@ -341,7 +327,6 @@ test('q <name> answers for each version of a function with arguments in its id',
   ))
 
 // MUTATION: an unknown group gives an empty answer
-// GROUP: unknown-group-accepted
 test('q exits 1 for a group that the item does not have, and names the group', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.is_owner', '--all', 'columns')
@@ -350,8 +335,6 @@ test('q exits 1 for a group that the item does not have, and names the group', (
   }, small))
 
 // MUTATION: the answer has no limit, or the rule ids are cut
-// GROUP: all-groups-limit-dropped, all-rule-ids-cut, rule-ids-dropped,
-// direct-counted-as-indirect, indirect-not-followed
 test('q <item> --all gives every group up to 20,000 characters and every rule id', () =>
   withBuilt(
     (r) => {
@@ -375,7 +358,6 @@ test('q <item> --all gives every group up to 20,000 characters and every rule id
   ))
 
 // MUTATION: the words search has no limit, or the note does not name --all
-// GROUP: list-limit-dropped, list-note-without-all, list-hint-always, list-all-ignored
 test('a cut list names --all at the default limit, and not at the limit of --all', () =>
   withBuilt((r) => {
     const cut = q(r.dir, 'public', 'xxxx')
@@ -406,9 +388,6 @@ const triggered = {
 }
 
 // MUTATION: triggers are not followed, or a sure function is listed again, or the limit is not named
-// GROUP: trigger-not-followed, sure-listed-as-possible, row-rule-limit-not-named,
-// indirect-not-followed,
-// direct-counted-as-indirect
 test('functions that reach an item only through a trigger stand in a group of their own', () =>
   withBuilt((r) => {
     const cases = [
@@ -440,7 +419,6 @@ test('functions that reach an item only through a trigger stand in a group of th
   }, triggered))
 
 // MUTATION: the answer does not name the row rules that use the item through a function
-// GROUP: row-rule-through-function-limit-not-named
 test('q names the gap when a row rule uses the item only through a function', () =>
   withBuilt(
     (r) => {
@@ -462,7 +440,6 @@ test('q names the gap when a row rule uses the item only through a function', ()
   ))
 
 // MUTATION: a group is left out
-// GROUP: uses-group-dropped, tables-group-dropped, other-row-rules-group-dropped
 test('q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables', () =>
   withBuilt(
     (r) => {
@@ -497,7 +474,6 @@ test('q <item> --all <group> gives what it uses, its tables and views, and the r
   ))
 
 // MUTATION: the head of a function holds only its first line, or its settings are left out
-// GROUP: function-head-dropped, function-settings-not-shown
 test('q <function> shows its file, description, arguments, result, language, rights, grants and settings', () =>
   withBuilt(
     (r) => {
@@ -532,7 +508,6 @@ test('q <function> shows its file, description, arguments, result, language, rig
   ))
 
 // MUTATION: the term is matched with its case
-// GROUP: term-case-kept
 test('q finds an item when the term is in capital letters', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'PUBLIC.ORDERS')
@@ -541,7 +516,6 @@ test('q finds an item when the term is in capital letters', () =>
   }, small))
 
 // MUTATION: not null, the default or restrictive is left out, or a long description is not cut
-// GROUP: not-null-dropped, default-dropped, restrictive-dropped, description-not-cut
 test('q <table> shows the column limits, a restrictive row rule and a cut description', () =>
   withBuilt(
     (r) => {
@@ -567,7 +541,6 @@ test('q <table> shows the column limits, a restrictive row rule and a cut descri
   ))
 
 // MUTATION: the triggers of a trigger function are left out
-// GROUP: function-triggers-dropped
 test('q <function> lists the tables on which it is a trigger', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.write_log')
@@ -576,7 +549,6 @@ test('q <function> lists the tables on which it is a trigger', () =>
   }, triggered))
 
 // MUTATION: the triggers of another schema are left out at their function, or lose their state
-// GROUP: outside-triggers-not-listed, function-trigger-table-lost, trigger-state-not-shown
 test('q <function> lists the triggers of another schema with the other triggers, each with its state', () => {
   const { tables, functions } = triggered
   const outsideTriggers = [
@@ -605,7 +577,6 @@ test('q <function> lists the triggers of another schema with the other triggers,
 })
 
 // MUTATION: one word is enough, or row rules are not searched
-// GROUP: one-word-enough, row-rules-not-searched
 test('q <words> lists only items and row rules that hold every word', () =>
   withBuilt((r) => {
     const items = q(r.dir, 'zebrafish', 'orders')
@@ -616,7 +587,6 @@ test('q <words> lists only items and row rules that hold every word', () =>
   }, small))
 
 // MUTATION: the row security of a table or the mode of a view is left out
-// GROUP: row-security-not-shown, security-invoker-not-shown
 test('q <table or view> shows in its first line if row security is on, or with whose rights it reads', () =>
   withBuilt(
     (r) => {
@@ -655,7 +625,6 @@ const withState = (state) => ({
 })
 
 // MUTATION: the state of a trigger is left out
-// GROUP: trigger-state-not-shown
 test('a trigger that is not in its normal state shows its state at the table and at its function', () => {
   for (const [state, mark] of [
     ['disabled', ' (disabled)'],
@@ -681,7 +650,6 @@ test('a trigger that is not in its normal state shows its state at the table and
 })
 
 // MUTATION: a trigger in the state disabled or replica is followed
-// GROUP: disabled-trigger-followed, replica-trigger-followed, trigger-not-followed
 test('a function reaches nothing through a trigger that does not fire in a normal session', () => {
   const none = 'none found by the script'
   const possible = { disabled: none, replica: none, always: '1' }
@@ -695,7 +663,6 @@ test('a function reaches nothing through a trigger that does not fire in a norma
 })
 
 // MUTATION: a generated column reads as a plain column, or its text keeps its line ends
-// GROUP: generated-dropped, column-lines-kept
 test('q <table> shows each column on one line, and a generated column with its expression', () =>
   withBuilt(
     (r) => {
@@ -751,8 +718,6 @@ const limited = {
 }
 
 // MUTATION: the rights, the constraints or the indexes are left out, or a count is given in full
-// GROUP: rights-group-dropped, constraints-group-dropped, indexes-group-dropped,
-// count-group-in-full
 test('q <table> shows its rights, and counts its constraints and indexes with the way to read them', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.orders')
@@ -778,7 +743,6 @@ test('q <table> shows its rights, and counts its constraints and indexes with th
   }, limited))
 
 // MUTATION: a group that the storage table does not have reads as empty
-// GROUP: storage-group-reads-empty
 test('q storage.objects leaves out the groups that its short entry does not have', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'storage.objects')
@@ -789,7 +753,6 @@ test('q storage.objects leaves out the groups that its short entry does not have
 
 // Real repo.
 // MUTATION: the limit of the default answer is too small for its last lines
-// GROUP: answer-limit-too-small
 test('the default answer of every committed item ends with its rules line and the whole limits text', () => {
   const db = loadDatabase(ROOT)
   const cat = JSON.parse(readFileSync(join(ROOT, '.claude/catalogue/catalogue.json'), 'utf8'))
@@ -805,7 +768,6 @@ test('the default answer of every committed item ends with its rules line and th
 })
 
 // MUTATION: a view is not followed
-// GROUP: views-not-followed, indirect-not-followed
 test('a function that reads a view is an indirect user of the table of the view', () =>
   withBuilt(
     (r) => {
@@ -826,7 +788,6 @@ test('a function that reads a view is an indirect user of the table of the view'
   ))
 
 // MUTATION: a function is counted as its own user
-// GROUP: self-listed-as-user, empty-group-reads-zero
 test('a function is not listed as a user of itself', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.is_owner')
@@ -837,7 +798,6 @@ test('a function is not listed as a user of itself', () =>
   }, small))
 
 // MUTATION: a description is compared with its capital letters
-// GROUP: description-case-kept, description-not-searched
 test('q finds a description word that is written with a capital letter', () =>
   withBuilt(
     (r) => {
@@ -849,8 +809,6 @@ test('q finds a description word that is written with a capital letter', () =>
   ))
 
 // MUTATION: a text of exactly the limit is printed in full, or the limit or the hint is wrong
-// GROUP: list-limit-off-by-one, list-limit-dropped, list-note-without-all, list-hint-always,
-// list-all-ignored, answer-limit-too-small
 test('a list is complete just below the limit and cut on the limit', () => {
   const items = (length) => ['first', 'x'.repeat(length - 'first\n'.length)]
   for (const [all, limit, count] of [
@@ -863,8 +821,6 @@ test('a list is complete just below the limit and cut on the limit', () => {
 })
 
 // MUTATION: the rules are cut, or one item stands when there is no room, or the hint is wrong
-// GROUP: list-rules-cut, list-one-item-kept, list-limit-dropped, list-note-without-all,
-// list-hint-always
 test('rules above the limit stand in full, with one whole count line for the items', () => {
   const rules = many(3, (i) => `R-MIG-0${i} | ${'x'.repeat(8000)}\n    checks: -`)
   const items = many(5, (i) => `public.t${i} | table`)
@@ -874,7 +830,6 @@ test('rules above the limit stand in full, with one whole count line for the ite
 })
 
 // MUTATION: the rules are cut, or the items have no limit, or the hint is left out
-// GROUP: list-rules-cut, list-limit-dropped, list-note-without-all, answer-limit-too-small
 test('q <words> gives each rule and check in full and cuts only the database items', () =>
   withBuilt(
     (r) => {
@@ -898,7 +853,6 @@ test('q <words> gives each rule and check in full and cuts only the database ite
   ))
 
 // MUTATION: the function of the trigger is not read from its definition, or its state is left out
-// GROUP: trigger-function-not-read, trigger-state-not-shown
 test('a trigger that runs a function of another schema shows the function of its definition', () => {
   const definition = (name) =>
     `CREATE TRIGGER t BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION ${name}`
@@ -931,8 +885,6 @@ test('a trigger that runs a function of another schema shows the function of its
 
 // MUTATION: the rules with a common word are left out, or their line stands without a hit, or the
 // limit of names or characters is wrong
-// GROUP: word-rules-dropped, empty-word-line-kept, rule-ids-dropped, all-rule-ids-cut,
-// group-cap-raised, answer-limit-too-small
 test('the rules with a common word stand in a line of their own with the same limit', () => {
   const db = { tables: [tableItem('public.users')], functions: [] }
   const ids = many(20, (i) => `R-MIG-${i + 10}`)
@@ -953,7 +905,6 @@ test('the rules with a common word stand in a line of their own with the same li
 })
 
 // MUTATION: a file without its list is read as an answer
-// GROUP: wrong-shape-accepted
 test('q exits 2 when a database file holds no list, and names file and build', () => {
   for (const file of [TABLES_FILE, FUNCTIONS_FILE]) {
     for (const content of ['{}', '{"tables":{},"functions":{}}']) {
@@ -969,7 +920,6 @@ test('q exits 2 when a database file holds no list, and names file and build', (
 })
 
 // MUTATION: the description of a row rule is not searched
-// GROUP: row-rule-description-not-searched
 test('q finds a row rule by a word of its description', () =>
   withBuilt(
     (r) => {
@@ -987,7 +937,6 @@ test('q finds a row rule by a word of its description', () =>
   ))
 
 // MUTATION: long arguments or a long result are not cut
-// GROUP: signature-not-cut
 test('q <function> cuts long arguments and a long result', () =>
   withBuilt(
     (r) => {
@@ -1006,8 +955,6 @@ test('q <function> cuts long arguments and a long result', () =>
 
 // MUTATION: the links of row rules are left out, or their mark is left out, or an id in both lists
 // stands twice, or an id of two row rules stands twice, or the ids of row rules are not sorted
-// GROUP: row-rule-links-left-out, row-rule-mark-left-out, own-link-repeated-as-row-rule
-// GROUP: shared-row-rule-link-repeated, row-rule-links-not-sorted
 test('it uses lists the own links of a table, then each link of only a row rule once, marked and sorted', () =>
   withBuilt(
     (r) => {
@@ -1043,7 +990,6 @@ test('it uses lists the own links of a table, then each link of only a row rule 
   ))
 
 // MUTATION: the links of row rules are left out
-// GROUP: row-rule-links-left-out
 test('a table whose only link comes from a row rule shows that link under it uses', () =>
   withBuilt(
     (r) => {

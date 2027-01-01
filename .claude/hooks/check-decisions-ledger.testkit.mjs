@@ -20,8 +20,7 @@ export function withRepo(fn) {
     git('init', '-q', '.')
     git('config', 'user.email', 't@example.com')
     git('config', 'user.name', 'Test')
-    // Isolate from the RUNNER's global git config — see check-md-allowlist.repo.test.mjs for
-    // why both lines are needed (signing key demand, someone else's hooksPath).
+    // Isolate from the RUNNER's global git config (signing key demand, someone else's hooksPath).
     git('config', 'commit.gpgsign', 'false')
     git('config', 'core.hooksPath', join(dir, '.git', 'no-hooks'))
     const write = (rel, body) => {

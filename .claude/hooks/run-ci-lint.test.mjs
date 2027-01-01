@@ -32,7 +32,6 @@ test('single-line run steps execute and print PASS per step name', () => {
   assert.match(r.stdout, /PASS.*Say hi/)
 })
 
-// GROUP: ci-run-steps-list-item
 test('a compact `- run:` list-item step executes', () => {
   const r = run(wrap('      - run: echo LIST_ITEM\n'))
   assert.equal(r.status, 0, r.stderr)
@@ -125,7 +124,6 @@ test('only the lint job runs', () => {
   assert.doesNotMatch(r.stdout, /IN_OTHER/)
 })
 
-// GROUP: ci-run-steps-list-item
 test('live ci.yml lint job parses to include the decisions-ledger guard with base origin/master', () => {
   const r = runNode('run-ci-lint --list', [SCRIPT, '--list'], { cwd: ROOT })
   assert.equal(r.status, 0, r.stderr)
@@ -250,7 +248,6 @@ test('a folded > body with a blank line aborts', () => {
   assert.match(r.stderr, /ABORT/)
 })
 
-// GROUP: ci-run-steps-list-item
 test('a trailing YAML comment on a frozen pnpm install is stripped from the listed command', () => {
   const r = run(wrap('      - run: pnpm install --frozen-lockfile # deps\n'), ['--list'])
   assert.equal(r.status, 0, r.stdout + r.stderr)
@@ -302,7 +299,6 @@ test('a quoted run containing its quote type YAML escape aborts', () => {
   }
 })
 
-// GROUP: ci-run-steps-multiline-run-truncated
 test('a run scalar continued on a deeper line aborts', () => {
   for (const body of [
     '        run: echo A\n          echo B\n',
@@ -315,7 +311,6 @@ test('a run scalar continued on a deeper line aborts', () => {
   }
 })
 
-// GROUP: ci-run-steps-uses-ignored
 test('a step with neither run: nor uses: parsed aborts naming its number; a uses: step does not', () => {
   const r = run(
     wrap('      - uses: actions/checkout@v4\n      -   name: X\n          run: echo DROPPED_RAN\n'),

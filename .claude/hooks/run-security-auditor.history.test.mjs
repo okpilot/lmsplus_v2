@@ -85,7 +85,6 @@ function historySection(prompt) {
 const KEY_THEN_GONE = [{ 'a.ts': `${KEY}\n` }, { 'a.ts': null, 'other.ts': 'export const o = 1\n' }]
 
 // CONTROL: green
-// GROUP: run-security-auditor-history-dropped, run-security-auditor-always-blocks
 test('shows the LLM the path and line of a key added in one pushed commit and removed in the next', () => {
   const r = histRepo('sec-aud-h1-')
   const sha = buildBranch(r.git, r.repoDir, KEY_THEN_GONE)
@@ -96,7 +95,6 @@ test('shows the LLM the path and line of a key added in one pushed commit and re
   assert.match(section, /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-history-dedupe-dropped
 test('does not list a key line in the history section when the net diff still adds it', () => {
   const r = histRepo('sec-aud-h2-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -110,7 +108,6 @@ test('does not list a key line in the history section when the net diff still ad
   assert.doesNotMatch(prompt, HEADING)
 })
 
-// GROUP: run-security-auditor-history-dropped
 test('shows a removed file key line when the same line is still present in another file of the net diff', () => {
   const r = histRepo('sec-aud-h3-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -126,7 +123,6 @@ test('shows a removed file key line when the same line is still present in anoth
   assert.match(section, /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-history-dropped
 test('lists a key line once when it is added and removed in two separate pushed commits', () => {
   const r = histRepo('sec-aud-h3b-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -141,7 +137,6 @@ test('lists a key line once when it is added and removed in two separate pushed 
   assert.equal(section.split(KEY).length - 1, 1)
 })
 
-// GROUP: run-security-auditor-history-empty-skip
 test('audits a push whose net diff is empty because a key was added and fully reverted', () => {
   const r = histRepo('sec-aud-h4-')
   const sha = buildBranch(r.git, r.repoDir, [{ 'a.ts': `${KEY}\n` }, { 'a.ts': null }])
@@ -152,7 +147,6 @@ test('audits a push whose net diff is empty because a key was added and fully re
   assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-noop-blocks
 test('skips the audit when the net diff is empty and no pushed commit added a key-like line', () => {
   const r = histRepo('sec-aud-h4b-')
   const sha = buildBranch(r.git, r.repoDir, [{ 'a.ts': 'export const a = 1\n' }, { 'a.ts': null }])
@@ -163,7 +157,6 @@ test('skips the audit when the net diff is empty and no pushed commit added a ke
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-history-fallback-dropped, run-security-auditor-always-passes
 test('blocks via the fallback scan when the CLI fails and the only key is in the pushed history', () => {
   const r = histRepo('sec-aud-h5-', { cliExit: 1 })
   const sha = buildBranch(r.git, r.repoDir, KEY_THEN_GONE)
@@ -172,7 +165,6 @@ test('blocks via the fallback scan when the CLI fails and the only key is in the
   assert.match(res.stdout, /Found \d+ issue\(s\) in fallback scan/)
 })
 
-// GROUP: run-security-auditor-history-fallback-dropped, run-security-auditor-always-passes
 test('blocks via the fallback scan when the CLI times out and the only key is in the pushed history', () => {
   const r = histRepo('sec-aud-h5b-')
   writeFileSync(join(r.built.shimDir, 'claude'), TIMEOUT_SHIM)
@@ -183,7 +175,6 @@ test('blocks via the fallback scan when the CLI times out and the only key is in
   assert.match(res.stdout, /Found \d+ issue\(s\) in fallback scan/)
 })
 
-// GROUP: run-security-auditor-history-log-fail-passes, run-security-auditor-always-passes
 test('exits 1 and never calls the auditor when reading the pushed commit history fails', () => {
   const r = histRepo('sec-aud-h6-')
   const sha = buildBranch(r.git, r.repoDir, KEY_THEN_GONE)
@@ -197,7 +188,6 @@ test('exits 1 and never calls the auditor when reading the pushed commit history
   assert.equal(existsSync(r.capture), false)
 })
 
-// GROUP: run-security-auditor-history-merge-dropped
 test('shows a key that exists only in a merge commit conflict resolution and was removed later', () => {
   const r = histRepo('sec-aud-h7-', { baseFiles: { 'a.ts': 'export const v = 0\n' } })
   const { git, repoDir } = r
@@ -219,7 +209,6 @@ test('shows a key that exists only in a merge commit conflict resolution and was
   assert.match(section, /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-history-merge-dropped
 test('shows a key in an extra file of an octopus merge commit that a later commit removed', () => {
   const r = histRepo('sec-aud-h7b-')
   const { git, repoDir } = r
@@ -241,7 +230,6 @@ test('shows a key in an extra file of an octopus merge commit that a later commi
   assert.match(section, /sk_live_hist2002/)
 })
 
-// GROUP: run-security-auditor-history-dropped
 test('does not list lines that arrive only by merging origin/master into the pushed branch', () => {
   const r = histRepo('sec-aud-h7c-')
   const { git, repoDir } = r
@@ -264,7 +252,6 @@ test('does not list lines that arrive only by merging origin/master into the pus
 const generic = (n) =>
   `${Array.from({ length: n }, (_, i) => `const password${i} = "longvalue${i}abc"`).join('\n')}\n`
 
-// GROUP: run-security-auditor-history-cap-dropped
 test('caps the history section at 50 hits, keeps the high-confidence key and prints a notice', () => {
   const r = histRepo('sec-aud-h8-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -280,7 +267,6 @@ test('caps the history section at 50 hits, keeps the high-confidence key and pri
   assert.match(section, /^\.\.\. \(\d+ more\)$/m)
 })
 
-// GROUP: run-security-auditor-history-dedupe-dropped
 test('shows a removed key when over 200 key lines of the history are still in the net diff', () => {
   const r = histRepo('sec-aud-h8b-')
   const netLines = `${Array.from({ length: 250 }, (_, i) => `const n${i} = "sk_live_net${i}"`).join('\n')}\n`
@@ -294,7 +280,6 @@ test('shows a removed key when over 200 key lines of the history are still in th
   assert.match(section, /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-history-dropped
 test('shows a history key from a file the pushed branch marks -diff in .gitattributes', () => {
   const r = histRepo('sec-aud-h9-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -306,7 +291,6 @@ test('shows a history key from a file the pushed branch marks -diff in .gitattri
   assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-history-dropped
 test('leaves no temp file behind after an approved audit, a CLI failure or a git log failure', () => {
   const cases = [
     { name: 'approved', cliExit: 0, status: 0 },
@@ -335,7 +319,6 @@ test('leaves no temp file behind after an approved audit, a CLI failure or a git
   }
 })
 
-// GROUP: run-security-auditor-extdiff-upstream
 test('keeps a key line in the net diff under an external diff driver instead of listing it as history', () => {
   const r = histRepo('sec-aud-h11-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -349,7 +332,6 @@ test('keeps a key line in the net diff under an external diff driver instead of 
   assert.doesNotMatch(prompt, HEADING)
 })
 
-// GROUP: run-security-auditor-ref-lines-ignored
 test('keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history', () => {
   const r = histRepo('sec-aud-h12-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -367,7 +349,6 @@ test('keeps a key line in the net diff of a pushed branch that is not HEAD inste
 const PAD = 'p'.repeat(250)
 const SBP = `sbp_${'a1'.repeat(20)}`
 
-// GROUP: run-security-auditor-secret-window-dropped
 test('shows a history key that sits past column 200 of a long line', () => {
   const r = histRepo('sec-aud-h13-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -384,7 +365,6 @@ test('shows a history key that sits past column 200 of a long line', () => {
   assert.ok(line.startsWith('+…'))
 })
 
-// GROUP: run-security-auditor-secret-window-dropped
 test('blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line', () => {
   const r = histRepo('sec-aud-h13b-', { cliExit: 1 })
   const sha = buildBranch(r.git, r.repoDir, [
@@ -396,7 +376,6 @@ test('blocks via the fallback scan when the CLI fails and the only key sits past
   assert.match(res.stdout, /Found \d+ issue\(s\) in fallback scan/)
 })
 
-// GROUP: run-security-auditor-secret-full-line-key-dropped
 test('lists a removed long line when the net diff holds a long line with the same first 200 characters', () => {
   const r = histRepo('sec-aud-h14-')
   const head = 'const k = "sk_live_same2002"; '
@@ -409,7 +388,6 @@ test('lists a removed long line when the net diff holds a long line with the sam
   assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+\+\+ b\/a\.ts$/m)
 })
 
-// GROUP: run-security-auditor-sbp-dropped
 test('shows a Supabase personal access token added in one pushed commit and removed in the next', () => {
   const r = histRepo('sec-aud-h15-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -421,7 +399,6 @@ test('shows a Supabase personal access token added in one pushed commit and remo
   assert.match(historySection(readFileSync(r.capture, 'utf8')), new RegExp(SBP))
 })
 
-// GROUP: run-security-auditor-env-listing-dropped
 test('audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only', () => {
   const r = histRepo('sec-aud-h16-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -437,7 +414,6 @@ test('audits a push whose net diff is empty because a .env.local was added and d
   assert.doesNotMatch(prompt, /barvalue99/)
 })
 
-// GROUP: run-security-auditor-env-listing-dropped
 test('lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts', () => {
   const r = histRepo('sec-aud-h16b-')
   const names = ['prod.env', '.envrc', 'cfg/.env-prod', 'src/env.ts', 'x.environment.ts']
@@ -457,7 +433,6 @@ test('lists prod.env, .envrc and .env-prod added then deleted, and not src/env.t
   assert.doesNotMatch(section, /barvalue99/)
 })
 
-// GROUP: run-security-auditor-env-example-listed
 test('does not list .env.example and skips the audit when it is the only history file', () => {
   const r = histRepo('sec-aud-h17-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -470,7 +445,6 @@ test('does not list .env.example and skips the audit when it is the only history
   assert.equal(existsSync(r.capture), false)
 })
 
-// GROUP: run-security-auditor-env-listing-dropped, run-security-auditor-always-passes
 test('blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local', () => {
   const r = histRepo('sec-aud-h18-', { cliExit: 1 })
   const sha = buildBranch(r.git, r.repoDir, [{ '.env.local': 'FOO=bar\n' }, { '.env.local': null }])
@@ -479,7 +453,6 @@ test('blocks via the fallback scan when the CLI fails and the only trace is a de
   assert.match(res.stdout, /\[CRITICAL\] \.env file being committed/)
 })
 
-// GROUP: run-security-auditor-env-listing-cc-dropped
 test('lists a .env.production that only a merge commit added and a later commit deleted', () => {
   const r = histRepo('sec-aud-h19-')
   const { git, repoDir } = r
@@ -499,7 +472,6 @@ test('lists a .env.production that only a merge commit added and a later commit 
   assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+\+\+ b\/\.env\.production$/m)
 })
 
-// GROUP: run-security-auditor-env-log-fail-passes, run-security-auditor-always-passes
 test('exits 1 when listing the .env paths of the pushed commits fails', () => {
   const r = histRepo('sec-aud-h20-')
   const sha = buildBranch(r.git, r.repoDir, [{ '.env.local': 'FOO=bar\n' }, { '.env.local': null }])
@@ -513,7 +485,6 @@ test('exits 1 when listing the .env paths of the pushed commits fails', () => {
   assert.equal(existsSync(r.capture), false)
 })
 
-// GROUP: run-security-auditor-history-scan-fail-passes, run-security-auditor-always-passes
 test('exits 1 and never calls the auditor when the awk of the history scan fails', () => {
   const r = histRepo('sec-aud-h21-')
   const sha = buildBranch(r.git, r.repoDir, KEY_THEN_GONE)
@@ -528,7 +499,6 @@ test('exits 1 and never calls the auditor when the awk of the history scan fails
   assert.equal(existsSync(r.capture), false)
 })
 
-// GROUP: run-security-auditor-env-dedupe-dropped, run-security-auditor-always-blocks
 test('lists a .env path once when it is changed in two pushed commits', () => {
   const r = histRepo('sec-aud-h22-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -542,7 +512,6 @@ test('lists a .env path once when it is changed in two pushed commits', () => {
   assert.equal(section.match(/^\+\+\+ b\/\.env\.local$/gm)?.length, 1)
 })
 
-// GROUP: run-security-auditor-history-join-dropped
 test('lists a key line and a deleted .env.local of the same push together in the section', () => {
   const r = histRepo('sec-aud-h23-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -557,7 +526,6 @@ test('lists a key line and a deleted .env.local of the same push together in the
   assert.match(section, /^\+\+\+ b\/\.env\.local$/m)
 })
 
-// GROUP: run-security-auditor-env-diff-filter-dropped
 test('does not list a .env file that a pushed commit only deletes from master', () => {
   const r = histRepo('sec-aud-h24-', { baseFiles: { '.env.local': 'FOO=barvalue99\n' } })
   const sha = buildBranch(r.git, r.repoDir, [
@@ -568,7 +536,6 @@ test('does not list a .env file that a pushed commit only deletes from master', 
   assert.doesNotMatch(readFileSync(r.capture, 'utf8'), HEADING)
 })
 
-// GROUP: run-security-auditor-noprefix-upstream
 test('gives the LLM a b/-prefixed net diff under diff.noprefix=true', () => {
   const r = histRepo('sec-aud-h21-')
   const sha = buildBranch(r.git, r.repoDir, [{ 'a.ts': 'export const a = 1\n' }])

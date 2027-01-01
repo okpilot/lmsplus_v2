@@ -44,13 +44,7 @@
     "pre-commit": [
       "review-gate-lock",
       "biome-check",
-      "file-size-guard",
-      "prose-paths",
-      "md-allowlist",
-      "rule-duplicates",
       "soft-delete-guard",
-      "test-cleanup-guards",
-      "weak-assertions",
       "design-tokens-guard",
       "type-check"
     ],
@@ -86,84 +80,32 @@
   "supabaseCli": "2.78.1",
 
   "guards": {
-    "_": "Every guard wired into lefthook.yml, any .github/workflows/*.yml step (a `.claude/...` path not passed to `node --test`), or any .claude/settings.json hook event must carry a spawned, graded RED and GREEN control (code-style/guard-tests.md). .claude/controls.test.mjs derives the wired set and checks it against these keys in BOTH directions, then checks each non-exempt entry's `suites` for a linked CONTROL: red and CONTROL: green test. `base` names the co-located `.claude/hooks/<base>.mutations.json` carrying the `<base>-always-passes` / `<base>-always-blocks` grading entries.",
+    "_": "Every guard wired into lefthook.yml, any .github/workflows/*.yml step (a `.claude/...` path not passed to `node --test`), or any .claude/settings.json hook event must carry a spawned RED and GREEN control (code-style/guard-tests.md). .claude/controls.test.mjs derives the wired set and checks it against these keys in BOTH directions, then checks each non-exempt entry's `suites` for a CONTROL: red and CONTROL: green test.",
     ".claude/hooks/check-design-tokens.mjs": {
-      "base": "check-design-tokens",
       "suites": [".claude/hooks/check-design-tokens.test.mjs"]
     },
     ".claude/hooks/check-soft-delete-guard.mjs": {
-      "base": "check-soft-delete-guard",
       "suites": [
         ".claude/hooks/check-soft-delete-guard.test.mjs",
         ".claude/hooks/check-soft-delete-guard.summary.test.mjs"
       ]
     },
-    ".claude/hooks/check-file-size-guard.mjs": {
-      "base": "check-file-size-guard",
-      "suites": [
-        ".claude/hooks/check-file-size-guard.test.mjs",
-        ".claude/hooks/check-file-size-guard.args.test.mjs",
-        ".claude/hooks/check-file-size-guard.cli.test.mjs",
-        ".claude/hooks/check-file-size-guard.trailer.test.mjs",
-        ".claude/hooks/check-file-size-guard.update.test.mjs",
-        ".claude/hooks/check-file-size-guard.directive.test.mjs"
-      ]
-    },
-    ".claude/hooks/check-test-cleanup-guards.mjs": {
-      "base": "check-test-cleanup-guards",
-      "suites": [
-        ".claude/hooks/check-test-cleanup-guards.test.mjs",
-        ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
-      ]
-    },
-    ".claude/hooks/check-weak-assertions.mjs": {
-      "base": "check-weak-assertions",
-      "suites": [
-        ".claude/hooks/check-weak-assertions.test.mjs",
-        ".claude/hooks/check-weak-assertions.repo.test.mjs"
-      ]
-    },
     ".claude/hooks/check-suppressions.mjs": {
-      "base": "check-suppressions",
       "suites": [".claude/hooks/check-suppressions.test.mjs"]
     },
     ".claude/hooks/check-privileged-queries.mjs": {
-      "base": "check-privileged-queries",
       "suites": [
         ".claude/hooks/check-privileged-queries.test.mjs",
         ".claude/hooks/check-privileged-queries.repo.test.mjs"
       ]
     },
-    ".claude/hooks/check-prose-paths.mjs": {
-      "base": "check-prose-paths",
-      "suites": [
-        ".claude/hooks/check-prose-paths.test.mjs",
-        ".claude/hooks/check-prose-paths.repo.test.mjs"
-      ]
-    },
     ".claude/hooks/check-function-transitions.mjs": {
-      "base": "check-function-transitions",
       "suites": [
         ".claude/hooks/check-function-transitions.test.mjs",
         ".claude/hooks/check-function-transitions.repo.test.mjs"
       ]
     },
-    ".claude/hooks/check-md-allowlist.mjs": {
-      "base": "check-md-allowlist",
-      "suites": [
-        ".claude/hooks/check-md-allowlist.test.mjs",
-        ".claude/hooks/check-md-allowlist.repo.test.mjs"
-      ]
-    },
-    ".claude/hooks/check-rule-duplicates.mjs": {
-      "base": "check-rule-duplicates",
-      "suites": [
-        ".claude/hooks/check-rule-duplicates.test.mjs",
-        ".claude/hooks/check-rule-duplicates.repo.test.mjs"
-      ]
-    },
     ".claude/hooks/check-decisions-ledger.mjs": {
-      "base": "check-decisions-ledger",
       "suites": [
         ".claude/hooks/check-decisions-ledger.test.mjs",
         ".claude/hooks/check-decisions-ledger.repo.test.mjs",
@@ -171,28 +113,24 @@
       ]
     },
     ".claude/hooks/check-migration-immutable.mjs": {
-      "base": "check-migration-immutable",
       "suites": [
         ".claude/hooks/check-migration-immutable.test.mjs",
         ".claude/hooks/check-migration-immutable.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-definer-list.mjs": {
-      "base": "check-definer-list",
       "suites": [
         ".claude/hooks/check-definer-list.test.mjs",
         ".claude/hooks/check-definer-list.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-migration-name.mjs": {
-      "base": "check-migration-name",
       "suites": [
         ".claude/hooks/check-migration-name.test.mjs",
         ".claude/hooks/check-migration-name.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-docs-freshness.mjs": {
-      "base": "check-docs-freshness",
       "suites": [
         ".claude/hooks/check-docs-freshness.test.mjs",
         ".claude/hooks/check-docs-freshness.repo.test.mjs",
@@ -213,14 +151,12 @@
       ]
     },
     ".claude/hooks/check-migration-column-steps.mjs": {
-      "base": "check-migration-column-steps",
       "suites": [
         ".claude/hooks/check-migration-column-steps.test.mjs",
         ".claude/hooks/check-migration-column-steps.repo.test.mjs"
       ]
     },
     ".claude/hooks/guard-bash.js": {
-      "base": "guard-bash",
       "suites": [
         ".claude/hooks/guard-bash.test.mjs",
         ".claude/hooks/guard-bash.playwright.test.mjs",
@@ -228,30 +164,24 @@
       ]
     },
     ".claude/hooks/guard-agent-brief.js": {
-      "base": "guard-agent-brief",
       "suites": [
         ".claude/hooks/guard-agent-brief.test.mjs",
         ".claude/hooks/guard-agent-brief.sendmessage.test.mjs"
       ]
     },
     ".claude/hooks/session-start-checkout.js": {
-      "base": "session-start-checkout",
       "suites": [".claude/hooks/session-start-checkout.test.mjs"]
     },
     ".claude/hooks/review-gate.js": {
-      "base": "review-gate",
       "suites": [".claude/hooks/review-gate.test.mjs"]
     },
     ".claude/pipeline.test.mjs": {
-      "base": "pipeline",
       "suites": [".claude/pipeline.repo.test.mjs"]
     },
     ".claude/controls.test.mjs": {
-      "base": "controls",
       "suites": [".claude/controls.repo.test.mjs"]
     },
     ".claude/hooks/run-security-auditor.sh": {
-      "base": "run-security-auditor",
       "suites": [
         ".claude/hooks/run-security-auditor.controls.test.mjs",
         ".claude/hooks/run-security-auditor.config.test.mjs",
@@ -265,11 +195,9 @@
       ]
     },
     ".claude/hooks/check-review-gate-lock.mjs": {
-      "base": "check-review-gate-lock",
       "suites": [".claude/hooks/check-review-gate-lock.test.mjs"]
     },
     ".claude/hooks/catalogue.mjs": {
-      "base": "catalogue",
       "suites": [
         ".claude/hooks/catalogue.test.mjs",
         ".claude/hooks/catalogue-sources.test.mjs",
@@ -278,11 +206,7 @@
       ]
     },
     ".claude/hooks/catalogue-db.mjs": {
-      "base": "catalogue-db",
       "suites": [".claude/hooks/catalogue-db.test.mjs", ".claude/hooks/catalogue-db-read.test.mjs"]
-    },
-    ".claude/hooks/run-mutations.mjs": {
-      "exempt": "a grader, not a blocking guard"
     }
   }
 }

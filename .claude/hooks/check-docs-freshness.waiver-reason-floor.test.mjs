@@ -18,14 +18,12 @@ function waiverRun(reason) {
   })
 }
 
-// GROUP: reason-length-counts-punctuation
 test('waiver reason of 20 punctuation characters exits 1 naming students', () => {
   const res = waiverRun('....................')
   assert.equal(res.status, 1, res.stderr)
   assert.ok(res.stderr.includes('students'), res.stderr)
 })
 
-// GROUP: reason-length-counts-punctuation
 test('waiver reason with 14 letters padded past 20 characters exits 1', () => {
   const res = waiverRun('n/a n/a n/a n/a n/a n/a n/a')
   assert.equal(res.status, 1, res.stderr)
@@ -36,7 +34,6 @@ test('waiver reason with enough letters exits 0', () => {
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: exempt-reason-counts-punctuation
 test('manifest exempt reason of 20 punctuation characters exits 1', () =>
   withRepo((r) => {
     baseline(r, {

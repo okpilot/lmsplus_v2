@@ -29,7 +29,6 @@ const sh = (cmd, opts) => {
   return r
 }
 
-// GROUP: lefthook-prepare-failure-swallowed
 test('prepare exits non-zero when lefthook install fails', () => {
   assert.equal(typeof PREPARE, 'string')
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'prepare-fail-')))
@@ -49,7 +48,6 @@ test('prepare exits non-zero when lefthook install fails', () => {
   }
 })
 
-// GROUP: lefthook-prepare-worktree-guard-removed
 test('prepare does not run lefthook install in a linked worktree', () => {
   assert.equal(typeof PREPARE, 'string')
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'prepare-wtguard-')))
