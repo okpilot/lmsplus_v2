@@ -138,7 +138,7 @@ describe('admin weak topics', () => {
   afterAll(async () => {
     const errors: string[] = []
     const steps = [
-      // First: removes the answers of this organisation, also the one of the other school's student.
+      // First: removes the answers of this organisation, also the one of the student of the other organisation.
       () => cleanupTestData({ admin, orgId: orgId || undefined, userIds }),
       () => cleanupTestData({ admin, orgId: otherOrgId || undefined, userIds: otherUserIds }),
       () => cleanupReferenceData({ admin, refs }),
