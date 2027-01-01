@@ -13,8 +13,9 @@
  *    discriminates an unscoped question_counts (avg/examReady are 0 either way). A full per-org
  *    recompute needs a cross-org question bank.
  *  - every weak-topic row has a topic answered on an active, live question of ITS org, and its
- *    student_count equals the distinct active students of the organisation who answered it there. The equality applies when
- *    the other org has answered rows; otherwise the arm is the "no foreign topic" check.
+ *    student_count equals the distinct active students of the organisation who answered it there.
+ *    The equality applies when the other org has answered rows; otherwise the arm is the
+ *    "no foreign topic" check.
  * An instructor (egmont, non-admin) is `forbidden` on both.
  *
  * CONTROL: the egmont admin's totalStudents equals egmont's count (which differs from the other
